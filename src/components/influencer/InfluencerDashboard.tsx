@@ -1,304 +1,439 @@
-import React, { useState } from 'react';
-import { 
-  TrendingUp, Target, CheckCircle2, Zap, MessageCircle, Activity, Calendar, Sparkles, Users, LogOut, LayoutDashboard, Briefcase, BarChart3, Settings, FileText, DollarSign, Building2, FileSpreadsheet
+import React, { useMemo, useState } from 'react';
+import {
+  Bell,
+  Briefcase,
+  CheckCircle2,
+  FileUp,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
+  Send,
+  User,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Influencer } from '../../types';
+import { Profile, Deal, Task, AppNotification, Message } from '../../types';
+import { DEMO_DEALS, DEMO_TASKS, DEMO_NOTIFICATIONS } from '../../data/demoSeed';
 import { cn } from '../../lib/utils';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
-import AnalyticsTab from './AnalyticsTab';
-import AIToolsTab from './AIToolsTab';
-import BrandDealsTab from './BrandDealsTab';
-import InfluencerSettingsTab from './InfluencerSettingsTab';
-import MediaKitTab from './MediaKitTab';
-import TasksTab from './TasksTab';
-import InfluencerContractsTab from './InfluencerContractsTab';
-import InfluencerCampaignsTab from './InfluencerCampaignsTab';
-import InfluencerPaymentsTab from './InfluencerPaymentsTab';
-import InfluencerMessagesTab from './InfluencerMessagesTab';
-import InfluencerContentPlannerTab from './InfluencerContentPlannerTab';
-import InfluencerBrandCRMTab from './InfluencerBrandCRMTab';
-import InfluencerInvoicingTab from './InfluencerInvoicingTab';
 
 interface Props {
-  user: Influencer;
-  runAI: (prompt: string, context?: string) => Promise<string>;
+  user: Profile;
   onLogout: () => void;
 }
 
-const mockChartData = [
-  { name: 'Mon', views: 4000, engagement: 2400 },
-  { name: 'Tue', views: 3000, engagement: 1398 },
-  { name: 'Wed', views: 2000, engagement: 9800 },
-  { name: 'Thu', views: 2780, engagement: 3908 },
-  { name: 'Fri', views: 1890, engagement: 4800 },
-  { name: 'Sat', views: 2390, engagement: 3800 },
-  { name: 'Sun', views: 3490, engagement: 4300 },
+type InfluencerTab =
+  | 'overview'
+  | 'deals'
+  | 'tasks'
+  | 'notifications'
+  | 'messages'
+  | 'files'
+  | 'profile';
+
+const seedDeals: Deal[] = DEMO_DEALS.map((deal, index) => ({
+  id: `deal-${index + 1}`,
+  influencer_id: 'demo-influencer-1',
+  brand_name: deal.brand_name,
+  platform: deal.platform,
+  deliverables: deal.deliverables,
+  deadline: deal.deadline,
+  amount: deal.amount,
+  payment_status: deal.payment_status,
+  campaign_status: deal.campaign_status,
+  notes: deal.notes,
+  proof_required: deal.proof_required,
+}));
+
+const seedTasks: Task[] = DEMO_TASKS.map((task, index) => ({
+  id: `task-${index + 1}`,
+  assigned_to: 'influencer-maya',
+  assigned_by: 'admin-shayne',
+  related_deal_id: seedDeals[0]?.id ?? null,
+  title: task.title,
+  description: task.description,
+  due_date: task.due_date,
+  priority: task.priority,
+  status: task.status,
+  requires_proof: task.requires_proof,
+  completed_at: null,
+}));
+
+const seedNotifications: AppNotification[] = DEMO_NOTIFICATIONS.map((item, index) => ({
+  id: `notif-${index + 1}`,
+  user_id: 'influencer-maya',
+  title: item.title,
+  message: item.message,
+  type: item.type,
+  is_read: false,
+  related_entity_type: null,
+  related_entity_id: null,
+  created_at: new Date().toISOString(),
+}));
+
+const seedMessages: Message[] = [
+  {
+    id: 'msg-1',
+    sender_id: 'craigsignal',
+    recipient_id: 'mayasignal',
+    body: 'Please upload the first Luma Skin draft when ready.',
+    is_read: false,
+    created_at: new Date().toISOString(),
+  },
 ];
 
-export default function InfluencerDashboard({ user, runAI, onLogout }: Props) {
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [aiInsight, setAiInsight] = useState<string | null>(null);
-  const [loadingInsight, setLoadingInsight] = useState(false);
+const tabs: Array<{ id: InfluencerTab; label: string; icon: React.ComponentType<any> }> = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'deals', label: 'My Deals', icon: Briefcase },
+  { id: 'tasks', label: 'My Tasks', icon: CheckCircle2 },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'messages', label: 'Messages', icon: MessageCircle },
+  { id: 'files', label: 'Files', icon: FileUp },
+  { id: 'profile', label: 'Profile', icon: User },
+];
 
-  const stats = {
-    totalFollowers: (user.ig_followers || 0) + (user.tiktok_followers || 0) + (user.youtube_followers || 0),
-    reach30d: 450000,
-    activeDeals: 3,
-    pendingTasks: 4,
-    eligibility: user.eligibility_score
+const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
+const input =
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500';
+const buttonPrimary =
+  'inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700';
+const buttonSecondary =
+  'inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50';
+
+export default function InfluencerDashboard({ user, onLogout }: Props) {
+  const [activeTab, setActiveTab] = useState<InfluencerTab>('overview');
+  const [tasks, setTasks] = useState<Task[]>(seedTasks);
+  const [notifications, setNotifications] = useState<AppNotification[]>(seedNotifications);
+  const [messages, setMessages] = useState<Message[]>(seedMessages);
+  const [uploads, setUploads] = useState<string[]>([]);
+  const [messageBody, setMessageBody] = useState('');
+  const [bio, setBio] = useState(
+    'Lifestyle creator focused on beauty routines, GRWM content, soft luxury visuals, and daily short-form content.'
+  );
+
+  const unreadNotifications = useMemo(
+    () => notifications.filter((item) => !item.is_read).length,
+    [notifications]
+  );
+
+  const addNotification = (title: string, message: string, type: 'info' | 'success' | 'warning' = 'info') => {
+    setNotifications((prev) => [
+      {
+        id: `notif-${Date.now()}`,
+        user_id: user.id,
+        title,
+        message,
+        type,
+        is_read: false,
+        related_entity_type: null,
+        related_entity_id: null,
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
   };
 
-  const handleGenerateInsight = async () => {
-    setLoadingInsight(true);
-    const insight = await runAI(`Generate a quick, actionable insight for ${user.name} based on their niche (${user.niche}) and current follower count (${stats.totalFollowers}). Keep it under 2 sentences.`);
-    setAiInsight(insight);
-    setLoadingInsight(false);
+  const toggleTask = (taskId: string) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              status: task.status === 'done' ? 'todo' : 'done',
+              completed_at: task.status === 'done' ? null : new Date().toISOString(),
+            }
+          : task
+      )
+    );
+    addNotification('Task updated', 'Your task status was updated.', 'success');
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+  };
+
+  const sendMessage = () => {
+    if (!messageBody.trim()) return;
+    setMessages((prev) => [
+      {
+        id: `msg-${Date.now()}`,
+        sender_id: user.username,
+        recipient_id: 'craigsignal',
+        body: messageBody,
+        is_read: false,
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    addNotification('Message sent', 'Your message was sent to management.', 'info');
+    setMessageBody('');
+  };
+
+  const uploadProof = () => {
+    const fileName = `creator-proof-${uploads.length + 1}.png`;
+    setUploads((prev) => [fileName, ...prev]);
+    addNotification('Proof uploaded', `${fileName} was uploaded successfully.`, 'success');
+  };
+
+  const saveProfile = () => {
+    addNotification('Profile updated', 'Your profile details were saved.', 'success');
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-white/5 bg-[#050505] p-6 flex flex-col gap-8 z-20">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-black text-white">S</div>
-          <span className="font-serif text-xl tracking-tight text-white">Signal.</span>
-        </div>
-        <nav className="flex flex-col gap-2 flex-1">
-          {[
-            { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-            { id: 'analytics', icon: BarChart3, label: 'Analytics' },
-            { id: 'deals', icon: Briefcase, label: 'Brand Deals' },
-            { id: 'crm', icon: Building2, label: 'Brand CRM' },
-            { id: 'campaigns', icon: Target, label: 'Campaigns' },
-            { id: 'contracts', icon: FileText, label: 'Contracts' },
-            { id: 'invoicing', icon: FileSpreadsheet, label: 'Invoicing & Tax' },
-            { id: 'payments', icon: DollarSign, label: 'Payments' },
-            { id: 'messages', icon: MessageCircle, label: 'Messages' },
-            { id: 'content', icon: Calendar, label: 'Content Planner' },
-            { id: 'tasks', icon: CheckCircle2, label: 'Action Plan' },
-            { id: 'mediakit', icon: Sparkles, label: 'Media Kit' },
-            { id: 'ai', icon: Sparkles, label: 'AI Tools' },
-            { id: 'settings', icon: Settings, label: 'Settings' },
-          ].map((item) => (
-            <button 
-              key={item.id} 
-              onClick={() => setActiveTab(item.id)}
-              className={cn(
-                "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-left transition-all",
-                activeTab === item.id ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20" : "text-slate-400 hover:text-white hover:bg-white/5"
-              )}
-            >
-              <item.icon className="w-4 h-4" />
-              {item.label}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-auto pt-6 border-t border-white/5">
-          <div className="flex items-center gap-3 mb-4">
-            <img src={user.avatar} alt={user.name} className="w-10 h-10 rounded-full object-cover border border-white/10" />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-bold text-white truncate">{user.name}</div>
-              <div className="text-xs text-slate-500 truncate">{user.niche}</div>
-            </div>
+    <div className="flex min-h-screen bg-slate-100 text-slate-900">
+      <aside className="hidden w-72 shrink-0 border-r border-slate-200 bg-[#0b1220] p-6 text-white md:flex md:flex-col">
+        <div className="mb-8 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-600 text-lg font-black">
+            S
           </div>
-          <button onClick={onLogout} className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-white transition-colors w-full px-2 py-2 rounded-lg hover:bg-white/5">
-            <LogOut className="w-4 h-4" /> Sign Out
+          <div>
+            <div className="text-lg font-bold">Signal Agency</div>
+            <div className="text-xs uppercase tracking-[0.24em] text-slate-400">Influencer Portal</div>
+          </div>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition',
+                  activeTab === tab.id
+                    ? 'bg-white text-slate-900'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="flex-1">{tab.label}</span>
+                {tab.id === 'notifications' && unreadNotifications > 0 && (
+                  <span className="rounded-full bg-blue-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {unreadNotifications}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className="text-sm font-semibold">{user.full_name}</div>
+          <div className="mt-1 text-xs text-slate-400">Influencer</div>
+          <button onClick={onLogout} className="mt-4 inline-flex items-center gap-2 text-sm text-slate-300 hover:text-white">
+            <LogOut className="h-4 w-4" />
+            Sign out
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto p-10 relative">
-        {/* Background Glows */}
-        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <main className="flex-1 p-5 md:p-8">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold">Welcome back, {user.full_name.split(' ')[0]}</h1>
+          <p className="text-sm text-slate-500">Your creator workspace with working deal, task, proof, and message actions.</p>
+        </div>
 
-        <header className="flex justify-between items-end mb-12 relative z-10">
-          <div>
-            <div className="text-xs font-bold tracking-widest text-indigo-400 uppercase mb-2">Creator Portal</div>
-            <h1 className="font-serif text-4xl tracking-tight text-white">Welcome back, {user.name.split(' ')[0]}.</h1>
-          </div>
-          <div className="flex gap-4">
-            <button className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/5 border border-white/10 text-sm text-white hover:bg-white/10 transition-colors">
-              <Calendar className="w-4 h-4" /> Schedule
-            </button>
-          </div>
-        </header>
-
-        {activeTab === 'dashboard' && (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8 relative z-10">
-            {/* Top Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-6 backdrop-blur-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 bg-indigo-500/20 rounded-lg text-indigo-400"><Users className="w-5 h-5" /></div>
-                  <span className="text-xs font-bold text-emerald-400">+12%</span>
+        {activeTab === 'overview' && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-4">
+              {[
+                { label: 'My Deals', value: seedDeals.length },
+                { label: 'Open Tasks', value: tasks.filter((task) => task.status !== 'done').length },
+                { label: 'Unread Alerts', value: unreadNotifications },
+                { label: 'Uploads', value: uploads.length },
+              ].map((stat) => (
+                <div key={stat.label} className={card + ' p-5'}>
+                  <div className="text-sm text-slate-500">{stat.label}</div>
+                  <div className="mt-2 text-3xl font-bold">{stat.value}</div>
                 </div>
-                <div className="text-3xl font-bold text-white mb-1">{(stats.totalFollowers / 1000).toFixed(1)}k</div>
-                <div className="text-xs text-slate-400 uppercase tracking-widest">Total Audience</div>
-              </div>
-
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-6 backdrop-blur-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 bg-purple-500/20 rounded-lg text-purple-400"><Activity className="w-5 h-5" /></div>
-                  <span className="text-xs font-bold text-emerald-400">+5.4%</span>
-                </div>
-                <div className="text-3xl font-bold text-white mb-1">{(stats.reach30d / 1000).toFixed(1)}k</div>
-                <div className="text-xs text-slate-400 uppercase tracking-widest">30-Day Reach</div>
-              </div>
-
-              <div className="bg-white/5 border border-white/10 rounded-3xl p-6 backdrop-blur-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="p-2 bg-emerald-500/20 rounded-lg text-emerald-400"><Target className="w-5 h-5" /></div>
-                </div>
-                <div className="text-3xl font-bold text-white mb-1">{stats.activeDeals}</div>
-                <div className="text-xs text-slate-400 uppercase tracking-widest">Active Pitches</div>
-              </div>
-
-              <div className="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-3xl p-6 shadow-xl shadow-indigo-900/20 relative overflow-hidden">
-                <div className="absolute right-0 top-0 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
-                <div className="relative z-10">
-                  <div className="text-xs font-bold text-white/70 uppercase tracking-widest mb-4">Eligibility Score</div>
-                  <div className="text-5xl font-serif text-white mb-2">{stats.eligibility}%</div>
-                  <div className="text-sm font-medium text-white/90">Brand Deals Unlocked ✦</div>
-                </div>
-              </div>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Tasks & Workflow */}
-              <div className="lg:col-span-2 space-y-8">
-                <div className="bg-white/5 border border-white/10 rounded-[2rem] p-8 backdrop-blur-xl">
-                  <div className="flex justify-between items-center mb-8">
-                    <h2 className="text-lg font-bold text-white">Your Action Plan</h2>
-                    <button onClick={() => setActiveTab('tasks')} className="px-4 py-1.5 bg-white/10 hover:bg-white/20 rounded-full text-xs font-bold text-white transition-colors">
-                      View All
-                    </button>
-                  </div>
-                  <div className="space-y-4">
-                    {[
-                      { task: 'Upload latest TikTok analytics screenshot', type: 'Admin', due: 'Today' },
-                      { task: 'Review pitch deck for Gymshark', type: 'Deals', due: 'Tomorrow' },
-                      { task: 'Post 2 Instagram Reels', type: 'Content', due: 'In 3 days' },
-                    ].map((t, i) => (
-                      <div key={i} className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors group cursor-pointer">
-                        <div className="flex items-center gap-4">
-                          <div className="w-6 h-6 rounded-full border-2 border-slate-600 group-hover:border-indigo-400 transition-colors" />
-                          <div>
-                            <div className="text-sm font-medium text-white">{t.task}</div>
-                            <div className="text-xs text-slate-500 mt-1">{t.type}</div>
-                          </div>
-                        </div>
-                        <div className="text-xs text-slate-400">{t.due}</div>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section className={card + ' p-5'}>
+                <h2 className="mb-4 text-lg font-semibold">Upcoming Tasks</h2>
+                <div className="space-y-3">
+                  {tasks.slice(0, 3).map((task) => (
+                    <div key={task.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
+                      <div>
+                        <div className="font-medium">{task.title}</div>
+                        <div className="text-sm text-slate-500">{task.priority} priority</div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Performance Chart */}
-                <div className="bg-white/5 border border-white/10 rounded-[2rem] p-8 backdrop-blur-xl">
-                  <h2 className="text-lg font-bold text-white mb-6">Weekly Performance</h2>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={mockChartData}>
-                        <defs>
-                          <linearGradient id="colorViews" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                        <XAxis dataKey="name" stroke="#ffffff50" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
-                        <YAxis stroke="#ffffff50" axisLine={false} tickLine={false} tick={{fontSize: 12}} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#0f111a', borderColor: '#ffffff10', borderRadius: '12px', color: '#fff' }}
-                          itemStyle={{ color: '#fff' }}
-                        />
-                        <Area type="monotone" dataKey="views" stroke="#6366f1" strokeWidth={3} fillOpacity={1} fill="url(#colorViews)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Sidebar Widgets */}
-              <div className="space-y-8">
-                {/* AI Insights Panel */}
-                <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-[2rem] p-8 backdrop-blur-xl">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="w-10 h-10 bg-indigo-500/20 rounded-xl flex items-center justify-center text-indigo-400">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-lg font-bold text-indigo-100">Signal AI</h3>
-                  </div>
-                  <p className="text-sm text-indigo-200/80 leading-relaxed mb-6 min-h-[60px]">
-                    {loadingInsight ? "Analyzing your performance data..." : (aiInsight || "Ready to generate insights based on your latest metrics.")}
-                  </p>
-                  <button 
-                    onClick={handleGenerateInsight}
-                    disabled={loadingInsight}
-                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
-                  >
-                    {loadingInsight ? "Generating..." : "Generate Insight"}
-                  </button>
-                </div>
-
-                {/* Pulse Check */}
-                <div className="bg-white/5 border border-white/10 rounded-[2rem] p-8 backdrop-blur-xl">
-                  <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-amber-400" /> Pulse Check
-                  </h3>
-                  <p className="text-xs text-slate-400 mb-6">How are you feeling about your workload today?</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {[
-                      { label: 'Inspired', emoji: '✨' },
-                      { label: 'Good', emoji: '🔥' },
-                      { label: 'Stressed', emoji: '🌪️' },
-                      { label: 'Burnt Out', emoji: '🔋' },
-                    ].map((mood, i) => (
-                      <button key={i} className="p-3 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center gap-2 hover:bg-white/10 hover:border-indigo-500/50 transition-all">
-                        <span className="text-xl">{mood.emoji}</span>
-                        <span className="text-[10px] font-medium text-slate-300">{mood.label}</span>
+                      <button onClick={() => toggleTask(task.id)} className={buttonSecondary}>
+                        {task.status === 'done' ? 'Reopen' : 'Complete'}
                       </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Team Contact */}
-                <div className="bg-white/5 border border-white/10 rounded-[2rem] p-8 backdrop-blur-xl">
-                  <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                    <MessageCircle className="w-4 h-4 text-emerald-400" /> Your Management Team
-                  </h3>
-                  <div className="flex items-center gap-4 mb-6">
-                    <img src="https://i.pravatar.cc/150?u=shayne" alt="Manager" className="w-12 h-12 rounded-full object-cover border border-white/10" />
-                    <div>
-                      <div className="text-sm font-bold text-white">Shayne Lewis</div>
-                      <div className="text-xs text-slate-400">Lead Talent Manager</div>
                     </div>
-                  </div>
-                  <button className="w-full py-3 bg-white/10 hover:bg-white/20 text-white transition-colors rounded-xl text-xs font-bold uppercase tracking-widest text-center">
-                    Message Shayne
+                  ))}
+                </div>
+              </section>
+
+              <section className={card + ' p-5'}>
+                <h2 className="mb-4 text-lg font-semibold">Quick Actions</h2>
+                <div className="flex flex-wrap gap-3">
+                  <button onClick={uploadProof} className={buttonPrimary}>
+                    <FileUp className="h-4 w-4" />
+                    Upload Proof
+                  </button>
+                  <button onClick={() => setActiveTab('messages')} className={buttonSecondary}>
+                    <MessageCircle className="h-4 w-4" />
+                    Message Manager
+                  </button>
+                  <button onClick={() => setActiveTab('profile')} className={buttonSecondary}>
+                    <User className="h-4 w-4" />
+                    Update Profile
                   </button>
                 </div>
-              </div>
+              </section>
             </div>
           </motion.div>
         )}
 
-        {activeTab === 'analytics' && <AnalyticsTab user={user} />}
-        {activeTab === 'deals' && <BrandDealsTab user={user} />}
-        {activeTab === 'crm' && <InfluencerBrandCRMTab />}
-        {activeTab === 'campaigns' && <InfluencerCampaignsTab />}
-        {activeTab === 'contracts' && <InfluencerContractsTab />}
-        {activeTab === 'invoicing' && <InfluencerInvoicingTab />}
-        {activeTab === 'payments' && <InfluencerPaymentsTab />}
-        {activeTab === 'messages' && <InfluencerMessagesTab />}
-        {activeTab === 'content' && <InfluencerContentPlannerTab />}
-        {activeTab === 'tasks' && <TasksTab />}
-        {activeTab === 'mediakit' && <MediaKitTab user={user} />}
-        {activeTab === 'ai' && <AIToolsTab user={user} runAI={runAI} />}
-        {activeTab === 'settings' && <InfluencerSettingsTab user={user} />}
+        {activeTab === 'deals' && (
+          <div className={card + ' overflow-hidden'}>
+            <div className="border-b border-slate-200 p-5">
+              <h2 className="text-lg font-semibold">My Deals</h2>
+            </div>
+            <div className="divide-y divide-slate-200">
+              {seedDeals.map((deal) => (
+                <div key={deal.id} className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <div className="font-semibold">{deal.brand_name}</div>
+                    <div className="text-sm text-slate-500">
+                      {deal.platform} · {deal.campaign_status} · ${deal.amount}
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                    {deal.payment_status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'tasks' && (
+          <div className={card + ' overflow-hidden'}>
+            <div className="border-b border-slate-200 p-5">
+              <h2 className="text-lg font-semibold">My Tasks</h2>
+            </div>
+            <div className="divide-y divide-slate-200">
+              {tasks.map((task) => (
+                <div key={task.id} className="flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <div className="font-semibold">{task.title}</div>
+                    <div className="text-sm text-slate-500">
+                      {task.priority} priority {task.due_date ? `· due ${new Date(task.due_date).toLocaleString()}` : ''}
+                    </div>
+                  </div>
+                  <button onClick={() => toggleTask(task.id)} className={buttonSecondary}>
+                    {task.status === 'done' ? 'Reopen Task' : 'Mark Complete'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'notifications' && (
+          <div className={card + ' overflow-hidden'}>
+            <div className="flex items-center justify-between border-b border-slate-200 p-5">
+              <h2 className="text-lg font-semibold">Notifications</h2>
+              <button onClick={markAllNotificationsRead} className={buttonSecondary}>
+                Mark all read
+              </button>
+            </div>
+            <div className="divide-y divide-slate-200">
+              {notifications.map((notification) => (
+                <div key={notification.id} className="p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-semibold">{notification.title}</div>
+                      <div className="mt-1 text-sm text-slate-500">{notification.message}</div>
+                    </div>
+                    {!notification.is_read && <span className="mt-1 h-2.5 w-2.5 rounded-full bg-blue-500" />}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'messages' && (
+          <div className="space-y-6">
+            <section className={card + ' p-5'}>
+              <h2 className="mb-4 text-lg font-semibold">Send Message</h2>
+              <textarea
+                className={input + ' min-h-[120px]'}
+                placeholder="Write a message to management..."
+                value={messageBody}
+                onChange={(e) => setMessageBody(e.target.value)}
+              />
+              <button onClick={sendMessage} className={buttonPrimary + ' mt-4'}>
+                <Send className="h-4 w-4" />
+                Send Message
+              </button>
+            </section>
+
+            <section className={card + ' overflow-hidden'}>
+              <div className="border-b border-slate-200 p-5">
+                <h2 className="text-lg font-semibold">Recent Messages</h2>
+              </div>
+              <div className="divide-y divide-slate-200">
+                {messages.map((message) => (
+                  <div key={message.id} className="p-5">
+                    <div className="text-sm font-semibold">
+                      {message.sender_id} → {message.recipient_id}
+                    </div>
+                    <div className="mt-1 text-sm text-slate-600">{message.body}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'files' && (
+          <div className="space-y-6">
+            <section className={card + ' p-5'}>
+              <h2 className="mb-4 text-lg font-semibold">Proof & Files</h2>
+              <p className="mb-4 text-sm text-slate-500">This upload button is wired into app state now. Supabase storage can be connected next.</p>
+              <button onClick={uploadProof} className={buttonPrimary}>
+                <FileUp className="h-4 w-4" />
+                Upload Proof
+              </button>
+            </section>
+
+            <section className={card + ' overflow-hidden'}>
+              <div className="border-b border-slate-200 p-5">
+                <h2 className="text-lg font-semibold">Uploaded Items</h2>
+              </div>
+              <div className="divide-y divide-slate-200">
+                {uploads.length === 0 ? (
+                  <div className="p-5 text-sm text-slate-500">No uploaded proof yet.</div>
+                ) : (
+                  uploads.map((item) => (
+                    <div key={item} className="p-5 text-sm font-medium text-slate-700">
+                      {item}
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'profile' && (
+          <div className={card + ' p-5'}>
+            <h2 className="text-lg font-semibold">Profile</h2>
+            <div className="mt-4 grid gap-4">
+              <input className={input} value={user.full_name} readOnly />
+              <input className={input} value={user.email} readOnly />
+              <textarea className={input + ' min-h-[140px]'} value={bio} onChange={(e) => setBio(e.target.value)} />
+              <button onClick={saveProfile} className={buttonPrimary}>
+                Save Profile
+              </button>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

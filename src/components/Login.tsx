@@ -1,116 +1,125 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { User, Influencer } from '../types';
+import { Profile } from '../types';
 import { cn } from '../lib/utils';
 
 interface Props {
-  onLogin: (user: User) => void;
+  onLogin: (user: Profile) => void;
+  admins: Profile[];
+  demoInfluencer: Profile;
 }
 
-export default function Login({ onLogin }: Props) {
-  const [mode, setMode] = useState<'team' | 'influencer'>('team');
-  const [username, setUsername] = useState('');
+export default function Login({ onLogin, admins, demoInfluencer }: Props) {
+  const [mode, setMode] = useState<'admin' | 'influencer'>('admin');
+  const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  const resolveUser = () => {
+    const normalized = usernameOrEmail.trim().toLowerCase();
+
+    if (mode === 'admin') {
+      const matchedAdmin =
+        admins.find(
+          (admin) =>
+            admin.username.toLowerCase() === normalized || admin.email.toLowerCase() === normalized
+        ) || admins[0];
+
+      return matchedAdmin;
+    }
+
+    return demoInfluencer;
+  };
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === 'influencer') {
-      onLogin({
-        id: 'inf_123',
-        username: username || 'sarah_styles',
-        name: 'Sarah Johnson',
-        role: 'influencer',
-        avatar: 'https://i.pravatar.cc/150?u=sarah',
-        niche: 'Fashion & Lifestyle',
-        location: 'London, UK',
-        status: 'Active',
-        eligibility_score: 85,
-        eligible_for_brands: true,
-        onboarded: true,
-        ig_followers: 145000,
-        tiktok_followers: 320000,
-        youtube_followers: 45000,
-      } as Influencer);
-    } else {
-      onLogin({
-        id: 'admin_1',
-        username: username || 'shayne',
-        name: 'Shayne Lewis',
-        role: 'admin',
-        avatar: 'https://i.pravatar.cc/150?u=shayne',
-      });
-    }
+    const matchedUser = resolveUser();
+    onLogin(matchedUser);
   };
 
   return (
-    <div className="flex min-h-screen bg-[#0f111a] text-slate-100">
-      <div className={cn(
-        "hidden lg:flex flex-1 flex-col justify-center p-16 relative overflow-hidden transition-colors duration-500",
-        mode === 'influencer' ? "bg-gradient-to-br from-indigo-900 to-purple-900" : "bg-gradient-to-br from-indigo-600 to-purple-600"
-      )}>
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }} />
-        <div className="relative z-10">
-          <h1 className="font-serif text-6xl font-bold tracking-tight mb-4">SIGNAL.</h1>
-          <p className="text-xl text-white/80 max-w-md leading-relaxed">
-            The platform for next-generation influencer management. Built for those who move fast.
+    <div className="flex min-h-screen bg-slate-950 text-white">
+      <div className="hidden flex-1 flex-col justify-center overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-slate-950 p-16 lg:flex">
+        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em]">
+            Signal Agency
+          </div>
+          <h1 className="max-w-xl text-6xl font-black tracking-tight">Manage creators, deals, tasks, and proof uploads in one place.</h1>
+          <p className="mt-6 max-w-lg text-lg leading-8 text-blue-100/80">
+            A cleaner operating system for Shayne, Craig, and the influencers they manage.
           </p>
-        </div>
+        </motion.div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-8 bg-white text-slate-900">
+      <div className="flex flex-1 items-center justify-center bg-white p-8 text-slate-900">
         <div className="w-full max-w-md">
           <div className="mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-bold tracking-wider uppercase mb-6">
-              <div className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
-              Signal Access
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.22em] text-blue-700">
+              Shared Login
             </div>
-            <h2 className="font-serif text-3xl font-bold mb-2">Welcome back</h2>
-            <p className="text-slate-500">Sign in to your Signal account</p>
+            <h2 className="text-3xl font-bold tracking-tight">Welcome back</h2>
+            <p className="mt-2 text-sm text-slate-500">Use admin mode or influencer mode from the same sign-in screen.</p>
           </div>
 
-          <div className="flex p-1 bg-slate-100 rounded-xl mb-8">
-            <button 
-              onClick={() => setMode('team')}
-              className={cn("flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all", mode === 'team' ? "bg-white shadow-sm text-slate-900" : "text-slate-500 hover:text-slate-700")}
+          <div className="mb-8 flex rounded-2xl bg-slate-100 p-1">
+            <button
+              onClick={() => setMode('admin')}
+              className={cn(
+                'flex-1 rounded-xl py-3 text-sm font-semibold transition',
+                mode === 'admin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+              )}
             >
-              Agency Team
+              Admin
             </button>
-            <button 
+            <button
               onClick={() => setMode('influencer')}
-              className={cn("flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all", mode === 'influencer' ? "bg-indigo-600 shadow-md shadow-indigo-600/20 text-white" : "text-slate-500 hover:text-slate-700")}
+              className={cn(
+                'flex-1 rounded-xl py-3 text-sm font-semibold transition',
+                mode === 'influencer' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500'
+              )}
             >
-              My Signal
+              Influencer
             </button>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-2">Username or Email</label>
-              <input 
-                type="text" 
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none"
-                placeholder={mode === 'team' ? "username or email" : "email@... or @handle"}
+              <label className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-slate-600">
+                Username or Email
+              </label>
+              <input
+                type="text"
+                value={usernameOrEmail}
+                onChange={(e) => setUsernameOrEmail(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:bg-white"
+                placeholder={mode === 'admin' ? 'shaynesignal or craigsignal' : 'mayasignal'}
               />
             </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-2">Password</label>
-              <input 
-                type="password" 
+              <label className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-slate-600">
+                Password
+              </label>
+              <input
+                type="password"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none"
-                placeholder="••••••••"
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:bg-white"
+                placeholder="Demo mode: any password works"
               />
             </div>
-            <button type="submit" className="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5 transition-all">
-              Enter {mode === 'influencer' ? 'My Signal' : 'Signal'} →
+
+            <button
+              type="submit"
+              className="w-full rounded-2xl bg-blue-600 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700"
+            >
+              Enter Signal
             </button>
           </form>
-          
-          <div className="mt-8 text-center text-sm text-slate-500">
-            Demo mode: Just click Enter to log in.
+
+          <div className="mt-8 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+            <div className="font-semibold text-slate-800">Demo accounts</div>
+            <div className="mt-2">Admin: shaynesignal or craigsignal</div>
+            <div>Influencer: mayasignal</div>
           </div>
         </div>
       </div>
