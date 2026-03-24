@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Briefcase,
@@ -15,6 +15,7 @@ import {
 import { motion } from 'motion/react';
 import { Profile, InfluencerProfile, Deal, Task, AppNotification, Message } from '../../types';
 import { DEMO_INFLUENCER, DEMO_DEALS, DEMO_TASKS, DEMO_NOTIFICATIONS } from '../../data/demoSeed';
+import { supabase } from '../../lib/supabaseClient';
 import { cn } from '../../lib/utils';
 
 interface Props {
@@ -32,6 +33,17 @@ type AdminTab =
   | 'files'
   | 'settings';
 
+const LOCAL_KEYS = {
+  influencers: 'signal_admin_influencers',
+  deals: 'signal_admin_deals',
+  tasks: 'signal_admin_tasks',
+  notifications: 'signal_admin_notifications',
+  messages: 'signal_admin_messages',
+  uploads: 'signal_admin_uploads',
+};
+
+const seedInfluencerName = DEMO_INFLUENCER.full_name;
+
 const seedInfluencer: InfluencerProfile = {
   id: 'demo-influencer-1',
   profile_id: 'demo-profile-1',
@@ -44,6 +56,8 @@ const seedInfluencer: InfluencerProfile = {
   instagram_followers: DEMO_INFLUENCER.instagram_followers,
   tiktok_handle: DEMO_INFLUENCER.tiktok_handle,
   tiktok_followers: DEMO_INFLUENCER.tiktok_followers,
+  youtube_handle: null,
+  youtube_followers: null,
 };
 
 const seedDeals: Deal[] = DEMO_DEALS.map((deal, index) => ({
@@ -124,14 +138,28 @@ const buttonPrimary =
 const buttonSecondary =
   'inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50';
 
+function readLocalJSON<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function AdminDashboard({ user, onLogout }: Props) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [influencers, setInfluencers] = useState<InfluencerProfile[]>([seedInfluencer]);
+  const [influencerNames, setInfluencerNames] = useState<Record<string, string>>({
+    [seedInfluencer.id]: seedInfluencerName,
+  });
   const [deals, setDeals] = useState<Deal[]>(seedDeals);
   const [tasks, setTasks] = useState<Task[]>(seedTasks);
   const [notifications, setNotifications] = useState<AppNotification[]>(seedNotifications);
   const [messages, setMessages] = useState<Message[]>(seedMessages);
   const [uploads, setUploads] = useState<string[]>([]);
+  const [backendMode, setBackendMode] = useState<'supabase' | 'local'>('local');
+  const [statusText, setStatusText] = useState('Loading workspace...');
 
   const [newInfluencerName, setNewInfluencerName] = useState('');
   const [newInfluencerNiche, setNewInfluencerNiche] = useState('');
@@ -153,26 +181,143 @@ export default function AdminDashboard({ user, onLogout }: Props) {
     [notifications]
   );
 
-  const addNotification = (title: string, message: string, type: 'info' | 'success' | 'warning' = 'info') => {
-    setNotifications((prev) => [
-      {
-        id: `notif-${Date.now()}`,
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [
+          profilesRes,
+          influencersRes,
+          dealsRes,
+          tasksRes,
+          notificationsRes,
+          messagesRes,
+        ] = await Promise.all([
+          supabase.from('profiles').select('id, full_name, role'),
+          supabase.from('influencers').select('*').order('created_at', { ascending: false }),
+          supabase.from('deals').select('*').order('created_at', { ascending: false }),
+          supabase.from('tasks').select('*').order('created_at', { ascending: false }),
+          supabase.from('notifications').select('*').order('created_at', { ascending: false }),
+          supabase.from('messages').select('*').order('created_at', { ascending: false }),
+        ]);
+
+        const hasHardError = [profilesRes, influencersRes, dealsRes, tasksRes, notificationsRes, messagesRes].some(
+          (res) => res.error
+        );
+
+        if (hasHardError) throw new Error('Supabase read blocked or unavailable');
+
+        const profileNameMap: Record<string, string> = {};
+        (profilesRes.data ?? []).forEach((row: any) => {
+          profileNameMap[row.id] = row.full_name;
+        });
+
+        if ((influencersRes.data ?? []).length > 0) {
+          setInfluencers(influencersRes.data as InfluencerProfile[]);
+          const nextNames = { ...profileNameMap };
+          (influencersRes.data ?? []).forEach((row: any) => {
+            if (row.id && row.profile_id && profileNameMap[row.profile_id]) {
+              nextNames[row.id] = profileNameMap[row.profile_id];
+            }
+          });
+          setInfluencerNames((prev) => ({ ...prev, ...nextNames }));
+        } else {
+          setInfluencers(readLocalJSON(LOCAL_KEYS.influencers, [seedInfluencer]));
+        }
+
+        setDeals((dealsRes.data as Deal[])?.length ? (dealsRes.data as Deal[]) : readLocalJSON(LOCAL_KEYS.deals, seedDeals));
+        setTasks((tasksRes.data as Task[])?.length ? (tasksRes.data as Task[]) : readLocalJSON(LOCAL_KEYS.tasks, seedTasks));
+        setNotifications(
+          (notificationsRes.data as AppNotification[])?.length
+            ? (notificationsRes.data as AppNotification[])
+            : readLocalJSON(LOCAL_KEYS.notifications, seedNotifications)
+        );
+        setMessages(
+          (messagesRes.data as Message[])?.length ? (messagesRes.data as Message[]) : readLocalJSON(LOCAL_KEYS.messages, seedMessages)
+        );
+        setUploads(readLocalJSON(LOCAL_KEYS.uploads, []));
+        setBackendMode('supabase');
+        setStatusText('Connected to Supabase.');
+      } catch {
+        setInfluencers(readLocalJSON(LOCAL_KEYS.influencers, [seedInfluencer]));
+        setDeals(readLocalJSON(LOCAL_KEYS.deals, seedDeals));
+        setTasks(readLocalJSON(LOCAL_KEYS.tasks, seedTasks));
+        setNotifications(readLocalJSON(LOCAL_KEYS.notifications, seedNotifications));
+        setMessages(readLocalJSON(LOCAL_KEYS.messages, seedMessages));
+        setUploads(readLocalJSON(LOCAL_KEYS.uploads, []));
+        setBackendMode('local');
+        setStatusText('Demo mode: saving locally because live auth is not connected yet.');
+      }
+    };
+
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.influencers, JSON.stringify(influencers));
+  }, [influencers]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.deals, JSON.stringify(deals));
+  }, [deals]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.tasks, JSON.stringify(tasks));
+  }, [tasks]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.notifications, JSON.stringify(notifications));
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.messages, JSON.stringify(messages));
+  }, [messages]);
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_KEYS.uploads, JSON.stringify(uploads));
+  }, [uploads]);
+
+  const createNotification = async (
+    title: string,
+    message: string,
+    type: 'info' | 'success' | 'warning' = 'info'
+  ) => {
+    const localNotification: AppNotification = {
+      id: `notif-${Date.now()}`,
+      user_id: user.id,
+      title,
+      message,
+      type,
+      is_read: false,
+      related_entity_type: null,
+      related_entity_id: null,
+      created_at: new Date().toISOString(),
+    };
+
+    setNotifications((prev) => [localNotification, ...prev]);
+
+    if (backendMode !== 'supabase') return;
+
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert({
         user_id: user.id,
         title,
         message,
         type,
         is_read: false,
-        related_entity_type: null,
-        related_entity_id: null,
-        created_at: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+      })
+      .select()
+      .single();
+
+    if (!error && data) {
+      setNotifications((prev) => [data as AppNotification, ...prev.filter((item) => item.id !== localNotification.id)]);
+    }
   };
 
-  const handleAddInfluencer = () => {
+  const handleAddInfluencer = async () => {
     if (!newInfluencerName.trim()) return;
-    const created: InfluencerProfile = {
+
+    const localRecord: InfluencerProfile = {
       id: `influencer-${Date.now()}`,
       profile_id: `profile-${Date.now()}`,
       niche: newInfluencerNiche || 'Lifestyle',
@@ -187,16 +332,49 @@ export default function AdminDashboard({ user, onLogout }: Props) {
       youtube_handle: null,
       youtube_followers: 0,
     };
-    setInfluencers((prev) => [created, ...prev]);
-    addNotification('Influencer added', `${newInfluencerName} was added to the roster.`, 'success');
+
+    setInfluencers((prev) => [localRecord, ...prev]);
+    setInfluencerNames((prev) => ({ ...prev, [localRecord.id]: newInfluencerName }));
+
+    if (backendMode === 'supabase') {
+      const { data, error } = await supabase
+        .from('influencers')
+        .insert({
+          profile_id: null,
+          niche: localRecord.niche,
+          location: localRecord.location,
+          bio: localRecord.bio,
+          status: localRecord.status,
+          manager_name: localRecord.manager_name,
+          instagram_handle: localRecord.instagram_handle,
+          instagram_followers: localRecord.instagram_followers,
+          tiktok_handle: localRecord.tiktok_handle,
+          tiktok_followers: localRecord.tiktok_followers,
+          youtube_handle: localRecord.youtube_handle,
+          youtube_followers: localRecord.youtube_followers,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setInfluencers((prev) => [data as InfluencerProfile, ...prev.filter((row) => row.id !== localRecord.id)]);
+        setInfluencerNames((prev) => ({ ...prev, [(data as any).id]: newInfluencerName }));
+      } else {
+        setBackendMode('local');
+        setStatusText('Switched to local save mode because Supabase blocked the write.');
+      }
+    }
+
+    await createNotification('Influencer added', `${newInfluencerName} was added to the roster.`, 'success');
     setNewInfluencerName('');
     setNewInfluencerNiche('');
     setNewInfluencerLocation('');
   };
 
-  const handleCreateDeal = () => {
+  const handleCreateDeal = async () => {
     if (!newDealBrand.trim() || !newDealPlatform.trim()) return;
-    const created: Deal = {
+
+    const localDeal: Deal = {
       id: `deal-${Date.now()}`,
       influencer_id: influencers[0]?.id ?? null,
       brand_name: newDealBrand,
@@ -209,17 +387,47 @@ export default function AdminDashboard({ user, onLogout }: Props) {
       notes: null,
       proof_required: true,
     };
-    setDeals((prev) => [created, ...prev]);
-    addNotification('Deal created', `${newDealBrand} was added to deals.`, 'success');
+
+    setDeals((prev) => [localDeal, ...prev]);
+
+    if (backendMode === 'supabase') {
+      const { data, error } = await supabase
+        .from('deals')
+        .insert({
+          influencer_id: localDeal.influencer_id,
+          brand_name: localDeal.brand_name,
+          platform: localDeal.platform,
+          deliverables: localDeal.deliverables,
+          deadline: localDeal.deadline,
+          amount: localDeal.amount,
+          payment_status: localDeal.payment_status,
+          campaign_status: localDeal.campaign_status,
+          notes: localDeal.notes,
+          proof_required: localDeal.proof_required,
+          created_by: user.id,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setDeals((prev) => [data as Deal, ...prev.filter((row) => row.id !== localDeal.id)]);
+      } else {
+        setBackendMode('local');
+        setStatusText('Switched to local save mode because Supabase blocked the write.');
+      }
+    }
+
+    await createNotification('Deal created', `${newDealBrand} was added to deals.`, 'success');
     setNewDealBrand('');
     setNewDealPlatform('');
     setNewDealAmount('');
     setNewDealDeliverables('');
   };
 
-  const handleAssignTask = () => {
+  const handleAssignTask = async () => {
     if (!newTaskTitle.trim()) return;
-    const created: Task = {
+
+    const localTask: Task = {
       id: `task-${Date.now()}`,
       assigned_to: influencers[0]?.profile_id ?? 'demo-profile-1',
       assigned_by: user.id,
@@ -232,52 +440,140 @@ export default function AdminDashboard({ user, onLogout }: Props) {
       requires_proof: true,
       completed_at: null,
     };
-    setTasks((prev) => [created, ...prev]);
-    addNotification('Task assigned', `${newTaskTitle} was assigned.`, 'success');
+
+    setTasks((prev) => [localTask, ...prev]);
+
+    if (backendMode === 'supabase') {
+      const { data, error } = await supabase
+        .from('tasks')
+        .insert({
+          assigned_to: localTask.assigned_to,
+          assigned_by: localTask.assigned_by,
+          related_deal_id: localTask.related_deal_id,
+          title: localTask.title,
+          description: localTask.description,
+          due_date: localTask.due_date,
+          priority: localTask.priority,
+          status: localTask.status,
+          requires_proof: localTask.requires_proof,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setTasks((prev) => [data as Task, ...prev.filter((row) => row.id !== localTask.id)]);
+      } else {
+        setBackendMode('local');
+        setStatusText('Switched to local save mode because Supabase blocked the write.');
+      }
+    }
+
+    await createNotification('Task assigned', `${newTaskTitle} was assigned.`, 'success');
     setNewTaskTitle('');
     setNewTaskPriority('medium');
     setNewTaskDueDate('');
   };
 
-  const toggleTask = (taskId: string) => {
+  const toggleTask = async (taskId: string) => {
+    const current = tasks.find((task) => task.id === taskId);
+    if (!current) return;
+
+    const nextStatus = current.status === 'done' ? 'todo' : 'done';
+    const nextCompletedAt = current.status === 'done' ? null : new Date().toISOString();
+
     setTasks((prev) =>
       prev.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              status: task.status === 'done' ? 'todo' : 'done',
-              completed_at: task.status === 'done' ? null : new Date().toISOString(),
-            }
-          : task
+        task.id === taskId ? { ...task, status: nextStatus, completed_at: nextCompletedAt } : task
       )
     );
+
+    if (backendMode === 'supabase' && !taskId.startsWith('task-')) {
+      const { error } = await supabase
+        .from('tasks')
+        .update({ status: nextStatus, completed_at: nextCompletedAt })
+        .eq('id', taskId);
+
+      if (error) {
+        setBackendMode('local');
+        setStatusText('Task status changed locally because Supabase blocked the update.');
+      }
+    }
   };
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = async () => {
     setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+
+    if (backendMode === 'supabase') {
+      const ids = notifications.filter((item) => !item.is_read && !item.id.startsWith('notif-')).map((item) => item.id);
+      if (ids.length) {
+        const { error } = await supabase.from('notifications').update({ is_read: true }).in('id', ids);
+        if (error) {
+          setBackendMode('local');
+          setStatusText('Notifications updated locally because Supabase blocked the write.');
+        }
+      }
+    }
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!newMessageBody.trim()) return;
-    setMessages((prev) => [
-      {
-        id: `msg-${Date.now()}`,
-        sender_id: user.username,
-        recipient_id: 'mayasignal',
-        body: newMessageBody,
-        is_read: false,
-        created_at: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    addNotification('Message sent', 'Your message was sent successfully.', 'info');
+
+    const localMessage: Message = {
+      id: `msg-${Date.now()}`,
+      sender_id: user.username,
+      recipient_id: 'mayasignal',
+      body: newMessageBody,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [localMessage, ...prev]);
+
+    if (backendMode === 'supabase') {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          sender_id: user.id,
+          recipient_id: user.id,
+          body: newMessageBody,
+          is_read: false,
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        setMessages((prev) => [data as Message, ...prev.filter((row) => row.id !== localMessage.id)]);
+      } else {
+        setBackendMode('local');
+        setStatusText('Messages saved locally because Supabase blocked the write.');
+      }
+    }
+
+    await createNotification('Message sent', 'Your message was sent successfully.', 'info');
     setNewMessageBody('');
   };
 
-  const handleFakeUpload = () => {
+  const handleFakeUpload = async () => {
     const fileName = `proof-upload-${uploads.length + 1}.png`;
     setUploads((prev) => [fileName, ...prev]);
-    addNotification('File uploaded', `${fileName} was added to files.`, 'success');
+
+    if (backendMode === 'supabase') {
+      const { error } = await supabase.from('files').insert({
+        uploader_id: user.id,
+        related_type: 'admin_upload',
+        related_id: null,
+        file_name: fileName,
+        file_url: `local://${fileName}`,
+        file_category: 'general',
+      });
+
+      if (error) {
+        setBackendMode('local');
+        setStatusText('File log saved locally because Supabase blocked the write.');
+      }
+    }
+
+    await createNotification('File uploaded', `${fileName} was added to files.`, 'success');
   };
 
   return (
@@ -332,21 +628,26 @@ export default function AdminDashboard({ user, onLogout }: Props) {
       </aside>
 
       <main className="flex-1 p-5 md:p-8">
+        <div className="mb-4 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          <span className="font-semibold">{backendMode === 'supabase' ? 'Live backend mode.' : 'Demo/local mode.'}</span>{' '}
+          {statusText}
+        </div>
+
         <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-bold">Signal Agency</h1>
             <p className="text-sm text-slate-500">Admin dashboard with working core actions.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button onClick={handleAddInfluencer} className={buttonPrimary}>
+            <button onClick={() => setActiveTab('influencers')} className={buttonPrimary}>
               <Plus className="h-4 w-4" />
               Add Influencer
             </button>
-            <button onClick={handleCreateDeal} className={buttonSecondary}>
+            <button onClick={() => setActiveTab('deals')} className={buttonSecondary}>
               <Briefcase className="h-4 w-4" />
               Create Deal
             </button>
-            <button onClick={handleAssignTask} className={buttonSecondary}>
+            <button onClick={() => setActiveTab('tasks')} className={buttonSecondary}>
               <CheckCircle2 className="h-4 w-4" />
               Assign Task
             </button>
@@ -368,116 +669,118 @@ export default function AdminDashboard({ user, onLogout }: Props) {
                 </div>
               ))}
             </div>
-
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className={card + ' p-5'}>
-                <h2 className="mb-4 text-lg font-semibold">Quick Add Influencer</h2>
-                <div className="grid gap-3">
-                  <input
-                    className={input}
-                    placeholder="Influencer name"
-                    value={newInfluencerName}
-                    onChange={(e) => setNewInfluencerName(e.target.value)}
-                  />
-                  <input
-                    className={input}
-                    placeholder="Niche"
-                    value={newInfluencerNiche}
-                    onChange={(e) => setNewInfluencerNiche(e.target.value)}
-                  />
-                  <input
-                    className={input}
-                    placeholder="Location"
-                    value={newInfluencerLocation}
-                    onChange={(e) => setNewInfluencerLocation(e.target.value)}
-                  />
-                  <button onClick={handleAddInfluencer} className={buttonPrimary}>
-                    <Users className="h-4 w-4" />
-                    Save Influencer
-                  </button>
-                </div>
-              </section>
-
-              <section className={card + ' p-5'}>
-                <h2 className="mb-4 text-lg font-semibold">Quick Create Deal</h2>
-                <div className="grid gap-3">
-                  <input
-                    className={input}
-                    placeholder="Brand name"
-                    value={newDealBrand}
-                    onChange={(e) => setNewDealBrand(e.target.value)}
-                  />
-                  <input
-                    className={input}
-                    placeholder="Platform"
-                    value={newDealPlatform}
-                    onChange={(e) => setNewDealPlatform(e.target.value)}
-                  />
-                  <input
-                    className={input}
-                    placeholder="Amount"
-                    value={newDealAmount}
-                    onChange={(e) => setNewDealAmount(e.target.value)}
-                  />
-                  <textarea
-                    className={input + ' min-h-[100px]'}
-                    placeholder="Deliverables"
-                    value={newDealDeliverables}
-                    onChange={(e) => setNewDealDeliverables(e.target.value)}
-                  />
-                  <button onClick={handleCreateDeal} className={buttonPrimary}>
-                    <Briefcase className="h-4 w-4" />
-                    Save Deal
-                  </button>
-                </div>
-              </section>
-            </div>
           </motion.div>
         )}
 
         {activeTab === 'influencers' && (
-          <div className={card + ' overflow-hidden'}>
-            <div className="border-b border-slate-200 p-5">
-              <h2 className="text-lg font-semibold">Influencer Roster</h2>
-            </div>
-            <div className="divide-y divide-slate-200">
-              {influencers.map((influencer) => (
-                <div key={influencer.id} className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <div className="font-semibold">{influencer.manager_name ? DEMO_INFLUENCER.full_name : 'Unnamed Influencer'}</div>
-                    <div className="text-sm text-slate-500">
-                      {influencer.niche || 'No niche'} · {influencer.location || 'No location'}
+          <div className="space-y-6">
+            <section className={card + ' p-5'}>
+              <h2 className="mb-4 text-lg font-semibold">Add Influencer</h2>
+              <div className="grid gap-3 md:grid-cols-3">
+                <input
+                  className={input}
+                  placeholder="Influencer name"
+                  value={newInfluencerName}
+                  onChange={(e) => setNewInfluencerName(e.target.value)}
+                />
+                <input
+                  className={input}
+                  placeholder="Niche"
+                  value={newInfluencerNiche}
+                  onChange={(e) => setNewInfluencerNiche(e.target.value)}
+                />
+                <input
+                  className={input}
+                  placeholder="Location"
+                  value={newInfluencerLocation}
+                  onChange={(e) => setNewInfluencerLocation(e.target.value)}
+                />
+              </div>
+              <button onClick={handleAddInfluencer} className={buttonPrimary + ' mt-4'}>
+                <Users className="h-4 w-4" />
+                Save Influencer
+              </button>
+            </section>
+
+            <section className={card + ' overflow-hidden'}>
+              <div className="border-b border-slate-200 p-5">
+                <h2 className="text-lg font-semibold">Influencer Roster</h2>
+              </div>
+              <div className="divide-y divide-slate-200">
+                {influencers.map((influencer) => (
+                  <div key={influencer.id} className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between">
+                    <div>
+                      <div className="font-semibold">{influencerNames[influencer.id] || 'Unnamed Influencer'}</div>
+                      <div className="text-sm text-slate-500">
+                        {influencer.niche || 'No niche'} · {influencer.location || 'No location'}
+                      </div>
                     </div>
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                      {influencer.status}
+                    </span>
                   </div>
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                    {influencer.status}
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 
         {activeTab === 'deals' && (
-          <div className={card + ' overflow-hidden'}>
-            <div className="border-b border-slate-200 p-5">
-              <h2 className="text-lg font-semibold">Deals</h2>
-            </div>
-            <div className="divide-y divide-slate-200">
-              {deals.map((deal) => (
-                <div key={deal.id} className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <div className="font-semibold">{deal.brand_name}</div>
-                    <div className="text-sm text-slate-500">
-                      {deal.platform} · ${deal.amount} · {deal.campaign_status}
+          <div className="space-y-6">
+            <section className={card + ' p-5'}>
+              <h2 className="mb-4 text-lg font-semibold">Create Deal</h2>
+              <div className="grid gap-3">
+                <input
+                  className={input}
+                  placeholder="Brand name"
+                  value={newDealBrand}
+                  onChange={(e) => setNewDealBrand(e.target.value)}
+                />
+                <input
+                  className={input}
+                  placeholder="Platform"
+                  value={newDealPlatform}
+                  onChange={(e) => setNewDealPlatform(e.target.value)}
+                />
+                <input
+                  className={input}
+                  placeholder="Amount"
+                  value={newDealAmount}
+                  onChange={(e) => setNewDealAmount(e.target.value)}
+                />
+                <textarea
+                  className={input + ' min-h-[100px]'}
+                  placeholder="Deliverables"
+                  value={newDealDeliverables}
+                  onChange={(e) => setNewDealDeliverables(e.target.value)}
+                />
+                <button onClick={handleCreateDeal} className={buttonPrimary}>
+                  <Briefcase className="h-4 w-4" />
+                  Save Deal
+                </button>
+              </div>
+            </section>
+
+            <section className={card + ' overflow-hidden'}>
+              <div className="border-b border-slate-200 p-5">
+                <h2 className="text-lg font-semibold">Deals</h2>
+              </div>
+              <div className="divide-y divide-slate-200">
+                {deals.map((deal) => (
+                  <div key={deal.id} className="flex flex-col gap-2 p-5 md:flex-row md:items-center md:justify-between">
+                    <div>
+                      <div className="font-semibold">{deal.brand_name}</div>
+                      <div className="text-sm text-slate-500">
+                        {deal.platform} · ${deal.amount} · {deal.campaign_status}
+                      </div>
                     </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      {deal.payment_status}
+                    </span>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                    {deal.payment_status}
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 
@@ -599,7 +902,7 @@ export default function AdminDashboard({ user, onLogout }: Props) {
           <div className="space-y-6">
             <section className={card + ' p-5'}>
               <h2 className="mb-4 text-lg font-semibold">Files</h2>
-              <p className="mb-4 text-sm text-slate-500">Storage can be wired next. This button already triggers app state and notifications.</p>
+              <p className="mb-4 text-sm text-slate-500">Storage can be wired next. This button already logs uploads into app state, and tries the database first.</p>
               <button onClick={handleFakeUpload} className={buttonPrimary}>
                 <FileUp className="h-4 w-4" />
                 Upload Proof / File

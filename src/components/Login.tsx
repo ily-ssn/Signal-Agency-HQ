@@ -1,39 +1,30 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Profile } from '../types';
+import { supabase } from '../lib/supabaseClient';
 import { cn } from '../lib/utils';
 
-interface Props {
-  onLogin: (user: Profile) => void;
-  admins: Profile[];
-  demoInfluencer: Profile;
-}
-
-export default function Login({ onLogin, admins, demoInfluencer }: Props) {
+export default function Login() {
   const [mode, setMode] = useState<'admin' | 'influencer'>('admin');
-  const [usernameOrEmail, setUsernameOrEmail] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorText, setErrorText] = useState('');
 
-  const resolveUser = () => {
-    const normalized = usernameOrEmail.trim().toLowerCase();
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
 
-    if (mode === 'admin') {
-      const matchedAdmin =
-        admins.find(
-          (admin) =>
-            admin.username.toLowerCase() === normalized || admin.email.toLowerCase() === normalized
-        ) || admins[0];
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
-      return matchedAdmin;
+    if (error) {
+      setErrorText(error.message);
     }
 
-    return demoInfluencer;
-  };
-
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const matchedUser = resolveUser();
-    onLogin(matchedUser);
+    setBusy(false);
   };
 
   return (
@@ -43,9 +34,11 @@ export default function Login({ onLogin, admins, demoInfluencer }: Props) {
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em]">
             Signal Agency
           </div>
-          <h1 className="max-w-xl text-6xl font-black tracking-tight">Manage creators, deals, tasks, and proof uploads in one place.</h1>
+          <h1 className="max-w-xl text-6xl font-black tracking-tight">
+            Real sign-in for admins and influencers.
+          </h1>
           <p className="mt-6 max-w-lg text-lg leading-8 text-blue-100/80">
-            A cleaner operating system for Shayne, Craig, and the influencers they manage.
+            Shared login screen, role-based routing, and a cleaner path to real data.
           </p>
         </motion.div>
       </div>
@@ -54,10 +47,12 @@ export default function Login({ onLogin, admins, demoInfluencer }: Props) {
         <div className="w-full max-w-md">
           <div className="mb-8">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.22em] text-blue-700">
-              Shared Login
+              Supabase Login
             </div>
             <h2 className="text-3xl font-bold tracking-tight">Welcome back</h2>
-            <p className="mt-2 text-sm text-slate-500">Use admin mode or influencer mode from the same sign-in screen.</p>
+            <p className="mt-2 text-sm text-slate-500">
+              Sign in with the email and password stored in Supabase Auth.
+            </p>
           </div>
 
           <div className="mb-8 flex rounded-2xl bg-slate-100 p-1">
@@ -84,14 +79,18 @@ export default function Login({ onLogin, admins, demoInfluencer }: Props) {
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
               <label className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-slate-600">
-                Username or Email
+                Email
               </label>
               <input
-                type="text"
-                value={usernameOrEmail}
-                onChange={(e) => setUsernameOrEmail(e.target.value)}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:bg-white"
-                placeholder={mode === 'admin' ? 'shaynesignal or craigsignal' : 'mayasignal'}
+                placeholder={
+                  mode === 'admin'
+                    ? 'shayne@luxenovastudios.com'
+                    : 'maya.demo@signalagency.app'
+                }
               />
             </div>
 
@@ -104,22 +103,29 @@ export default function Login({ onLogin, admins, demoInfluencer }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none transition focus:border-blue-500 focus:bg-white"
-                placeholder="Demo mode: any password works"
+                placeholder="Your account password"
               />
             </div>
 
+            {errorText ? (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {errorText}
+              </div>
+            ) : null}
+
             <button
               type="submit"
-              className="w-full rounded-2xl bg-blue-600 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700"
+              disabled={busy}
+              className="w-full rounded-2xl bg-blue-600 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
             >
-              Enter Signal
+              {busy ? 'Signing in...' : 'Enter Signal'}
             </button>
           </form>
 
           <div className="mt-8 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
-            <div className="font-semibold text-slate-800">Demo accounts</div>
-            <div className="mt-2">Admin: shaynesignal or craigsignal</div>
-            <div>Influencer: mayasignal</div>
+            <div className="font-semibold text-slate-800">Before this works</div>
+            <div className="mt-2">Create the users in Supabase Auth first.</div>
+            <div>Then make sure each user has matching metadata for role and username.</div>
           </div>
         </div>
       </div>
