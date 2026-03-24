@@ -1,57 +1,96 @@
-export interface User {
+export type Role = 'admin' | 'influencer';
+export type AccessLevel = 'owner' | 'admin' | 'influencer';
+export type ThemePreference = 'dark' | 'light' | 'system';
+export type InfluencerStatus = 'lead' | 'active' | 'negotiating' | 'paused';
+export type PaymentStatus = 'pending' | 'partial' | 'paid';
+export type CampaignStatus = 'draft' | 'assigned' | 'in_progress' | 'submitted' | 'completed';
+export type TaskPriority = 'low' | 'medium' | 'high';
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+export type NotificationType = 'info' | 'success' | 'warning';
+
+export interface Profile {
   id: string;
+  full_name: string;
   username: string;
-  name: string;
-  role: 'admin' | 'influencer';
-  avatar?: string;
-  email?: string;
+  email: string;
+  role: Role;
+  access_level: AccessLevel;
+  avatar_url?: string | null;
+  theme_preference?: ThemePreference;
 }
 
-export interface Influencer extends User {
-  niche: string;
-  location: string;
-  bio?: string;
-  status: 'Active' | 'Onboarding' | 'Paused' | 'Suspended';
-  eligibility_score: number;
-  eligible_for_brands: boolean;
-  
-  // Social Stats
-  ig_handle?: string;
-  ig_followers?: number;
-  tiktok_handle?: string;
-  tiktok_followers?: number;
-  youtube_handle?: string;
-  youtube_followers?: number;
-  
-  // New Analytics Tracking
-  thirty_day_reach?: number;
-  engagement_rate?: number;
-  audience_top_cities?: string[];
-  
-  // Health/Status
-  last_mood?: 'great' | 'good' | 'okay' | 'stressed' | 'burnt' | 'inspired';
-  onboarded: boolean;
+export interface InfluencerProfile {
+  id: string;
+  profile_id: string;
+  niche?: string | null;
+  location?: string | null;
+  bio?: string | null;
+  status: InfluencerStatus;
+  manager_name?: string | null;
+  instagram_handle?: string | null;
+  instagram_followers?: number | null;
+  tiktok_handle?: string | null;
+  tiktok_followers?: number | null;
+  youtube_handle?: string | null;
+  youtube_followers?: number | null;
 }
 
-export interface BrandDeal {
-  id: number;
-  influencer_id: string;
+export interface Deal {
+  id: string;
+  influencer_id?: string | null;
   brand_name: string;
-  brand_niche: string;
-  deal_value: number;
-  signal_commission: number;
-  stage: 'Pitching' | 'In Talks' | 'Negotiating' | 'Closed';
-  notes?: string;
-  created_at: string;
+  platform: string;
+  deliverables: string;
+  deadline?: string | null;
+  amount: number;
+  payment_status: PaymentStatus;
+  campaign_status: CampaignStatus;
+  notes?: string | null;
+  proof_required: boolean;
 }
 
 export interface Task {
-  id: number;
-  influencer_id: string;
-  text: string;
-  type: 'daily' | 'weekly' | 'monthly' | 'one-time';
-  priority: 'high' | 'medium' | 'low';
-  due_date?: string;
-  done: boolean;
-  source?: 'admin' | 'ai';
+  id: string;
+  assigned_to: string;
+  assigned_by?: string | null;
+  related_deal_id?: string | null;
+  title: string;
+  description?: string | null;
+  due_date?: string | null;
+  priority: TaskPriority;
+  status: TaskStatus;
+  requires_proof: boolean;
+  completed_at?: string | null;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  title: string;
+  message: string;
+  type: NotificationType;
+  is_read: boolean;
+  related_entity_type?: string | null;
+  related_entity_id?: string | null;
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface UploadFile {
+  id: string;
+  uploader_id: string;
+  related_type?: string | null;
+  related_id?: string | null;
+  file_name: string;
+  file_url: string;
+  file_category: 'contract' | 'brief' | 'proof' | 'invoice' | 'media_kit' | 'general';
+  created_at: string;
 }
