@@ -61,6 +61,7 @@ export interface Task {
   status: TaskStatus;
   requires_proof: boolean;
   completed_at?: string | null;
+  is_ai_generated?: boolean;
 }
 
 export interface AppNotification {
@@ -93,4 +94,64 @@ export interface UploadFile {
   file_url: string;
   file_category: 'contract' | 'brief' | 'proof' | 'invoice' | 'media_kit' | 'general';
   created_at: string;
+}
+
+export interface TrainingModule {
+  id: string;
+  title: string;
+  description: string;
+  category: 'content_creation' | 'brand_deals' | 'analytics' | 'mindset' | 'platform_growth';
+  duration_minutes: number;
+  difficulty: 'beginner' | 'intermediate' | 'advanced';
+  emoji: string;
+  content_type: 'video' | 'article' | 'quiz' | 'challenge';
+  is_completed: boolean;
+  completed_at?: string | null;
+  points: number;
+  order_index: number;
+  content_url?: string | null;
+  tips?: string[];
+}
+
+export interface BrandDealScore {
+  total: number;
+  follower_score: number;
+  engagement_score: number;
+  task_completion_score: number;
+  training_score: number;
+  consistency_score: number;
+  tier: 'starter' | 'rising' | 'established' | 'elite';
+  next_milestone: string;
+  next_milestone_threshold: number;
+}
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  category: 'milestone' | 'consistency' | 'deals' | 'training';
+  is_earned: boolean;
+  earned_at?: string | null;
+  progress: number;
+  target: number;
+}
+
+export interface ContentAnalytics {
+  date: string;
+  ig_followers: number;
+  tt_followers: number;
+  engagement_rate: number;
+  reach: number;
+  impressions: number;
+}
+
+export interface EarningsRecord {
+  id: string;
+  deal_id: string;
+  brand_name: string;
+  amount: number;
+  status: 'paid' | 'pending' | 'processing';
+  date: string;
+  platform: string;
 }
