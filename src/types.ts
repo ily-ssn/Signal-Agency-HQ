@@ -155,3 +155,41 @@ export interface EarningsRecord {
   date: string;
   platform: string;
 }
+
+export interface ContentEntry {
+  id: string;
+  date: string; // ISO date YYYY-MM-DD
+  day_label: string; // 'Mon', 'Tue' etc.
+  platform: 'instagram' | 'tiktok' | 'youtube' | 'multi';
+  content_type: 'reel' | 'story' | 'post' | 'tiktok' | 'youtube' | 'live';
+  title: string;
+  hook?: string;
+  caption?: string;
+  status: 'idea' | 'filming' | 'editing' | 'scheduled' | 'posted';
+  is_brand_deal?: boolean;
+  brand_name?: string;
+}
+
+export interface Goal {
+  id: string;
+  label: string;
+  emoji: string;
+  current: number;
+  target: number;
+  unit: string;
+  category: 'followers' | 'earnings' | 'deals' | 'engagement' | 'content';
+  period: 'monthly' | 'weekly';
+}
+
+export interface PipelineBrief {
+  id: string;
+  brand_name: string;
+  industry: string;
+  budget_range: string;
+  platform: string;
+  deliverables: string;
+  deadline: string;
+  urgency: 'hot' | 'warm' | 'cold';
+  matched_creators: string[];
+  notes?: string;
+}

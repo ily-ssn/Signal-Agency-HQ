@@ -1,1379 +1,1151 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, BarChart, Bar,
 } from 'recharts';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Users, Briefcase, CheckCircle2, BarChart2, BookOpen,
   MessageCircle, Settings, Bell, LogOut, Sparkles, Plus, X, Send,
   TrendingUp, DollarSign, Star, Clock, ChevronRight, Instagram,
-  Zap, Trophy, Upload, CheckCircle, ArrowUpRight, Filter, Search,
-  Edit2, Trash2, MoreHorizontal, Eye, Camera, UserPlus,
+  Zap, Trophy, CheckCircle, ArrowUpRight, Search,
+  Edit2, Trash2, MoreHorizontal, Eye, UserPlus, Filter,
+  Flame, RefreshCw, Copy, ChevronDown, Target, Mail, FileText,
+  PenTool, AlertTriangle, Layers,
 } from 'lucide-react';
 import {
-  Profile, InfluencerProfile, Deal, Task, AppNotification, Message, TrainingModule,
+  Profile, Deal, Task, AppNotification, Message, TrainingModule, PipelineBrief,
 } from '../../types';
 import {
   DEMO_INFLUENCER, DEMO_DEALS, DEMO_TASKS, DEMO_NOTIFICATIONS,
-  DEMO_TRAINING_MODULES, DEMO_ANALYTICS, DEMO_EARNINGS, DEMO_INFLUENCERS_ROSTER,
+  DEMO_TRAINING_MODULES, DEMO_ANALYTICS, DEMO_EARNINGS, DEMO_BRAND_SCORE,
+  DEMO_INFLUENCERS_ROSTER_EXTENDED, DEMO_PIPELINE_BRIEFS,
 } from '../../data/demoSeed';
 import { supabase } from '../../lib/supabaseClient';
-import { cn } from '../../lib/utils';
 
-/* ── TikTok icon ─────────────────────────────────────────────── */
+/* ── Icons ──────────────────────────────────────────────────── */
 const TikTokIcon = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
     <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.89a8.18 8.18 0 004.78 1.52V7.01a4.85 4.85 0 01-1.01-.32z" />
   </svg>
 );
 
-/* ── Types ───────────────────────────────────────────────────── */
+/* ── Types ──────────────────────────────────────────────────── */
 interface Props { user: Profile; onLogout: () => void; }
 
-type Tab = 'overview' | 'roster' | 'deals' | 'tasks' | 'training' | 'analytics' | 'messages' | 'settings';
-
-interface RosterInfluencer {
-  id: string;
-  full_name: string;
-  niche: string;
-  location: string;
-  instagram_handle: string;
-  instagram_followers: number;
-  tiktok_handle: string;
-  tiktok_followers: number;
-  status: string;
-  score: number;
-}
+type Tab = 'overview' | 'roster' | 'deals' | 'pipeline' | 'pitch' | 'ai' | 'tasks' | 'training' | 'analytics' | 'messages' | 'settings';
 
 const NAV_TABS: Array<{ id: Tab; label: string; icon: React.ComponentType<any>; mobileLabel: string }> = [
-  { id: 'overview',  label: 'Overview',  icon: LayoutDashboard, mobileLabel: 'Home' },
-  { id: 'roster',    label: 'Roster',    icon: Users,           mobileLabel: 'Team' },
-  { id: 'deals',     label: 'Deals',     icon: Briefcase,       mobileLabel: 'Deals' },
-  { id: 'tasks',     label: 'Tasks',     icon: CheckCircle2,    mobileLabel: 'Tasks' },
-  { id: 'training',  label: 'Training',  icon: BookOpen,        mobileLabel: 'Train' },
-  { id: 'analytics', label: 'Analytics', icon: BarChart2,       mobileLabel: 'Stats' },
-  { id: 'messages',  label: 'Messages',  icon: MessageCircle,   mobileLabel: 'Chat' },
-  { id: 'settings',  label: 'Settings',  icon: Settings,        mobileLabel: 'More' },
+  { id: 'overview',  label: 'Overview',      icon: LayoutDashboard, mobileLabel: 'Home'     },
+  { id: 'roster',    label: 'Roster',         icon: Users,           mobileLabel: 'Roster'   },
+  { id: 'deals',     label: 'Deals',          icon: Briefcase,       mobileLabel: 'Deals'    },
+  { id: 'pipeline',  label: 'Pipeline',       icon: Layers,          mobileLabel: 'Pipeline' },
+  { id: 'pitch',     label: 'Pitch Studio',   icon: PenTool,         mobileLabel: 'Pitch'    },
+  { id: 'ai',        label: 'AI Manager',     icon: Sparkles,        mobileLabel: 'AI'       },
+  { id: 'tasks',     label: 'Tasks',          icon: CheckCircle2,    mobileLabel: 'Tasks'    },
+  { id: 'training',  label: 'Training',       icon: BookOpen,        mobileLabel: 'Train'    },
+  { id: 'analytics', label: 'Analytics',      icon: BarChart2,       mobileLabel: 'Stats'    },
+  { id: 'messages',  label: 'Messages',       icon: MessageCircle,   mobileLabel: 'Chat'     },
+  { id: 'settings',  label: 'Settings',       icon: Settings,        mobileLabel: 'Settings' },
 ];
 
-const statusColors: Record<string, string> = {
-  active: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  lead: 'bg-blue-100 text-blue-700 border-blue-200',
-  negotiating: 'bg-amber-100 text-amber-700 border-amber-200',
-  paused: 'bg-slate-100 text-slate-600 border-slate-200',
-};
-const campaignColors: Record<string, string> = {
-  draft: 'bg-slate-100 text-slate-600',
-  assigned: 'bg-blue-100 text-blue-700',
-  in_progress: 'bg-violet-100 text-violet-700',
-  submitted: 'bg-indigo-100 text-indigo-700',
-  completed: 'bg-emerald-100 text-emerald-700',
-};
-const priorityColors: Record<string, string> = {
-  high: 'bg-rose-100 text-rose-600 border-rose-200',
-  medium: 'bg-amber-100 text-amber-600 border-amber-200',
-  low: 'bg-slate-100 text-slate-500 border-slate-200',
-};
-const payColors: Record<string, string> = {
-  paid: 'bg-emerald-100 text-emerald-700',
-  pending: 'bg-amber-100 text-amber-700',
-  partial: 'bg-blue-100 text-blue-700',
-};
-
+/* ── Helpers ─────────────────────────────────────────────────── */
 function readLocal<T>(key: string, fb: T): T {
   try { const r = localStorage.getItem(key); return r ? (JSON.parse(r) as T) : fb; } catch { return fb; }
 }
-
-const fmt = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+const fmt = (n: number) => n >= 1000000 ? `${(n/1000000).toFixed(1)}M` : n >= 1000 ? `${(n/1000).toFixed(1)}K` : String(n);
 const fmtGBP = (n: number) => `£${n.toLocaleString('en-GB')}`;
+const pct = (c: number, t: number) => Math.min(100, Math.round((c / t) * 100));
 
-const LK = {
-  roster:   'signal_admin_roster',
-  deals:    'signal_admin_deals',
-  tasks:    'signal_admin_tasks',
-  notifs:   'signal_admin_notifs',
-  messages: 'signal_admin_messages',
-  training: 'signal_admin_training',
+/* ── Colour maps ─────────────────────────────────────────────── */
+const statusBg: Record<string, string> = {
+  active: 'bg-emerald-500/15 text-emerald-400',
+  lead: 'bg-amber-500/15 text-amber-400',
+  negotiating: 'bg-blue-500/15 text-blue-400',
+  paused: 'bg-slate-500/15 text-slate-400',
+};
+const campaignBg: Record<string, string> = {
+  todo: 'bg-slate-500/15 text-slate-400',
+  in_progress: 'bg-blue-500/15 text-blue-400',
+  done: 'bg-emerald-500/15 text-emerald-400',
+  assigned: 'bg-blue-500/15 text-blue-400',
+  completed: 'bg-emerald-500/15 text-emerald-400',
+  submitted: 'bg-indigo-500/15 text-indigo-400',
+  draft: 'bg-slate-500/15 text-slate-400',
+};
+const payBg: Record<string, string> = {
+  paid: 'bg-emerald-500/15 text-emerald-400',
+  pending: 'bg-amber-500/15 text-amber-400',
+  partial: 'bg-blue-500/15 text-blue-400',
+  processing: 'bg-violet-500/15 text-violet-400',
+};
+const urgencyConfig = {
+  hot: { bg: 'bg-rose-500/15', text: 'text-rose-400', border: 'border-rose-500/30', icon: '🔥', label: 'Hot' },
+  warm: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30', icon: '⚡', label: 'Warm' },
+  cold: { bg: 'bg-blue-500/15', text: 'text-blue-400', border: 'border-blue-500/30', icon: '❄️', label: 'Cold' },
 };
 
-const PIE_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#3B82F6', '#EC4899'];
+/* ── Score Ring ──────────────────────────────────────────────── */
+function ScoreRing({ score, size = 56 }: { score: number; size?: number }) {
+  const stroke = 5;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const color = score >= 70 ? '#3b82f6' : score >= 50 ? '#f59e0b' : '#64748b';
+  return (
+    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={stroke} />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={`${(score/100)*circ} ${circ}`} style={{ transition: 'stroke-dasharray 1s ease-out', filter: `drop-shadow(0 0 4px ${color}60)` }} />
+      </svg>
+      <span className="absolute text-xs font-bold syne" style={{ color }}>{score}</span>
+    </div>
+  );
+}
 
 /* ═══════════════════════════════════════════════════════════════
-   MAIN COMPONENT
+   MAIN
 ═══════════════════════════════════════════════════════════════ */
 export default function AdminDashboard({ user, onLogout }: Props) {
-  /* ── Core state ─────────────────────────────────────────────── */
-  const [tab, setTab] = useState<Tab>('overview');
-  const [roster, setRoster] = useState<RosterInfluencer[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [notifs, setNotifs] = useState<AppNotification[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [training, setTraining] = useState<TrainingModule[]>(DEMO_TRAINING_MODULES);
+  const LK = {
+    deals: `signal_adm_deals_${user.username}`,
+    tasks: `signal_adm_tasks_${user.username}`,
+    notifs: `signal_adm_notifs_${user.username}`,
+    messages: `signal_adm_msgs_${user.username}`,
+    training: `signal_adm_training_${user.username}`,
+  };
 
-  /* ── UI state ───────────────────────────────────────────────── */
-  const [showAddInfluencer, setShowAddInfluencer] = useState(false);
+  const [tab, setTab] = useState<Tab>('overview');
+  const [deals, setDeals] = useState<Deal[]>(readLocal(LK.deals, DEMO_DEALS as Deal[]));
+  const [tasks, setTasks] = useState<Task[]>(readLocal(LK.tasks, DEMO_TASKS as Task[]));
+  const [notifs, setNotifs] = useState<AppNotification[]>(readLocal(LK.notifs, DEMO_NOTIFICATIONS.map((n, i) => ({ ...n, id: `n-${i}`, user_id: user.id, is_read: false, created_at: new Date().toISOString() })) as AppNotification[]));
+  const [training, setTraining] = useState<TrainingModule[]>(readLocal(LK.training, DEMO_TRAINING_MODULES));
+  const [messages, setMessages] = useState<Message[]>(readLocal(LK.messages, [] as Message[]));
+  const [pipeline] = useState<PipelineBrief[]>(DEMO_PIPELINE_BRIEFS as PipelineBrief[]);
+  const [roster] = useState(DEMO_INFLUENCERS_ROSTER_EXTENDED);
+  const [rosterSearch, setRosterSearch] = useState('');
+  const [selectedCreator, setSelectedCreator] = useState<typeof DEMO_INFLUENCERS_ROSTER_EXTENDED[0] | null>(null);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [msgInput, setMsgInput] = useState('');
   const [showAddDeal, setShowAddDeal] = useState(false);
   const [showAddTask, setShowAddTask] = useState(false);
   const [showAddModule, setShowAddModule] = useState(false);
-  const [searchRoster, setSearchRoster] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [selectedInfluencer, setSelectedInfluencer] = useState<RosterInfluencer | null>(null);
-  const [msgBody, setMsgBody] = useState('');
+  const [newDeal, setNewDeal] = useState({ brand_name: '', platform: '', deliverables: '', amount: '', deadline: '', notes: '' });
+  const [newTask, setNewTask] = useState({ title: '', description: '', priority: 'medium', due_date: '' });
+  const [newModule, setNewModule] = useState({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', emoji: '📚', points: '' });
+  const [aiChat, setAiChat] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([
+    { role: 'ai', text: 'Hi! I\'m your AI Manager. Ask me anything about your roster, deals, or creator performance — I\'ll give you data-driven insights.' },
+  ]);
+  const [aiInput, setAiInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiOutput, setAiOutput] = useState('');
+  const [pitchCreator, setPitchCreator] = useState('');
+  const [pitchBrand, setPitchBrand] = useState('');
+  const [pitchDetails, setPitchDetails] = useState('');
+  const [generatedPitch, setGeneratedPitch] = useState('');
+  const [pitchLoading, setPitchLoading] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
-  /* ── Form state: add influencer ─────────────────────────────── */
-  const [newInfName, setNewInfName] = useState('');
-  const [newInfNiche, setNewInfNiche] = useState('');
-  const [newInfLocation, setNewInfLocation] = useState('');
-  const [newInfIg, setNewInfIg] = useState('');
-  const [newInfTt, setNewInfTt] = useState('');
+  const unreadNotifs = notifs.filter(n => !n.is_read).length;
 
-  /* ── Form state: add deal ───────────────────────────────────── */
-  const [newDealBrand, setNewDealBrand] = useState('');
-  const [newDealPlatform, setNewDealPlatform] = useState('');
-  const [newDealAmount, setNewDealAmount] = useState('');
-  const [newDealDeliverables, setNewDealDeliverables] = useState('');
-  const [newDealDeadline, setNewDealDeadline] = useState('');
-  const [newDealInfluencer, setNewDealInfluencer] = useState('');
-  const [newDealNotes, setNewDealNotes] = useState('');
+  function markAllRead() { setNotifs(p => p.map(n => ({ ...n, is_read: true }))); }
 
-  /* ── Form state: add task ───────────────────────────────────── */
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [newTaskPriority, setNewTaskPriority] = useState<'low' | 'medium' | 'high'>('medium');
-  const [newTaskDue, setNewTaskDue] = useState('');
-  const [newTaskInfluencer, setNewTaskInfluencer] = useState('');
-
-  /* ── Form state: add training module ─────────────────────────── */
-  const [newModTitle, setNewModTitle] = useState('');
-  const [newModDesc, setNewModDesc] = useState('');
-  const [newModCategory, setNewModCategory] = useState('content_creation');
-  const [newModType, setNewModType] = useState('video');
-  const [newModDuration, setNewModDuration] = useState('15');
-  const [newModPoints, setNewModPoints] = useState('50');
-
-  const chatBottomRef = useRef<HTMLDivElement>(null);
-  const unread = useMemo(() => notifs.filter((n) => !n.is_read).length, [notifs]);
-  const unreadMsg = useMemo(() => messages.filter((m) => m.sender_id !== user.id && !m.is_read).length, [messages, user.id]);
-
-  /* ── Bootstrap ──────────────────────────────────────────────── */
-  useEffect(() => {
-    const seedRoster: RosterInfluencer[] = [
-      {
-        id: 'inf-1', full_name: DEMO_INFLUENCER.full_name, niche: DEMO_INFLUENCER.niche,
-        location: DEMO_INFLUENCER.location, instagram_handle: DEMO_INFLUENCER.instagram_handle,
-        instagram_followers: DEMO_INFLUENCER.instagram_followers, tiktok_handle: DEMO_INFLUENCER.tiktok_handle,
-        tiktok_followers: DEMO_INFLUENCER.tiktok_followers, status: 'active', score: 74,
-      },
-      ...DEMO_INFLUENCERS_ROSTER,
-    ];
-    const seedDeals: Deal[] = DEMO_DEALS.map((d, i) => ({
-      id: `deal-${i + 1}`, influencer_id: 'inf-1',
-      brand_name: d.brand_name, platform: d.platform, deliverables: d.deliverables,
-      deadline: d.deadline, amount: d.amount, payment_status: d.payment_status as any,
-      campaign_status: d.campaign_status as any, notes: d.notes, proof_required: d.proof_required,
-    }));
-    const seedTasks: Task[] = DEMO_TASKS.map((t, i) => ({
-      id: `task-${i + 1}`, assigned_to: 'inf-1', assigned_by: user.id,
-      related_deal_id: 'deal-1', title: t.title, description: t.description,
-      due_date: t.due_date, priority: t.priority as any, status: t.status as any,
-      requires_proof: t.requires_proof, completed_at: null,
-    }));
-    const seedNotifs: AppNotification[] = DEMO_NOTIFICATIONS.map((n, i) => ({
-      id: `notif-${i + 1}`, user_id: user.id, title: n.title, message: n.message,
-      type: n.type as any, is_read: false, related_entity_type: null,
-      related_entity_id: null, created_at: new Date().toISOString(),
-    }));
-    const seedMessages: Message[] = [
-      { id: 'msg-1', sender_id: 'inf-maya', recipient_id: user.id, body: 'First draft will be uploaded tomorrow morning 🙏', is_read: false, created_at: new Date(Date.now() - 3600000).toISOString() },
-      { id: 'msg-2', sender_id: 'inf-maya', recipient_id: user.id, body: 'Can you clarify the colour grading direction for the Luma Skin reel?', is_read: true, created_at: new Date(Date.now() - 7200000).toISOString() },
-    ];
-
-    setRoster(readLocal(LK.roster, seedRoster));
-    setDeals(readLocal(LK.deals, seedDeals));
-    setTasks(readLocal(LK.tasks, seedTasks));
-    setNotifs(readLocal(LK.notifs, seedNotifs));
-    setMessages(readLocal(LK.messages, seedMessages));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user.id]);
-
-  useEffect(() => { localStorage.setItem(LK.roster, JSON.stringify(roster)); }, [roster]);
-  useEffect(() => { localStorage.setItem(LK.deals, JSON.stringify(deals)); }, [deals]);
-  useEffect(() => { localStorage.setItem(LK.tasks, JSON.stringify(tasks)); }, [tasks]);
-  useEffect(() => { localStorage.setItem(LK.notifs, JSON.stringify(notifs)); }, [notifs]);
-  useEffect(() => { localStorage.setItem(LK.messages, JSON.stringify(messages)); }, [messages]);
-
-  useEffect(() => {
-    if (tab === 'messages') setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-  }, [tab, messages]);
-
-  /* ── Actions ─────────────────────────────────────────────────── */
-  const pushNotif = useCallback((title: string, message: string, type: 'info' | 'success' | 'warning' = 'info') => {
-    setNotifs((prev) => [{ id: `notif-${Date.now()}`, user_id: user.id, title, message, type, is_read: false, related_entity_type: null, related_entity_id: null, created_at: new Date().toISOString() }, ...prev]);
-  }, [user.id]);
-
-  const addInfluencer = useCallback(() => {
-    if (!newInfName.trim()) return;
-    const entry: RosterInfluencer = {
-      id: `inf-${Date.now()}`, full_name: newInfName, niche: newInfNiche || 'Lifestyle',
-      location: newInfLocation || 'UK', instagram_handle: newInfIg || '@handle',
-      instagram_followers: 0, tiktok_handle: newInfTt || '@handle', tiktok_followers: 0,
-      status: 'lead', score: 20,
+  function addDeal() {
+    if (!newDeal.brand_name || !newDeal.platform) return;
+    const d: Deal = {
+      id: `deal-${Date.now()}`,
+      brand_name: newDeal.brand_name,
+      platform: newDeal.platform,
+      deliverables: newDeal.deliverables,
+      deadline: newDeal.deadline || null,
+      amount: parseFloat(newDeal.amount) || 0,
+      payment_status: 'pending',
+      campaign_status: 'draft',
+      notes: newDeal.notes || null,
+      proof_required: false,
     };
-    setRoster((p) => [entry, ...p]);
-    pushNotif('Influencer added ✅', `${newInfName} has been added to your roster.`, 'success');
-    setNewInfName(''); setNewInfNiche(''); setNewInfLocation(''); setNewInfIg(''); setNewInfTt('');
-    setShowAddInfluencer(false);
-  }, [newInfName, newInfNiche, newInfLocation, newInfIg, newInfTt, pushNotif]);
-
-  const addDeal = useCallback(() => {
-    if (!newDealBrand.trim() || !newDealPlatform.trim()) return;
-    const deal: Deal = {
-      id: `deal-${Date.now()}`, influencer_id: newDealInfluencer || roster[0]?.id || null,
-      brand_name: newDealBrand, platform: newDealPlatform,
-      deliverables: newDealDeliverables || 'To be confirmed', deadline: newDealDeadline || null,
-      amount: parseFloat(newDealAmount) || 0, payment_status: 'pending',
-      campaign_status: 'draft', notes: newDealNotes || null, proof_required: true,
-    };
-    setDeals((p) => [deal, ...p]);
-    pushNotif('Deal created 🤝', `${newDealBrand} deal has been created.`, 'success');
-    setNewDealBrand(''); setNewDealPlatform(''); setNewDealAmount(''); setNewDealDeliverables('');
-    setNewDealDeadline(''); setNewDealInfluencer(''); setNewDealNotes('');
+    setDeals(p => [d, ...p]);
+    localStorage.setItem(LK.deals, JSON.stringify([d, ...deals]));
+    setNewDeal({ brand_name: '', platform: '', deliverables: '', amount: '', deadline: '', notes: '' });
     setShowAddDeal(false);
-  }, [newDealBrand, newDealPlatform, newDealAmount, newDealDeliverables, newDealDeadline, newDealInfluencer, newDealNotes, roster, pushNotif]);
+  }
 
-  const addTask = useCallback(() => {
-    if (!newTaskTitle.trim()) return;
-    const task: Task = {
-      id: `task-${Date.now()}`, assigned_to: newTaskInfluencer || roster[0]?.id || 'unassigned',
-      assigned_by: user.id, related_deal_id: deals[0]?.id || null,
-      title: newTaskTitle, description: newTaskDesc || '',
-      due_date: newTaskDue || null, priority: newTaskPriority, status: 'todo',
-      requires_proof: false, completed_at: null,
+  function addTask() {
+    if (!newTask.title) return;
+    const t: Task = {
+      id: `task-${Date.now()}`,
+      assigned_to: 'maya-demo',
+      assigned_by: user.id,
+      title: newTask.title,
+      description: newTask.description || null,
+      priority: newTask.priority as any,
+      status: 'todo',
+      requires_proof: false,
+      due_date: newTask.due_date || null,
     };
-    setTasks((p) => [task, ...p]);
-    pushNotif('Task assigned 📋', `"${newTaskTitle}" assigned.`, 'success');
-    setNewTaskTitle(''); setNewTaskDesc(''); setNewTaskDue(''); setNewTaskInfluencer('');
+    setTasks(p => [t, ...p]);
+    localStorage.setItem(LK.tasks, JSON.stringify([t, ...tasks]));
+    setNewTask({ title: '', description: '', priority: 'medium', due_date: '' });
     setShowAddTask(false);
-  }, [newTaskTitle, newTaskDesc, newTaskDue, newTaskInfluencer, newTaskPriority, roster, deals, user.id, pushNotif]);
+  }
 
-  const addModule = useCallback(() => {
-    if (!newModTitle.trim()) return;
-    const mod: TrainingModule = {
-      id: `mod-${Date.now()}`, title: newModTitle, description: newModDesc,
-      category: newModCategory as any, duration_minutes: parseInt(newModDuration) || 15,
-      difficulty: 'intermediate', emoji: '📚', content_type: newModType as any,
-      is_completed: false, completed_at: null, points: parseInt(newModPoints) || 50,
+  function addModule() {
+    if (!newModule.title) return;
+    const m: TrainingModule = {
+      id: `mod-${Date.now()}`,
+      title: newModule.title,
+      description: newModule.description,
+      category: 'brand_deals',
+      duration_minutes: parseInt(newModule.duration_minutes) || 10,
+      difficulty: newModule.difficulty as any,
+      emoji: newModule.emoji || '📚',
+      content_type: 'article',
+      is_completed: false,
+      completed_at: null,
+      points: parseInt(newModule.points) || 50,
       order_index: training.length + 1,
     };
-    setTraining((p) => [...p, mod]);
-    pushNotif('Module created 📚', `"${newModTitle}" module added.`, 'success');
-    setNewModTitle(''); setNewModDesc('');
+    setTraining(p => [...p, m]);
+    localStorage.setItem(LK.training, JSON.stringify([...training, m]));
+    setNewModule({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', emoji: '📚', points: '' });
     setShowAddModule(false);
-  }, [newModTitle, newModDesc, newModCategory, newModType, newModDuration, newModPoints, training.length, pushNotif]);
+  }
 
-  const toggleTask = useCallback((id: string) => {
-    setTasks((p) => p.map((t) =>
-      t.id !== id ? t : { ...t, status: t.status === 'done' ? 'todo' : 'done', completed_at: t.status === 'done' ? null : new Date().toISOString() }
-    ));
-  }, []);
+  function sendMessage() {
+    if (!msgInput.trim()) return;
+    const msg: Message = {
+      id: `msg-${Date.now()}`,
+      sender_id: user.id,
+      recipient_id: 'maya-demo',
+      body: msgInput.trim(),
+      is_read: false,
+      created_at: new Date().toISOString(),
+    };
+    const updated = [...messages, msg];
+    setMessages(updated);
+    setMsgInput('');
+    localStorage.setItem(LK.messages, JSON.stringify(updated));
+  }
 
-  const updateDealStatus = useCallback((id: string, status: string) => {
-    setDeals((p) => p.map((d) => d.id !== id ? d : { ...d, campaign_status: status as any }));
-  }, []);
-
-  const sendMessage = useCallback(() => {
-    if (!msgBody.trim()) return;
-    const m: Message = { id: `msg-${Date.now()}`, sender_id: user.id, recipient_id: 'inf-maya', body: msgBody, is_read: false, created_at: new Date().toISOString() };
-    setMessages((p) => [...p, m]);
-    setMsgBody('');
-    setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
-  }, [msgBody, user.id]);
-
-  const markAllRead = useCallback(() => {
-    setNotifs((p) => p.map((n) => ({ ...n, is_read: true })));
-  }, []);
-
-  const generateAiAnalysis = useCallback(async () => {
+  async function sendAiMessage() {
+    if (!aiInput.trim() || aiLoading) return;
+    const userMsg = aiInput.trim();
+    setAiInput('');
+    setAiChat(p => [...p, { role: 'user', text: userMsg }]);
     setAiLoading(true);
-    const analyses = [
-      `📊 **Roster Analysis**\n\nMaya Thompson is your top performer at 74 score — she's 11 points from Established tier. Priority action: assign the "TikTok Growth Masterclass" module to push her score up.\n\nJordan Blake (72) is close behind. Recommend scheduling 2 more brand deals this month.\n\nZara Ahmed (58) needs task completion improvement — she has 3 overdue tasks. Consider a check-in message.`,
-      `💰 **Revenue Forecast**\n\nBased on current deal pipeline: £4,200 expected this month. With Jordan Blake's pending negotiation, that could reach £6,800.\n\nRecommend closing the Veloura Active deal before the 12th to hit monthly targets.\n\nMaya's engagement rate of 5.3% positions her for premium deals — brands in beauty/lifestyle typically pay £1,500–3,000 per reel at her level.`,
-      `🎯 **Brand Deal Recommendations**\n\nFor Maya Thompson: Skincare, sustainable fashion, and lifestyle apps are ideal. Avoid tech and gaming — category mismatch hurts engagement.\n\nFor Jordan Blake: Protein supplements, activewear, fitness apps. High-conversion category for his audience.\n\nFor Liam Carter: Tech gadgets, gaming peripherals, software tools. Despite smaller IG, his TikTok reach (95K) makes him strong for tech brands.`,
-      `📈 **Growth Opportunities**\n\n1. Maya's TikTok grew 11K last month — capitalise with a 3× posting push this week\n2. Jordan's Instagram is underperforming vs TikTok — suggest IG reels strategy session\n3. Zara's location (Birmingham) opens UK regional brand deals — source local campaigns\n4. Liam's gaming niche has low competition — push for exclusive gaming peripheral partnerships`,
-    ];
-    await new Promise((r) => setTimeout(r, 2000));
-    setAiOutput(analyses[Math.floor(Math.random() * analyses.length)]);
-    setAiLoading(false);
-  }, []);
+    try {
+      const key = (import.meta as any).env?.VITE_GEMINI_API_KEY || (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY);
+      if (!key) throw new Error('no key');
+      const { GoogleGenAI } = await import('@google/genai');
+      const ai = new GoogleGenAI({ apiKey: key });
+      const context = `You are an AI talent manager for Signal Agency HQ. Roster: Maya Thompson (Beauty/Lifestyle, 84K IG, 129K TikTok, score 74, Rising tier), Jordan Blake (Fitness, 52K IG, 78K TikTok, score 72), Zara Ahmed (Fashion, 31K IG, 45K TikTok, score 58), Liam Carter (Tech/Gaming, 18K IG, 95K TikTok, score 43). Active deals: Luma Skin £1800, Veloura Active £2400. Pipeline: Florée Beauty £2000-3500, MVMT Watches £1200-1800. Answer concisely with data-driven insights.`;
+      const res = await ai.models.generateContent({
+        model: 'gemini-2.0-flash',
+        contents: `${context}\n\nManager question: ${userMsg}`,
+      });
+      setAiChat(p => [...p, { role: 'ai', text: res.text?.trim() || 'I couldn\'t process that. Try rephrasing.' }]);
+    } catch {
+      const responses: Record<string, string> = {
+        maya: 'Maya Thompson is your top performer with a Brand Deal Score of 74 (Rising tier). Her engagement rate of 5.3% is above industry average. She\'s currently running 2 active deals worth £4,200 total. Recommendation: Push her toward the Luma Skin deliverable to unlock the Established tier milestone.',
+        deal: 'Your pipeline shows 4 briefs: Florée Beauty (🔥 Hot, £2-3.5K), Nyx Makeup (🔥 Hot, £3-5K), MVMT Watches (⚡ Warm, £1.2-1.8K), GreenBlend (❄️ Cold, £800-1.2K). Priority: close Florée and Nyx first as they have the highest budget and match Maya\'s profile.',
+        score: 'Roster average score: 61.75. Maya leads at 74, Jordan at 72. Liam Carter at 43 needs training modules completed to improve eligibility. Top action: assign Liam 3 beginner modules to push him past 50.',
+      };
+      const fallback = Object.entries(responses).find(([k]) => userMsg.toLowerCase().includes(k));
+      setAiChat(p => [...p, { role: 'ai', text: fallback ? fallback[1] : 'Great question! Based on your current roster data, Maya Thompson and Jordan Blake are your top performers. I\'d recommend prioritising the Florée Beauty pitch for Maya given her beauty niche alignment and strong engagement metrics.' }]);
+    } finally {
+      setAiLoading(false);
+      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+    }
+  }
 
-  /* ── Derived stats ─────────────────────────────────────────── */
-  const totalRevenue = DEMO_EARNINGS.filter((e) => e.status === 'paid').reduce((s, e) => s + e.amount, 0);
-  const pendingRevenue = DEMO_EARNINGS.filter((e) => e.status !== 'paid').reduce((s, e) => s + e.amount, 0);
-  const openTasks = tasks.filter((t) => t.status !== 'done').length;
-  const activeDeals = deals.filter((d) => !['completed', 'draft'].includes(d.campaign_status)).length;
+  async function generatePitch() {
+    if (!pitchCreator || !pitchBrand) return;
+    setPitchLoading(true);
+    setGeneratedPitch('');
+    try {
+      const key = (import.meta as any).env?.VITE_GEMINI_API_KEY || (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY);
+      if (!key) throw new Error('no key');
+      const { GoogleGenAI } = await import('@google/genai');
+      const ai = new GoogleGenAI({ apiKey: key });
+      const creator = roster.find(r => r.full_name === pitchCreator);
+      const res = await ai.models.generateContent({
+        model: 'gemini-2.0-flash',
+        contents: `Write a professional brand partnership pitch email from Signal Agency on behalf of ${pitchCreator} (${creator?.niche}, ${fmt(creator?.instagram_followers || 0)} IG + ${fmt(creator?.tiktok_followers || 0)} TikTok followers, ${creator?.engagement_rate}% engagement rate, Brand Deal Score: ${creator?.score}/100) to the brand "${pitchBrand}". ${pitchDetails ? `Additional context: ${pitchDetails}` : ''} Make it compelling, specific, and professional. Include subject line at top.`,
+      });
+      setGeneratedPitch(res.text?.trim() || '');
+    } catch {
+      const creator = roster.find(r => r.full_name === pitchCreator);
+      setGeneratedPitch(`Subject: Partnership Opportunity — ${pitchCreator} × ${pitchBrand}
 
-  const filteredRoster = useMemo(() => {
-    return roster.filter((inf) => {
-      const matchSearch = inf.full_name.toLowerCase().includes(searchRoster.toLowerCase()) ||
-        inf.niche.toLowerCase().includes(searchRoster.toLowerCase());
-      const matchStatus = filterStatus === 'all' || inf.status === filterStatus;
-      return matchSearch && matchStatus;
-    });
-  }, [roster, searchRoster, filterStatus]);
+Hi ${pitchBrand} Team,
 
-  const dealsByStatus = useMemo(() => {
-    const counts: Record<string, number> = { draft: 0, assigned: 0, in_progress: 0, submitted: 0, completed: 0 };
-    deals.forEach((d) => { counts[d.campaign_status] = (counts[d.campaign_status] || 0) + 1; });
-    return Object.entries(counts).map(([name, value]) => ({ name: name.replace('_', ' '), value }));
-  }, [deals]);
+I hope this email finds you well. I'm reaching out from Signal Agency HQ to introduce an exciting partnership opportunity with ${pitchCreator}, one of our top-tier creators in the ${creator?.niche || 'lifestyle'} space.
 
-  const scoreColor = (s: number) =>
-    s >= 80 ? 'text-emerald-600 bg-emerald-50 border-emerald-200' :
-    s >= 60 ? 'text-violet-600 bg-violet-50 border-violet-200' :
-    s >= 40 ? 'text-amber-600 bg-amber-50 border-amber-200' :
-    'text-slate-600 bg-slate-50 border-slate-200';
+About ${pitchCreator}:
+• ${fmt(creator?.instagram_followers || 0)} Instagram followers + ${fmt(creator?.tiktok_followers || 0)} TikTok followers
+• ${creator?.engagement_rate || 5}% average engagement rate (industry avg: 2-3%)
+• Niche: ${creator?.niche || 'lifestyle'} — highly aligned with your brand audience
+• Brand Deal Score: ${creator?.score}/100 (${DEMO_BRAND_SCORE.tier} tier)
 
-  /* ═══════════════════════════════════════════════════════════
-     RENDER
-  ═══════════════════════════════════════════════════════════ */
-  return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      {/* ── Desktop Sidebar ─────────────────────────────────────── */}
-      <aside className="hidden md:flex md:flex-col w-64 shrink-0 bg-[#0A0F1E] border-r border-white/5 fixed h-full z-30">
-        <div className="p-5 border-b border-white/5">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-500/30">
-              S
-            </div>
-            <div>
-              <div className="text-white font-bold text-sm">Signal Agency</div>
-              <div className="text-white/35 text-[10px] tracking-widest uppercase">Admin Console</div>
-            </div>
+${pitchCreator}'s audience is highly engaged and authentically interested in ${creator?.niche?.split('/')[0]?.toLowerCase() || 'lifestyle'} content — making this a natural fit for ${pitchBrand}.
+
+We'd love to explore a collaboration. Would you be open to a brief call this week to discuss deliverables, timeline, and rates?
+
+Best,
+Signal Agency HQ
+${user.full_name}`);
+    } finally {
+      setPitchLoading(false);
+    }
+  }
+
+  const totalRevenue = deals.reduce((a, d) => a + d.amount, 0);
+  const activeDeals = deals.filter(d => ['assigned', 'in_progress'].includes(d.campaign_status)).length;
+
+  /* ── Tab renders ──────────────────────────────────────────────── */
+
+  function renderOverview() {
+    return (
+      <div className="space-y-6 pb-24 lg:pb-6">
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Roster Size', value: roster.length.toString(), icon: Users, color: 'text-blue-400', sub: `${roster.filter(r => r.status === 'active').length} active` },
+            { label: 'Active Deals', value: activeDeals.toString(), icon: Briefcase, color: 'text-violet-400', sub: 'in progress' },
+            { label: 'Pipeline Value', value: fmtGBP(11200), icon: TrendingUp, color: 'text-emerald-400', sub: '4 briefs' },
+            { label: 'Total Deal Value', value: fmtGBP(totalRevenue), icon: DollarSign, color: 'text-amber-400', sub: 'all deals' },
+          ].map((s, i) => (
+            <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}
+              className="glass glass-hover rounded-2xl p-4">
+              <div className={`mb-2 ${s.color}`}><s.icon size={18} /></div>
+              <div className="syne text-xl font-bold text-white">{s.value}</div>
+              <div className="text-xs text-slate-500 mt-0.5">{s.label}</div>
+              <div className="text-xs text-slate-600 mt-1">{s.sub}</div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Pipeline preview */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="syne text-base font-bold text-white">Hot Pipeline</h3>
+            <button onClick={() => setTab('pipeline')} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+              View all <ChevronRight size={12} />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {pipeline.filter(p => p.urgency === 'hot').map(p => {
+              const u = urgencyConfig[p.urgency];
+              return (
+                <div key={p.id} className={`glass rounded-2xl p-4 border ${u.border} flex items-center gap-4`}>
+                  <span className="text-lg flex-shrink-0">{u.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-white">{p.brand_name}</div>
+                    <div className="text-xs text-slate-500">{p.platform} · {p.deliverables.slice(0, 40)}…</div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <div className="syne text-sm font-bold text-emerald-400">{p.budget_range}</div>
+                    <div className="text-xs text-slate-500">{new Date(p.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="p-4 border-b border-white/5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-blue-400 flex items-center justify-center font-bold text-white text-sm shadow-lg">
-              {user.full_name.charAt(0)}
-            </div>
-            <div className="min-w-0">
-              <div className="text-white text-sm font-semibold truncate">{user.full_name}</div>
-              <div className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full inline-block mt-0.5', user.access_level === 'owner' ? 'bg-amber-900/40 text-amber-300' : 'bg-blue-900/40 text-blue-300')}>
-                {user.access_level === 'owner' ? '👑 Owner' : '⚡ Admin'}
+        {/* Roster snapshot */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="syne text-base font-bold text-white">Roster Snapshot</h3>
+            <button onClick={() => setTab('roster')} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+              Full roster <ChevronRight size={12} />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {roster.map(r => (
+              <div key={r.id} className="glass glass-hover rounded-2xl p-3 flex items-center gap-3 cursor-pointer" onClick={() => { setSelectedCreator(r); setTab('roster'); }}>
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-sm font-bold text-white syne flex-shrink-0">
+                  {r.full_name.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-white">{r.full_name}</div>
+                  <div className="text-xs text-slate-500 truncate">{r.niche} · {r.mood}</div>
+                </div>
+                <ScoreRing score={r.score} size={44} />
               </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {NAV_TABS.map((t) => {
-            const Icon = t.icon;
-            const badge = t.id === 'messages' ? unreadMsg : t.id === 'overview' ? unread : 0;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
-                  tab === t.id
-                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-500/20'
-                    : 'text-white/50 hover:text-white hover:bg-white/8'
-                )}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="flex-1 text-left">{t.label}</span>
-                {badge > 0 && (
-                  <span className="rounded-full bg-rose-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center px-1">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Recent tasks */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="syne text-base font-bold text-white">Recent Tasks</h3>
+            <button onClick={() => setTab('tasks')} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+              View all <ChevronRight size={12} />
+            </button>
+          </div>
+          <div className="space-y-2">
+            {tasks.slice(0, 4).map(t => (
+              <div key={t.id} className="glass rounded-2xl p-3 flex items-center gap-3">
+                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${t.status === 'done' ? 'bg-emerald-400' : t.status === 'in_progress' ? 'bg-blue-400' : 'bg-slate-600'}`} />
+                <span className="text-sm text-slate-300 flex-1">{t.title}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${campaignBg[t.status]}`}>{t.status.replace('_', ' ')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-        <div className="p-4 border-t border-white/5">
-          <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/40 hover:text-white/70 hover:bg-white/5 text-sm transition"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign out
+  function renderRoster() {
+    const filtered = roster.filter(r =>
+      rosterSearch === '' ||
+      r.full_name.toLowerCase().includes(rosterSearch.toLowerCase()) ||
+      r.niche.toLowerCase().includes(rosterSearch.toLowerCase())
+    );
+    return (
+      <div className="flex gap-4 pb-24 lg:pb-6 h-full">
+        <div className={`flex-1 ${selectedCreator ? 'hidden lg:block lg:w-80 lg:flex-none' : ''}`}>
+          <div className="mb-4 flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input value={rosterSearch} onChange={e => setRosterSearch(e.target.value)}
+                placeholder="Search creators..."
+                className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+            </div>
+          </div>
+          <div className="space-y-3">
+            {filtered.map(r => (
+              <motion.div key={r.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                className={`glass glass-hover rounded-2xl p-4 cursor-pointer transition-all ${selectedCreator?.id === r.id ? 'border-blue-500/40 bg-blue-500/5' : ''}`}
+                onClick={() => setSelectedCreator(r)}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-lg font-bold text-white syne flex-shrink-0">
+                    {r.full_name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-white">{r.full_name}</div>
+                    <div className="text-xs text-slate-500">{r.niche}</div>
+                    <div className="text-xs text-slate-600">{r.location}</div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <ScoreRing score={r.score} size={48} />
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${statusBg[r.status]}`}>{r.status}</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <Instagram size={10} className="text-pink-400" /> {fmt(r.instagram_followers)}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <TikTokIcon className="w-2.5 h-2.5 text-slate-400" /> {fmt(r.tiktok_followers)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs text-slate-500">{r.mood}</span>
+                  {r.tags.map(t => (
+                    <span key={t} className="text-[10px] bg-white/5 text-slate-500 px-1.5 py-0.5 rounded-full">#{t}</span>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+
+        {/* Creator detail panel */}
+        <AnimatePresence>
+          {selectedCreator && (
+            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+              className="w-full lg:flex-1 glass rounded-2xl p-5 space-y-4 overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <h3 className="syne text-lg font-bold text-white">Creator Profile</h3>
+                <button onClick={() => setSelectedCreator(null)} className="glass p-2 rounded-xl hover:bg-white/10">
+                  <X size={14} className="text-slate-400" />
+                </button>
+              </div>
+              <div className="text-center">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-3xl font-bold text-white syne mx-auto mb-3">
+                  {selectedCreator.full_name.charAt(0)}
+                </div>
+                <div className="syne text-xl font-bold text-white">{selectedCreator.full_name}</div>
+                <div className="text-slate-500 text-sm">{selectedCreator.niche}</div>
+                <div className="text-slate-600 text-xs">{selectedCreator.location}</div>
+                <div className="mt-2 flex items-center justify-center gap-2">
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${statusBg[selectedCreator.status]}`}>{selectedCreator.status}</span>
+                  <span className="text-xs text-slate-500">{selectedCreator.mood}</span>
+                </div>
+              </div>
+              <div className="text-center">
+                <ScoreRing score={selectedCreator.score} size={90} />
+                <div className="text-xs text-slate-500 mt-1">Brand Deal Score</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { label: 'Instagram', value: fmt(selectedCreator.instagram_followers), handle: selectedCreator.instagram_handle, icon: Instagram, color: 'text-pink-400' },
+                  { label: 'TikTok', value: fmt(selectedCreator.tiktok_followers), handle: selectedCreator.tiktok_handle, icon: TikTokIcon, color: 'text-slate-300' },
+                ].map(p => (
+                  <div key={p.label} className="glass rounded-xl p-3 text-center">
+                    <div className={`mb-1 flex justify-center ${p.color}`}><p.icon size={16} /></div>
+                    <div className="syne text-lg font-bold text-white">{p.value}</div>
+                    <div className="text-[10px] text-slate-600">{p.handle}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between py-2 border-b border-white/5">
+                  <span className="text-xs text-slate-500">Engagement Rate</span>
+                  <span className="text-sm font-semibold text-emerald-400">{selectedCreator.engagement_rate}%</span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-white/5">
+                  <span className="text-xs text-slate-500">Reliability Score</span>
+                  <span className="text-sm font-semibold text-blue-400">{selectedCreator.reliability}%</span>
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-slate-500">Last Active</span>
+                  <span className="text-sm text-slate-400">{selectedCreator.last_active}</span>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => { setTab('messages'); }} className="flex-1 gradient-blue glow-blue-sm py-2.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2">
+                  <MessageCircle size={14} /> Message
+                </button>
+                <button onClick={() => { setPitchCreator(selectedCreator.full_name); setTab('pitch'); }}
+                  className="flex-1 glass border border-white/10 py-2.5 rounded-xl text-sm font-semibold text-slate-300 flex items-center justify-center gap-2 hover:bg-white/5">
+                  <Mail size={14} /> Pitch
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  function renderDeals() {
+    return (
+      <div className="space-y-4 pb-24 lg:pb-6">
+        <div className="flex items-center justify-between">
+          <h2 className="syne text-xl font-bold text-white">Deals</h2>
+          <button onClick={() => setShowAddDeal(true)}
+            className="gradient-blue glow-blue-sm px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2">
+            <Plus size={14} /> Add Deal
           </button>
         </div>
+        {deals.map(d => (
+          <div key={d.id} className="glass glass-hover rounded-2xl p-5">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <h3 className="syne font-bold text-white">{d.brand_name}</h3>
+                </div>
+                <p className="text-xs text-slate-500">{d.platform}</p>
+              </div>
+              <div className="text-right flex-shrink-0">
+                <div className="syne text-lg font-bold text-emerald-400">{fmtGBP(d.amount)}</div>
+                <div className="flex gap-1 mt-1 justify-end flex-wrap">
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${payBg[d.payment_status]}`}>{d.payment_status}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${campaignBg[d.campaign_status]}`}>{d.campaign_status.replace('_', ' ')}</span>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 mb-2">{d.deliverables}</p>
+            <div className="flex items-center gap-4 text-xs text-slate-600">
+              {d.deadline && <span className="flex items-center gap-1"><Clock size={10} /> {new Date(d.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>}
+            </div>
+            <div className="flex gap-2 mt-3">
+              {(['draft','assigned','in_progress','submitted','completed'] as const).map(s => (
+                <button key={s} onClick={() => setDeals(p => p.map(dd => dd.id === d.id ? { ...dd, campaign_status: s } : dd))}
+                  className={`text-[10px] px-2 py-1 rounded-lg border transition-colors ${d.campaign_status === s ? 'border-blue-500 bg-blue-500/20 text-blue-400' : 'border-white/10 text-slate-600 hover:bg-white/5'}`}>
+                  {s.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        {/* Add Deal Modal */}
+        <AnimatePresence>
+          {showAddDeal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-50 flex items-end lg:items-center justify-center p-4"
+              onClick={() => setShowAddDeal(false)}>
+              <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+                className="glass rounded-2xl p-6 w-full max-w-lg space-y-4" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <h3 className="syne text-lg font-bold text-white">New Deal</h3>
+                  <button onClick={() => setShowAddDeal(false)} className="glass p-2 rounded-xl hover:bg-white/10"><X size={14} className="text-slate-400" /></button>
+                </div>
+                {[
+                  { key: 'brand_name', label: 'Brand Name', placeholder: 'e.g. Luma Skin' },
+                  { key: 'platform', label: 'Platform', placeholder: 'e.g. Instagram Reel + Story' },
+                  { key: 'deliverables', label: 'Deliverables', placeholder: 'e.g. 1 reel, 3 stories' },
+                  { key: 'amount', label: 'Amount (£)', placeholder: '1500' },
+                  { key: 'deadline', label: 'Deadline', placeholder: '' },
+                  { key: 'notes', label: 'Notes', placeholder: 'Optional brief notes' },
+                ].map(f => (
+                  <div key={f.key}>
+                    <label className="text-xs text-slate-500 mb-1 block">{f.label}</label>
+                    <input type={f.key === 'amount' ? 'number' : f.key === 'deadline' ? 'date' : 'text'}
+                      value={(newDeal as any)[f.key]} onChange={e => setNewDeal(p => ({ ...p, [f.key]: e.target.value }))}
+                      placeholder={f.placeholder}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+                  </div>
+                ))}
+                <button onClick={addDeal} className="gradient-blue glow-blue-sm w-full py-3 rounded-xl text-sm font-semibold text-white">Create Deal</button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  function renderPipeline() {
+    const groups = { hot: pipeline.filter(p => p.urgency === 'hot'), warm: pipeline.filter(p => p.urgency === 'warm'), cold: pipeline.filter(p => p.urgency === 'cold') };
+    return (
+      <div className="space-y-6 pb-24 lg:pb-6">
+        <div>
+          <h2 className="syne text-xl font-bold text-white mb-1">Brand Pipeline</h2>
+          <p className="text-slate-500 text-sm">Incoming briefs sorted by urgency</p>
+        </div>
+        {(['hot', 'warm', 'cold'] as const).map(urgency => {
+          const u = urgencyConfig[urgency];
+          return (
+            <div key={urgency}>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-lg">{u.icon}</span>
+                <h3 className="syne text-sm font-bold" style={{ color: u.text.replace('text-', '') }}>{u.label} — {groups[urgency].length} briefs</h3>
+              </div>
+              <div className="space-y-3">
+                {groups[urgency].length === 0 && (
+                  <div className="glass rounded-2xl p-4 text-center text-sm text-slate-600">No {urgency} briefs</div>
+                )}
+                {groups[urgency].map(brief => (
+                  <div key={brief.id} className={`glass rounded-2xl p-5 border ${u.border}`}>
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-sm">{u.icon}</span>
+                          <h4 className="syne font-bold text-white">{brief.brand_name}</h4>
+                          <span className="text-xs text-slate-500">{brief.industry}</span>
+                        </div>
+                        <p className="text-xs text-slate-500">{brief.platform}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="syne text-sm font-bold text-emerald-400">{brief.budget_range}</div>
+                        <div className="text-xs text-slate-500">{new Date(brief.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500 mb-3">{brief.deliverables}</p>
+                    {brief.notes && <p className="text-xs text-slate-600 italic mb-3">"{brief.notes}"</p>}
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="text-xs text-slate-500">Matched creators:</span>
+                      {brief.matched_creators.map(c => (
+                        <span key={c} className="text-xs bg-blue-500/15 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full">{c}</span>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => { setPitchCreator(brief.matched_creators[0] || ''); setPitchBrand(brief.brand_name); setPitchDetails(brief.notes || ''); setTab('pitch'); }}
+                        className="gradient-blue glow-blue-sm px-4 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5">
+                        <PenTool size={12} /> Generate Pitch
+                      </button>
+                      <button className="glass border border-white/10 px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:bg-white/5">
+                        Assign Creator
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderPitch() {
+    return (
+      <div className="space-y-6 pb-24 lg:pb-6">
+        <div>
+          <h2 className="syne text-xl font-bold text-white mb-1">Pitch Studio</h2>
+          <p className="text-slate-500 text-sm">AI-generated brand pitch emails in seconds</p>
+        </div>
+        <div className="glass rounded-2xl p-6 space-y-4">
+          <div>
+            <label className="text-xs text-slate-500 mb-1.5 block">Select Creator</label>
+            <select value={pitchCreator} onChange={e => setPitchCreator(e.target.value)}
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500/50">
+              <option value="">Choose a creator...</option>
+              {roster.map(r => <option key={r.id} value={r.full_name}>{r.full_name} — {r.niche}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-slate-500 mb-1.5 block">Brand Name</label>
+            <input value={pitchBrand} onChange={e => setPitchBrand(e.target.value)}
+              placeholder="e.g. Florée Beauty"
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+          </div>
+          <div>
+            <label className="text-xs text-slate-500 mb-1.5 block">Campaign Details (optional)</label>
+            <textarea value={pitchDetails} onChange={e => setPitchDetails(e.target.value)}
+              placeholder="Budget range, deliverables, campaign goals..."
+              rows={3}
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50 resize-none" />
+          </div>
+          <button onClick={generatePitch} disabled={pitchLoading || !pitchCreator || !pitchBrand}
+            className="gradient-blue glow-blue-sm w-full py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-40">
+            {pitchLoading ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            Generate Pitch Email
+          </button>
+        </div>
+
+        {generatedPitch && (
+          <div className="glass rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="syne text-sm font-bold text-white">Generated Pitch</h3>
+              <button onClick={() => navigator.clipboard.writeText(generatedPitch)}
+                className="flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300">
+                <Copy size={12} /> Copy
+              </button>
+            </div>
+            <pre className="text-sm text-slate-300 whitespace-pre-wrap leading-relaxed font-sans">{generatedPitch}</pre>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderAI() {
+    return (
+      <div className="pb-24 lg:pb-6 flex flex-col h-full">
+        <div className="mb-4">
+          <h2 className="syne text-xl font-bold text-white mb-1">AI Manager</h2>
+          <p className="text-slate-500 text-sm">Ask about your roster, deals, or get strategy insights</p>
+        </div>
+        <div className="glass rounded-2xl flex-1 flex flex-col overflow-hidden" style={{ minHeight: 480 }}>
+          <div className="p-3 border-b border-white/5 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl gradient-blue glow-blue-sm flex items-center justify-center">
+              <Sparkles size={14} className="text-white" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-white">Signal AI</div>
+              <div className="text-xs text-emerald-400 flex items-center gap-1"><span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" /> Ready</div>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3" style={{ maxHeight: 400 }}>
+            {aiChat.map((m, i) => (
+              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-sm px-4 py-3 rounded-2xl text-sm leading-relaxed ${m.role === 'user' ? 'gradient-blue text-white' : 'glass text-slate-300'}`}>
+                  {m.text}
+                </div>
+              </div>
+            ))}
+            {aiLoading && (
+              <div className="flex justify-start">
+                <div className="glass px-4 py-3 rounded-2xl flex items-center gap-2">
+                  <div className="flex gap-1">
+                    {[0,1,2].map(i => <span key={i} className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />)}
+                  </div>
+                </div>
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+          <div className="p-3 border-t border-white/5">
+            <div className="flex gap-2 mb-2">
+              {['Who is my top creator?', 'Summarise the pipeline', 'Roster average score?'].map(q => (
+                <button key={q} onClick={() => { setAiInput(q); }}
+                  className="text-[10px] bg-white/5 border border-white/10 text-slate-400 px-2 py-1 rounded-lg hover:bg-white/10 whitespace-nowrap">
+                  {q}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={aiInput} onChange={e => setAiInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && sendAiMessage()}
+                placeholder="Ask about your roster, deals, strategy..."
+                className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+              <button onClick={sendAiMessage} disabled={aiLoading || !aiInput.trim()}
+                className="gradient-blue p-2.5 rounded-xl disabled:opacity-40">
+                <Send size={14} className="text-white" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderTasks() {
+    const todo = tasks.filter(t => t.status === 'todo');
+    const inProg = tasks.filter(t => t.status === 'in_progress');
+    const done = tasks.filter(t => t.status === 'done');
+    return (
+      <div className="pb-24 lg:pb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="syne text-xl font-bold text-white">Tasks</h2>
+          <button onClick={() => setShowAddTask(true)} className="gradient-blue glow-blue-sm px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2">
+            <Plus size={14} /> Assign Task
+          </button>
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {[{ label: 'To Do', items: todo }, { label: 'In Progress', items: inProg }, { label: 'Done', items: done }].map(col => (
+            <div key={col.label}>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-sm font-semibold text-white">{col.label}</span>
+                <span className="text-xs bg-white/5 text-slate-400 px-2 py-0.5 rounded-full">{col.items.length}</span>
+              </div>
+              <div className="space-y-2">
+                {col.items.map(t => (
+                  <div key={t.id} className={`glass rounded-2xl p-3 ${t.is_ai_generated ? 'border-l-2 border-violet-500' : ''}`}>
+                    <div className="text-sm text-slate-300 mb-1">{t.title}</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
+                        t.priority === 'high' ? 'bg-rose-500/15 text-rose-400 border-rose-500/30' :
+                        t.priority === 'medium' ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' :
+                        'bg-slate-500/15 text-slate-400 border-slate-500/30'
+                      }`}>{t.priority}</span>
+                      {t.is_ai_generated && <span className="text-[10px] text-violet-400 flex items-center gap-0.5"><Sparkles size={8} /> AI</span>}
+                    </div>
+                  </div>
+                ))}
+                {col.items.length === 0 && <div className="glass rounded-2xl p-4 text-center text-xs text-slate-600">Nothing here</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <AnimatePresence>
+          {showAddTask && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-50 flex items-end lg:items-center justify-center p-4"
+              onClick={() => setShowAddTask(false)}>
+              <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+                className="glass rounded-2xl p-6 w-full max-w-lg space-y-4" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <h3 className="syne text-lg font-bold text-white">Assign Task</h3>
+                  <button onClick={() => setShowAddTask(false)} className="glass p-2 rounded-xl"><X size={14} className="text-slate-400" /></button>
+                </div>
+                {[
+                  { key: 'title', label: 'Task Title', placeholder: 'e.g. Upload first draft' },
+                  { key: 'description', label: 'Description', placeholder: 'Optional details' },
+                  { key: 'due_date', label: 'Due Date', placeholder: '' },
+                ].map(f => (
+                  <div key={f.key}>
+                    <label className="text-xs text-slate-500 mb-1 block">{f.label}</label>
+                    <input type={f.key === 'due_date' ? 'datetime-local' : 'text'}
+                      value={(newTask as any)[f.key]} onChange={e => setNewTask(p => ({ ...p, [f.key]: e.target.value }))}
+                      placeholder={f.placeholder}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+                  </div>
+                ))}
+                <div>
+                  <label className="text-xs text-slate-500 mb-1 block">Priority</label>
+                  <div className="flex gap-2">
+                    {['low','medium','high'].map(p => (
+                      <button key={p} onClick={() => setNewTask(prev => ({ ...prev, priority: p }))}
+                        className={`flex-1 py-2 rounded-xl text-sm capitalize border transition-colors ${newTask.priority === p ? 'border-blue-500 bg-blue-500/20 text-blue-400' : 'border-white/10 text-slate-500'}`}>
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button onClick={addTask} className="gradient-blue glow-blue-sm w-full py-3 rounded-xl text-sm font-semibold text-white">Assign Task</button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  function renderTraining() {
+    return (
+      <div className="space-y-4 pb-24 lg:pb-6">
+        <div className="flex items-center justify-between">
+          <h2 className="syne text-xl font-bold text-white">Training Modules</h2>
+          <button onClick={() => setShowAddModule(true)} className="gradient-blue glow-blue-sm px-4 py-2 rounded-xl text-sm font-semibold text-white flex items-center gap-2">
+            <Plus size={14} /> Add Module
+          </button>
+        </div>
+        {training.map(m => (
+          <div key={m.id} className="glass glass-hover rounded-2xl p-4 flex items-center gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 ${m.is_completed ? 'gradient-blue' : 'bg-white/5'}`}>
+              {m.is_completed ? '✓' : m.emoji}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold text-white">{m.title}</div>
+              <div className="flex items-center gap-3 mt-0.5 text-xs text-slate-500">
+                <span className="flex items-center gap-1"><Clock size={10} /> {m.duration_minutes}min</span>
+                <span className="capitalize">{m.difficulty}</span>
+                <span className="text-blue-400">+{m.points}pts</span>
+              </div>
+            </div>
+            <span className={`text-[10px] px-2 py-1 rounded-full flex-shrink-0 ${m.is_completed ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-500/15 text-slate-400'}`}>
+              {m.is_completed ? 'Completed' : 'Pending'}
+            </span>
+          </div>
+        ))}
+        <AnimatePresence>
+          {showAddModule && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-50 flex items-end lg:items-center justify-center p-4"
+              onClick={() => setShowAddModule(false)}>
+              <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+                className="glass rounded-2xl p-6 w-full max-w-lg space-y-4" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <h3 className="syne text-lg font-bold text-white">New Training Module</h3>
+                  <button onClick={() => setShowAddModule(false)} className="glass p-2 rounded-xl"><X size={14} className="text-slate-400" /></button>
+                </div>
+                {[
+                  { key: 'title', label: 'Title', placeholder: 'Module title' },
+                  { key: 'description', label: 'Description', placeholder: 'What will creators learn?' },
+                  { key: 'emoji', label: 'Emoji', placeholder: '📚' },
+                  { key: 'duration_minutes', label: 'Duration (minutes)', placeholder: '15' },
+                  { key: 'points', label: 'Points', placeholder: '50' },
+                ].map(f => (
+                  <div key={f.key}>
+                    <label className="text-xs text-slate-500 mb-1 block">{f.label}</label>
+                    <input value={(newModule as any)[f.key]} onChange={e => setNewModule(p => ({ ...p, [f.key]: e.target.value }))}
+                      placeholder={f.placeholder} type={['duration_minutes','points'].includes(f.key) ? 'number' : 'text'}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+                  </div>
+                ))}
+                <button onClick={addModule} className="gradient-blue glow-blue-sm w-full py-3 rounded-xl text-sm font-semibold text-white">Create Module</button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  function renderAnalytics() {
+    return (
+      <div className="space-y-6 pb-24 lg:pb-6">
+        <h2 className="syne text-xl font-bold text-white">Analytics</h2>
+        <div className="glass rounded-2xl p-5">
+          <h3 className="syne text-sm font-bold text-white mb-4">Roster Follower Growth</h3>
+          <ResponsiveContainer width="100%" height={200}>
+            <AreaChart data={DEMO_ANALYTICS}>
+              <defs>
+                <linearGradient id="ig2" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ec4899" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#ec4899" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="tt2" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+              <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => fmt(v)} />
+              <Tooltip contentStyle={{ background: '#0f1729', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, color: '#f1f5f9' }} formatter={(v: any) => fmt(v)} />
+              <Area type="monotone" dataKey="ig_followers" name="Instagram" stroke="#ec4899" fill="url(#ig2)" strokeWidth={2} />
+              <Area type="monotone" dataKey="tt_followers" name="TikTok" stroke="#3b82f6" fill="url(#tt2)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: 'Total Roster Followers', value: fmt((84200+129000)+(52800+78000)+(31500+45000)+(18900+95000)), color: 'text-blue-400', icon: Users },
+            { label: 'Avg Brand Score', value: '61.75', color: 'text-violet-400', icon: Star },
+            { label: 'Active Deals', value: activeDeals.toString(), color: 'text-emerald-400', icon: Briefcase },
+            { label: 'Total Deal Value', value: fmtGBP(totalRevenue), color: 'text-amber-400', icon: DollarSign },
+          ].map(s => (
+            <div key={s.label} className="glass glass-hover rounded-2xl p-4">
+              <div className={`mb-2 ${s.color}`}><s.icon size={18} /></div>
+              <div className={`syne text-xl font-bold ${s.color}`}>{s.value}</div>
+              <div className="text-xs text-slate-500 mt-1">{s.label}</div>
+            </div>
+          ))}
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <h3 className="syne text-sm font-bold text-white mb-4">Monthly Deal Revenue</h3>
+          <ResponsiveContainer width="100%" height={160}>
+            <BarChart data={DEMO_EARNINGS.map(e => ({ month: e.date.slice(0,7), amount: e.amount, name: e.brand_name }))}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+              <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `£${v}`} />
+              <Tooltip contentStyle={{ background: '#0f1729', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, color: '#f1f5f9' }} formatter={(v: any) => [`£${v}`, 'Revenue']} />
+              <Bar dataKey="amount" fill="#3b82f6" radius={[4,4,0,0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    );
+  }
+
+  function renderMessages() {
+    return (
+      <div className="pb-24 lg:pb-6 flex flex-col h-full">
+        <h2 className="syne text-xl font-bold text-white mb-4">Messages</h2>
+        <div className="glass rounded-2xl flex-1 flex flex-col overflow-hidden" style={{ minHeight: 400 }}>
+          <div className="p-3 border-b border-white/5 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-xs font-bold text-white">M</div>
+            <div>
+              <div className="text-sm font-semibold text-white">Maya Thompson</div>
+              <div className="text-xs text-emerald-400">● Active recently</div>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3" style={{ maxHeight: 400 }}>
+            {messages.length === 0 && <div className="text-center text-slate-600 text-sm mt-8">Send a message to Maya</div>}
+            {messages.map(msg => (
+              <div key={msg.id} className={`flex ${msg.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-xs px-4 py-2.5 rounded-2xl text-sm ${msg.sender_id === user.id ? 'gradient-blue text-white' : 'glass text-slate-300'}`}>
+                  {msg.body}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="p-3 border-t border-white/5 flex gap-2">
+            <input value={msgInput} onChange={e => setMsgInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()}
+              placeholder="Message Maya..."
+              className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/50" />
+            <button onClick={sendMessage} disabled={!msgInput.trim()} className="gradient-blue p-2.5 rounded-xl disabled:opacity-40">
+              <Send size={14} className="text-white" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderSettings() {
+    return (
+      <div className="space-y-5 pb-24 lg:pb-6">
+        <h2 className="syne text-xl font-bold text-white">Settings</h2>
+        <div className="glass rounded-2xl p-5 text-center">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-2xl font-bold text-white syne mx-auto mb-3">
+            {user.full_name.charAt(0)}
+          </div>
+          <div className="syne text-lg font-bold text-white">{user.full_name}</div>
+          <div className="text-slate-500 text-sm">@{user.username}</div>
+          <div className="mt-2">
+            <span className="text-xs bg-blue-500/15 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full">{user.access_level}</span>
+          </div>
+        </div>
+        <div className="glass rounded-2xl p-5">
+          <h3 className="syne text-sm font-bold text-white mb-4">Account Details</h3>
+          <div className="space-y-2">
+            {[
+              { label: 'Email', value: user.email },
+              { label: 'Role', value: user.role },
+              { label: 'Access Level', value: user.access_level },
+            ].map(s => (
+              <div key={s.label} className="flex items-center justify-between py-2.5 border-b border-white/5 last:border-0">
+                <span className="text-xs text-slate-500">{s.label}</span>
+                <span className="text-sm text-slate-300 capitalize">{s.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <button onClick={onLogout}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-rose-500/30 text-rose-400 text-sm font-semibold hover:bg-rose-500/10 transition-colors">
+          <LogOut size={14} /> Sign Out
+        </button>
+      </div>
+    );
+  }
+
+  const TAB_CONTENT: Record<Tab, () => React.ReactNode> = {
+    overview: renderOverview,
+    roster: renderRoster,
+    deals: renderDeals,
+    pipeline: renderPipeline,
+    pitch: renderPitch,
+    ai: renderAI,
+    tasks: renderTasks,
+    training: renderTraining,
+    analytics: renderAnalytics,
+    messages: renderMessages,
+    settings: renderSettings,
+  };
+
+  /* ── Layout ─────────────────────────────────────────────────── */
+  return (
+    <div className="min-h-screen flex" style={{ background: '#060912' }}>
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:flex flex-col w-60 border-r border-white/5 glass p-4 gap-1 fixed inset-y-0 left-0 z-20 overflow-y-auto">
+        <div className="px-3 py-4 mb-2">
+          <div className="syne text-xl font-bold text-white">Signal<span className="text-blue-400">.</span></div>
+          <div className="text-xs text-slate-600 mt-0.5">Agency HQ</div>
+        </div>
+        {NAV_TABS.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all text-left ${tab === t.id ? 'gradient-blue text-white font-semibold glow-blue-sm' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+            <t.icon size={16} />
+            {t.label}
+          </button>
+        ))}
+        <div className="flex-1" />
+        <button onClick={onLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+          <LogOut size={16} /> Sign Out
+        </button>
       </aside>
 
-      {/* ── Main ─────────────────────────────────────────────────── */}
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen">
-        {/* Mobile top bar */}
-        <header className="md:hidden sticky top-0 z-20 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between">
+      {/* Main */}
+      <div className="flex-1 lg:ml-60 flex flex-col min-h-screen">
+        {/* Top bar */}
+        <header className="sticky top-0 z-10 flex items-center justify-between px-4 lg:px-6 py-3 border-b border-white/5" style={{ background: 'rgba(6,9,18,0.9)', backdropFilter: 'blur(12px)' }}>
+          <div className="lg:hidden syne text-lg font-bold text-white">Signal<span className="text-blue-400">.</span></div>
+          <div className="hidden lg:block syne text-base font-semibold text-white capitalize">{NAV_TABS.find(t => t.id === tab)?.label}</div>
+          <div className="lg:hidden flex-1 text-center syne font-semibold text-white capitalize">{NAV_TABS.find(t => t.id === tab)?.mobileLabel}</div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center font-black text-white text-xs">S</div>
-            <span className="font-bold text-slate-900 text-sm">Signal Admin</span>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => setTab('overview')} className="relative p-2 rounded-xl hover:bg-slate-100">
-              <Bell className="w-5 h-5 text-slate-600" />
-              {unread > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-rose-500 rounded-full" />}
-            </button>
-            <button onClick={onLogout} className="p-2 rounded-xl hover:bg-slate-100">
-              <LogOut className="w-5 h-5 text-slate-600" />
-            </button>
+            <div className="relative">
+              <button onClick={() => setShowNotifs(p => !p)}
+                className="glass p-2 rounded-xl hover:bg-white/10 transition-colors relative">
+                <Bell size={16} className="text-slate-400" />
+                {unreadNotifs > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 gradient-blue rounded-full text-[9px] text-white flex items-center justify-center">{unreadNotifs}</span>}
+              </button>
+              <AnimatePresence>
+                {showNotifs && (
+                  <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+                    className="absolute right-0 top-full mt-2 w-80 glass rounded-2xl overflow-hidden shadow-2xl z-50">
+                    <div className="p-3 border-b border-white/5 flex items-center justify-between">
+                      <span className="syne text-sm font-bold text-white">Notifications</span>
+                      <button onClick={markAllRead} className="text-xs text-blue-400 hover:text-blue-300">Mark all read</button>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto">
+                      {notifs.map(n => (
+                        <div key={n.id} className={`p-3 border-b border-white/5 last:border-0 hover:bg-white/5 cursor-pointer ${!n.is_read ? 'bg-blue-500/5' : ''}`}>
+                          <div className="text-sm text-white font-medium">{n.title}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">{n.message}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-xs font-bold text-white syne">
+              {user.full_name.charAt(0)}
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 pb-24 md:pb-6">
+        {/* Content */}
+        <main className="flex-1 px-4 lg:px-6 py-6 overflow-y-auto">
           <AnimatePresence mode="wait">
-            <motion.div
-              key={tab}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.18 }}
-            >
-              {/* ══════════════════════ OVERVIEW ══════════════════════ */}
-              {tab === 'overview' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h1 className="text-xl font-black">Command Centre</h1>
-                      <p className="text-slate-500 text-sm mt-0.5">Good to see you, {user.full_name.split(' ')[0]}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => { setTab('roster'); setShowAddInfluencer(true); }}
-                        className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" /> Add Creator
-                      </button>
-                      <button
-                        onClick={() => { setTab('deals'); setShowAddDeal(true); }}
-                        className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl transition"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> New Deal
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Revenue banner */}
-                  <div className="rounded-3xl bg-gradient-to-br from-indigo-600 via-blue-600 to-indigo-700 p-6 text-white relative overflow-hidden shadow-xl shadow-indigo-200">
-                    <div className="absolute inset-0 overflow-hidden">
-                      <div className="absolute -top-20 -right-20 w-64 h-64 bg-white/10 rounded-full blur-3xl" />
-                    </div>
-                    <div className="relative z-10 flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-indigo-200 text-sm font-medium">Total Revenue</p>
-                        <p className="text-4xl font-black mt-1">{fmtGBP(totalRevenue + pendingRevenue)}</p>
-                        <div className="flex items-center gap-4 mt-3">
-                          <div>
-                            <p className="text-xs text-indigo-200">Paid out</p>
-                            <p className="font-black text-lg">{fmtGBP(totalRevenue)}</p>
-                          </div>
-                          <div className="w-px h-8 bg-white/20" />
-                          <div>
-                            <p className="text-xs text-indigo-200">Pending</p>
-                            <p className="font-black text-lg">{fmtGBP(pendingRevenue)}</p>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-6xl font-black opacity-10 shrink-0">£</div>
-                    </div>
-                  </div>
-
-                  {/* Stats grid */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {[
-                      { label: 'Creators', value: roster.length, icon: Users, color: 'text-indigo-500', bg: 'bg-indigo-50', action: () => setTab('roster') },
-                      { label: 'Active Deals', value: activeDeals, icon: Briefcase, color: 'text-violet-500', bg: 'bg-violet-50', action: () => setTab('deals') },
-                      { label: 'Open Tasks', value: openTasks, icon: CheckCircle2, color: 'text-amber-500', bg: 'bg-amber-50', action: () => setTab('tasks') },
-                      { label: 'Unread Alerts', value: unread, icon: Bell, color: 'text-rose-500', bg: 'bg-rose-50', action: markAllRead },
-                    ].map((s, i) => (
-                      <motion.button
-                        key={s.label}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.06 }}
-                        onClick={s.action}
-                        className="rounded-2xl bg-white border border-slate-100 shadow-sm p-4 text-left hover:shadow-md transition-all duration-200"
-                      >
-                        <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center mb-3', s.bg)}>
-                          <s.icon className={cn('w-4 h-4', s.color)} />
-                        </div>
-                        <div className="text-2xl font-black text-slate-900">{s.value}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">{s.label}</div>
-                      </motion.button>
-                    ))}
-                  </div>
-
-                  {/* AI Analysis + recent notifications */}
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {/* AI */}
-                    <div className="rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 p-5 text-white">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center">
-                          <Sparkles className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-sm">AI Agency Insights</h3>
-                          <p className="text-white/50 text-xs">Gemini-powered analysis</p>
-                        </div>
-                      </div>
-                      <AnimatePresence>
-                        {aiOutput && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            className="mb-4 rounded-2xl bg-white/10 border border-white/10 p-4 text-sm text-white/85 leading-relaxed whitespace-pre-line max-h-40 overflow-y-auto"
-                          >
-                            {aiOutput}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      <button
-                        onClick={generateAiAnalysis}
-                        disabled={aiLoading}
-                        className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition disabled:opacity-60"
-                      >
-                        {aiLoading ? (
-                          <>
-                            <div className="flex gap-0.5">
-                              {[0, 1, 2].map((i) => <div key={i} className="w-1.5 h-1.5 rounded-full bg-white/70 animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />)}
-                            </div>
-                            Analysing roster...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-4 h-4" />
-                            {aiOutput ? 'Refresh Analysis' : 'Generate AI Insights'}
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Notifications */}
-                    <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-bold text-sm">Recent Alerts</h3>
-                        {unread > 0 && (
-                          <button onClick={markAllRead} className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
-                            Mark all read
-                          </button>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        {notifs.slice(0, 4).map((n) => (
-                          <div key={n.id} className={cn('flex gap-3 p-3 rounded-2xl transition', n.is_read ? 'bg-slate-50' : 'bg-indigo-50 border border-indigo-100')}>
-                            <div className={cn('w-2 h-2 rounded-full mt-1.5 shrink-0', n.type === 'success' ? 'bg-emerald-500' : n.type === 'warning' ? 'bg-amber-500' : 'bg-indigo-500')} />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold text-slate-800">{n.title}</p>
-                              <p className="text-xs text-slate-500 mt-0.5 truncate">{n.message}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Recent activity */}
-                  <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="font-bold text-sm">Deal Pipeline</h3>
-                      <button onClick={() => setTab('deals')} className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
-                        Manage <ChevronRight className="w-3 h-3" />
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      {deals.slice(0, 4).map((d) => (
-                        <div key={d.id} className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50">
-                          <div className="w-10 h-10 rounded-2xl bg-indigo-100 flex items-center justify-center font-bold text-indigo-700 text-sm shrink-0">
-                            {d.brand_name.charAt(0)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-slate-900">{d.brand_name}</p>
-                            <p className="text-xs text-slate-500 truncate">{d.platform}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="text-sm font-black text-slate-900">{fmtGBP(d.amount)}</p>
-                            <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-lg capitalize', campaignColors[d.campaign_status])}>
-                              {d.campaign_status.replace('_', ' ')}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ ROSTER ══════════════════════ */}
-              {tab === 'roster' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <h1 className="text-xl font-black">Creator Roster</h1>
-                      <p className="text-slate-500 text-sm mt-0.5">{roster.length} creators managed</p>
-                    </div>
-                    <button
-                      onClick={() => setShowAddInfluencer(true)}
-                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2.5 rounded-2xl transition shadow-lg shadow-indigo-100"
-                    >
-                      <UserPlus className="w-4 h-4" /> Add Creator
-                    </button>
-                  </div>
-
-                  {/* Search + filter */}
-                  <div className="flex gap-3 flex-wrap">
-                    <div className="relative flex-1 min-w-[180px]">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        className="w-full rounded-2xl border border-slate-200 bg-white pl-9 pr-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition"
-                        placeholder="Search creators..."
-                        value={searchRoster}
-                        onChange={(e) => setSearchRoster(e.target.value)}
-                      />
-                    </div>
-                    <select
-                      className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-400 transition"
-                      value={filterStatus}
-                      onChange={(e) => setFilterStatus(e.target.value)}
-                    >
-                      <option value="all">All status</option>
-                      <option value="active">Active</option>
-                      <option value="lead">Lead</option>
-                      <option value="negotiating">Negotiating</option>
-                      <option value="paused">Paused</option>
-                    </select>
-                  </div>
-
-                  {/* Add influencer form */}
-                  <AnimatePresence>
-                    {showAddInfluencer && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="rounded-3xl bg-indigo-50 border border-indigo-200 p-5"
-                      >
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="font-bold text-indigo-900">Add New Creator</h3>
-                          <button onClick={() => setShowAddInfluencer(false)} className="text-indigo-400 hover:text-indigo-600">
-                            <X className="w-5 h-5" />
-                          </button>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {[
-                            { label: 'Full Name *', val: newInfName, set: setNewInfName, placeholder: 'e.g. Maya Thompson' },
-                            { label: 'Niche', val: newInfNiche, set: setNewInfNiche, placeholder: 'e.g. Beauty / Lifestyle' },
-                            { label: 'Location', val: newInfLocation, set: setNewInfLocation, placeholder: 'e.g. London, UK' },
-                            { label: 'Instagram Handle', val: newInfIg, set: setNewInfIg, placeholder: '@handle' },
-                            { label: 'TikTok Handle', val: newInfTt, set: setNewInfTt, placeholder: '@handle' },
-                          ].map((f) => (
-                            <div key={f.label}>
-                              <label className="block text-xs font-bold text-indigo-700 uppercase tracking-wide mb-1">{f.label}</label>
-                              <input
-                                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition"
-                                value={f.val}
-                                onChange={(e) => f.set(e.target.value)}
-                                placeholder={f.placeholder}
-                              />
-                            </div>
-                          ))}
-                        </div>
-                        <button
-                          onClick={addInfluencer}
-                          className="mt-4 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-2xl transition"
-                        >
-                          <Plus className="w-4 h-4" /> Add to Roster
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Roster cards */}
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {filteredRoster.map((inf, i) => (
-                      <motion.div
-                        key={inf.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.05 }}
-                        className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5 hover:shadow-md transition-all duration-200"
-                      >
-                        <div className="flex items-start gap-4 mb-4">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center font-black text-white text-xl shadow-lg shrink-0">
-                            {inf.full_name.charAt(0)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-black text-slate-900">{inf.full_name}</h3>
-                              <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-xl border capitalize', statusColors[inf.status])}>
-                                {inf.status}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{inf.niche} · {inf.location}</p>
-                          </div>
-                          <div className={cn('shrink-0 rounded-2xl border px-2.5 py-1 text-sm font-black', scoreColor(inf.score))}>
-                            {inf.score}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2 mb-4">
-                          <div className="flex items-center gap-1.5 bg-pink-50 border border-pink-100 rounded-xl px-2.5 py-1">
-                            <Instagram className="w-3 h-3 text-pink-600" />
-                            <span className="text-xs font-semibold text-pink-700">{fmt(inf.instagram_followers)}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 bg-slate-100 rounded-xl px-2.5 py-1">
-                            <TikTokIcon className="w-3 h-3 text-slate-700" />
-                            <span className="text-xs font-semibold text-slate-700">{fmt(inf.tiktok_followers)}</span>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <span className="text-[10px] text-slate-400">Deal score</span>
-                              <span className="text-[10px] font-bold text-slate-600">{inf.score}/100</span>
-                            </div>
-                            <div className="bg-slate-100 rounded-full h-1.5">
-                              <div
-                                className="h-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500"
-                                style={{ width: `${inf.score}%` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => { setTab('messages'); }}
-                            className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl py-2 transition"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" /> Message
-                          </button>
-                          <button
-                            onClick={() => { setTab('tasks'); setShowAddTask(true); setNewTaskInfluencer(inf.id); }}
-                            className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl py-2 transition"
-                          >
-                            <Plus className="w-3.5 h-3.5" /> Assign Task
-                          </button>
-                          <button
-                            onClick={() => { setTab('deals'); setShowAddDeal(true); setNewDealInfluencer(inf.id); }}
-                            className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl py-2 transition"
-                          >
-                            <Briefcase className="w-3.5 h-3.5" /> Deal
-                          </button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ DEALS ══════════════════════ */}
-              {tab === 'deals' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <h1 className="text-xl font-black">Brand Deals</h1>
-                      <p className="text-slate-500 text-sm mt-0.5">{deals.length} total · {activeDeals} active</p>
-                    </div>
-                    <button
-                      onClick={() => setShowAddDeal(true)}
-                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2.5 rounded-2xl transition"
-                    >
-                      <Plus className="w-4 h-4" /> Create Deal
-                    </button>
-                  </div>
-
-                  <AnimatePresence>
-                    {showAddDeal && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="rounded-3xl bg-indigo-50 border border-indigo-200 p-5"
-                      >
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="font-bold text-indigo-900">Create New Deal</h3>
-                          <button onClick={() => setShowAddDeal(false)}><X className="w-5 h-5 text-indigo-400" /></button>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Brand Name *</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealBrand} onChange={(e) => setNewDealBrand(e.target.value)} placeholder="e.g. Luma Skin" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Platform *</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealPlatform} onChange={(e) => setNewDealPlatform(e.target.value)} placeholder="e.g. Instagram Reel" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Amount (£)</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealAmount} onChange={(e) => setNewDealAmount(e.target.value)} placeholder="0" type="number" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Deadline</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealDeadline} onChange={(e) => setNewDealDeadline(e.target.value)} type="date" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Assign To</label>
-                            <select className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealInfluencer} onChange={(e) => setNewDealInfluencer(e.target.value)}>
-                              <option value="">Select creator...</option>
-                              {roster.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Deliverables</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newDealDeliverables} onChange={(e) => setNewDealDeliverables(e.target.value)} placeholder="e.g. 1 reel, 3 stories" />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Notes</label>
-                            <textarea className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition min-h-[80px] resize-none" value={newDealNotes} onChange={(e) => setNewDealNotes(e.target.value)} placeholder="Campaign direction, do's and don'ts..." />
-                          </div>
-                        </div>
-                        <button onClick={addDeal} className="mt-4 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-2xl transition">
-                          <Plus className="w-4 h-4" /> Create Deal
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Deals list */}
-                  <div className="space-y-3">
-                    {deals.map((deal, i) => (
-                      <motion.div
-                        key={deal.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.04 }}
-                        className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5"
-                      >
-                        <div className="flex items-start gap-4 mb-3">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 flex items-center justify-center font-black text-indigo-700 text-xl shrink-0">
-                            {deal.brand_name.charAt(0)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-black text-slate-900">{deal.brand_name}</h3>
-                              <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-xl capitalize', campaignColors[deal.campaign_status])}>
-                                {deal.campaign_status.replace('_', ' ')}
-                              </span>
-                              <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-xl capitalize', payColors[deal.payment_status])}>
-                                {deal.payment_status}
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{deal.platform}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="font-black text-slate-900">{fmtGBP(deal.amount)}</div>
-                            {deal.deadline && (
-                              <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1 justify-end">
-                                <Clock className="w-3 h-3" />
-                                {new Date(deal.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <p className="text-xs text-slate-600 mb-3">{deal.deliverables}</p>
-                        {deal.notes && <p className="text-xs text-slate-400 italic mb-3">"{deal.notes}"</p>}
-                        <div className="flex gap-2 flex-wrap">
-                          {['assigned', 'in_progress', 'submitted', 'completed'].map((s) => (
-                            <button
-                              key={s}
-                              onClick={() => updateDealStatus(deal.id, s)}
-                              className={cn(
-                                'text-[10px] font-bold px-3 py-1.5 rounded-xl transition capitalize',
-                                deal.campaign_status === s ? campaignColors[s] : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                              )}
-                            >
-                              {s.replace('_', ' ')}
-                            </button>
-                          ))}
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ TASKS ══════════════════════ */}
-              {tab === 'tasks' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <div>
-                      <h1 className="text-xl font-black">Tasks</h1>
-                      <p className="text-slate-500 text-sm mt-0.5">{openTasks} open · {tasks.filter((t) => t.status === 'done').length} done</p>
-                    </div>
-                    <button
-                      onClick={() => setShowAddTask(true)}
-                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2.5 rounded-2xl transition"
-                    >
-                      <Plus className="w-4 h-4" /> Assign Task
-                    </button>
-                  </div>
-
-                  <AnimatePresence>
-                    {showAddTask && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="rounded-3xl bg-indigo-50 border border-indigo-200 p-5"
-                      >
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="font-bold text-indigo-900">Assign New Task</h3>
-                          <button onClick={() => setShowAddTask(false)}><X className="w-5 h-5 text-indigo-400" /></button>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <div className="md:col-span-2">
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Task Title *</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="e.g. Upload first content draft" />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Description</label>
-                            <textarea className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition min-h-[80px] resize-none" value={newTaskDesc} onChange={(e) => setNewTaskDesc(e.target.value)} placeholder="Additional instructions..." />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Priority</label>
-                            <select className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newTaskPriority} onChange={(e) => setNewTaskPriority(e.target.value as any)}>
-                              <option value="high">High</option>
-                              <option value="medium">Medium</option>
-                              <option value="low">Low</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Due Date</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} type="datetime-local" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Assign To</label>
-                            <select className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newTaskInfluencer} onChange={(e) => setNewTaskInfluencer(e.target.value)}>
-                              <option value="">Select creator...</option>
-                              {roster.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}
-                            </select>
-                          </div>
-                        </div>
-                        <button onClick={addTask} className="mt-4 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-2xl transition">
-                          <Plus className="w-4 h-4" /> Assign Task
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <div className="space-y-2">
-                    {tasks.map((task) => (
-                      <motion.div
-                        key={task.id}
-                        layout
-                        className={cn(
-                          'rounded-2xl border bg-white p-4 transition-all duration-200',
-                          task.status === 'done' ? 'opacity-60 border-slate-100' : 'border-slate-100 shadow-sm hover:shadow-md'
-                        )}
-                      >
-                        <div className="flex items-start gap-3">
-                          <button
-                            onClick={() => toggleTask(task.id)}
-                            className={cn(
-                              'w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition',
-                              task.status === 'done' ? 'bg-emerald-500 border-emerald-500' : 'border-slate-300 hover:border-indigo-500'
-                            )}
-                          >
-                            {task.status === 'done' && <CheckCircle className="w-4 h-4 text-white" />}
-                          </button>
-                          <div className="flex-1 min-w-0">
-                            <p className={cn('text-sm font-semibold', task.status === 'done' && 'line-through text-slate-400')}>{task.title}</p>
-                            {task.description && <p className="text-xs text-slate-500 mt-0.5 truncate">{task.description}</p>}
-                            <div className="flex flex-wrap gap-2 mt-2">
-                              <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-lg border capitalize', priorityColors[task.priority])}>
-                                {task.priority}
-                              </span>
-                              {task.due_date && (
-                                <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                                  <Clock className="w-3 h-3" />
-                                  {new Date(task.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                                </span>
-                              )}
-                              <span className="text-[10px] text-slate-400">
-                                → {roster.find((r) => r.id === task.assigned_to)?.full_name || 'Unassigned'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ TRAINING ══════════════════════ */}
-              {tab === 'training' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <div>
-                      <h1 className="text-xl font-black">Training Hub</h1>
-                      <p className="text-slate-500 text-sm mt-0.5">Create and manage training modules for your creators</p>
-                    </div>
-                    <button
-                      onClick={() => setShowAddModule(true)}
-                      className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-2.5 rounded-2xl transition"
-                    >
-                      <Plus className="w-4 h-4" /> New Module
-                    </button>
-                  </div>
-
-                  <AnimatePresence>
-                    {showAddModule && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="rounded-3xl bg-indigo-50 border border-indigo-200 p-5"
-                      >
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="font-bold text-indigo-900">Create Training Module</h3>
-                          <button onClick={() => setShowAddModule(false)}><X className="w-5 h-5 text-indigo-400" /></button>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <div className="md:col-span-2">
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Module Title *</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newModTitle} onChange={(e) => setNewModTitle(e.target.value)} placeholder="e.g. How to Negotiate Brand Deals" />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Description</label>
-                            <textarea className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition min-h-[80px] resize-none" value={newModDesc} onChange={(e) => setNewModDesc(e.target.value)} placeholder="What will creators learn..." />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Category</label>
-                            <select className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newModCategory} onChange={(e) => setNewModCategory(e.target.value)}>
-                              <option value="content_creation">Content Creation</option>
-                              <option value="brand_deals">Brand Deals</option>
-                              <option value="analytics">Analytics</option>
-                              <option value="mindset">Mindset</option>
-                              <option value="platform_growth">Platform Growth</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Content Type</label>
-                            <select className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newModType} onChange={(e) => setNewModType(e.target.value)}>
-                              <option value="video">Video</option>
-                              <option value="article">Article</option>
-                              <option value="quiz">Quiz</option>
-                              <option value="challenge">Challenge</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Duration (mins)</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newModDuration} onChange={(e) => setNewModDuration(e.target.value)} type="number" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-indigo-700 uppercase tracking-wide block mb-1">Points Reward</label>
-                            <input className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 transition" value={newModPoints} onChange={(e) => setNewModPoints(e.target.value)} type="number" />
-                          </div>
-                        </div>
-                        <button onClick={addModule} className="mt-4 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-2xl transition">
-                          <Plus className="w-4 h-4" /> Create Module
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Stats */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-4 text-center">
-                      <div className="text-2xl font-black text-slate-900">{training.length}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">Total Modules</div>
-                    </div>
-                    <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-4 text-center">
-                      <div className="text-2xl font-black text-emerald-700">{training.filter((m) => m.is_completed).length}</div>
-                      <div className="text-xs text-emerald-600 mt-0.5">Completed</div>
-                    </div>
-                    <div className="rounded-2xl bg-amber-50 border border-amber-100 p-4 text-center">
-                      <div className="text-2xl font-black text-amber-700">{training.filter((m) => !m.is_completed).length}</div>
-                      <div className="text-xs text-amber-600 mt-0.5">Pending</div>
-                    </div>
-                  </div>
-
-                  {/* Module list */}
-                  <div className="space-y-3">
-                    {training.map((mod, i) => (
-                      <motion.div
-                        key={mod.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.04 }}
-                        className={cn(
-                          'rounded-2xl bg-white border p-4 flex items-center gap-4',
-                          mod.is_completed ? 'border-emerald-200' : 'border-slate-100 shadow-sm'
-                        )}
-                      >
-                        <div className="text-2xl shrink-0">{mod.emoji}</div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-semibold text-sm text-slate-900">{mod.title}</p>
-                            {mod.is_completed && <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />}
-                          </div>
-                          <div className="flex flex-wrap gap-2 mt-1">
-                            <span className="text-[10px] text-slate-500">{mod.content_type} · {mod.duration_minutes}m</span>
-                            <span className="text-[10px] font-bold text-violet-600">+{mod.points}pts</span>
-                          </div>
-                        </div>
-                        <div className={cn('shrink-0 text-xs font-bold px-2.5 py-1 rounded-xl', mod.is_completed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600')}>
-                          {mod.is_completed ? 'Done' : 'Pending'}
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ ANALYTICS ══════════════════════ */}
-              {tab === 'analytics' && (
-                <div className="space-y-5">
-                  <div>
-                    <h1 className="text-xl font-black">Agency Analytics</h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Roster performance and revenue insights</p>
-                  </div>
-
-                  {/* Summary cards */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {[
-                      { label: 'Total Revenue', value: fmtGBP(totalRevenue + pendingRevenue), icon: DollarSign, bg: 'bg-emerald-50', color: 'text-emerald-600' },
-                      { label: 'Total Creators', value: String(roster.length), icon: Users, bg: 'bg-indigo-50', color: 'text-indigo-600' },
-                      { label: 'Total Followers', value: fmt(roster.reduce((s, r) => s + r.instagram_followers + r.tiktok_followers, 0)), icon: TrendingUp, bg: 'bg-violet-50', color: 'text-violet-600' },
-                      { label: 'Avg Deal Score', value: String(Math.round(roster.reduce((s, r) => s + r.score, 0) / Math.max(roster.length, 1))), icon: Star, bg: 'bg-amber-50', color: 'text-amber-600' },
-                    ].map((s) => (
-                      <div key={s.label} className="rounded-2xl bg-white border border-slate-100 shadow-sm p-4">
-                        <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center mb-3', s.bg)}>
-                          <s.icon className={cn('w-4 h-4', s.color)} />
-                        </div>
-                        <div className="text-xl font-black text-slate-900">{s.value}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">{s.label}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Revenue chart */}
-                  <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                    <h3 className="font-bold text-sm mb-4">Follower Growth (Roster)</h3>
-                    <ResponsiveContainer width="100%" height={180}>
-                      <AreaChart data={DEMO_ANALYTICS} margin={{ top: 5, right: 5, bottom: 0, left: -20 }}>
-                        <defs>
-                          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
-                            <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                        <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v / 1000}K`} />
-                        <Tooltip formatter={(v: any) => fmt(v)} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0' }} />
-                        <Area type="monotone" dataKey="ig_followers" stroke="#6366F1" strokeWidth={2} fill="url(#revGrad)" name="Instagram" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Deal status pie + creator scores */}
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                      <h3 className="font-bold text-sm mb-4">Deal Status Breakdown</h3>
-                      <div className="flex items-center gap-4">
-                        <ResponsiveContainer width={120} height={120}>
-                          <PieChart>
-                            <Pie data={dealsByStatus} cx="50%" cy="50%" innerRadius={35} outerRadius={55} dataKey="value" paddingAngle={3}>
-                              {dealsByStatus.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
-                            </Pie>
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="flex-1 space-y-2">
-                          {dealsByStatus.map((d, i) => (
-                            <div key={d.name} className="flex items-center gap-2">
-                              <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
-                              <span className="text-xs text-slate-600 flex-1 capitalize">{d.name}</span>
-                              <span className="text-xs font-bold text-slate-700">{d.value}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                      <h3 className="font-bold text-sm mb-4">Creator Deal Scores</h3>
-                      <div className="space-y-3">
-                        {roster.map((r) => (
-                          <div key={r.id} className="flex items-center gap-3">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center font-bold text-white text-xs shrink-0">
-                              {r.full_name.charAt(0)}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold text-slate-700 truncate">{r.full_name}</p>
-                              <div className="flex items-center gap-2 mt-0.5">
-                                <div className="flex-1 bg-slate-100 rounded-full h-1.5">
-                                  <div className="h-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all" style={{ width: `${r.score}%` }} />
-                                </div>
-                                <span className="text-[10px] font-bold text-slate-600 shrink-0">{r.score}</span>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ MESSAGES ══════════════════════ */}
-              {tab === 'messages' && (
-                <div className="space-y-4">
-                  <div>
-                    <h1 className="text-xl font-black">Messages</h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Communicate with your creators</p>
-                  </div>
-
-                  <div className="rounded-3xl bg-white border border-slate-100 shadow-sm flex flex-col" style={{ height: 'calc(100vh - 280px)', minHeight: '400px' }}>
-                    <div className="flex items-center gap-3 p-4 border-b border-slate-100">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-400 to-pink-400 flex items-center justify-center font-bold text-white text-sm">
-                        M
-                      </div>
-                      <div>
-                        <p className="font-semibold text-sm text-slate-900">Maya Thompson</p>
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-2 h-2 rounded-full bg-emerald-400" />
-                          <p className="text-xs text-slate-500">Creator · Beauty / Lifestyle</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                      {messages.map((m) => {
-                        const isMe = m.sender_id === user.id;
-                        return (
-                          <div key={m.id} className={cn('flex', isMe ? 'justify-end' : 'justify-start')}>
-                            <div className={cn(
-                              'max-w-[75%] rounded-2xl px-4 py-2.5 text-sm',
-                              isMe
-                                ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-br-md'
-                                : 'bg-slate-100 text-slate-800 rounded-bl-md'
-                            )}>
-                              <p className="leading-relaxed">{m.body}</p>
-                              <p className={cn('text-[10px] mt-1', isMe ? 'text-indigo-200' : 'text-slate-400')}>
-                                {new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      <div ref={chatBottomRef} />
-                    </div>
-
-                    <div className="p-4 border-t border-slate-100">
-                      <div className="flex gap-2">
-                        <input
-                          className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-50 transition"
-                          placeholder="Message Maya..."
-                          value={msgBody}
-                          onChange={(e) => setMsgBody(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()}
-                        />
-                        <button
-                          onClick={sendMessage}
-                          disabled={!msgBody.trim()}
-                          className="w-10 h-10 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex items-center justify-center hover:from-indigo-700 hover:to-blue-700 disabled:opacity-50 transition"
-                        >
-                          <Send className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ══════════════════════ SETTINGS ══════════════════════ */}
-              {tab === 'settings' && (
-                <div className="space-y-5">
-                  <div>
-                    <h1 className="text-xl font-black">Settings</h1>
-                    <p className="text-slate-500 text-sm mt-0.5">Agency configuration and preferences</p>
-                  </div>
-
-                  <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                    <h3 className="font-bold text-sm mb-4">Account</h3>
-                    <div className="flex items-center gap-4 mb-5">
-                      <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-indigo-400 to-blue-500 flex items-center justify-center font-black text-white text-2xl shadow-lg">
-                        {user.full_name.charAt(0)}
-                      </div>
-                      <div>
-                        <div className="font-black text-xl text-slate-900">{user.full_name}</div>
-                        <div className="text-slate-500 text-sm">{user.email}</div>
-                        <div className={cn('inline-flex items-center gap-1 mt-1 text-xs font-bold px-2.5 py-1 rounded-xl', user.access_level === 'owner' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700')}>
-                          {user.access_level === 'owner' ? '👑 Owner Admin' : '⚡ Admin'}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="rounded-2xl bg-slate-50 border border-slate-100 p-4 text-sm text-slate-600">
-                      <p className="font-semibold text-slate-800 mb-1">Agency: Signal Agency HQ</p>
-                      <p>Managing {roster.length} creators · {deals.length} total deals</p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-5">
-                    <h3 className="font-bold text-sm mb-4">Brand Deal Eligibility Criteria</h3>
-                    <p className="text-xs text-slate-500 mb-4">These thresholds determine when a creator becomes eligible for brand deals.</p>
-                    <div className="space-y-3">
-                      {[
-                        { label: 'Minimum total followers', value: '50,000', desc: 'Combined across all platforms' },
-                        { label: 'Minimum engagement rate', value: '3%', desc: 'Average across last 30 posts' },
-                        { label: 'Training completion', value: '3 modules', desc: 'Minimum modules to qualify' },
-                        { label: 'Task completion rate', value: '70%', desc: 'Of assigned tasks completed' },
-                      ].map((c) => (
-                        <div key={c.label} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">{c.label}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">{c.desc}</p>
-                          </div>
-                          <div className="bg-indigo-100 text-indigo-700 text-sm font-black px-3 py-1.5 rounded-xl shrink-0">
-                            {c.value}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={onLogout}
-                    className="w-full rounded-2xl border-2 border-rose-200 bg-rose-50 text-rose-600 font-bold py-3.5 text-sm hover:bg-rose-100 transition flex items-center justify-center gap-2"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Sign Out of Signal
-                  </button>
-                </div>
-              )}
+            <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+              {TAB_CONTENT[tab]()}
             </motion.div>
           </AnimatePresence>
         </main>
 
-        {/* ── Mobile Bottom Nav ─────────────────────────────────────── */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-100 flex">
-          {NAV_TABS.slice(0, 5).map((t) => {
-            const Icon = t.icon;
-            const badge = t.id === 'messages' ? unreadMsg : 0;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all',
-                  tab === t.id ? 'text-indigo-600' : 'text-slate-400'
-                )}
-              >
-                <div className="relative">
-                  <Icon className="w-5 h-5" />
-                  {badge > 0 && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full" />}
-                </div>
-                <span className="text-[10px] font-semibold">{t.mobileLabel}</span>
+        {/* Mobile bottom nav */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-white/5" style={{ background: 'rgba(6,9,18,0.95)', backdropFilter: 'blur(12px)' }}>
+          <div className="flex overflow-x-auto">
+            {NAV_TABS.slice(0, 8).map(t => (
+              <button key={t.id} onClick={() => setTab(t.id)}
+                className={`flex-shrink-0 flex flex-col items-center gap-0.5 px-3 pt-2 pb-3 min-w-[60px] text-[10px] transition-colors ${tab === t.id ? 'text-blue-400' : 'text-slate-600'}`}>
+                <t.icon size={18} />
+                {t.mobileLabel}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </nav>
       </div>
     </div>

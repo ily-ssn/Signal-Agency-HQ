@@ -1,1 +1,104 @@
 @import "tailwindcss";
+
+/* ── Base ───────────────────────────────────────────────────── */
+:root {
+  --bg: #060912;
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-hover: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-blue: rgba(59, 130, 246, 0.3);
+  --blue: #3b82f6;
+  --blue-light: #60a5fa;
+  --blue-glow: rgba(59, 130, 246, 0.15);
+  --text: #f1f5f9;
+  --muted: #64748b;
+  --muted-light: #94a3b8;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
+
+/* ── Glass utilities ────────────────────────────────────────── */
+.glass {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-blue {
+  background: var(--blue-glow);
+  border: 1px solid var(--border-blue);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-hover {
+  transition: background 0.2s, border-color 0.2s;
+}
+.glass-hover:hover {
+  background: var(--surface-hover);
+  border-color: rgba(255,255,255,0.14);
+}
+
+/* ── Typography ─────────────────────────────────────────────── */
+.syne { font-family: 'Syne', sans-serif; }
+.dm { font-family: 'DM Sans', sans-serif; }
+
+/* ── Glow effects ───────────────────────────────────────────── */
+.glow-blue { box-shadow: 0 0 24px rgba(59,130,246,0.2); }
+.glow-blue-sm { box-shadow: 0 0 12px rgba(59,130,246,0.15); }
+
+/* ── Gradient backgrounds ───────────────────────────────────── */
+.gradient-blue {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+}
+.gradient-text {
+  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Orbs / ambient ─────────────────────────────────────────── */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.orb-blue { background: rgba(59,130,246,0.12); }
+.orb-indigo { background: rgba(99,102,241,0.08); }
+
+/* ── Score ring animation ───────────────────────────────────── */
+@keyframes ring-fill {
+  from { stroke-dashoffset: 283; }
+}
+.ring-animate { animation: ring-fill 1.2s ease-out forwards; }
+
+/* ── Pulse glow ─────────────────────────────────────────────── */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+.pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+
+/* ── Fade in up ─────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fadeInUp 0.4s ease-out forwards; }
