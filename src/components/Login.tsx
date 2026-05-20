@@ -123,7 +123,7 @@ export default function Login() {
                     : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                {m === 'influencer' ? '✨ Creator' : '⚡ Manager'}
+                {m === 'influencer' ? 'Creator' : 'Manager'}
               </button>
             ))}
           </div>
@@ -159,7 +159,7 @@ export default function Login() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
                 placeholder={mode === 'influencer' ? 'maya.demo@signalagency.app' : 'shayne@luxenovastudios.com'}
                 required
               />
@@ -172,7 +172,7 @@ export default function Login() {
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 pr-12 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 pr-12 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
                   placeholder="Your password"
                   required
                 />
@@ -217,7 +217,7 @@ export default function Login() {
                   Signing in...
                 </span>
               ) : (
-                `Enter Signal ${mode === 'influencer' ? '✨' : '⚡'}`
+                `Sign in to Signal`
               )}
             </button>
           </form>
