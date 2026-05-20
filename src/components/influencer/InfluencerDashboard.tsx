@@ -7,13 +7,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, BookOpen, Briefcase, CheckCircle2, BarChart2,
   DollarSign, MessageCircle, User, Bell, LogOut, Sparkles, ChevronRight,
-  Upload, Send, Zap, Trophy, Star, Clock, TrendingUp,
-  Instagram, Youtube, Play, FileText, CheckCircle,
-  ArrowUpRight, Plus, X, Camera, Video, Image, Calendar,
-  Target, Flame, Award, Edit3, Copy, RefreshCw, ChevronDown,
-  Hash, Mic, PenTool, LayoutGrid,
+  Upload, Send, Zap, Clock, TrendingUp,
+  Instagram, Youtube, FileText, CheckCircle,
+  ArrowUpRight, Plus, X, Video, Calendar,
+  Target, Flame, Copy, RefreshCw, ChevronDown,
+  Mic, PenTool, LayoutGrid, Users, Lightbulb,
+  Activity, Award, ChevronRightSquare,
 } from 'lucide-react';
-import { motion as m } from 'motion/react';
 import {
   Profile, Deal, Task, AppNotification, Message, InfluencerProfile,
   TrainingModule, Achievement, ContentAnalytics, EarningsRecord, BrandDealScore,
@@ -138,8 +138,9 @@ const TIER_CONFIG = {
 function TierBadge({ tier }: { tier: keyof typeof TIER_CONFIG }) {
   const c = TIER_CONFIG[tier];
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold syne ${c.bg} ${c.color} ${c.glow} border border-white/5`}>
-      <Star size={10} className="fill-current" /> {c.label}
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold syne ${c.bg} ${c.color} ${c.glow} border border-white/5`}>
+      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+      {c.label}
     </span>
   );
 }
@@ -234,7 +235,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
         id: `msg-r-${Date.now()}`,
         sender_id: 'manager-1',
         recipient_id: user.id,
-        body: 'Got it! I\'ll get back to you shortly 👍',
+        body: 'Got it. I\'ll get back to you shortly.',
         is_read: true,
         created_at: new Date().toISOString(),
       };
@@ -335,7 +336,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
             </div>
             {/* Info */}
             <div className="flex-1">
-              <p className="text-slate-400 text-sm mb-1">Welcome back 👋</p>
+              <p className="text-slate-400 text-sm mb-1">Welcome back,</p>
               <h2 className="syne text-2xl font-bold text-white mb-1">{user.full_name}</h2>
               <p className="text-blue-400 text-sm mb-4">Next milestone: <strong>{score.next_milestone}</strong> at {score.next_milestone_threshold}</p>
               <div className="w-full h-1.5 rounded-full bg-white/5 mb-1">
@@ -387,7 +388,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
                 <Sparkles size={16} className="text-white" />
               </div>
               <div>
-                <p className="text-xs text-blue-400 font-semibold uppercase tracking-wider mb-1">AI Coach Tip</p>
+                <p className="text-xs text-blue-400 font-semibold uppercase tracking-widest mb-1">Performance Insight</p>
                 <p className="text-slate-300 text-sm leading-relaxed">{aiLoading ? 'Thinking...' : aiTip}</p>
               </div>
             </div>
@@ -404,8 +405,14 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {goals.map(g => {
               const p = pct(g.current, g.target);
-              const colors = { followers: '#3b82f6', earnings: '#10b981', deals: '#a78bfa', engagement: '#f59e0b', content: '#ec4899' };
-              const c = colors[g.category] || '#3b82f6';
+              const goalMeta: Record<string, { color: string; Icon: React.ComponentType<any> }> = {
+                followers: { color: '#3b82f6', Icon: Users },
+                earnings:  { color: '#10b981', Icon: DollarSign },
+                deals:     { color: '#a78bfa', Icon: Briefcase },
+                engagement:{ color: '#f59e0b', Icon: TrendingUp },
+                content:   { color: '#ec4899', Icon: Video },
+              };
+              const { color: c, Icon: GoalIcon } = goalMeta[g.category] || goalMeta.followers;
               return (
                 <div key={g.id} className="glass glass-hover rounded-2xl p-4">
                   <div className="flex items-center gap-3">
@@ -417,7 +424,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="text-base">{g.emoji}</span>
+                        <GoalIcon size={13} style={{ color: c }} />
                         <span className="text-sm text-white font-medium truncate">{g.label}</span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -467,17 +474,28 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
         <div>
           <h3 className="syne text-base font-bold text-white mb-3">Achievements</h3>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            {DEMO_ACHIEVEMENTS.map(a => (
-              <div key={a.id} className={`glass rounded-2xl p-4 ${a.is_earned ? 'glass-blue' : 'opacity-60'}`}>
-                <div className="text-2xl mb-2">{a.emoji}</div>
-                <div className="text-sm font-semibold text-white mb-0.5">{a.title}</div>
-                <div className="text-xs text-slate-500 mb-2">{a.description}</div>
-                <div className="w-full h-1 rounded-full bg-white/5">
-                  <div className="h-1 rounded-full bg-blue-500 transition-all" style={{ width: `${pct(a.progress, a.target)}%` }} />
+            {DEMO_ACHIEVEMENTS.map(a => {
+              const achIconMap: Record<string, React.ComponentType<any>> = {
+                milestone: Target,
+                consistency: Activity,
+                deals: Briefcase,
+                training: BookOpen,
+              };
+              const AchIcon = achIconMap[a.category] || Award;
+              return (
+                <div key={a.id} className={`glass rounded-2xl p-4 ${a.is_earned ? 'glass-blue' : 'opacity-50'}`}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${a.is_earned ? 'gradient-blue' : 'bg-white/5'}`}>
+                    <AchIcon size={15} className={a.is_earned ? 'text-white' : 'text-slate-500'} />
+                  </div>
+                  <div className="text-sm font-semibold text-white mb-0.5">{a.title}</div>
+                  <div className="text-xs text-slate-500 mb-3 leading-relaxed">{a.description}</div>
+                  <div className="w-full h-0.5 rounded-full bg-white/5">
+                    <div className="h-0.5 rounded-full bg-blue-500 transition-all" style={{ width: `${pct(a.progress, a.target)}%` }} />
+                  </div>
+                  <div className="text-[10px] text-slate-600 mt-1.5">{a.progress} / {a.target}</div>
                 </div>
-                <div className="text-[10px] text-slate-600 mt-1">{a.progress}/{a.target}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -623,20 +641,16 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             {[
-              { idea: 'Day-in-my-life: filming for a brand deal', tags: ['vlog', 'bts'] },
-              { idea: '5 products I\'m repurchasing this month', tags: ['review', 'fav'] },
-              { idea: 'Honest skincare routine — no filter', tags: ['authentic', 'beauty'] },
-              { idea: 'Week in my life as a content creator', tags: ['vlog', 'creator'] },
-              { idea: 'React to my first viral video', tags: ['throwback', 'engagement'] },
-              { idea: 'Get ready with me + Q&A in comments', tags: ['grwm', 'community'] },
+              { idea: 'Day in my life: filming a brand deal from brief to post', category: 'Vlog' },
+              { idea: '5 products I\'m repurchasing this month', category: 'Review' },
+              { idea: 'Honest skincare routine — no filter, no edits', category: 'Authentic' },
+              { idea: 'A week in my life as a full-time creator', category: 'Vlog' },
+              { idea: 'React to my first piece of viral content', category: 'Throwback' },
+              { idea: 'Get ready with me + live Q&A in comments', category: 'GRWM' },
             ].map((item, i) => (
-              <div key={i} className="glass-hover glass rounded-xl p-3 cursor-pointer">
-                <p className="text-sm text-slate-300 mb-2">{item.idea}</p>
-                <div className="flex gap-1">
-                  {item.tags.map(t => (
-                    <span key={t} className="text-[10px] px-1.5 py-0.5 bg-white/5 text-slate-500 rounded-full">#{t}</span>
-                  ))}
-                </div>
+              <div key={i} className="glass glass-hover rounded-xl p-3.5 cursor-pointer">
+                <p className="text-sm text-slate-300 leading-relaxed mb-2">{item.idea}</p>
+                <span className="text-[10px] px-2 py-0.5 bg-white/5 text-slate-500 rounded border border-white/5 uppercase tracking-wider">{item.category}</span>
               </div>
             ))}
           </div>
@@ -713,8 +727,18 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
             <motion.div key={mod.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
               className={`glass rounded-2xl overflow-hidden transition-all ${mod.is_completed ? 'opacity-80' : ''}`}>
               <div className="p-4 flex items-center gap-4 cursor-pointer" onClick={() => setExpandedModule(expandedModule === mod.id ? null : mod.id)}>
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-2xl ${mod.is_completed ? 'gradient-blue' : 'bg-white/5'}`}>
-                  {mod.is_completed ? '✓' : mod.emoji}
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${mod.is_completed ? 'gradient-blue' : 'bg-white/5'}`}>
+                  {mod.is_completed
+                    ? <CheckCircle size={18} className="text-white" />
+                    : (() => {
+                        const trainingIconMap: Record<string, React.ComponentType<any>> = {
+                          brand_deals: Briefcase, content_creation: Video,
+                          analytics: BarChart2, mindset: Lightbulb, platform_growth: TrendingUp,
+                        };
+                        const TrIcon = trainingIconMap[mod.category] || BookOpen;
+                        return <TrIcon size={18} className="text-slate-400" />;
+                      })()
+                  }
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -741,7 +765,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
                           <ul className="space-y-1.5">
                             {mod.tips.map((tip, j) => (
                               <li key={j} className="flex items-start gap-2 text-xs text-slate-400">
-                                <span className="text-blue-400 mt-0.5">→</span> {tip}
+                                <ChevronRight size={10} className="text-blue-400 mt-0.5 flex-shrink-0" /> {tip}
                               </li>
                             ))}
                           </ul>
@@ -1062,7 +1086,7 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
               <h3 className="syne text-sm font-bold text-white">Media Kit</h3>
               <p className="text-xs text-slate-500 mt-0.5">Share your stats with brands</p>
             </div>
-            <div className="text-2xl">📋</div>
+            <div className="w-9 h-9 rounded-xl bg-blue-500/15 flex items-center justify-center"><FileText size={16} className="text-blue-400" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 mb-4">
             {[

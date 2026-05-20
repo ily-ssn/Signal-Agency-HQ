@@ -7,11 +7,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Users, Briefcase, CheckCircle2, BarChart2, BookOpen,
   MessageCircle, Settings, Bell, LogOut, Sparkles, Plus, X, Send,
-  TrendingUp, DollarSign, Star, Clock, ChevronRight, Instagram,
-  Zap, Trophy, CheckCircle, ArrowUpRight, Search,
-  Edit2, Trash2, MoreHorizontal, Eye, UserPlus, Filter,
-  Flame, RefreshCw, Copy, ChevronDown, Target, Mail, FileText,
-  PenTool, AlertTriangle, Layers,
+  TrendingUp, DollarSign, Clock, ChevronRight, Instagram,
+  CheckCircle, Search, RefreshCw, Copy, Mail,
+  PenTool, Layers, Video, Lightbulb,
 } from 'lucide-react';
 import {
   Profile, Deal, Task, AppNotification, Message, TrainingModule, PipelineBrief,
@@ -80,9 +78,9 @@ const payBg: Record<string, string> = {
   processing: 'bg-violet-500/15 text-violet-400',
 };
 const urgencyConfig = {
-  hot: { bg: 'bg-rose-500/15', text: 'text-rose-400', border: 'border-rose-500/30', icon: '🔥', label: 'Hot' },
-  warm: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30', icon: '⚡', label: 'Warm' },
-  cold: { bg: 'bg-blue-500/15', text: 'text-blue-400', border: 'border-blue-500/30', icon: '❄️', label: 'Cold' },
+  hot:  { bg: 'bg-rose-500/10',  text: 'text-rose-400',  border: 'border-rose-500/25',  dot: 'bg-rose-400',  label: 'High Priority' },
+  warm: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/25', dot: 'bg-amber-400', label: 'Active'         },
+  cold: { bg: 'bg-slate-500/10', text: 'text-slate-400', border: 'border-slate-500/20', dot: 'bg-slate-500', label: 'Incoming'       },
 };
 
 /* ── Score Ring ──────────────────────────────────────────────── */
@@ -132,7 +130,7 @@ export default function AdminDashboard({ user, onLogout }: Props) {
   const [showAddModule, setShowAddModule] = useState(false);
   const [newDeal, setNewDeal] = useState({ brand_name: '', platform: '', deliverables: '', amount: '', deadline: '', notes: '' });
   const [newTask, setNewTask] = useState({ title: '', description: '', priority: 'medium', due_date: '' });
-  const [newModule, setNewModule] = useState({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', emoji: '📚', points: '' });
+  const [newModule, setNewModule] = useState({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', points: '' });
   const [aiChat, setAiChat] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([
     { role: 'ai', text: 'Hi! I\'m your AI Manager. Ask me anything about your roster, deals, or creator performance — I\'ll give you data-driven insights.' },
   ]);
@@ -197,7 +195,7 @@ export default function AdminDashboard({ user, onLogout }: Props) {
       category: 'brand_deals',
       duration_minutes: parseInt(newModule.duration_minutes) || 10,
       difficulty: newModule.difficulty as any,
-      emoji: newModule.emoji || '📚',
+      emoji: '',
       content_type: 'article',
       is_completed: false,
       completed_at: null,
@@ -206,7 +204,7 @@ export default function AdminDashboard({ user, onLogout }: Props) {
     };
     setTraining(p => [...p, m]);
     localStorage.setItem(LK.training, JSON.stringify([...training, m]));
-    setNewModule({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', emoji: '📚', points: '' });
+    setNewModule({ title: '', description: '', duration_minutes: '', difficulty: 'beginner', points: '' });
     setShowAddModule(false);
   }
 
@@ -337,7 +335,7 @@ ${user.full_name}`);
               const u = urgencyConfig[p.urgency];
               return (
                 <div key={p.id} className={`glass rounded-2xl p-4 border ${u.border} flex items-center gap-4`}>
-                  <span className="text-lg flex-shrink-0">{u.icon}</span>
+                  <span className={`w-2 h-2 rounded-full flex-shrink-0 ${u.dot}`} />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-white">{p.brand_name}</div>
                     <div className="text-xs text-slate-500">{p.platform} · {p.deliverables.slice(0, 40)}…</div>
@@ -613,20 +611,20 @@ ${user.full_name}`);
           const u = urgencyConfig[urgency];
           return (
             <div key={urgency}>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">{u.icon}</span>
-                <h3 className="syne text-sm font-bold" style={{ color: u.text.replace('text-', '') }}>{u.label} — {groups[urgency].length} briefs</h3>
+              <div className="flex items-center gap-2.5 mb-3">
+                <span className={`w-2 h-2 rounded-full ${u.dot}`} />
+                <h3 className={`syne text-sm font-bold ${u.text}`}>{u.label} <span className="text-slate-600 font-normal">— {groups[urgency].length} briefs</span></h3>
               </div>
               <div className="space-y-3">
                 {groups[urgency].length === 0 && (
-                  <div className="glass rounded-2xl p-4 text-center text-sm text-slate-600">No {urgency} briefs</div>
+                  <div className="glass rounded-2xl p-4 text-center text-sm text-slate-600">No {urgency.replace('hot','high priority').replace('cold','incoming')} briefs</div>
                 )}
                 {groups[urgency].map(brief => (
                   <div key={brief.id} className={`glass rounded-2xl p-5 border ${u.border}`}>
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-sm">{u.icon}</span>
+                        <div className="flex items-center gap-2.5 mb-1">
+                          <span className={`w-1.5 h-1.5 rounded-full ${u.dot}`} />
                           <h4 className="syne font-bold text-white">{brief.brand_name}</h4>
                           <span className="text-xs text-slate-500">{brief.industry}</span>
                         </div>
@@ -871,8 +869,18 @@ ${user.full_name}`);
         </div>
         {training.map(m => (
           <div key={m.id} className="glass glass-hover rounded-2xl p-4 flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 ${m.is_completed ? 'gradient-blue' : 'bg-white/5'}`}>
-              {m.is_completed ? '✓' : m.emoji}
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${m.is_completed ? 'gradient-blue' : 'bg-white/5'}`}>
+              {m.is_completed
+                ? <CheckCircle size={18} className="text-white" />
+                : (() => {
+                    const trMap: Record<string, React.ComponentType<any>> = {
+                      brand_deals: Briefcase, content_creation: Video,
+                      analytics: BarChart2, mindset: Lightbulb, platform_growth: TrendingUp,
+                    };
+                    const TrIc = trMap[m.category] || BookOpen;
+                    return <TrIc size={18} className="text-slate-400" />;
+                  })()
+              }
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold text-white">{m.title}</div>
@@ -901,9 +909,8 @@ ${user.full_name}`);
                 {[
                   { key: 'title', label: 'Title', placeholder: 'Module title' },
                   { key: 'description', label: 'Description', placeholder: 'What will creators learn?' },
-                  { key: 'emoji', label: 'Emoji', placeholder: '📚' },
                   { key: 'duration_minutes', label: 'Duration (minutes)', placeholder: '15' },
-                  { key: 'points', label: 'Points', placeholder: '50' },
+                  { key: 'points', label: 'Points awarded', placeholder: '50' },
                 ].map(f => (
                   <div key={f.key}>
                     <label className="text-xs text-slate-500 mb-1 block">{f.label}</label>

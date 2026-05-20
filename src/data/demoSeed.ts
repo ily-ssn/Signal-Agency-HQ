@@ -158,13 +158,13 @@ export const DEMO_TASKS = [
 
 export const DEMO_NOTIFICATIONS = [
   {
-    title: 'New deal assigned 🎉',
+    title: 'New deal assigned',
     message: 'Luma Skin has been assigned to you — check your deals tab for details.',
     type: 'success',
   },
   {
-    title: 'Task due soon ⏰',
-    message: 'Upload first content draft is due in 48 hours.',
+    title: 'Task due in 48 hours',
+    message: 'Upload first content draft is due soon. Review the brief before filming.',
     type: 'warning',
   },
   {
@@ -173,13 +173,13 @@ export const DEMO_NOTIFICATIONS = [
     type: 'info',
   },
   {
-    title: 'Training module ready 📚',
-    message: 'New module: "How to Negotiate Brand Deals" has been assigned to you.',
+    title: 'Training module assigned',
+    message: '"How to Negotiate Brand Deals" has been added to your training queue.',
     type: 'info',
   },
   {
-    title: 'Score update! 🚀',
-    message: 'Your brand deal eligibility score increased to 74. Keep it up!',
+    title: 'Score update',
+    message: 'Your brand deal eligibility score increased to 74. Two criteria away from Established tier.',
     type: 'success',
   },
 ];
@@ -431,15 +431,15 @@ export const DEMO_CONTENT_CALENDAR: ContentEntry[] = [
   { id: 'ce-4', date: '2026-05-21', day_label: 'Thu', platform: 'tiktok', content_type: 'tiktok', title: 'Luma Skin unboxing + review', hook: 'I tried a £200 face oil so you don\'t have to', caption: '', status: 'editing', is_brand_deal: true, brand_name: 'Luma Skin' },
   { id: 'ce-5', date: '2026-05-22', day_label: 'Fri', platform: 'instagram', content_type: 'reel', title: 'GRWM: Evening glam look', hook: 'Getting ready for a night out in 15 minutes', caption: '', status: 'filming', is_brand_deal: false },
   { id: 'ce-6', date: '2026-05-23', day_label: 'Sat', platform: 'multi', content_type: 'reel', title: 'Veloura Active workout look', hook: 'Working out doesn\'t have to look boring', caption: '', status: 'idea', is_brand_deal: true, brand_name: 'Veloura Active' },
-  { id: 'ce-7', date: '2026-05-24', day_label: 'Sun', platform: 'instagram', content_type: 'post', title: 'Weekly reflection carousel', hook: '', caption: '5 things I learned about content this week 🧠', status: 'idea', is_brand_deal: false },
+  { id: 'ce-7', date: '2026-05-24', day_label: 'Sun', platform: 'instagram', content_type: 'post', title: 'Weekly reflection carousel', hook: '', caption: '5 things I learned about content this week', status: 'idea', is_brand_deal: false },
 ];
 
 export const DEMO_GOALS: Goal[] = [
-  { id: 'goal-1', label: 'Instagram Followers', emoji: '📸', current: 84200, target: 100000, unit: 'followers', category: 'followers', period: 'monthly' },
-  { id: 'goal-2', label: 'TikTok Followers', emoji: '🎵', current: 129000, target: 150000, unit: 'followers', category: 'followers', period: 'monthly' },
-  { id: 'goal-3', label: 'Monthly Earnings', emoji: '💰', current: 2350, target: 5000, unit: 'GBP', category: 'earnings', period: 'monthly' },
-  { id: 'goal-4', label: 'Brand Deals Closed', emoji: '🤝', current: 2, target: 4, unit: 'deals', category: 'deals', period: 'monthly' },
-  { id: 'goal-5', label: 'Content Pieces Posted', emoji: '🎬', current: 9, target: 20, unit: 'posts', category: 'content', period: 'monthly' },
+  { id: 'goal-1', label: 'Instagram Followers', emoji: '', current: 84200, target: 100000, unit: 'followers', category: 'followers', period: 'monthly' },
+  { id: 'goal-2', label: 'TikTok Followers', emoji: '', current: 129000, target: 150000, unit: 'followers', category: 'followers', period: 'monthly' },
+  { id: 'goal-3', label: 'Monthly Earnings', emoji: '', current: 2350, target: 5000, unit: 'GBP', category: 'earnings', period: 'monthly' },
+  { id: 'goal-4', label: 'Brand Deals Closed', emoji: '', current: 2, target: 4, unit: 'deals', category: 'deals', period: 'monthly' },
+  { id: 'goal-5', label: 'Content Pieces Posted', emoji: '', current: 9, target: 20, unit: 'posts', category: 'content', period: 'monthly' },
 ];
 
 export const DEMO_PIPELINE_BRIEFS: PipelineBrief[] = [
@@ -505,7 +505,7 @@ export const DEMO_INFLUENCERS_ROSTER_EXTENDED = [
     tiktok_followers: 129000,
     status: 'active',
     score: 74,
-    mood: '🔥 On fire',
+    mood: 'On track',
     tags: ['beauty', 'grwm', 'lifestyle'],
     reliability: 95,
     last_active: '2h ago',
@@ -522,7 +522,7 @@ export const DEMO_INFLUENCERS_ROSTER_EXTENDED = [
     tiktok_followers: 78000,
     status: 'active',
     score: 72,
-    mood: '💪 Grinding',
+    mood: 'Performing well',
     tags: ['fitness', 'wellness', 'gym'],
     reliability: 88,
     last_active: '1d ago',
@@ -539,7 +539,7 @@ export const DEMO_INFLUENCERS_ROSTER_EXTENDED = [
     tiktok_followers: 45000,
     status: 'negotiating',
     score: 58,
-    mood: '✍️ Reviewing contracts',
+    mood: 'In negotiation',
     tags: ['fashion', 'modesty', 'ootd'],
     reliability: 80,
     last_active: '3d ago',
@@ -556,7 +556,7 @@ export const DEMO_INFLUENCERS_ROSTER_EXTENDED = [
     tiktok_followers: 95000,
     status: 'lead',
     score: 43,
-    mood: '🎮 Onboarding',
+    mood: 'Onboarding',
     tags: ['tech', 'gaming', 'reviews'],
     reliability: 70,
     last_active: '5d ago',
