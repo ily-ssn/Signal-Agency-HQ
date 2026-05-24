@@ -1,0 +1,474 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  LayoutDashboard, Users, Layers, Building2, BookOpen,
+  BarChart2, DollarSign, MessageCircle, Bell, LogOut,
+  ChevronRight, X,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import {
+  canViewFinancials, AGENCY_NAV, getRoleLabel,
+  type AgencyPage,
+} from '../../lib/permissions';
+import { DEMO_NOTIFICATIONS_STAFF } from '../../data/demoSeed';
+
+// ── Page component imports (created by other agents) ─────────
+import CommandCentre from './CommandCentre';
+// Stub imports — these files will be created by other agents.
+// We use React.lazy with a fallback so the layout compiles even
+// if the files are not yet present.
+const CreatorRoster   = React.lazy(() => import('./CreatorRoster'));
+const DealPipeline    = React.lazy(() => import('./DealPipeline'));
+const BrandVault      = React.lazy(() => import('./BrandVault'));
+const TrainingAdmin   = React.lazy(() => import('./TrainingAdmin'));
+const AgencyAnalytics = React.lazy(() => import('./AgencyAnalytics'));
+const FinancialHub    = React.lazy(() => import('./FinancialHub'));
+const CommsHub        = React.lazy(() => import('./CommsHub'));
+
+// ── Icon map ──────────────────────────────────────────────────
+const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
+  command:    LayoutDashboard,
+  roster:     Users,
+  pipeline:   Layers,
+  brands:     Building2,
+  training:   BookOpen,
+  analytics:  BarChart2,
+  financials: DollarSign,
+  comms:      MessageCircle,
+};
+
+// ── Mobile bottom-nav pages ───────────────────────────────────
+const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'training', 'comms'];
+
+// ── Props ─────────────────────────────────────────────────────
+interface AgencyLayoutProps {
+  user: Profile;
+  onLogout: () => void;
+  runAI: (prompt: string, system?: string) => Promise<string>;
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function avatarInitial(name: string): string {
+  const parts = name.trim().split(' ');
+  return parts.length >= 2
+    ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+// ── Page fallback while lazy component loads ──────────────────
+function PageFallback() {
+  return (
+    <div className="flex items-center justify-center h-64">
+      <div className="skeleton w-48 h-6 rounded" />
+    </div>
+  );
+}
+
+// ── Notification type colour ──────────────────────────────────
+function notifAccent(type: string): string {
+  switch (type) {
+    case 'success': return 'var(--success)';
+    case 'warning': return 'var(--warning)';
+    case 'deal':    return 'var(--accent)';
+    default:        return 'var(--text-secondary)';
+  }
+}
+
+// ── Main component ────────────────────────────────────────────
+export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
+  const [activePage, setActivePage] = useState<AgencyPage>('command');
+  const [notifOpen, setNotifOpen]   = useState(false);
+  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  // Close notification dropdown on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  function markAllRead() {
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+  }
+
+  // Nav items filtered by permission
+  const navItems = AGENCY_NAV.filter(item =>
+    item.id !== 'financials' || canViewFinancials(user),
+  );
+
+  // Group nav by section
+  const sections: string[] = [];
+  for (const item of navItems) {
+    const sec = item.section ?? '__none__';
+    if (!sections.includes(sec)) sections.push(sec);
+  }
+
+  function navigate(page: AgencyPage) {
+    setActivePage(page);
+    setNotifOpen(false);
+  }
+
+  // Page label for top bar
+  const currentLabel = AGENCY_NAV.find(n => n.id === activePage)?.label ?? '';
+
+  // Render active page
+  function renderPage() {
+    const pageProps = { user, runAI };
+    switch (activePage) {
+      case 'command':    return <CommandCentre {...pageProps} />;
+      case 'roster':     return <React.Suspense fallback={<PageFallback />}><CreatorRoster {...pageProps} /></React.Suspense>;
+      case 'pipeline':   return <React.Suspense fallback={<PageFallback />}><DealPipeline {...pageProps} /></React.Suspense>;
+      case 'brands':     return <React.Suspense fallback={<PageFallback />}><BrandVault {...pageProps} /></React.Suspense>;
+      case 'training':   return <React.Suspense fallback={<PageFallback />}><TrainingAdmin {...pageProps} /></React.Suspense>;
+      case 'analytics':  return <React.Suspense fallback={<PageFallback />}><AgencyAnalytics user={user} /></React.Suspense>;
+      case 'financials': return <React.Suspense fallback={<PageFallback />}><FinancialHub user={user} /></React.Suspense>;
+      case 'comms':      return <React.Suspense fallback={<PageFallback />}><CommsHub user={user} /></React.Suspense>;
+    }
+  }
+
+  return (
+    <div
+      className="flex h-screen overflow-hidden"
+      style={{ background: 'var(--bg-base)' }}
+    >
+      {/* ── Desktop sidebar ─────────────────────────────────── */}
+      <aside
+        className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
+        style={{
+          background: 'rgba(10,10,15,0.95)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        {/* Logo */}
+        <div className="px-5 pt-6 pb-4">
+          <div
+            className="syne text-xl font-black tracking-tight"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            Signal.
+          </div>
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5"
+            style={{ color: 'var(--text-faint)' }}
+          >
+            Agency HQ
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-2 space-y-5">
+          {sections.map(sec => {
+            const items = navItems.filter(n => (n.section ?? '__none__') === sec);
+            return (
+              <div key={sec}>
+                {sec !== '__none__' && (
+                  <div
+                    className="text-[10px] font-black uppercase tracking-[0.2em] px-2 mb-1.5"
+                    style={{ color: 'var(--text-faint)' }}
+                  >
+                    {sec}
+                  </div>
+                )}
+                <div className="space-y-0.5">
+                  {items.map(item => {
+                    const Icon = PAGE_ICONS[item.id];
+                    const isActive = activePage === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => navigate(item.id)}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150"
+                        style={{
+                          background: isActive ? 'var(--accent-dim)' : 'transparent',
+                          color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
+                          borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
+                        }}
+                        onMouseEnter={e => {
+                          if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)';
+                        }}
+                        onMouseLeave={e => {
+                          if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)';
+                        }}
+                      >
+                        <Icon size={15} strokeWidth={1.8} />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* User footer */}
+        <div
+          className="px-3 py-4 border-t"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center gap-2.5 px-2 mb-2">
+            <div
+              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+            >
+              {avatarInitial(user.full_name)}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div
+                className="text-xs font-semibold truncate"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {user.full_name}
+              </div>
+              <div
+                className="text-[10px] uppercase tracking-wide"
+                style={{ color: 'var(--text-faint)' }}
+              >
+                {getRoleLabel(user.role)}
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={onLogout}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            style={{ color: 'var(--text-faint)' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--danger)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+          >
+            <LogOut size={14} strokeWidth={1.8} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Main column ─────────────────────────────────────── */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+
+        {/* Top bar */}
+        <header
+          className="sticky top-0 z-30 h-14 flex items-center justify-between px-4 md:px-6 shrink-0"
+          style={{
+            background: 'rgba(10,10,15,0.85)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            borderBottom: '1px solid var(--border)',
+          }}
+        >
+          {/* Page title — desktop only */}
+          <div className="hidden md:block">
+            <span
+              className="syne text-sm font-bold"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {currentLabel}
+            </span>
+          </div>
+
+          {/* Mobile logo */}
+          <div className="md:hidden">
+            <span
+              className="syne text-lg font-black"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              Signal.
+            </span>
+          </div>
+
+          {/* Right side */}
+          <div className="flex items-center gap-3">
+            {/* Notification bell */}
+            <div className="relative" ref={notifRef}>
+              <button
+                onClick={() => setNotifOpen(o => !o)}
+                className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
+                style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
+                onMouseLeave={e => (e.currentTarget.style.background = notifOpen ? 'var(--bg-elevated)' : 'transparent')}
+              >
+                <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                    style={{ background: 'var(--accent)', color: '#fff' }}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Notification dropdown */}
+              <AnimatePresence>
+                {notifOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-12 w-80 rounded-2xl overflow-hidden shadow-lg"
+                    style={{
+                      background: 'rgba(14,14,22,0.98)',
+                      border: '1px solid var(--border-hi)',
+                      backdropFilter: 'blur(20px)',
+                    }}
+                  >
+                    {/* Header */}
+                    <div
+                      className="flex items-center justify-between px-4 py-3 border-b"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <span
+                        className="text-xs font-black uppercase tracking-[0.15em]"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Notifications
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {unreadCount > 0 && (
+                          <button
+                            onClick={markAllRead}
+                            className="text-[10px] font-semibold"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                        <button onClick={() => setNotifOpen(false)}>
+                          <X size={14} style={{ color: 'var(--text-faint)' }} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Items */}
+                    <div className="max-h-80 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div
+                          className="px-4 py-6 text-center text-sm"
+                          style={{ color: 'var(--text-faint)' }}
+                        >
+                          No notifications
+                        </div>
+                      ) : (
+                        notifications.map(n => (
+                          <div
+                            key={n.id}
+                            className="px-4 py-3 flex gap-3 transition-colors cursor-pointer"
+                            style={{
+                              borderBottom: '1px solid var(--border)',
+                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
+                            }}
+                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)')}
+                          >
+                            {/* Accent dot */}
+                            <div className="pt-1.5 shrink-0">
+                              <div
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ background: n.is_read ? 'var(--text-faint)' : notifAccent(n.type) }}
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div
+                                className="text-xs font-semibold"
+                                style={{ color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)' }}
+                              >
+                                {n.title}
+                              </div>
+                              <div
+                                className="text-[11px] mt-0.5 leading-relaxed"
+                                style={{ color: 'var(--text-faint)' }}
+                              >
+                                {n.message}
+                              </div>
+                              <div
+                                className="text-[10px] mt-1"
+                                style={{ color: 'var(--text-faint)' }}
+                              >
+                                {timeAgo(n.created_at)}
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* User avatar */}
+            <div
+              className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+            >
+              {avatarInitial(user.full_name)}
+            </div>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main
+          className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
+          style={{ background: 'var(--bg-base)' }}
+        >
+          {renderPage()}
+        </main>
+      </div>
+
+      {/* ── Mobile bottom nav ───────────────────────────────── */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around"
+        style={{
+          background: 'rgba(10,10,15,0.95)',
+          borderTop: '1px solid var(--border)',
+          backdropFilter: 'blur(12px)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          height: 'calc(56px + env(safe-area-inset-bottom))',
+        }}
+      >
+        {MOBILE_TABS.map(tab => {
+          const Icon = PAGE_ICONS[tab];
+          const item = AGENCY_NAV.find(n => n.id === tab);
+          const isActive = activePage === tab;
+          return (
+            <button
+              key={tab}
+              onClick={() => navigate(tab)}
+              className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-colors min-w-0"
+              style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)' }}
+            >
+              <Icon size={20} strokeWidth={isActive ? 2 : 1.6} />
+              <span
+                className="text-[9px] font-bold uppercase tracking-wide truncate max-w-[52px]"
+              >
+                {item?.label.split(' ')[0]}
+              </span>
+              {isActive && (
+                <motion.div
+                  layoutId="mobile-tab-indicator"
+                  className="absolute -top-px h-[2px] w-8 rounded-b"
+                  style={{ background: 'var(--accent)' }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

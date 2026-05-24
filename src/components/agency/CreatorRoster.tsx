@@ -1,0 +1,954 @@
+import { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Search, Plus, X, MapPin, Users, TrendingUp, Star,
+  ChevronRight, MessageSquare, BookOpen, Zap, Calendar,
+  BarChart2, Instagram, Activity,
+} from 'lucide-react';
+import {
+  TIER_CONFIG, XP_LEVELS, DEAL_STAGES, PLATFORM_CONFIG,
+} from '../../types';
+import type { Profile } from '../../types';
+import { DEMO_CREATORS, DEMO_DEALS, DEMO_STAFF } from '../../data/demoSeed';
+import { isLeadership } from '../../lib/permissions';
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const fmt = (n: number): string =>
+  n >= 1_000_000
+    ? (n / 1_000_000).toFixed(1) + 'M'
+    : n >= 1_000
+    ? (n / 1_000).toFixed(1) + 'K'
+    : String(n);
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+function healthColor(score: number): string {
+  if (score > 70) return '#10b981';
+  if (score > 50) return '#f59e0b';
+  return '#ef4444';
+}
+
+// ── Filter chips config ───────────────────────────────────────────────────────
+
+const TIER_FILTERS = ['All', 'Nano', 'Micro', 'Macro', 'Mega'] as const;
+const NICHE_FILTERS = ['Beauty', 'Fitness', 'Fashion', 'Tech'] as const;
+type FilterChip = (typeof TIER_FILTERS)[number] | (typeof NICHE_FILTERS)[number];
+const ALL_FILTERS: FilterChip[] = [...TIER_FILTERS, ...NICHE_FILTERS];
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function Avatar({
+  name,
+  size = 48,
+  className = '',
+}: {
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex items-center justify-center flex-shrink-0 rounded-full ${className}`}
+      style={{
+        width: size,
+        height: size,
+        background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+      }}
+    >
+      <span
+        className="syne font-bold text-white"
+        style={{ fontSize: size * 0.33 }}
+      >
+        {getInitials(name)}
+      </span>
+    </div>
+  );
+}
+
+function TierBadge({ tier }: { tier: NonNullable<Profile['tier']> }) {
+  const cfg = TIER_CONFIG[tier];
+  return (
+    <span
+      className="text-[10px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-full"
+      style={{ color: cfg.color, background: cfg.bg }}
+    >
+      {cfg.label}
+    </span>
+  );
+}
+
+// ── Health score ring (SVG) ───────────────────────────────────────────────────
+
+function HealthRing({ score }: { score: number }) {
+  const r = 26;
+  const circ = 2 * Math.PI * r;
+  const dash = (score / 100) * circ;
+  const color = healthColor(score);
+  return (
+    <div className="relative flex-shrink-0" style={{ width: 64, height: 64 }}>
+      <svg width={64} height={64} style={{ transform: 'rotate(-90deg)' }}>
+        <circle
+          cx={32}
+          cy={32}
+          r={r}
+          fill="none"
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth={4}
+        />
+        <circle
+          cx={32}
+          cy={32}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={4}
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${circ}`}
+          style={{ transition: 'stroke-dasharray 0.6s ease' }}
+        />
+      </svg>
+      <div
+        className="absolute inset-0 flex flex-col items-center justify-center"
+        style={{ gap: 0 }}
+      >
+        <span className="syne font-black num text-sm" style={{ color, lineHeight: 1 }}>
+          {score}
+        </span>
+        <span className="text-[8px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
+          health
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Creator card ─────────────────────────────────────────────────────────────
+
+function CreatorCard({
+  creator,
+  onClick,
+}: {
+  creator: Profile;
+  onClick: () => void;
+}) {
+  const hs = creator.health_score ?? 0;
+  const hc = healthColor(hs);
+
+  return (
+    <motion.div
+      layout
+      whileHover={{ y: -2 }}
+      onClick={onClick}
+      className="card-border p-5 cursor-pointer"
+      style={{ borderRadius: 16 }}
+    >
+      {/* Top row */}
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={creator.full_name} size={48} />
+          <div>
+            <div className="syne font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+              {creator.full_name}
+            </div>
+            <div
+              className="text-xs mt-0.5 flex items-center gap-1.5"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {creator.niche && <span>{creator.niche}</span>}
+              {creator.location && (
+                <>
+                  <span style={{ color: 'var(--text-faint)' }}>·</span>
+                  <MapPin size={10} style={{ color: 'var(--text-faint)' }} />
+                  <span style={{ color: 'var(--text-faint)' }}>{creator.location}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        {creator.tier && <TierBadge tier={creator.tier} />}
+      </div>
+
+      {/* Stats row */}
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        {/* Instagram */}
+        <div
+          className="rounded-xl p-2.5 flex flex-col gap-1"
+          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+        >
+          <div className="flex items-center gap-1">
+            <span className="status-dot" style={{ background: '#e1306c' }} />
+            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
+              IG
+            </span>
+          </div>
+          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+            {creator.instagram_followers ? fmt(creator.instagram_followers) : '—'}
+          </span>
+        </div>
+
+        {/* TikTok */}
+        <div
+          className="rounded-xl p-2.5 flex flex-col gap-1"
+          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+        >
+          <div className="flex items-center gap-1">
+            <span className="status-dot" style={{ background: '#f1f5f9' }} />
+            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
+              TT
+            </span>
+          </div>
+          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+            {creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—'}
+          </span>
+        </div>
+
+        {/* Engagement */}
+        <div
+          className="rounded-xl p-2.5 flex flex-col gap-1"
+          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+        >
+          <div className="flex items-center gap-1">
+            <span className="status-dot accent-bg" />
+            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
+              Eng
+            </span>
+          </div>
+          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+            {creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—'}
+          </span>
+        </div>
+      </div>
+
+      {/* Health score */}
+      <div className="mb-3">
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-[10px] font-black uppercase tracking-[0.15em]" style={{ color: 'var(--text-faint)' }}>
+            Health Score
+          </span>
+          <span className="num text-xs font-bold" style={{ color: hc }}>
+            {hs}
+          </span>
+        </div>
+        <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${hs}%`, background: hc, transition: 'width 0.6s ease' }}
+          />
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid var(--border)' }}>
+        <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+          {creator.manager_name ? (
+            <span>
+              <span style={{ color: 'var(--text-secondary)' }}>Manager: </span>
+              {creator.manager_name}
+            </span>
+          ) : (
+            <span style={{ color: 'var(--text-faint)' }}>Unassigned</span>
+          )}
+        </div>
+        {creator.xp != null && creator.level && (
+          <div className="flex items-center gap-1.5">
+            <Star size={10} style={{ color: XP_LEVELS[creator.level].color }} />
+            <span
+              className="num text-[11px] font-bold"
+              style={{ color: XP_LEVELS[creator.level].color }}
+            >
+              {creator.xp.toLocaleString('en-GB')}
+            </span>
+            <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+              · {XP_LEVELS[creator.level].label}
+            </span>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Health breakdown bars ─────────────────────────────────────────────────────
+
+function HealthBreakdown({ creator }: { creator: Profile }) {
+  const eng = creator.engagement_rate ?? 0;
+  const engScore = Math.min(100, (eng / 8) * 100);
+  const trainingScore = creator.xp != null ? Math.min(100, (creator.xp / 1500) * 100) : 20;
+  const deals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+  const activeDeals = deals.filter((d) => !['closed'].includes(d.stage)).length;
+  const dealScore = Math.min(100, activeDeals * 33);
+  const postingScore = creator.health_score != null ? Math.min(100, creator.health_score) : 50;
+
+  const bars = [
+    { label: 'Engagement', pct: Math.round(engScore), weight: '40%', color: '#6366f1' },
+    { label: 'Training', pct: Math.round(trainingScore), weight: '20%', color: '#a78bfa' },
+    { label: 'Deal Activity', pct: Math.round(dealScore), weight: '10%', color: '#10b981' },
+    { label: 'Posting', pct: Math.round(postingScore), weight: '30%', color: '#f59e0b' },
+  ];
+
+  return (
+    <div className="space-y-2.5">
+      {bars.map((b) => (
+        <div key={b.label}>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              {b.label}{' '}
+              <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                ({b.weight})
+              </span>
+            </span>
+            <span className="num text-[11px] font-bold" style={{ color: b.color }}>
+              {b.pct}
+            </span>
+          </div>
+          <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${b.pct}%`, background: b.color, transition: 'width 0.5s ease' }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Detail panel tabs ─────────────────────────────────────────────────────────
+
+type PanelTab = 'overview' | 'deals' | 'training' | 'notes';
+
+function PanelOverview({ creator }: { creator: Profile }) {
+  const level = creator.level ? XP_LEVELS[creator.level] : null;
+  const xp = creator.xp ?? 0;
+  const xpPct = level ? Math.round(((xp - level.min) / (level.max - level.min + 1)) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Stats grid */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Platform Stats
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            {
+              label: 'IG Followers',
+              val: creator.instagram_followers ? fmt(creator.instagram_followers) : '—',
+              color: '#e1306c',
+            },
+            {
+              label: 'TT Followers',
+              val: creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—',
+              color: '#f1f5f9',
+            },
+            {
+              label: 'Engagement Rate',
+              val: creator.engagement_rate != null ? creator.engagement_rate + '%' : '—',
+              color: '#6366f1',
+            },
+            {
+              label: 'Health Score',
+              val: String(creator.health_score ?? '—'),
+              color: healthColor(creator.health_score ?? 0),
+            },
+          ].map((s) => (
+            <div
+              key={s.label}
+              className="rounded-xl p-3"
+              style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+            >
+              <div className="text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--text-faint)' }}>
+                {s.label}
+              </div>
+              <div className="syne font-bold num text-base" style={{ color: s.color }}>
+                {s.val}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* XP bar */}
+      {level && (
+        <div>
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            XP Progress
+          </div>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-sm font-semibold" style={{ color: level.color }}>
+              {level.label}
+            </span>
+            <span className="num text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {xp.toLocaleString('en-GB')} / {level.max.toLocaleString('en-GB')} XP
+            </span>
+          </div>
+          <div className="xp-bar">
+            <div className="xp-bar-fill" style={{ width: `${xpPct}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* Meta */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Details
+        </div>
+        <div className="space-y-2">
+          {[
+            { icon: MapPin, label: 'Location', val: creator.location },
+            { icon: Users, label: 'Manager', val: creator.manager_name },
+            {
+              icon: Calendar,
+              label: 'Joined',
+              val: creator.joined_at
+                ? new Date(creator.joined_at).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })
+                : null,
+            },
+          ]
+            .filter((r) => r.val)
+            .map(({ icon: Icon, label, val }) => (
+              <div key={label} className="flex items-center gap-2.5">
+                <Icon size={13} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  {label}:
+                </span>
+                <span className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
+                  {val}
+                </span>
+              </div>
+            ))}
+        </div>
+      </div>
+
+      {/* Health breakdown */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Health Breakdown
+        </div>
+        <HealthBreakdown creator={creator} />
+        <p className="text-[10px] mt-2" style={{ color: 'var(--text-faint)' }}>
+          health = (engagement 40%) + (training 20%) + (deal activity 10%) + (posting 30%)
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PanelDeals({ creator }: { creator: Profile }) {
+  const deals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+  if (deals.length === 0) {
+    return (
+      <div className="text-center py-12" style={{ color: 'var(--text-faint)' }}>
+        <BarChart2 size={32} className="mx-auto mb-3 opacity-30" />
+        <p className="text-sm">No deals assigned</p>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {deals.map((deal) => {
+        const stageObj = DEAL_STAGES.find((s) => s.key === deal.stage);
+        return (
+          <div
+            key={deal.id}
+            className="rounded-xl p-3"
+            style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+          >
+            <div className="flex items-start justify-between gap-2 mb-1">
+              <div>
+                <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  {deal.brand_name}
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {deal.title}
+                </div>
+              </div>
+              <div className="syne font-bold text-sm num" style={{ color: '#6366f1' }}>
+                £{deal.deal_value.toLocaleString('en-GB')}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 mt-2">
+              <span
+                className="text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full"
+                style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1' }}
+              >
+                {stageObj?.short ?? deal.stage}
+              </span>
+              {deal.deadline && (
+                <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                  Due {new Date(deal.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PanelTraining({ creator }: { creator: Profile }) {
+  const totalXp = creator.xp ?? 0;
+  const level = creator.level ? XP_LEVELS[creator.level] : null;
+  return (
+    <div className="space-y-4">
+      <div
+        className="rounded-xl p-4"
+        style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div
+            className="rounded-lg flex items-center justify-center"
+            style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}
+          >
+            <BookOpen size={16} className="text-white" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Creator Onboarding
+            </div>
+            <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              Completed
+            </div>
+          </div>
+          <div className="ml-auto">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981' }}>
+              100%
+            </span>
+          </div>
+        </div>
+        <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <div className="h-full rounded-full" style={{ width: '100%', background: '#10b981' }} />
+        </div>
+      </div>
+
+      <div
+        className="rounded-xl p-4"
+        style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div
+            className="rounded-lg flex items-center justify-center"
+            style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#0ea5e9,#6366f1)' }}
+          >
+            <TrendingUp size={16} className="text-white" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Brand Deal Bootcamp
+            </div>
+            <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+              In progress
+            </div>
+          </div>
+          <div className="ml-auto">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1' }}>
+              50%
+            </span>
+          </div>
+        </div>
+        <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <div className="h-full rounded-full" style={{ width: '50%', background: '#6366f1' }} />
+        </div>
+      </div>
+
+      <div
+        className="rounded-xl p-4 text-center"
+        style={{ background: 'rgba(99,102,241,0.05)', border: '1px dashed rgba(99,102,241,0.2)' }}
+      >
+        <Zap size={20} className="mx-auto mb-2 opacity-40" style={{ color: '#6366f1' }} />
+        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+          {totalXp.toLocaleString('en-GB')} XP earned across all programs
+        </p>
+        {level && (
+          <p className="text-[11px] mt-1" style={{ color: 'var(--text-faint)' }}>
+            Current level: {level.label}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanelNotes() {
+  const [notes, setNotes] = useState('');
+  return (
+    <div>
+      <div
+        className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+        style={{ color: 'var(--text-secondary)' }}
+      >
+        Manager Notes
+      </div>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Add notes about this creator..."
+        rows={8}
+        className="w-full rounded-xl p-3 text-sm resize-none outline-none"
+        style={{
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-primary)',
+          fontFamily: 'DM Sans, system-ui, sans-serif',
+        }}
+      />
+      <p className="text-[10px] mt-2" style={{ color: 'var(--text-faint)' }}>
+        Notes are local to this session and are not saved.
+      </p>
+    </div>
+  );
+}
+
+// ── Detail panel ─────────────────────────────────────────────────────────────
+
+function CreatorDetailPanel({
+  creator,
+  onClose,
+  runAI,
+}: {
+  creator: Profile;
+  onClose: () => void;
+  runAI: (p: string, s?: string) => Promise<string>;
+}) {
+  const [activeTab, setActiveTab] = useState<PanelTab>('overview');
+  const [pitchLoading, setPitchLoading] = useState(false);
+  const [pitchText, setPitchText] = useState('');
+
+  const TABS: { id: PanelTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'deals', label: 'Deals' },
+    { id: 'training', label: 'Training' },
+    { id: 'notes', label: 'Notes' },
+  ];
+
+  async function handleGeneratePitch() {
+    setPitchLoading(true);
+    const prompt = `Generate a compelling brand pitch for ${creator.full_name}, a ${creator.tier} ${creator.niche} creator with ${creator.instagram_followers ? fmt(creator.instagram_followers) : '0'} Instagram followers, ${creator.tiktok_followers ? fmt(creator.tiktok_followers) : '0'} TikTok followers, and a ${creator.engagement_rate ?? 0}% engagement rate. Keep it concise, professional, and highlight their unique value proposition for brands.`;
+    try {
+      const result = await runAI(prompt, 'You are a talent agency strategist.');
+      setPitchText(result);
+    } finally {
+      setPitchLoading(false);
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ x: '100%', opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: '100%', opacity: 0 }}
+      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      className="fixed right-0 top-0 bottom-0 flex flex-col"
+      style={{
+        width: 384,
+        background: 'var(--bg-surface)',
+        borderLeft: '1px solid var(--border)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        zIndex: 50,
+      }}
+    >
+      {/* Header */}
+      <div
+        className="p-5 flex-shrink-0"
+        style={{ borderBottom: '1px solid var(--border)' }}
+      >
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Avatar name={creator.full_name} size={56} />
+            <div>
+              <div className="syne font-bold text-base" style={{ color: 'var(--text-primary)' }}>
+                {creator.full_name}
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {creator.niche ?? 'Creator'}
+              </div>
+              <div className="mt-1.5">
+                {creator.tier && <TierBadge tier={creator.tier} />}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <HealthRing score={creator.health_score ?? 0} />
+            <button
+              onClick={onClose}
+              className="rounded-lg flex items-center justify-center ml-1"
+              style={{
+                width: 28,
+                height: 28,
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-faint)',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className="flex-1 text-[11px] font-semibold py-1.5 rounded-lg transition-all"
+              style={{
+                background: activeTab === t.id ? 'rgba(99,102,241,0.2)' : 'transparent',
+                color: activeTab === t.id ? '#6366f1' : 'var(--text-faint)',
+                border: activeTab === t.id ? '1px solid rgba(99,102,241,0.3)' : '1px solid transparent',
+                cursor: 'pointer',
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tab content */}
+      <div className="flex-1 overflow-y-auto p-5">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            {activeTab === 'overview' && <PanelOverview creator={creator} />}
+            {activeTab === 'deals' && <PanelDeals creator={creator} />}
+            {activeTab === 'training' && <PanelTraining creator={creator} />}
+            {activeTab === 'notes' && <PanelNotes />}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* AI Pitch result */}
+        <AnimatePresence>
+          {pitchText && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-4 rounded-xl p-4"
+              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+            >
+              <div
+                className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
+                style={{ color: '#6366f1' }}
+              >
+                Generated Pitch
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {pitchText}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Footer actions */}
+      <div
+        className="p-4 flex-shrink-0 flex gap-2"
+        style={{ borderTop: '1px solid var(--border)' }}
+      >
+        <button
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
+          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+        >
+          <MessageSquare size={12} />
+          Message
+        </button>
+        <button
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
+          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+        >
+          <BookOpen size={12} />
+          Training
+        </button>
+        <button
+          onClick={handleGeneratePitch}
+          disabled={pitchLoading}
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold accent-bg text-white"
+          style={{ cursor: 'pointer', opacity: pitchLoading ? 0.6 : 1 }}
+        >
+          <Zap size={12} />
+          {pitchLoading ? 'Generating...' : 'Gen Pitch'}
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+
+export default function CreatorRoster({
+  user,
+  runAI,
+}: {
+  user: Profile;
+  runAI: (p: string, s?: string) => Promise<string>;
+}) {
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState<FilterChip>('All');
+  const [selectedCreator, setSelectedCreator] = useState<Profile | null>(null);
+
+  const filtered = useMemo(() => {
+    let list = [...DEMO_CREATORS];
+
+    if (activeFilter !== 'All') {
+      const f = activeFilter.toLowerCase();
+      if (['nano', 'micro', 'macro', 'mega'].includes(f)) {
+        list = list.filter((c) => c.tier === f);
+      } else {
+        list = list.filter((c) =>
+          c.niche?.toLowerCase().includes(f)
+        );
+      }
+    }
+
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter(
+        (c) =>
+          c.full_name.toLowerCase().includes(q) ||
+          c.niche?.toLowerCase().includes(q) ||
+          c.location?.toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }, [search, activeFilter]);
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em]"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Agency Management
+          </div>
+          <h1 className="syne font-black text-2xl mt-1" style={{ color: 'var(--text-primary)' }}>
+            Creator Roster
+          </h1>
+        </div>
+        <div className="flex items-center gap-3">
+          {/* Search */}
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-xl"
+            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+          >
+            <Search size={14} style={{ color: 'var(--text-faint)' }} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search creators..."
+              className="bg-transparent outline-none text-sm"
+              style={{ color: 'var(--text-primary)', width: 180 }}
+            />
+          </div>
+          {/* Add button */}
+          {isLeadership(user) && (
+            <button
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white accent-bg"
+              style={{ cursor: 'pointer' }}
+            >
+              <Plus size={14} />
+              Add Creator
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter chips */}
+      <div className="flex gap-2 overflow-x-auto pb-2 mb-6" style={{ scrollbarWidth: 'none' }}>
+        {ALL_FILTERS.map((chip) => (
+          <button
+            key={chip}
+            onClick={() => setActiveFilter(chip)}
+            className="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+            style={{
+              background: activeFilter === chip ? '#6366f1' : 'var(--bg-surface)',
+              color: activeFilter === chip ? '#fff' : 'var(--text-faint)',
+              border: activeFilter === chip ? '1px solid #6366f1' : '1px solid var(--border)',
+              cursor: 'pointer',
+            }}
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
+
+      {/* Creator grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filtered.map((creator) => (
+          <div key={creator.id}>
+            <CreatorCard
+              creator={creator}
+              onClick={() => setSelectedCreator(creator)}
+            />
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <div
+            className="col-span-3 text-center py-16"
+            style={{ color: 'var(--text-faint)' }}
+          >
+            <Users size={40} className="mx-auto mb-3 opacity-20" />
+            <p className="text-sm">No creators match your filters</p>
+          </div>
+        )}
+      </div>
+
+      {/* Backdrop */}
+      <AnimatePresence>
+        {selectedCreator && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedCreator(null)}
+              className="fixed inset-0"
+              style={{ background: 'rgba(0,0,0,0.5)', zIndex: 40 }}
+            />
+            <CreatorDetailPanel
+              creator={selectedCreator}
+              onClose={() => setSelectedCreator(null)}
+              runAI={runAI}
+            />
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
