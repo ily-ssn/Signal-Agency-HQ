@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
-import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap } from 'lucide-react';
+import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap, ChevronRight } from 'lucide-react';
+import type { Profile } from '../types';
+import { DEMO_STAFF, DEMO_CREATORS } from '../data/demoSeed';
+import { getRoleLabel } from '../lib/permissions';
+
+interface Props {
+  onDemoLogin?: (profile: Profile) => void;
+}
 
 const features = [
   { icon: TrendingUp, label: 'Track your growth', desc: 'Real-time analytics across every platform' },
@@ -10,13 +17,45 @@ const features = [
   { icon: Sparkles, label: 'Brand deal ready', desc: 'Know exactly when you\'re deal-eligible' },
 ];
 
-export default function Login() {
-  const [mode, setMode] = useState<'admin' | 'influencer'>('influencer');
+// Demo accounts shown on the login screen
+const DEMO_ACCOUNTS: Array<{ profile: Profile; description: string }> = [
+  {
+    profile: DEMO_STAFF[0], // Shayne Lewis — owner
+    description: 'Full agency access, financials',
+  },
+  {
+    profile: DEMO_STAFF[1], // Craig Henderson — admin
+    description: 'Agency manager view',
+  },
+  {
+    profile: DEMO_CREATORS[0], // Maya Thompson — creator
+    description: 'Beauty creator, micro tier',
+  },
+  {
+    profile: DEMO_CREATORS[1], // Jordan Blake — creator
+    description: 'Fitness creator, micro tier',
+  },
+];
+
+const ROLE_COLORS: Record<string, string> = {
+  owner: '#f59e0b',
+  admin: '#6366f1',
+  ops: '#10b981',
+  creator: '#e1306c',
+};
+
+function initials(name: string): string {
+  const p = name.trim().split(' ');
+  return p.length >= 2 ? (p[0][0] + p[p.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+}
+
+export default function Login({ onDemoLogin }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState('');
+  const [showDemoPanel, setShowDemoPanel] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,6 +65,10 @@ export default function Login() {
     if (error) setErrorText(error.message);
     setBusy(false);
   };
+
+  function loginAsDemo(profile: Profile) {
+    onDemoLogin?.(profile);
+  }
 
   return (
     <div className="flex min-h-screen bg-[#0A0F1E] text-white overflow-hidden">
@@ -100,57 +143,86 @@ export default function Login() {
             <div className="font-bold text-slate-900 text-lg">Signal Agency</div>
           </div>
 
-          <div className="mb-8">
+          <div className="mb-6">
             <h2 className="text-3xl font-black tracking-tight text-slate-900">Welcome back</h2>
             <p className="mt-2 text-sm text-slate-500">Sign in to your dashboard</p>
           </div>
 
-          {/* Mode toggle */}
-          <div className="mb-8 flex rounded-2xl bg-slate-100 p-1.5 gap-1">
-            {(['influencer', 'admin'] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => {
-                  setMode(m);
-                  setEmail('');
-                  setErrorText('');
-                }}
-                className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all duration-200 ${
-                  mode === m
-                    ? m === 'influencer'
-                      ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-200'
-                      : 'bg-slate-900 text-white shadow-md'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                {m === 'influencer' ? 'Creator' : 'Manager'}
-              </button>
-            ))}
+          {/* Demo login section */}
+          <div className="mb-6 rounded-2xl border border-slate-200 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowDemoPanel(o => !o)}
+              className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                Try a demo account
+              </span>
+              <ChevronRight
+                className={`w-4 h-4 text-slate-400 transition-transform ${showDemoPanel ? 'rotate-90' : ''}`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {showDemoPanel && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <div className="p-3 grid grid-cols-2 gap-2 bg-white">
+                    {DEMO_ACCOUNTS.map((acct, i) => {
+                      const color = ROLE_COLORS[acct.profile.role] ?? '#6366f1';
+                      return (
+                        <motion.button
+                          key={acct.profile.id}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.05 }}
+                          type="button"
+                          onClick={() => loginAsDemo(acct.profile)}
+                          className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-100 hover:border-violet-200 hover:bg-violet-50 transition-all text-left group"
+                        >
+                          <div
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
+                            style={{ background: color }}
+                          >
+                            {initials(acct.profile.full_name)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-800 truncate leading-tight">
+                              {acct.profile.full_name}
+                            </div>
+                            <div
+                              className="text-[10px] font-semibold uppercase tracking-wide mt-0.5"
+                              style={{ color }}
+                            >
+                              {getRoleLabel(acct.profile.role)}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                              {acct.description}
+                            </div>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={mode}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.15 }}
-            >
-              <div className="mb-6 rounded-2xl bg-slate-50 border border-slate-100 p-4">
-                <div className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">Demo credentials</div>
-                <div className="text-sm text-slate-600 font-medium">
-                  {mode === 'influencer' ? 'maya.demo@signalagency.app' : 'shayne@luxenovastudios.com'}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEmail(mode === 'influencer' ? 'maya.demo@signalagency.app' : 'shayne@luxenovastudios.com')}
-                  className="mt-2 text-xs font-semibold text-violet-600 hover:text-violet-700 transition"
-                >
-                  Use this email →
-                </button>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+          <div className="relative mb-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-white px-3 text-xs text-slate-400 font-medium">or sign in with email</span>
+            </div>
+          </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -160,7 +232,7 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
-                placeholder={mode === 'influencer' ? 'maya.demo@signalagency.app' : 'shayne@luxenovastudios.com'}
+                placeholder="you@example.com"
                 required
               />
             </div>
@@ -202,11 +274,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={busy}
-              className={`w-full rounded-2xl px-4 py-3.5 text-sm font-bold text-white transition-all duration-200 ${
-                mode === 'influencer'
-                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-lg shadow-violet-200'
-                  : 'bg-slate-900 hover:bg-slate-800 shadow-lg shadow-slate-200'
-              } disabled:opacity-60 disabled:cursor-not-allowed`}
+              className="w-full rounded-2xl px-4 py-3.5 text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-lg shadow-violet-200 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
             >
               {busy ? (
                 <span className="flex items-center justify-center gap-2">
@@ -216,9 +284,7 @@ export default function Login() {
                   </svg>
                   Signing in...
                 </span>
-              ) : (
-                `Sign in to Signal`
-              )}
+              ) : 'Sign in to Signal'}
             </button>
           </form>
         </motion.div>

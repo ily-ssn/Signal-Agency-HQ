@@ -132,7 +132,7 @@ export default function App() {
     );
   }
 
-  if (!user) return <Login />;
+  if (!user) return <Login onDemoLogin={setUser} />;
 
   if (isCreator(user)) {
     return <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />;
