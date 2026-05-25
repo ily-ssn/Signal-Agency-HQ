@@ -1,17 +1,18 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { CheckCircle, Zap } from 'lucide-react';
-import type { Profile } from '../../types';
+import React, { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { CheckCircle, Zap, Clock, Users, Tag } from 'lucide-react';
+import type { Profile, Opportunity } from '../../types';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { DEMO_OPPORTUNITIES } from '../../data/demoSeed';
 
-interface OpportunitiesProps {
+interface Props {
   user: Profile;
 }
 
 // ── Helpers ───────────────────────────────────────────────────
-function formatCurrency(n: number): string {
-  return `£${n.toLocaleString('en-GB')}`;
+function formatPay(min: number, max: number): string {
+  const fmt = (n: number) => `£${n.toLocaleString('en-GB')}`;
+  return `${fmt(min)}–${fmt(max)}`;
 }
 
 function daysUntil(dateStr: string): number {
@@ -23,189 +24,406 @@ function daysUntil(dateStr: string): number {
 }
 
 function formatDeadline(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(dateStr).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
-// ── Platform label ────────────────────────────────────────────
-function PlatformLabel({ platform }: { platform: string }) {
-  const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG] ?? PLATFORM_CONFIG.multi;
+type FilterChip = 'all' | 'niche' | 'closing';
+
+// ── Platform badge ────────────────────────────────────────────
+function PlatformBadge({ platform }: { platform: string }) {
+  const cfg =
+    PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG] ??
+    PLATFORM_CONFIG.multi;
   return (
-    <div className="flex items-center gap-1.5">
+    <span
+      className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+      style={{
+        background: 'rgba(255,255,255,0.06)',
+        color: cfg.color,
+        border: '1px solid rgba(255,255,255,0.07)',
+      }}
+    >
       <span
-        className="w-2 h-2 rounded-full shrink-0"
-        style={{ background: cfg.color, display: 'inline-block' }}
+        style={{
+          width: 5,
+          height: 5,
+          borderRadius: '50%',
+          background: cfg.color,
+          display: 'inline-block',
+          flexShrink: 0,
+        }}
       />
-      <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{cfg.label}</span>
+      {cfg.label}
+    </span>
+  );
+}
+
+// ── Stat card ─────────────────────────────────────────────────
+function StatCard({
+  value,
+  label,
+  accent,
+}: {
+  value: number | string;
+  label: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className="card-border px-4 py-3 flex flex-col gap-0.5" style={{ borderRadius: 12 }}>
+      <span
+        className="num text-xl font-black"
+        style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
+      >
+        {value}
+      </span>
+      <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
+        {label}
+      </span>
     </div>
   );
 }
 
-export default function Opportunities({ user }: OpportunitiesProps) {
-  const [interested, setInterested] = useState<Set<string>>(new Set());
+// ── Opportunity card ──────────────────────────────────────────
+interface CardProps {
+  opp: Opportunity;
+  index: number;
+  hasInterest: boolean;
+  onToggle: (id: string) => void;
+}
 
-  const userNiche = user.niche ?? 'Beauty / Lifestyle';
-  const userTier  = user.tier  ?? 'micro';
+function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
+  const days = daysUntil(opp.deadline);
+  const spotsLeft = opp.spots_available - opp.spots_taken;
+  const allTaken = spotsLeft <= 0;
+  const isUrgentSpots = spotsLeft > 0 && spotsLeft <= 2;
+  const isUrgentDeadline = days < 7;
 
-  const matched = DEMO_OPPORTUNITIES.filter(opp => {
-    const nicheOk = !opp.required_niche?.length || opp.required_niche.includes(userNiche);
-    const tierOk  = !opp.required_tier?.length  || opp.required_tier.includes(userTier as any);
-    return nicheOk && tierOk;
-  });
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: index * 0.06 }}
+      className="card-border flex flex-col"
+      style={{ overflow: 'hidden' }}
+    >
+      {/* Urgency ribbon */}
+      {(isUrgentDeadline || allTaken) && (
+        <div
+          className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider"
+          style={{
+            background: allTaken
+              ? 'rgba(100,116,139,0.08)'
+              : 'rgba(239,68,68,0.08)',
+            color: allTaken ? 'var(--text-faint)' : 'var(--danger)',
+          }}
+        >
+          {allTaken
+            ? 'All spots filled'
+            : `Closing in ${days} day${days === 1 ? '' : 's'}`}
+        </div>
+      )}
 
-  const tierCfg = TIER_CONFIG[userTier as keyof typeof TIER_CONFIG];
+      <div className="p-5 flex flex-col flex-1 gap-3">
+        {/* Brand + platform */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <span
+              className="text-[10px] font-black uppercase tracking-[0.12em]"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              {opp.brand_name}
+            </span>
+            <div className="mt-1">
+              <PlatformBadge platform={opp.platform} />
+            </div>
+          </div>
+          <div
+            className="num text-sm font-black shrink-0 text-right"
+            style={{ color: 'var(--accent)' }}
+          >
+            {formatPay(opp.pay_min, opp.pay_max)}
+          </div>
+        </div>
+
+        {/* Title */}
+        <div
+          className="syne text-sm font-bold leading-snug"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          {opp.title}
+        </div>
+
+        {/* Description — 2-line clamp */}
+        <p
+          className="text-xs leading-relaxed"
+          style={{
+            color: 'var(--text-secondary)',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {opp.description}
+        </p>
+
+        {/* Deadline + spots */}
+        <div className="flex flex-wrap items-center gap-3 text-[10px]">
+          <span
+            className="flex items-center gap-1"
+            style={{ color: isUrgentDeadline ? 'var(--danger)' : 'var(--text-faint)' }}
+          >
+            <Clock size={10} strokeWidth={2} />
+            {formatDeadline(opp.deadline)}
+          </span>
+          <span
+            className="flex items-center gap-1 font-semibold"
+            style={{
+              color: allTaken
+                ? 'var(--text-faint)'
+                : isUrgentSpots
+                ? 'var(--warning)'
+                : 'var(--text-faint)',
+            }}
+          >
+            <Users size={10} strokeWidth={2} />
+            {allTaken
+              ? 'Full'
+              : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`}
+          </span>
+        </div>
+
+        {/* Niche tags */}
+        {opp.required_niche && opp.required_niche.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {opp.required_niche.map((n) => (
+              <span
+                key={n}
+                className="text-[9px] font-bold px-2 py-0.5 rounded-full"
+                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+              >
+                {n}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Tier tags */}
+        {opp.required_tier && opp.required_tier.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {opp.required_tier.map((t) => {
+              const cfg = TIER_CONFIG[t];
+              return (
+                <span
+                  key={t}
+                  className="text-[9px] font-bold px-2 py-0.5 rounded-full"
+                  style={{ background: cfg.bg, color: cfg.color }}
+                >
+                  {cfg.label}
+                </span>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex-1" />
+
+        {/* CTA */}
+        <div className="mt-1">
+          <AnimatePresence mode="wait">
+            {hasInterest ? (
+              <motion.div
+                key="sent"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-center gap-2 px-1 py-2"
+              >
+                <CheckCircle size={14} strokeWidth={2} style={{ color: 'var(--success)' }} />
+                <span className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                  Interest Sent
+                </span>
+              </motion.div>
+            ) : (
+              <motion.button
+                key="cta"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.16 }}
+                onClick={() => onToggle(opp.id)}
+                disabled={allTaken}
+                className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                <Zap size={12} strokeWidth={2} />
+                {allTaken ? 'Closed' : 'Express Interest'}
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────
+export default function Opportunities({ user }: Props) {
+  const [filter, setFilter] = useState<FilterChip>('all');
+  const [interested, setInterested] = useState<Set<string>>(
+    () =>
+      new Set(
+        DEMO_OPPORTUNITIES.filter((o) => o.has_expressed_interest).map((o) => o.id)
+      )
+  );
+
+  const userNiche = user.niche ?? null;
+  const userTier = user.tier ?? null;
+
+  // Summary stats
+  const totalOpps = DEMO_OPPORTUNITIES.length;
+  const eligible = DEMO_OPPORTUNITIES.filter((o) => {
+    const tierOk =
+      !o.required_tier?.length ||
+      (userTier !== null && o.required_tier.includes(userTier));
+    return tierOk;
+  }).length;
+  const closingThisWeek = DEMO_OPPORTUNITIES.filter((o) => {
+    const d = daysUntil(o.deadline);
+    return d >= 0 && d <= 7;
+  }).length;
+
+  // Filtered list
+  const filtered = useMemo<Opportunity[]>(() => {
+    switch (filter) {
+      case 'niche':
+        return DEMO_OPPORTUNITIES.filter(
+          (o) =>
+            !o.required_niche?.length ||
+            (userNiche !== null && o.required_niche.includes(userNiche))
+        );
+      case 'closing':
+        return DEMO_OPPORTUNITIES.filter((o) => {
+          const d = daysUntil(o.deadline);
+          return d >= 0 && d <= 7;
+        });
+      default:
+        return DEMO_OPPORTUNITIES;
+    }
+  }, [filter, userNiche]);
 
   function toggleInterest(id: string) {
-    setInterested(prev => {
+    setInterested((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
-  return (
-    <div className="px-4 py-5 max-w-2xl mx-auto space-y-5">
+  const chips: { id: FilterChip; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'niche', label: 'My Niche' },
+    { id: 'closing', label: 'Closing Soon' },
+  ];
 
+  return (
+    <div className="px-4 py-5 max-w-5xl mx-auto space-y-6">
       {/* Header */}
       <div>
-        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>Opportunities</h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Curated brand deals for your profile</p>
+        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
+          Opportunities
+        </h1>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
+          Brand deals matched to your profile
+        </p>
       </div>
 
-      {/* Match criteria */}
-      <div
-        className="flex flex-wrap items-center gap-2 px-4 py-3 rounded-xl"
-        style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-      >
-        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Showing opportunities for</span>
-        <span
-          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-          style={{ background: tierCfg.bg, color: tierCfg.color }}
-        >
-          {tierCfg.label}
-        </span>
-        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>creators in</span>
-        <span
-          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-          style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
-        >
-          {userNiche}
-        </span>
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-3">
+        <StatCard value={totalOpps} label="Total opportunities" />
+        <StatCard value={eligible} label="You're eligible for" accent />
+        <StatCard value={closingThisWeek} label="Closing this week" />
       </div>
 
-      {/* Opportunity cards */}
-      {matched.length === 0 ? (
-        <div className="card-border p-10 text-center">
-          <Zap size={28} className="mx-auto mb-3" strokeWidth={1.5} style={{ color: 'var(--text-faint)' }} />
-          <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-            No opportunities available right now
-          </p>
-          <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
-            Your manager will notify you when new opportunities match your criteria.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {matched.map((opp, i) => {
-            const days      = daysUntil(opp.deadline);
-            const spotsLeft = opp.spots_available - opp.spots_taken;
-            const allTaken  = spotsLeft <= 0;
-            const hasInterest = interested.has(opp.id);
-            const tierCfgs = (opp.required_tier ?? []).map(t => TIER_CONFIG[t as keyof typeof TIER_CONFIG]);
-
-            return (
-              <motion.div
-                key={opp.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: i * 0.07 }}
-                className="card-border p-5"
+      {/* Filter chips */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {chips.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setFilter(c.id)}
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all"
+            style={{
+              background: filter === c.id ? 'var(--accent)' : 'var(--bg-surface)',
+              color: filter === c.id ? '#fff' : 'var(--text-secondary)',
+              border:
+                filter === c.id
+                  ? '1px solid transparent'
+                  : '1px solid var(--border)',
+            }}
+          >
+            {c.label}
+            {c.id === 'closing' && closingThisWeek > 0 && (
+              <span
+                className="px-1.5 py-0.5 rounded-full text-[9px] font-black"
+                style={{
+                  background:
+                    filter === c.id ? 'rgba(255,255,255,0.2)' : 'var(--accent-dim)',
+                  color: filter === c.id ? '#fff' : 'var(--accent)',
+                }}
               >
-                {/* Top row */}
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div>
-                    <div className="syne text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                      {opp.brand_name}
-                    </div>
-                    <PlatformLabel platform={opp.platform} />
-                  </div>
-                  <div className="num text-xl font-black shrink-0" style={{ color: 'var(--accent)' }}>
-                    {formatCurrency(opp.pay_min)} &ndash; {formatCurrency(opp.pay_max)}
-                  </div>
-                </div>
+                {closingThisWeek}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
 
-                {/* Title + desc */}
-                <div className="mb-3">
-                  <div className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-                    {opp.title}
-                  </div>
-                  <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {opp.description}
-                  </p>
-                </div>
-
-                {/* Meta row */}
-                <div className="flex flex-wrap items-center gap-3 mb-4">
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs" style={{ color: days < 5 ? 'var(--danger)' : 'var(--text-faint)' }}>
-                      Closes {formatDeadline(opp.deadline)}
-                    </span>
-                    <span className="text-[10px]" style={{ color: days < 5 ? 'var(--danger)' : 'var(--text-faint)' }}>
-                      ({days}d)
-                    </span>
-                  </div>
-                  {allTaken ? (
-                    <span className="text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}>
-                      All spots taken
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold" style={{ color: spotsLeft === 1 ? 'var(--warning)' : 'var(--text-faint)' }}>
-                      {spotsLeft === 1 ? '1 spot remaining' : `${spotsLeft} spots remaining`}
-                    </span>
-                  )}
-                  {tierCfgs.map((t, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                      style={{ background: t.bg, color: t.color }}
-                    >
-                      {t.label}
-                    </span>
-                  ))}
-                  {opp.required_niche?.map((n, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                      style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
-                    >
-                      {n}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Action */}
-                {hasInterest ? (
-                  <div className="flex items-center gap-2">
-                    <CheckCircle size={16} strokeWidth={2} style={{ color: '#10b981' }} />
-                    <span className="text-sm font-semibold" style={{ color: '#10b981' }}>
-                      Interest Registered
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => toggleInterest(opp.id)}
-                    disabled={allTaken}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
-                  >
-                    <Zap size={14} strokeWidth={2} />
-                    {allTaken ? 'Closed' : 'Express Interest'}
-                  </button>
-                )}
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
+      {/* Cards grid */}
+      <AnimatePresence mode="wait">
+        {filtered.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="card-border p-12 flex flex-col items-center text-center"
+          >
+            <Tag size={28} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+            <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              No opportunities match this filter
+            </p>
+            <p className="mt-1 text-xs" style={{ color: 'var(--text-faint)' }}>
+              Try a different filter or check back soon.
+            </p>
+          </motion.div>
+        ) : (
+          <motion.div
+            key={filter}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="grid gap-4"
+            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}
+          >
+            {filtered.map((opp, i) => (
+              <OpportunityCard
+                key={opp.id}
+                opp={opp}
+                index={i}
+                hasInterest={interested.has(opp.id)}
+                onToggle={toggleInterest}
+              />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="h-2" />
     </div>
