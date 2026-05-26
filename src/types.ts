@@ -206,11 +206,14 @@ export interface AppNotification {
   user_id: string;
   title: string;
   message: string;
-  type: 'info' | 'success' | 'warning' | 'deal';
+  type: 'deal' | 'payment' | 'content' | 'training' | 'growth' | 'negotiation' | 'info' | 'warning' | 'success';
+  subtype?: string; // e.g. 'deal_opened', 'deal_approved', 'deal_closed', 'payment_received', 'content_approved', 'content_rejected', 'training_due', 'negotiation_offer', 'follower_milestone', 'rate_benchmark'
   is_read: boolean;
-  related_entity_type?: string | null;
-  related_entity_id?: string | null;
   created_at: string;
+  action_label?: string;   // e.g. "View Deal", "Review Content", "Accept Offer"
+  action_page?: string;    // e.g. 'deals', 'approval', 'negotiate'
+  priority?: 'urgent' | 'high' | 'normal';
+  metadata?: Record<string, string | number>; // flexible extra data
 }
 
 // ── Analytics ─────────────────────────────────────────────────

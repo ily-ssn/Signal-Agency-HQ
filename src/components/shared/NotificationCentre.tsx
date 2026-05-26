@@ -8,6 +8,11 @@ import {
   Info,
   X,
   ChevronDown,
+  Wallet,
+  Image,
+  BookOpen,
+  TrendingUp,
+  ArrowLeftRight,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import {
@@ -21,7 +26,7 @@ interface Props {
   user: Profile;
 }
 
-type FilterTab = 'all' | 'deal' | 'info' | 'success' | 'warning';
+type FilterTab = 'all' | 'deal' | 'payment' | 'content' | 'training' | 'growth' | 'warning';
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -42,16 +47,25 @@ function timeAgo(isoString: string): string {
   return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-function getDateGroup(isoString: string): 'Today' | 'Yesterday' | 'Earlier' {
+function getDateGroup(isoString: string): string {
   const now = new Date();
   const then = new Date(isoString);
 
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const yesterdayStart = new Date(todayStart.getTime() - 86400000);
+  const weekStart = new Date(todayStart.getTime() - 6 * 86400000);
 
   if (then >= todayStart) return 'Today';
   if (then >= yesterdayStart) return 'Yesterday';
+  if (then >= weekStart) return 'This Week';
   return 'Earlier';
+}
+
+function isThisWeek(isoString: string): boolean {
+  const now = new Date();
+  const then = new Date(isoString);
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  return then >= weekStart;
 }
 
 // ── Icon map ──────────────────────────────────────────────────
@@ -66,20 +80,45 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
       bg: 'rgba(99,102,241,0.15)',
       color: 'var(--accent)',
     },
-    success: {
-      icon: <CheckCircle size={16} />,
+    payment: {
+      icon: <Wallet size={16} />,
       bg: 'rgba(16,185,129,0.15)',
       color: 'var(--success)',
+    },
+    content: {
+      icon: <Image size={16} />,
+      bg: 'rgba(168,85,247,0.15)',
+      color: '#a855f7',
+    },
+    training: {
+      icon: <BookOpen size={16} />,
+      bg: 'rgba(245,158,11,0.15)',
+      color: '#f59e0b',
+    },
+    growth: {
+      icon: <TrendingUp size={16} />,
+      bg: 'rgba(20,184,166,0.15)',
+      color: '#14b8a6',
+    },
+    negotiation: {
+      icon: <ArrowLeftRight size={16} />,
+      bg: 'rgba(249,115,22,0.15)',
+      color: '#f97316',
+    },
+    info: {
+      icon: <Info size={16} />,
+      bg: 'rgba(148,163,184,0.12)',
+      color: 'var(--text-secondary)',
     },
     warning: {
       icon: <AlertTriangle size={16} />,
       bg: 'rgba(245,158,11,0.15)',
       color: 'var(--warning)',
     },
-    info: {
-      icon: <Info size={16} />,
-      bg: 'rgba(148,163,184,0.12)',
-      color: 'var(--text-secondary)',
+    success: {
+      icon: <CheckCircle size={16} />,
+      bg: 'rgba(16,185,129,0.15)',
+      color: 'var(--success)',
     },
   };
 
@@ -109,10 +148,59 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
 const TABS: { id: FilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'deal', label: 'Deals' },
-  { id: 'success', label: 'Training' },
-  { id: 'info', label: 'Info' },
+  { id: 'payment', label: 'Payments' },
+  { id: 'content', label: 'Content' },
+  { id: 'training', label: 'Training' },
+  { id: 'growth', label: 'Growth' },
   { id: 'warning', label: 'Warnings' },
 ];
+
+// ── Stats bar ─────────────────────────────────────────────────
+
+interface StatsBarProps {
+  unread: number;
+  urgent: number;
+  thisWeek: number;
+}
+
+function StatsBar({ unread, urgent, thisWeek }: StatsBarProps) {
+  const chips: { label: string; value: number; color: string; bg: string }[] = [
+    { label: 'Unread', value: unread, color: '#3b82f6', bg: 'rgba(59,130,246,0.10)' },
+    { label: 'Urgent', value: urgent, color: '#ef4444', bg: 'rgba(239,68,68,0.10)' },
+    { label: 'This Week', value: thisWeek, color: 'var(--text-secondary)', bg: 'var(--bg-elevated)' },
+  ];
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        gap: 8,
+        padding: '12px 24px',
+        borderBottom: '1px solid var(--border)',
+      }}
+    >
+      {chips.map((chip) => (
+        <div
+          key={chip.label}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '5px 12px',
+            borderRadius: 99,
+            background: chip.bg,
+            fontSize: 12,
+            fontWeight: 600,
+            color: chip.color,
+          }}
+        >
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>{chip.value}</span>
+          <span style={{ fontWeight: 400, opacity: 0.8 }}>{chip.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ── Notification row ──────────────────────────────────────────
 
@@ -130,7 +218,7 @@ function NotificationRow({
   onDismiss,
   index,
 }: NotificationRowProps) {
-  const { id, title, message, type, is_read, created_at } = notification;
+  const { id, title, message, type, is_read, created_at, priority, action_label } = notification;
 
   return (
     <motion.div
@@ -150,7 +238,9 @@ function NotificationRow({
         cursor: 'pointer',
         background: is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
         border: '1px solid',
-        borderColor: is_read ? 'transparent' : 'rgba(99,102,241,0.10)',
+        borderColor: priority === 'urgent' && !is_read
+          ? 'rgba(239,68,68,0.20)'
+          : is_read ? 'transparent' : 'rgba(99,102,241,0.10)',
         transition: 'background 0.15s, border-color 0.15s',
         position: 'relative',
       }}
@@ -165,20 +255,56 @@ function NotificationRow({
 
       {/* Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p
-          style={{
-            margin: 0,
-            fontSize: 14,
-            lineHeight: '20px',
-            color: 'var(--text-primary)',
-            fontWeight: is_read ? 400 : 600,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </p>
+        {/* Title row with priority badge */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          {priority === 'urgent' && (
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: '#ef4444',
+                background: 'rgba(239,68,68,0.12)',
+                border: '1px solid rgba(239,68,68,0.25)',
+                borderRadius: 4,
+                padding: '1px 6px',
+                flexShrink: 0,
+              }}
+            >
+              URGENT
+            </span>
+          )}
+          {priority === 'high' && (
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: '#f97316',
+                flexShrink: 0,
+                display: 'inline-block',
+              }}
+            />
+          )}
+          <p
+            style={{
+              margin: 0,
+              fontSize: 14,
+              lineHeight: '20px',
+              color: 'var(--text-primary)',
+              fontWeight: is_read ? 400 : 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            {title}
+          </p>
+        </div>
+
         <p
           style={{
             margin: '2px 0 0',
@@ -193,9 +319,37 @@ function NotificationRow({
         >
           {message}
         </p>
+
+        {/* Action button */}
+        {action_label && (
+          <button
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              marginTop: 8,
+              padding: '4px 12px',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 600,
+              background: 'var(--accent-dim)',
+              color: 'var(--accent)',
+              border: '1px solid rgba(99,102,241,0.3)',
+              cursor: 'pointer',
+              transition: 'opacity 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.opacity = '0.8';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.opacity = '1';
+            }}
+          >
+            {action_label} →
+          </button>
+        )}
+
         <p
           style={{
-            margin: '6px 0 0',
+            margin: action_label ? '6px 0 0' : '6px 0 0',
             fontSize: 12,
             color: 'var(--text-faint)',
           }}
@@ -348,9 +502,13 @@ export default function NotificationCentre({ user }: Props) {
   const [visibleCount, setVisibleCount] = useState(20);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const urgentCount = notifications.filter((n) => n.priority === 'urgent' && !n.is_read).length;
+  const thisWeekCount = notifications.filter((n) => isThisWeek(n.created_at)).length;
 
   const filteredNotifications = useMemo(() => {
     if (activeTab === 'all') return notifications;
+    // 'warning' tab captures both 'warning' type notifications
+    if (activeTab === 'warning') return notifications.filter((n) => n.type === 'warning');
     return notifications.filter((n) => n.type === activeTab);
   }, [notifications, activeTab]);
 
@@ -387,7 +545,12 @@ export default function NotificationCentre({ user }: Props) {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   }
 
+  function clearAllRead() {
+    setNotifications((prev) => prev.filter((n) => !n.is_read));
+  }
+
   const hasMore = filteredNotifications.length > visibleCount;
+  const hasRead = notifications.some((n) => n.is_read);
 
   return (
     <div
@@ -405,6 +568,7 @@ export default function NotificationCentre({ user }: Props) {
           justifyContent: 'space-between',
           padding: '32px 24px 20px',
           borderBottom: '1px solid var(--border)',
+          maxWidth: 800,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -445,38 +609,70 @@ export default function NotificationCentre({ user }: Props) {
           </AnimatePresence>
         </div>
 
-        <button
-          onClick={markAllRead}
-          disabled={unreadCount === 0}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 8,
-            padding: '7px 14px',
-            fontSize: 13,
-            fontWeight: 500,
-            color:
-              unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)',
-            cursor: unreadCount === 0 ? 'default' : 'pointer',
-            transition: 'all 0.15s',
-          }}
-          onMouseEnter={(e) => {
-            if (unreadCount > 0) {
-              (e.currentTarget as HTMLButtonElement).style.borderColor =
-                'var(--border-hi)';
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            onClick={markAllRead}
+            disabled={unreadCount === 0}
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 8,
+              padding: '7px 14px',
+              fontSize: 13,
+              fontWeight: 500,
+              color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)',
+              cursor: unreadCount === 0 ? 'default' : 'pointer',
+              transition: 'all 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              if (unreadCount > 0) {
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';
+                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
               (e.currentTarget as HTMLButtonElement).style.color =
-                'var(--text-primary)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.borderColor =
-              'var(--border)';
-            (e.currentTarget as HTMLButtonElement).style.color =
-              unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)';
-          }}
-        >
-          Mark all read
-        </button>
+                unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)';
+            }}
+          >
+            Mark all read
+          </button>
+
+          <button
+            onClick={clearAllRead}
+            disabled={!hasRead}
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 8,
+              padding: '7px 14px',
+              fontSize: 13,
+              fontWeight: 500,
+              color: !hasRead ? 'var(--text-faint)' : 'var(--text-secondary)',
+              cursor: !hasRead ? 'default' : 'pointer',
+              transition: 'all 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              if (hasRead) {
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';
+                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
+              (e.currentTarget as HTMLButtonElement).style.color =
+                !hasRead ? 'var(--text-faint)' : 'var(--text-secondary)';
+            }}
+          >
+            Clear All
+          </button>
+        </div>
+      </div>
+
+      {/* ── Stats bar ── */}
+      <div style={{ maxWidth: 800 }}>
+        <StatsBar unread={unreadCount} urgent={urgentCount} thisWeek={thisWeekCount} />
       </div>
 
       {/* ── Filter tabs ── */}
@@ -487,6 +683,7 @@ export default function NotificationCentre({ user }: Props) {
           padding: '16px 24px',
           overflowX: 'auto',
           borderBottom: '1px solid var(--border)',
+          maxWidth: 800,
         }}
       >
         {TABS.map((tab) => {
@@ -520,7 +717,7 @@ export default function NotificationCentre({ user }: Props) {
       </div>
 
       {/* ── Notification list ── */}
-      <div style={{ padding: '16px 24px', maxWidth: 720 }}>
+      <div style={{ padding: '16px 24px', maxWidth: 800 }}>
         {filteredNotifications.length === 0 ? (
           <EmptyNotifications />
         ) : (
@@ -577,16 +774,12 @@ export default function NotificationCentre({ user }: Props) {
                 transition: 'all 0.15s',
               }}
               onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.borderColor =
-                  'var(--border-hi)';
-                (e.currentTarget as HTMLButtonElement).style.color =
-                  'var(--text-primary)';
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';
+                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)';
               }}
               onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.borderColor =
-                  'var(--border)';
-                (e.currentTarget as HTMLButtonElement).style.color =
-                  'var(--text-secondary)';
+                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
+                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)';
               }}
             >
               <ChevronDown size={14} />
