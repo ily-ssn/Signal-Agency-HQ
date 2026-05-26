@@ -1,285 +1,882 @@
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { FileText, Download, Send, Check, ChevronDown } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  FileText, Download, CheckCircle2, Loader2, Send,
+  Calendar, DollarSign, User, Building2, Tag,
+} from 'lucide-react';
 import type { Profile, Deal } from '../../types';
+import { DEAL_STAGES, PLATFORM_CONFIG } from '../../types';
 import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
 
-interface Props { user: Profile; }
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface Props {
+  user: Profile;
+}
 
 type PaymentTerms = 'Net-15' | 'Net-30' | 'Net-45' | 'On Completion';
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+interface ContractFields {
+  partyA: string;
+  partyB: string;
+  brand: string;
+  dealValue: number;
+  creatorPayout: number;
+  commissionPct: number;
+  deliverables: string;
+  platform: string;
+  deadline: string;
+  paymentTerms: PaymentTerms;
+  contractDate: string;
+  clauses: {
+    exclusivity: boolean;
+    usageRights: boolean;
+    ftcDisclosure: boolean;
+    revisionRounds: boolean;
+    killFee: boolean;
+  };
 }
 
-function today() {
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function fmtGBP(n: number): string {
+  return '£' + Number(n).toLocaleString('en-GB');
+}
+
+function todayISO(): string {
   return new Date().toISOString().split('T')[0];
 }
 
-export default function ContractBuilder({ user }: Props) {
-  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
-  const [contractDate, setContractDate] = useState(today());
-  const [paymentTerms, setPaymentTerms] = useState<PaymentTerms>('Net-30');
-  const [clauses, setClauses] = useState({
-    exclusivity: true,
-    usageRights: true,
-    ftcDisclosure: true,
-    revisionRounds: true,
-    killFee: false,
-  });
-  const [downloading, setDownloading] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const creatorName = selectedDeal?.creator_names?.[0] ?? '[Creator Name]';
-  const creatorEmail = DEMO_CREATORS.find(c => c.full_name === creatorName)?.email ?? 'creator@signal.app';
-
-  function selectDeal(deal: Deal) {
-    setSelectedDeal(deal);
-    setDownloaded(false);
-    setSent(false);
+function fmtDate(iso: string): string {
+  if (!iso) return '_______________';
+  try {
+    return new Date(iso).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return iso;
   }
+}
 
-  function handleDownload() {
-    setDownloading(true);
-    setTimeout(() => { setDownloading(false); setDownloaded(true); }, 1500);
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+function getStageLabel(stage: string): string {
+  return DEAL_STAGES.find((s) => s.key === stage)?.label ?? stage;
+}
+
+function getStageColor(stage: string): { text: string; bg: string } {
+  const map: Record<string, { text: string; bg: string }> = {
+    prospecting:     { text: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+    pitched:         { text: '#60a5fa', bg: 'rgba(96,165,250,0.12)'  },
+    negotiating:     { text: '#fbbf24', bg: 'rgba(251,191,36,0.12)'  },
+    contracted:      { text: '#818cf8', bg: 'rgba(129,140,248,0.12)' },
+    brief_delivered: { text: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
+    content_live:    { text: '#34d399', bg: 'rgba(52,211,153,0.12)'  },
+    payment_pending: { text: '#fb923c', bg: 'rgba(251,146,60,0.12)'  },
+    closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.12)' },
+  };
+  return map[stage] ?? { text: '#94a3b8', bg: 'rgba(148,163,184,0.12)' };
+}
+
+function getCreatorEmail(name: string): string {
+  const c = DEMO_CREATORS.find((c) => c.full_name === name);
+  return c?.email ?? `${name.toLowerCase().replace(' ', '.')}@creator.com`;
+}
+
+// ── Contract text generators ──────────────────────────────────────────────────
+
+function buildServiceClause(fields: ContractFields): string {
+  const platform = PLATFORM_CONFIG[fields.platform as keyof typeof PLATFORM_CONFIG]?.label ?? fields.platform;
+  return `${fields.partyB || '[Creator Name]'} ("Creator") agrees to produce and publish the following sponsored content on behalf of ${fields.brand || '[Brand]'} ("Brand"), managed by ${fields.partyA} ("Agency"): ${fields.deliverables || '[to be specified]'}. All content shall be published on ${platform || '[platform]'} no later than ${fmtDate(fields.deadline)}. Content must align with the Brand brief provided by the Agency and be submitted for approval at least 72 hours before the agreed publication date.`;
+}
+
+function buildCompensationClause(fields: ContractFields): string {
+  return `The total campaign value is ${fmtGBP(fields.dealValue)}. The Creator shall receive a fee of ${fmtGBP(fields.creatorPayout)}, representing ${100 - fields.commissionPct}% of the deal value. The Agency retains ${fmtGBP(fields.dealValue - fields.creatorPayout)} (${fields.commissionPct}%) as commission for campaign management, brand liaison, and contract administration.`;
+}
+
+function buildPaymentClause(fields: ContractFields): string {
+  const termMap: Record<PaymentTerms, string> = {
+    'Net-15':        'within 15 business days of invoice receipt',
+    'Net-30':        'within 30 business days of invoice receipt',
+    'Net-45':        'within 45 business days of invoice receipt',
+    'On Completion': 'upon verified publication of all agreed deliverables',
+  };
+  let base = `Payment shall be made to the Creator ${termMap[fields.paymentTerms]}. The Creator shall submit a valid invoice to ${fields.partyA} upon completion of all deliverables.`;
+  if (fields.clauses.killFee) {
+    base += ` In the event the Brand cancels this agreement after signature, a kill fee of 25% of the Creator's fee (${fmtGBP(Math.round(fields.creatorPayout * 0.25))}) shall be payable to the Creator within 10 business days of cancellation.`;
   }
+  return base;
+}
 
-  function handleSend() {
-    setSending(true);
-    setTimeout(() => { setSending(false); setSent(true); }, 1500);
+function buildContentRightsClause(fields: ContractFields): string {
+  let text = `The Creator retains full copyright of all content produced under this agreement. The Brand is granted a limited, non-exclusive licence to use, share, and repurpose the content for organic social media purposes.`;
+  if (fields.clauses.usageRights) {
+    text += ` This usage licence extends for a period of 90 days from the date of publication. Any use beyond this period or in paid advertising requires a separate written agreement and additional compensation.`;
+  } else {
+    text += ` Content may not be used in paid advertising without separate written agreement.`;
   }
-
-  function toggleClause(key: keyof typeof clauses) {
-    setClauses(prev => ({ ...prev, [key]: !prev[key] }));
+  if (fields.clauses.exclusivity) {
+    text += ` The Creator agrees not to publish content for any direct competitor of ${fields.brand || 'the Brand'} for a period of 30 days before and 30 days after the campaign publication date.`;
   }
+  if (fields.clauses.revisionRounds) {
+    text += ` The Brand is entitled to a maximum of 2 rounds of revisions per deliverable prior to final publication. Revision requests must be submitted within 48 hours of content submission.`;
+  }
+  return text;
+}
 
-  const PAYMENT_OPTIONS: PaymentTerms[] = ['Net-15', 'Net-30', 'Net-45', 'On Completion'];
+function buildDisclosureClause(fields: ContractFields): string {
+  if (fields.clauses.ftcDisclosure) {
+    return `The Creator must clearly and conspicuously disclose their material relationship with the Brand in all sponsored content, in compliance with the UK ASA CAP Code and FTC guidelines. Disclosures must be visible without viewer interaction and use clear language such as "#ad", "#sponsored", or "Paid partnership with ${fields.brand || '[Brand]'}". Failure to include required disclosures may result in withholding of payment and termination of this agreement.`;
+  }
+  return `Content produced under this agreement must comply with all applicable advertising standards, including the UK ASA CAP Code. The Creator is responsible for ensuring all published content meets platform-specific disclosure requirements.`;
+}
+
+function buildTerminationClause(fields: ContractFields): string {
+  return `This agreement shall commence on ${fmtDate(fields.contractDate)} and conclude upon satisfactory delivery of all agreed deliverables or ${fmtDate(fields.deadline)}, whichever is sooner. Either party may terminate this agreement with 7 days written notice. ${fields.partyA} reserves the right to terminate immediately in the event of material breach, including non-delivery of content, failure to meet brand guidelines, or conduct detrimental to the reputation of ${fields.brand || 'the Brand'} or ${fields.partyA}.`;
+}
+
+// ── Contract preview document ─────────────────────────────────────────────────
+
+function ContractDocument({ fields }: { fields: ContractFields }) {
+  const clauses = [
+    { num: 1, title: 'Services',                body: buildServiceClause(fields) },
+    { num: 2, title: 'Compensation',             body: buildCompensationClause(fields) },
+    { num: 3, title: 'Payment Terms',            body: buildPaymentClause(fields) },
+    { num: 4, title: 'Content Rights',           body: buildContentRightsClause(fields) },
+    { num: 5, title: 'Disclosure Requirements',  body: buildDisclosureClause(fields) },
+    { num: 6, title: 'Term and Termination',     body: buildTerminationClause(fields) },
+  ];
 
   return (
-    <div className="flex h-full" style={{ background: 'var(--bg-base)' }}>
-
-      {/* ── Left: config ──────────────────────────────────────── */}
-      <div className="w-80 shrink-0 flex flex-col border-r overflow-y-auto"
-        style={{ borderColor: 'var(--border)', background: 'rgba(10,10,15,0.6)' }}>
-        <div className="px-5 pt-6 pb-4 border-b" style={{ borderColor: 'var(--border)' }}>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-1" style={{ color: 'var(--text-faint)' }}>Agency</p>
-          <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Contract Builder</h1>
+    <div
+      style={{
+        background: 'rgba(255,255,255,0.025)',
+        border: '1px solid var(--border-hi)',
+        borderRadius: 16,
+        overflow: 'hidden',
+        fontFamily: 'Georgia, "Times New Roman", serif',
+      }}
+    >
+      {/* Doc header */}
+      <div
+        style={{
+          background: 'rgba(255,255,255,0.04)',
+          borderBottom: '2px solid var(--border-hi)',
+          padding: '28px 36px',
+          textAlign: 'center',
+        }}
+      >
+        <div
+          style={{
+            fontSize: 18,
+            fontWeight: 900,
+            color: 'var(--text-primary)',
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            fontFamily: '"Syne", system-ui, sans-serif',
+            textDecoration: 'underline',
+            textUnderlineOffset: 5,
+          }}
+        >
+          Influencer Collaboration Agreement
         </div>
+        <div
+          style={{
+            marginTop: 16,
+            fontSize: 12,
+            color: 'var(--text-secondary)',
+            lineHeight: 1.7,
+            fontFamily: 'Georgia, serif',
+          }}
+        >
+          This agreement is entered into as of{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>{fmtDate(fields.contractDate)}</strong>
+          {' '}between{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>
+            {fields.partyA || 'Signal Agency HQ'}
+          </strong>
+          {' '}("Agency") and{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>
+            {fields.partyB || '[Creator Name]'}
+          </strong>
+          {' '}("Creator"), in connection with a sponsored campaign for{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>
+            {fields.brand || '[Brand]'}
+          </strong>
+          {' '}("Brand").
+        </div>
+      </div>
 
-        <div className="flex-1 p-4 space-y-5">
-          {/* Deal selection */}
-          <div>
-            <label className="text-[10px] font-black uppercase tracking-[0.15em] mb-2 block" style={{ color: 'var(--text-faint)' }}>
-              Select Deal
-            </label>
-            <div className="space-y-1.5">
-              {DEMO_DEALS.map(deal => (
-                <button
-                  key={deal.id}
-                  onClick={() => selectDeal(deal)}
-                  className="w-full text-left px-3 py-2.5 rounded-xl transition-all"
+      {/* Clauses */}
+      <div style={{ padding: '28px 36px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        {clauses.map((clause) => (
+          <div key={clause.num}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                marginBottom: 6,
+                fontFamily: '"Syne", system-ui, sans-serif',
+                letterSpacing: '0.04em',
+              }}
+            >
+              {clause.num}. {clause.title.toUpperCase()}
+            </div>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 12,
+                lineHeight: 1.8,
+                color: 'var(--text-secondary)',
+                fontFamily: 'Georgia, serif',
+              }}
+            >
+              {clause.body}
+            </p>
+          </div>
+        ))}
+
+        {/* Active clause flags */}
+        <div>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              marginBottom: 8,
+              fontFamily: '"Syne", system-ui, sans-serif',
+              letterSpacing: '0.04em',
+            }}
+          >
+            APPLICABLE CLAUSES
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {Object.entries(fields.clauses).map(([key, active]) => {
+              if (!active) return null;
+              const labels: Record<string, string> = {
+                exclusivity:    'Content Exclusivity (30 days)',
+                usageRights:    'Usage Rights (90 days)',
+                ftcDisclosure:  'FTC Disclosure Required',
+                revisionRounds: 'Revision Rounds (max 2)',
+                killFee:        'Kill Fee (25%)',
+              };
+              return (
+                <span
+                  key={key}
                   style={{
-                    background: selectedDeal?.id === deal.id ? 'var(--accent-dim)' : 'var(--bg-surface)',
-                    border: `1px solid ${selectedDeal?.id === deal.id ? 'rgba(99,102,241,0.4)' : 'var(--border)'}`,
+                    fontSize: 10,
+                    fontWeight: 600,
+                    padding: '3px 9px',
+                    borderRadius: 4,
+                    background: 'var(--accent-dim)',
+                    border: '1px solid rgba(99,102,241,0.25)',
+                    color: 'var(--accent)',
+                    fontFamily: 'system-ui, sans-serif',
+                    letterSpacing: '0.04em',
                   }}
                 >
-                  <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{deal.brand_name}</div>
-                  <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--text-faint)' }}>{deal.title}</div>
-                  <div className="flex items-center justify-between mt-1">
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)' }}>
-                      {deal.stage.replace('_', ' ')}
-                    </span>
-                    <span className="text-[10px] font-bold num" style={{ color: 'var(--accent)' }}>£{deal.deal_value.toLocaleString()}</span>
-                  </div>
-                </button>
-              ))}
+                  {labels[key]}
+                </span>
+              );
+            })}
+            {!Object.values(fields.clauses).some(Boolean) && (
+              <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'system-ui, sans-serif' }}>
+                No optional clauses selected
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Divider */}
+        <div style={{ borderTop: '1px solid var(--border)', marginTop: 4 }} />
+
+        {/* Signature blocks */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 28 }}>
+          {/* Agency sig */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em', fontFamily: 'system-ui', marginBottom: 12 }}>
+              For and on behalf of Agency
             </div>
+            <div style={{ borderBottom: '1px solid var(--border-hi)', paddingBottom: 2, marginBottom: 6, minWidth: 0 }}>&nbsp;</div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'system-ui' }}>
+              Authorised Signatory
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-primary)', fontWeight: 600, fontFamily: 'system-ui', marginTop: 2 }}>
+              {fields.partyA || 'Signal Agency HQ'}
+            </div>
+            <div style={{ marginTop: 14, borderBottom: '1px solid var(--border-hi)', paddingBottom: 2, marginBottom: 6 }}>&nbsp;</div>
+            <div style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'system-ui' }}>Date</div>
           </div>
 
-          {selectedDeal && (
-            <>
-              {/* Contract date */}
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-[0.15em] mb-1.5 block" style={{ color: 'var(--text-faint)' }}>
-                  Contract Date
-                </label>
-                <input
-                  type="date"
-                  value={contractDate}
-                  onChange={e => setContractDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-xs outline-none"
-                  style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
-                />
-              </div>
+          {/* Creator sig */}
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em', fontFamily: 'system-ui', marginBottom: 12 }}>
+              Creator Signature
+            </div>
+            <div style={{ borderBottom: '1px solid var(--border-hi)', paddingBottom: 2, marginBottom: 6, minWidth: 0 }}>&nbsp;</div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'system-ui' }}>
+              Creator Signature
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-primary)', fontWeight: 600, fontFamily: 'system-ui', marginTop: 2 }}>
+              {fields.partyB || '[Creator Name]'}
+            </div>
+            <div style={{ marginTop: 14, borderBottom: '1px solid var(--border-hi)', paddingBottom: 2, marginBottom: 6 }}>&nbsp;</div>
+            <div style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'system-ui' }}>Date</div>
+          </div>
+        </div>
 
-              {/* Payment terms */}
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-[0.15em] mb-1.5 block" style={{ color: 'var(--text-faint)' }}>
-                  Payment Terms
-                </label>
-                <div className="relative">
-                  <select
-                    value={paymentTerms}
-                    onChange={e => setPaymentTerms(e.target.value as PaymentTerms)}
-                    className="w-full appearance-none px-3 py-2 rounded-xl text-xs outline-none pr-8"
-                    style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
-                  >
-                    {PAYMENT_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                  </select>
-                  <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-faint)' }} />
-                </div>
-              </div>
-
-              {/* Clauses */}
-              <div>
-                <label className="text-[10px] font-black uppercase tracking-[0.15em] mb-2 block" style={{ color: 'var(--text-faint)' }}>
-                  Clauses
-                </label>
-                <div className="space-y-2">
-                  {([
-                    { key: 'exclusivity', label: 'Content Exclusivity (30 days)' },
-                    { key: 'usageRights', label: 'Usage Rights (90 days)' },
-                    { key: 'ftcDisclosure', label: 'FTC Disclosure Required' },
-                    { key: 'revisionRounds', label: 'Max 2 Revision Rounds' },
-                    { key: 'killFee', label: 'Kill Fee (25%)' },
-                  ] as { key: keyof typeof clauses; label: string }[]).map(c => (
-                    <label key={c.key} className="flex items-center gap-2.5 cursor-pointer">
-                      <div
-                        onClick={() => toggleClause(c.key)}
-                        className="w-4 h-4 rounded flex items-center justify-center shrink-0 transition-all"
-                        style={{ background: clauses[c.key] ? 'var(--accent)' : 'var(--bg-elevated)', border: `1px solid ${clauses[c.key] ? 'var(--accent)' : 'var(--border)'}` }}
-                      >
-                        {clauses[c.key] && <Check size={10} color="#fff" strokeWidth={3} />}
-                      </div>
-                      <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{c.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+        {/* Footer */}
+        <div
+          style={{
+            borderTop: '1px solid var(--border)',
+            paddingTop: 14,
+            fontSize: 10,
+            color: 'var(--text-faint)',
+            textAlign: 'center',
+            letterSpacing: '0.04em',
+            fontFamily: 'system-ui',
+          }}
+        >
+          Signal Agency HQ · Confidential Legal Document · Generated {fmtDate(todayISO())}
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* ── Right: contract preview ───────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {!selectedDeal ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3">
-            <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-              <FileText size={24} style={{ color: 'var(--text-faint)' }} />
-            </div>
-            <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>Select a deal to generate a contract</p>
-          </div>
-        ) : (
-          <>
-            {/* Toolbar */}
-            <div className="flex items-center justify-between px-6 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)', background: 'rgba(10,10,15,0.6)' }}>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                {selectedDeal.brand_name} × {creatorName}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleDownload}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
-                  style={{ background: downloaded ? 'var(--success)' : 'var(--bg-elevated)', color: downloaded ? '#fff' : 'var(--text-secondary)', border: '1px solid var(--border)' }}
-                >
-                  {downloading ? <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" /> : downloaded ? <Check size={12} /> : <Download size={12} />}
-                  {downloading ? 'Preparing…' : downloaded ? 'Downloaded!' : 'Download'}
-                </button>
-                <button
-                  onClick={handleSend}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
-                  style={{ background: sent ? 'var(--success)' : 'var(--accent)', color: '#fff' }}
-                >
-                  {sending ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> : sent ? <Check size={12} /> : <Send size={12} />}
-                  {sending ? 'Sending…' : sent ? `Sent to ${creatorName.split(' ')[0]}!` : 'Send for Signature'}
-                </button>
-              </div>
-            </div>
+// ── FieldRow wrapper ──────────────────────────────────────────────────────────
 
-            {/* Contract document */}
-            <div className="flex-1 overflow-y-auto p-6 lg:p-10">
-              <motion.div
-                key={selectedDeal.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="max-w-2xl mx-auto rounded-2xl p-8 lg:p-12 space-y-6"
-                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-              >
-                {/* Header */}
-                <div className="text-center pb-6 border-b" style={{ borderColor: 'var(--border)' }}>
-                  <div className="syne text-xs font-black uppercase tracking-[0.3em] mb-1" style={{ color: 'var(--accent)' }}>Signal Agency HQ</div>
-                  <h2 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>INFLUENCER COLLABORATION AGREEMENT</h2>
-                  <p className="text-xs mt-2" style={{ color: 'var(--text-faint)' }}>Dated: {contractDate ? fmtDate(contractDate) : '—'}</p>
-                </div>
+function FieldRow({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label
+        style={{
+          fontSize: 10,
+          fontWeight: 700,
+          letterSpacing: '0.07em',
+          textTransform: 'uppercase',
+          color: 'var(--text-faint)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 5,
+          marginBottom: 5,
+        }}
+      >
+        {icon && <span style={{ color: 'var(--accent)' }}>{icon}</span>}
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
 
-                {/* Parties */}
-                <div className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  This Influencer Collaboration Agreement ("<strong style={{ color: 'var(--text-primary)' }}>Agreement</strong>") is entered into as of <strong style={{ color: 'var(--text-primary)' }}>{contractDate ? fmtDate(contractDate) : '—'}</strong> between <strong style={{ color: 'var(--text-primary)' }}>Signal Agency HQ</strong> ("<strong style={{ color: 'var(--text-primary)' }}>Agency</strong>") and <strong style={{ color: 'var(--text-primary)' }}>{creatorName}</strong> ("<strong style={{ color: 'var(--text-primary)' }}>Creator</strong>") in connection with a brand collaboration with <strong style={{ color: 'var(--text-primary)' }}>{selectedDeal.brand_name}</strong> ("<strong style={{ color: 'var(--text-primary)' }}>Brand</strong>").
-                </div>
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'rgba(255,255,255,0.04)',
+  border: '1px solid var(--border)',
+  borderRadius: 7,
+  padding: '8px 11px',
+  color: 'var(--text-primary)',
+  fontSize: 12,
+  outline: 'none',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
+};
 
-                {/* Clauses */}
-                {([
-                  {
-                    num: 1, title: 'Services',
-                    body: `Creator agrees to produce and publish the following content on the ${selectedDeal.platform} platform: ${selectedDeal.deliverables}. All content must be delivered by ${selectedDeal.deadline ? fmtDate(selectedDeal.deadline) : 'the agreed deadline'}.`,
-                  },
-                  {
-                    num: 2, title: 'Compensation',
-                    body: `Agency agrees to pay Creator £${selectedDeal.creator_payout.toLocaleString()} (representing ${100 - selectedDeal.agency_commission_pct}% of the total deal value of £${selectedDeal.deal_value.toLocaleString()}). Agency commission: ${selectedDeal.agency_commission_pct}%.`,
-                  },
-                  {
-                    num: 3, title: 'Payment Terms',
-                    body: `Payment will be made on ${paymentTerms} terms following content going live and confirmation of performance metrics. Payment will be made via bank transfer to the Creator's nominated account.`,
-                  },
-                  ...(clauses.usageRights ? [{
-                    num: 4, title: 'Content Rights & Usage',
-                    body: 'Brand is granted a non-exclusive licence to repurpose, repost, and use the Content for paid and organic promotion for a period of 90 days from the date of publication. Creator retains full ownership of all Content.',
-                  }] : []),
-                  ...(clauses.ftcDisclosure ? [{
-                    num: clauses.usageRights ? 5 : 4, title: 'FTC Disclosure',
-                    body: 'Creator must clearly disclose the paid partnership in all published Content in compliance with FTC guidelines. Posts must include #ad or #sponsored in a prominent position.',
-                  }] : []),
-                  ...(clauses.exclusivity ? [{
-                    num: (clauses.usageRights ? 1 : 0) + (clauses.ftcDisclosure ? 1 : 0) + 4, title: 'Exclusivity',
-                    body: 'Creator agrees not to publish sponsored content for any direct competitor of the Brand for a period of 30 days following the publication of the Content under this Agreement.',
-                  }] : []),
-                  ...(clauses.revisionRounds ? [{
-                    num: (clauses.usageRights ? 1 : 0) + (clauses.ftcDisclosure ? 1 : 0) + (clauses.exclusivity ? 1 : 0) + 4, title: 'Revisions',
-                    body: 'Brand is entitled to request up to 2 rounds of revisions on draft Content before final publication. Additional revision rounds will be charged at £150 per round.',
-                  }] : []),
-                  ...(clauses.killFee ? [{
-                    num: 99, title: 'Kill Fee',
-                    body: 'In the event Brand cancels this Agreement after Creator has begun production, Brand agrees to pay a kill fee of 25% of the total deal value as compensation for Creator\'s time and creative work.',
-                  }] : []),
-                ]).map(clause => (
-                  <div key={clause.num} className="space-y-1">
-                    <h3 className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                      {clause.num}. {clause.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{clause.body}</p>
-                  </div>
-                ))}
+// ── PanelCard wrapper ─────────────────────────────────────────────────────────
 
-                {/* Signatures */}
-                <div className="grid grid-cols-2 gap-8 pt-8 border-t" style={{ borderColor: 'var(--border)' }}>
-                  {[{ label: 'Signal Agency HQ', name: 'Authorised Signatory' }, { label: creatorName, name: 'Creator' }].map(sig => (
-                    <div key={sig.label}>
-                      <div className="h-10 border-b mb-2" style={{ borderColor: 'var(--border-hi)', borderStyle: 'dashed' }} />
-                      <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{sig.label}</p>
-                      <p className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{sig.name}</p>
-                      <div className="mt-3 h-8 border-b" style={{ borderColor: 'var(--border-hi)', borderStyle: 'dashed' }} />
-                      <p className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>Date</p>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            </div>
-          </>
-        )}
+function PanelCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 12,
+        padding: '14px 16px',
+      }}
+    >
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 700,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: 'var(--text-faint)',
+          marginBottom: 12,
+        }}
+      >
+        {title}
       </div>
+      {children}
+    </div>
+  );
+}
+
+// ── Main component ─────────────────────────────────────────────────────────────
+
+export default function ContractBuilder({ user: _user }: Props) {
+  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const [downloadLoading, setDownloadLoading] = useState(false);
+  const [downloadDone, setDownloadDone]       = useState(false);
+  const [sendLoading, setSendLoading]         = useState(false);
+  const [sendDone, setSendDone]               = useState(false);
+
+  const [fields, setFields] = useState<ContractFields>({
+    partyA: 'Signal Agency HQ',
+    partyB: '',
+    brand: '',
+    dealValue: 0,
+    creatorPayout: 0,
+    commissionPct: 20,
+    deliverables: '',
+    platform: 'instagram',
+    deadline: '',
+    paymentTerms: 'Net-30',
+    contractDate: todayISO(),
+    clauses: {
+      exclusivity:    false,
+      usageRights:    true,
+      ftcDisclosure:  true,
+      revisionRounds: true,
+      killFee:        false,
+    },
+  });
+
+  function selectDeal(deal: Deal) {
+    setSelectedDealId(deal.id);
+    setSendDone(false);
+    setDownloadDone(false);
+    setFields((prev) => ({
+      ...prev,
+      partyB:        deal.creator_names[0] ?? '',
+      brand:         deal.brand_name,
+      dealValue:     deal.deal_value,
+      creatorPayout: deal.creator_payout,
+      commissionPct: deal.agency_commission_pct,
+      deliverables:  deal.deliverables,
+      platform:      deal.platform,
+      deadline:      deal.deadline ?? '',
+    }));
+  }
+
+  function setField<K extends keyof ContractFields>(key: K, value: ContractFields[K]) {
+    setFields((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function setClause(key: keyof ContractFields['clauses'], value: boolean) {
+    setFields((prev) => ({
+      ...prev,
+      clauses: { ...prev.clauses, [key]: value },
+    }));
+  }
+
+  async function handleDownload() {
+    setDownloadLoading(true);
+    setDownloadDone(false);
+    await new Promise<void>((r) => setTimeout(r, 1500));
+    setDownloadLoading(false);
+    setDownloadDone(true);
+    setTimeout(() => setDownloadDone(false), 3000);
+  }
+
+  async function handleSend() {
+    setSendLoading(true);
+    setSendDone(false);
+    await new Promise<void>((r) => setTimeout(r, 1500));
+    setSendLoading(false);
+    setSendDone(true);
+    setTimeout(() => setSendDone(false), 4000);
+  }
+
+  const creatorEmail = useMemo(() => getCreatorEmail(fields.partyB), [fields.partyB]);
+
+  const platformOptions = Object.entries(PLATFORM_CONFIG).map(([key, cfg]) => ({
+    key,
+    label: cfg.label,
+  }));
+
+  const CLAUSE_OPTIONS: { key: keyof ContractFields['clauses']; label: string }[] = [
+    { key: 'exclusivity',    label: 'Content Exclusivity' },
+    { key: 'usageRights',    label: 'Usage Rights (90 days)' },
+    { key: 'ftcDisclosure',  label: 'FTC Disclosure Required' },
+    { key: 'revisionRounds', label: 'Revision Rounds (max 2)' },
+    { key: 'killFee',        label: 'Kill Fee (25%)' },
+  ];
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+
+  return (
+    <div style={{ display: 'flex', gap: 20, height: '100%', minHeight: 0, padding: 0 }}>
+
+      {/* ── LEFT PANEL ────────────────────────────────────────────────────────── */}
+      <div
+        style={{
+          width: '36%',
+          flexShrink: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          overflowY: 'auto',
+          paddingRight: 4,
+        }}
+      >
+        {/* Header */}
+        <div>
+          <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+            Contract Builder
+          </h2>
+          <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '4px 0 0' }}>
+            Generate live contract documents from deals
+          </p>
+        </div>
+
+        {/* Deal selection */}
+        <PanelCard title="Select Deal">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {DEMO_DEALS.map((deal) => {
+              const isSelected = deal.id === selectedDealId;
+              const stageColor = getStageColor(deal.stage);
+              return (
+                <motion.button
+                  key={deal.id}
+                  onClick={() => selectDeal(deal)}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    padding: '11px 13px',
+                    borderRadius: 9,
+                    border: isSelected
+                      ? '1px solid rgba(99,102,241,0.5)'
+                      : '1px solid var(--border)',
+                    background: isSelected ? 'var(--accent-dim)' : 'rgba(255,255,255,0.02)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'border-color 0.15s, background 0.15s',
+                    width: '100%',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {deal.brand_name}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {deal.title}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0, marginLeft: 8 }}>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 700,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          color: stageColor.text,
+                          background: stageColor.bg,
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                        }}
+                      >
+                        {getStageLabel(deal.stage)}
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--success)' }}>
+                        {fmtGBP(deal.deal_value)}
+                      </span>
+                    </div>
+                  </div>
+                  {deal.creator_names.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <div
+                        style={{
+                          width: 18,
+                          height: 18,
+                          borderRadius: 5,
+                          background: isSelected ? 'var(--accent)' : 'rgba(255,255,255,0.1)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 8,
+                          fontWeight: 700,
+                          color: '#fff',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {getInitials(deal.creator_names[0])}
+                      </div>
+                      <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>
+                        {deal.creator_names.join(', ')}
+                      </span>
+                    </div>
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
+        </PanelCard>
+
+        {/* Form fields */}
+        <PanelCard title="Contract Fields">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            <FieldRow label="Party A (Agency)" icon={<Building2 size={10} />}>
+              <input
+                style={inputStyle}
+                value={fields.partyA}
+                onChange={(e) => setField('partyA', e.target.value)}
+              />
+            </FieldRow>
+
+            <FieldRow label="Party B (Creator)" icon={<User size={10} />}>
+              <input
+                style={inputStyle}
+                value={fields.partyB}
+                onChange={(e) => setField('partyB', e.target.value)}
+                placeholder="Creator full name"
+              />
+            </FieldRow>
+
+            <FieldRow label="Brand" icon={<Tag size={10} />}>
+              <input
+                style={inputStyle}
+                value={fields.brand}
+                onChange={(e) => setField('brand', e.target.value)}
+                placeholder="Brand name"
+              />
+            </FieldRow>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <FieldRow label="Deal Value (£)" icon={<DollarSign size={10} />}>
+                <input
+                  type="number"
+                  style={inputStyle}
+                  value={fields.dealValue}
+                  onChange={(e) => setField('dealValue', Number(e.target.value))}
+                />
+              </FieldRow>
+              <FieldRow label="Creator Payout (£)">
+                <input
+                  type="number"
+                  style={inputStyle}
+                  value={fields.creatorPayout}
+                  onChange={(e) => setField('creatorPayout', Number(e.target.value))}
+                />
+              </FieldRow>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <FieldRow label="Commission %">
+                <input
+                  type="number"
+                  style={inputStyle}
+                  value={fields.commissionPct}
+                  onChange={(e) => setField('commissionPct', Number(e.target.value))}
+                  min={0}
+                  max={100}
+                />
+              </FieldRow>
+              <FieldRow label="Platform">
+                <select
+                  style={{ ...inputStyle, cursor: 'pointer', appearance: 'none' }}
+                  value={fields.platform}
+                  onChange={(e) => setField('platform', e.target.value)}
+                >
+                  {platformOptions.map((p) => (
+                    <option key={p.key} value={p.key} style={{ background: '#1a1a2e' }}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </FieldRow>
+            </div>
+
+            <FieldRow label="Deliverables" icon={<FileText size={10} />}>
+              <textarea
+                style={{ ...inputStyle, resize: 'vertical', minHeight: 56, lineHeight: 1.5 }}
+                value={fields.deliverables}
+                onChange={(e) => setField('deliverables', e.target.value)}
+                placeholder="e.g. 2 Instagram Reels, 3 Story frames"
+              />
+            </FieldRow>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+              <FieldRow label="Deadline" icon={<Calendar size={10} />}>
+                <input
+                  type="date"
+                  style={inputStyle}
+                  value={fields.deadline}
+                  onChange={(e) => setField('deadline', e.target.value)}
+                />
+              </FieldRow>
+              <FieldRow label="Contract Date">
+                <input
+                  type="date"
+                  style={inputStyle}
+                  value={fields.contractDate}
+                  onChange={(e) => setField('contractDate', e.target.value)}
+                />
+              </FieldRow>
+            </div>
+
+            <FieldRow label="Payment Terms">
+              <select
+                style={{ ...inputStyle, cursor: 'pointer', appearance: 'none' }}
+                value={fields.paymentTerms}
+                onChange={(e) => setField('paymentTerms', e.target.value as PaymentTerms)}
+              >
+                {(['Net-15', 'Net-30', 'Net-45', 'On Completion'] as PaymentTerms[]).map((t) => (
+                  <option key={t} value={t} style={{ background: '#1a1a2e' }}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+          </div>
+        </PanelCard>
+
+        {/* Clause toggles */}
+        <PanelCard title="Clause Options">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {CLAUSE_OPTIONS.map(({ key, label }) => (
+              <label
+                key={key}
+                style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={fields.clauses[key]}
+                  onChange={(e) => setClause(key, e.target.checked)}
+                  style={{ accentColor: 'var(--accent)', width: 14, height: 14, cursor: 'pointer' }}
+                />
+                <span style={{
+                  fontSize: 12,
+                  color: fields.clauses[key] ? 'var(--text-primary)' : 'var(--text-secondary)',
+                }}>
+                  {label}
+                </span>
+              </label>
+            ))}
+          </div>
+        </PanelCard>
+      </div>
+
+      {/* ── RIGHT PANEL ───────────────────────────────────────────────────────── */}
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14,
+          overflowY: 'auto',
+        }}
+      >
+        {/* Action bar */}
+        <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+          <motion.button
+            onClick={handleDownload}
+            disabled={downloadLoading}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              padding: '9px 16px',
+              borderRadius: 8,
+              background: downloadDone ? 'rgba(16,185,129,0.15)' : 'var(--accent-dim)',
+              border: `1px solid ${downloadDone ? 'rgba(16,185,129,0.3)' : 'rgba(99,102,241,0.3)'}`,
+              color: downloadDone ? 'var(--success)' : 'var(--accent)',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: downloadLoading ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {downloadLoading ? (
+              <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} />
+            ) : downloadDone ? (
+              <CheckCircle2 size={13} />
+            ) : (
+              <Download size={13} />
+            )}
+            {downloadLoading ? 'Preparing…' : downloadDone ? 'Downloaded!' : 'Download Contract'}
+          </motion.button>
+
+          <motion.button
+            onClick={handleSend}
+            disabled={sendLoading || !fields.partyB}
+            whileHover={!sendLoading && !!fields.partyB ? { scale: 1.02 } : {}}
+            whileTap={!sendLoading && !!fields.partyB ? { scale: 0.98 } : {}}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              padding: '9px 16px',
+              borderRadius: 8,
+              background: sendDone
+                ? 'rgba(16,185,129,0.15)'
+                : fields.partyB
+                ? 'linear-gradient(135deg, var(--accent), #8b5cf6)'
+                : 'rgba(255,255,255,0.04)',
+              border: sendDone
+                ? '1px solid rgba(16,185,129,0.3)'
+                : '1px solid transparent',
+              color: sendDone ? 'var(--success)' : '#fff',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: sendLoading || !fields.partyB ? 'not-allowed' : 'pointer',
+              opacity: !fields.partyB ? 0.5 : 1,
+            }}
+          >
+            {sendLoading ? (
+              <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} />
+            ) : sendDone ? (
+              <CheckCircle2 size={13} />
+            ) : (
+              <Send size={13} />
+            )}
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={sendDone ? 'sent' : sendLoading ? 'sending' : 'idle'}
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                transition={{ duration: 0.15 }}
+              >
+                {sendLoading
+                  ? 'Sending…'
+                  : sendDone
+                  ? `Sent to ${creatorEmail}!`
+                  : 'Send for Signature'}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
+        </div>
+
+        {/* Live contract preview */}
+        <ContractDocument fields={fields} />
+      </div>
+
+      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }
