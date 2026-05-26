@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, BookOpen, Briefcase, Zap,
@@ -31,6 +31,7 @@ const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificati
 const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
 const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
+const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -103,6 +104,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_CREATOR);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
+    if (done) return false;
+    return !user.bio && !user.instagram_handle && !user.tiktok_handle;
+  });
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -469,6 +476,23 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
           />
         </React.Suspense>
+      )}
+
+      {/* ── Creator Onboarding overlay ───────────────────────── */}
+      {showOnboarding && (
+        <Suspense fallback={null}>
+          <CreatorOnboarding
+            user={user}
+            onComplete={(_updates) => {
+              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+              setShowOnboarding(false);
+            }}
+            onSkip={() => {
+              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+              setShowOnboarding(false);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* ── Mobile bottom tab bar ─────────────────────────────── */}

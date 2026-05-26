@@ -2,8 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Brain, Send, Trash2, ChevronRight } from 'lucide-react';
 import type { Profile } from '../../types';
-import { generateWithBrain, selectModule } from '../../lib/brain';
-import type { BrainResponse } from '../../lib/brain';
+import { generateWithBrainStream, selectModule } from '../../lib/brain';
 
 interface Props {
   user: Profile;
@@ -16,6 +15,8 @@ interface ChatMessage {
   moduleUsed?: string;
   timestamp: Date;
   isLoading?: boolean;
+  isStreaming?: boolean;
+  streamContent?: string;
 }
 
 function getWelcomeContent(user: Profile): string {
@@ -78,8 +79,18 @@ export default function AIAssistant({ user }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([initialWelcome]);
   const [input, setInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [cursorVisible, setCursorVisible] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Blinking cursor effect while streaming
+  useEffect(() => {
+    if (!isGenerating) return;
+    const interval = setInterval(() => {
+      setCursorVisible(v => !v);
+    }, 500);
+    return () => clearInterval(interval);
+  }, [isGenerating]);
 
   const suggestedPrompts = isCreator ? CREATOR_PROMPTS : AGENCY_PROMPTS;
   const showSuggestions = messages.length === 1;
@@ -116,6 +127,8 @@ export default function AIAssistant({ user }: Props) {
       content: '',
       timestamp: new Date(),
       isLoading: true,
+      isStreaming: true,
+      streamContent: '',
     };
 
     setMessages(prev => [...prev, userMsg, loadingMsg]);
@@ -129,22 +142,38 @@ export default function AIAssistant({ user }: Props) {
       .filter(m => !m.isLoading)
       .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }));
 
-    const response: BrainResponse = await generateWithBrain(content, user, history);
-
-    setMessages(prev =>
-      prev.map(m =>
-        m.id === 'loading'
-          ? {
-              id: Date.now().toString(),
-              role: 'assistant' as const,
-              content: response.text,
-              moduleUsed: response.moduleUsed,
-              timestamp: new Date(),
-            }
-          : m
-      )
+    await generateWithBrainStream(
+      content,
+      user,
+      history,
+      (accumulated: string) => {
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === 'loading'
+              ? { ...m, streamContent: accumulated, isLoading: false }
+              : m
+          )
+        );
+      },
+      (moduleUsed: string) => {
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === 'loading'
+              ? {
+                  id: Date.now().toString(),
+                  role: 'assistant' as const,
+                  content: m.streamContent ?? m.content,
+                  moduleUsed,
+                  timestamp: new Date(),
+                  isStreaming: false,
+                  isLoading: false,
+                }
+              : m
+          )
+        );
+        setIsGenerating(false);
+      }
     );
-    setIsGenerating(false);
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -278,7 +307,7 @@ export default function AIAssistant({ user }: Props) {
               }}
             >
               {/* Assistant label + module */}
-              {msg.role === 'assistant' && !msg.isLoading && (
+              {msg.role === 'assistant' && (!msg.isLoading || msg.isStreaming) && (
                 <div
                   style={{
                     display: 'flex',
@@ -319,8 +348,30 @@ export default function AIAssistant({ user }: Props) {
                   position: 'relative',
                 }}
               >
-                {msg.isLoading ? (
+                {msg.isLoading && !msg.isStreaming && !msg.streamContent ? (
                   <LoadingDots />
+                ) : msg.isStreaming || msg.streamContent !== undefined ? (
+                  <p
+                    style={{
+                      fontSize: 15,
+                      lineHeight: 1.55,
+                      color: 'var(--text-primary)',
+                      margin: 0,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {msg.streamContent || ''}
+                    {msg.isStreaming && (
+                      <span
+                        style={{
+                          opacity: cursorVisible ? 1 : 0,
+                          color: 'var(--accent)',
+                          transition: 'opacity 0.1s',
+                        }}
+                      >▍</span>
+                    )}
+                  </p>
                 ) : (
                   <p
                     style={{
@@ -338,7 +389,7 @@ export default function AIAssistant({ user }: Props) {
               </div>
 
               {/* Timestamp */}
-              {!msg.isLoading && (
+              {!msg.isLoading && !msg.isStreaming && (
                 <span
                   style={{
                     fontSize: 10,

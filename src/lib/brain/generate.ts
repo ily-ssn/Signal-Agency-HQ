@@ -54,6 +54,51 @@ export async function generateWithBrain(
   }
 }
 
+export async function generateWithBrainStream(
+  query: string,
+  user: Profile,
+  conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+  onChunk: (text: string) => void,
+  onDone: (moduleUsed: string) => void
+): Promise<void> {
+  const module = selectModule(query);
+  const ctx = buildContext(user);
+
+  // Small talk: instant local response, no streaming needed
+  if (module.id === 'SMALL_TALK_AND_GENERAL') {
+    onChunk(getSmallTalkResponse(query));
+    onDone(module.name);
+    return;
+  }
+
+  const systemPrompt = `${SIGNAL_PERSONALITY}\n\n${module.systemPrompt}\n\n${formatContextForPrompt(ctx)}`;
+  const historyStr = conversationHistory.slice(-6).map(m => `${m.role === 'user' ? 'User' : 'Signal AI'}: ${m.content}`).join('\n');
+  const fullPrompt = historyStr ? `${historyStr}\nUser: ${query}` : query;
+
+  try {
+    const key = (import.meta as any).env?.VITE_GEMINI_API_KEY;
+    if (!key) throw new Error('no key');
+    const { GoogleGenAI } = await import('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: key });
+    const stream = await ai.models.generateContentStream({
+      model: 'gemini-2.0-flash',
+      config: { systemInstruction: systemPrompt },
+      contents: fullPrompt,
+    });
+    let full = '';
+    for await (const chunk of stream) {
+      const t = chunk.text ?? '';
+      full += t;
+      onChunk(full);
+    }
+    onDone(module.name);
+  } catch {
+    const demoResp = getDemoResponse(module.id, query, ctx);
+    onChunk(demoResp);
+    onDone(module.name);
+  }
+}
+
 function getSmallTalkResponse(query: string): string {
   const lq = query.toLowerCase().trim();
   if (lq.match(/^(hi|hey|hello|hiya|yo|sup)\b/)) return "Hey! What can I help you with?";

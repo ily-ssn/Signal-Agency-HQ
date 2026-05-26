@@ -68,6 +68,9 @@ export function selectModule(input: string): BrainModule {
   return bestModule;
 }
 
+// ── Re-export streaming function from generate.ts ───────────────
+export { generateWithBrainStream } from './generate';
+
 // ── Simple in-memory "AI" (stub — replace with real LLM call) ───
 export async function generateWithBrain(
   prompt: string,
