@@ -269,6 +269,11 @@ button, a, [role="button"] {
 .kanban-scroll::-webkit-scrollbar { height: 2px; }
 
 /* ── Animations ─────────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  50%       { opacity: 1;   transform: translate(-50%, -50%) scale(1.12); }
+}
+
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -337,12 +342,13 @@ button, a, [role="button"] {
 
 /* ── Pill badge ─────────────────────────────────────────────── */
 .pill {
+  border-radius: 99px;
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 20px;
-  font-size: 10px;
-  font-weight: 700;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
