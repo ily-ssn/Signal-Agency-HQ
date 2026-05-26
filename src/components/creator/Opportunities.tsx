@@ -31,6 +31,28 @@ function formatDeadline(dateStr: string): string {
   });
 }
 
+/** Render up to 5 dot indicators for spots remaining */
+function SpotDots({ spotsLeft, total }: { spotsLeft: number; total: number }) {
+  const max = Math.min(total, 5);
+  const filled = Math.round((spotsLeft / total) * max);
+  return (
+    <span className="flex items-center gap-0.5 ml-0.5">
+      {Array.from({ length: max }).map((_, i) => (
+        <span
+          key={i}
+          style={{
+            display: 'inline-block',
+            width: 5,
+            height: 5,
+            borderRadius: '50%',
+            background: i < filled ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
 type FilterChip = 'all' | 'niche' | 'closing';
 
 // ── Platform badge ────────────────────────────────────────────
@@ -40,7 +62,7 @@ function PlatformBadge({ platform }: { platform: string }) {
     PLATFORM_CONFIG.multi;
   return (
     <span
-      className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+      className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full"
       style={{
         background: 'rgba(255,255,255,0.06)',
         color: cfg.color,
@@ -49,8 +71,8 @@ function PlatformBadge({ platform }: { platform: string }) {
     >
       <span
         style={{
-          width: 5,
-          height: 5,
+          width: 6,
+          height: 6,
           borderRadius: '50%',
           background: cfg.color,
           display: 'inline-block',
@@ -73,14 +95,14 @@ function StatCard({
   accent?: boolean;
 }) {
   return (
-    <div className="card-border px-4 py-3 flex flex-col gap-0.5" style={{ borderRadius: 12 }}>
+    <div className="card-border px-3 py-2.5 flex flex-col gap-0.5" style={{ borderRadius: 12 }}>
       <span
-        className="num text-xl font-black"
+        className="num text-lg font-black leading-none"
         style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
       >
         {value}
       </span>
-      <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
+      <span className="text-[9px] uppercase tracking-wider leading-tight" style={{ color: 'var(--text-faint)' }}>
         {label}
       </span>
     </div>
@@ -108,7 +130,7 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.06 }}
-      className="card-border flex flex-col"
+      className="card-border pressable flex flex-col"
       style={{ overflow: 'hidden' }}
     >
       {/* Urgency ribbon */}
@@ -128,8 +150,8 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
         </div>
       )}
 
-      <div className="p-5 flex flex-col flex-1 gap-3">
-        {/* Brand + platform */}
+      <div className="p-4 flex flex-col flex-1 gap-3">
+        {/* Brand + platform + pay */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <span
@@ -138,12 +160,13 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
             >
               {opp.brand_name}
             </span>
-            <div className="mt-1">
+            <div className="mt-1.5">
               <PlatformBadge platform={opp.platform} />
             </div>
           </div>
+          {/* Pay range — prominent Syne font */}
           <div
-            className="num text-sm font-black shrink-0 text-right"
+            className="syne text-base font-black shrink-0 text-right"
             style={{ color: 'var(--accent)' }}
           >
             {formatPay(opp.pay_min, opp.pay_max)}
@@ -173,16 +196,23 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
         </p>
 
         {/* Deadline + spots */}
-        <div className="flex flex-wrap items-center gap-3 text-[10px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {/* Deadline pill — red if urgent */}
           <span
-            className="flex items-center gap-1"
-            style={{ color: isUrgentDeadline ? 'var(--danger)' : 'var(--text-faint)' }}
+            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+            style={{
+              background: isUrgentDeadline ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.05)',
+              color: isUrgentDeadline ? 'var(--danger)' : 'var(--text-faint)',
+              border: isUrgentDeadline ? '1px solid rgba(239,68,68,0.2)' : '1px solid transparent',
+            }}
           >
-            <Clock size={10} strokeWidth={2} />
+            <Clock size={9} strokeWidth={2} />
             {formatDeadline(opp.deadline)}
           </span>
+
+          {/* Spots remaining with dot row */}
           <span
-            className="flex items-center gap-1 font-semibold"
+            className="inline-flex items-center gap-1 text-[10px] font-semibold"
             style={{
               color: allTaken
                 ? 'var(--text-faint)'
@@ -191,10 +221,13 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
                 : 'var(--text-faint)',
             }}
           >
-            <Users size={10} strokeWidth={2} />
+            <Users size={9} strokeWidth={2} />
             {allTaken
               ? 'Full'
               : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`}
+            {!allTaken && (
+              <SpotDots spotsLeft={spotsLeft} total={opp.spots_available} />
+            )}
           </span>
         </div>
 
@@ -233,7 +266,7 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
 
         <div className="flex-1" />
 
-        {/* CTA */}
+        {/* CTA — full-width on mobile */}
         <div className="mt-1">
           <AnimatePresence mode="wait">
             {hasInterest ? (
@@ -259,10 +292,10 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
                 transition={{ duration: 0.16 }}
                 onClick={() => onToggle(opp.id)}
                 disabled={allTaken}
-                className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: 'var(--accent)', color: '#fff' }}
               >
-                <Zap size={12} strokeWidth={2} />
+                <Zap size={14} strokeWidth={2} />
                 {allTaken ? 'Closed' : 'Express Interest'}
               </motion.button>
             )}
@@ -334,38 +367,54 @@ export default function Opportunities({ user }: Props) {
   ];
 
   return (
-    <div className="px-4 py-5 max-w-5xl mx-auto space-y-6">
-      {/* Header */}
+    <div className="page-pad max-w-5xl mx-auto space-y-5">
+      {/* Header — compact on mobile */}
       <div>
-        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
+        <h1 className="syne text-xl font-black leading-none" style={{ color: 'var(--text-primary)' }}>
           Opportunities
         </h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>
           Brand deals matched to your profile
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <StatCard value={totalOpps} label="Total opportunities" />
-        <StatCard value={eligible} label="You're eligible for" accent />
-        <StatCard value={closingThisWeek} label="Closing this week" />
+      {/* Stats bar — 3 cols, compact */}
+      <div className="grid grid-cols-3 gap-2">
+        <StatCard value={totalOpps} label="Total" />
+        <StatCard value={eligible} label="Eligible" accent />
+        <StatCard value={closingThisWeek} label="Closing" />
       </div>
 
-      {/* Filter chips */}
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* Filter chips — horizontal scroll, no wrap, hidden scrollbar */}
+      <div
+        className="flex items-center gap-2"
+        style={{
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+          paddingBottom: 2,
+        }}
+      >
         {chips.map((c) => (
           <button
             key={c.id}
             onClick={() => setFilter(c.id)}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all"
+            className="pill flex items-center gap-1.5 shrink-0 font-semibold transition-all"
             style={{
+              minHeight: 36,
+              paddingTop: 8,
+              paddingBottom: 8,
+              paddingLeft: 16,
+              paddingRight: 16,
               background: filter === c.id ? 'var(--accent)' : 'var(--bg-surface)',
               color: filter === c.id ? '#fff' : 'var(--text-secondary)',
               border:
                 filter === c.id
                   ? '1px solid transparent'
                   : '1px solid var(--border)',
+              borderRadius: 9999,
+              fontSize: 12,
             }}
           >
             {c.label}
@@ -385,7 +434,7 @@ export default function Opportunities({ user }: Props) {
         ))}
       </div>
 
-      {/* Cards grid */}
+      {/* Cards grid — 1 col mobile, 2 col tablet+ */}
       <AnimatePresence mode="wait">
         {filtered.length === 0 ? (
           <motion.div
@@ -410,8 +459,7 @@ export default function Opportunities({ user }: Props) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="grid gap-4"
-            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-4"
           >
             {filtered.map((opp, i) => (
               <OpportunityCard
@@ -426,7 +474,7 @@ export default function Opportunities({ user }: Props) {
         )}
       </AnimatePresence>
 
-      <div className="h-2" />
+      <div className="mobile-nav-pad" />
     </div>
   );
 }

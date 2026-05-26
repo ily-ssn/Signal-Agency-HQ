@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertTriangle, Users, TrendingUp, RefreshCw,
   Layers, CheckCircle2, Instagram, Music2,
@@ -66,12 +66,37 @@ function parseAIPriorities(raw: string): string[] {
     .slice(0, 6);
 }
 
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// ── Brand initials circle ─────────────────────────────────────
+function brandInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase();
+}
+
 // ── Avatar gradient ───────────────────────────────────────────
 const AVATAR_GRADIENTS = [
   'linear-gradient(135deg,#6366f1,#8b5cf6)',
   'linear-gradient(135deg,#0ea5e9,#6366f1)',
   'linear-gradient(135deg,#ec4899,#8b5cf6)',
   'linear-gradient(135deg,#10b981,#0ea5e9)',
+];
+
+const BRAND_GRADIENTS = [
+  'linear-gradient(135deg,#6366f1,#818cf8)',
+  'linear-gradient(135deg,#0ea5e9,#38bdf8)',
+  'linear-gradient(135deg,#ec4899,#f472b6)',
+  'linear-gradient(135deg,#f59e0b,#fbbf24)',
+  'linear-gradient(135deg,#10b981,#34d399)',
 ];
 
 function avatarInitial(name: string): string {
@@ -96,30 +121,30 @@ function KpiCard({ label, value, sub, icon: Icon, delay }: KpiCardProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.35 }}
-      className="rounded-2xl p-5 card-border"
+      className="glass-card pressable rounded-2xl p-4 md:p-5 min-h-[72px]"
     >
       <div className="flex items-start justify-between">
         <div
-          className="text-[10px] font-black uppercase tracking-widest"
+          className="text-[10px] font-black uppercase tracking-widest leading-tight pr-1"
           style={{ color: 'var(--text-secondary)' }}
         >
           {label}
         </div>
         <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center"
+          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
           style={{ background: 'var(--accent-dim)' }}
         >
           <Icon size={14} style={{ color: 'var(--accent)' }} strokeWidth={2} />
         </div>
       </div>
       <div
-        className="syne text-3xl font-black mt-3 num"
+        className="syne text-2xl md:text-3xl font-black mt-2 num"
         style={{ color: 'var(--text-primary)' }}
       >
         {value}
       </div>
       <div
-        className="text-xs mt-1.5"
+        className="text-[11px] mt-1"
         style={{ color: 'var(--text-faint)' }}
       >
         {sub}
@@ -128,8 +153,22 @@ function KpiCard({ label, value, sub, icon: Icon, delay }: KpiCardProps) {
   );
 }
 
+// ── AI priorities skeleton ────────────────────────────────────
+function PrioritySkeleton() {
+  return (
+    <div className="space-y-3 px-5 py-4">
+      {[72, 90, 60].map((w, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <div className="skeleton w-5 h-5 rounded-full shrink-0" />
+          <div className="skeleton h-4 rounded" style={{ width: `${w}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────
-export default function CommandCentre({ user: _user, runAI }: CommandCentreProps) {
+export default function CommandCentre({ user, runAI }: CommandCentreProps) {
   const [priorities, setPriorities] = useState<string[]>([]);
   const [aiLoading, setAiLoading]   = useState(false);
   const [aiError, setAiError]       = useState<string | null>(null);
@@ -163,9 +202,10 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
   }, []);
 
   const recentDeals = [...DEMO_DEALS].slice(0, 5);
+  const greeting = getGreeting();
 
   return (
-    <div className="space-y-8 p-6">
+    <div className="page-pad space-y-6 md:space-y-8">
 
       {/* ── Section 1 — Header ──────────────────────────────── */}
       <motion.div
@@ -173,22 +213,41 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
       >
-        <div
-          className="text-[10px] font-black uppercase tracking-[0.2em]"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          Agency · Overview
+        {/* Mobile: compact with greeting */}
+        <div className="md:hidden">
+          <div
+            className="text-xs font-medium"
+            style={{ color: 'var(--text-faint)' }}
+          >
+            {greeting}, {user.full_name.split(' ')[0]}
+          </div>
+          <h1
+            className="syne text-xl font-black mt-0.5"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            Command Centre
+          </h1>
         </div>
-        <h1
-          className="syne text-3xl font-black mt-1"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          Command Centre
-        </h1>
+
+        {/* Desktop: original style */}
+        <div className="hidden md:block">
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em]"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Agency · Overview
+          </div>
+          <h1
+            className="syne text-3xl font-black mt-1"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            Command Centre
+          </h1>
+        </div>
       </motion.div>
 
       {/* ── Section 2 — KPI Cards ───────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <KpiCard
           label="Revenue This Month"
           value="£7,600"
@@ -224,7 +283,7 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2, duration: 0.35 }}
-        className="card-border rounded-2xl overflow-hidden"
+        className="glass-card rounded-2xl overflow-hidden"
       >
         {/* Panel header */}
         <div
@@ -246,42 +305,53 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
           </span>
         </div>
 
-        {/* Flag rows */}
+        {/* Flag rows — ios-row style on mobile, left-border on desktop */}
         <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
-          {DEMO_HEALTH_FLAGS.map((flag, i) => (
-            <div
-              key={`${flag.creator_id}-${i}`}
-              className="flex items-start gap-4 px-5 py-3.5"
-              style={{
-                borderLeft: `3px solid ${flag.severity === 'critical' ? 'var(--danger)' : 'var(--warning)'}`,
-              }}
-            >
-              <div className="flex-1 min-w-0">
-                <div
-                  className="text-xs font-semibold"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {flag.creator_name}
-                </div>
-                <div
-                  className="text-xs mt-0.5 leading-relaxed"
-                  style={{ color: 'var(--text-faint)' }}
-                >
-                  {flag.flag}
-                </div>
-              </div>
-              <span
-                className="shrink-0 text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full"
-                style={
-                  flag.severity === 'critical'
-                    ? { background: 'rgba(239,68,68,0.12)', color: 'var(--danger)' }
-                    : { background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }
-                }
+          {DEMO_HEALTH_FLAGS.map((flag, i) => {
+            const isCritical = flag.severity === 'critical';
+            const flagColor = isCritical ? 'var(--danger)' : 'var(--warning)';
+            return (
+              <div
+                key={`${flag.creator_id}-${i}`}
+                className="ios-row px-4 py-3.5 md:px-5"
+                style={{
+                  /* Desktop: left border accent; mobile: dot only */
+                  borderLeft: undefined,
+                }}
               >
-                {flag.severity}
-              </span>
-            </div>
-          ))}
+                {/* Severity dot (mobile-first, visible always) */}
+                <div
+                  className="w-2 h-2 rounded-full shrink-0 mt-0.5"
+                  style={{ background: flagColor }}
+                />
+
+                <div className="flex-1 min-w-0">
+                  <div
+                    className="text-xs font-semibold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {flag.creator_name}
+                  </div>
+                  <div
+                    className="text-xs mt-0.5 leading-relaxed"
+                    style={{ color: 'var(--text-faint)' }}
+                  >
+                    {flag.flag}
+                  </div>
+                </div>
+                <span
+                  className="shrink-0 text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full"
+                  style={
+                    isCritical
+                      ? { background: 'rgba(239,68,68,0.12)', color: 'var(--danger)' }
+                      : { background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }
+                  }
+                >
+                  {flag.severity}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </motion.div>
 
@@ -290,7 +360,7 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.26, duration: 0.35 }}
-        className="card-border rounded-2xl overflow-hidden"
+        className="glass-card rounded-2xl overflow-hidden"
       >
         {/* Panel header */}
         <div
@@ -303,61 +373,96 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
           >
             Today's Priorities
           </span>
+
+          {/* Refresh — icon-only on mobile, labelled on desktop */}
           <button
             onClick={fetchPriorities}
             disabled={aiLoading}
-            className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide px-3 py-1.5 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 rounded-lg transition-colors pressable"
             style={{
               background: 'var(--accent-dim)',
               color: 'var(--accent)',
               opacity: aiLoading ? 0.5 : 1,
+              padding: '6px 8px',
             }}
+            aria-label="Refresh priorities"
           >
             <RefreshCw
-              size={11}
+              size={13}
               strokeWidth={2.5}
               style={{ animation: aiLoading ? 'spin 1s linear infinite' : 'none' }}
             />
-            Refresh
+            <span className="hidden md:inline text-[10px] font-black uppercase tracking-wide">
+              Refresh
+            </span>
           </button>
         </div>
 
         {/* Content */}
-        <div className="px-5 py-4">
+        <AnimatePresence mode="wait">
           {aiLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4].map(n => (
-                <div key={n} className="flex items-start gap-3">
-                  <div className="skeleton w-5 h-4 rounded shrink-0 mt-0.5" />
-                  <div className="skeleton flex-1 h-4 rounded" />
-                </div>
-              ))}
-            </div>
+            <motion.div
+              key="skeleton"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <PrioritySkeleton />
+            </motion.div>
           ) : aiError ? (
-            <p className="text-xs" style={{ color: 'var(--danger)' }}>{aiError}</p>
+            <motion.div
+              key="error"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="px-5 py-4"
+            >
+              <p className="text-xs" style={{ color: 'var(--danger)' }}>{aiError}</p>
+            </motion.div>
           ) : priorities.length === 0 ? (
-            <p className="text-xs" style={{ color: 'var(--text-faint)' }}>No priorities loaded.</p>
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="px-5 py-4"
+            >
+              <p className="text-xs" style={{ color: 'var(--text-faint)' }}>No priorities loaded.</p>
+            </motion.div>
           ) : (
-            <ol className="space-y-3">
-              {priorities.map((item, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span
-                    className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black num mt-0.5"
-                    style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
-                  >
-                    {i + 1}
-                  </span>
-                  <span
-                    className="text-sm leading-relaxed"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {item}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <motion.div
+              key="results"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="px-5 py-4"
+            >
+              <ol className="space-y-0">
+                {priorities.map((item, i) => (
+                  <React.Fragment key={i}>
+                    <li className="flex items-start gap-3 py-3">
+                      <span
+                        className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black num mt-0.5"
+                        style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                      >
+                        {i + 1}
+                      </span>
+                      <span
+                        className="text-sm leading-relaxed"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {item}
+                      </span>
+                    </li>
+                    {i < priorities.length - 1 && (
+                      <div style={{ height: 1, background: 'var(--border)' }} />
+                    )}
+                  </React.Fragment>
+                ))}
+              </ol>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
       </motion.div>
 
       {/* ── Section 5 — Creator Health Grid ─────────────────── */}
@@ -376,7 +481,8 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
           </span>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 2-col on mobile, 4-col on desktop */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           {DEMO_CREATORS.map((creator, i) => {
             const tier = creator.tier ?? 'nano';
             const tierCfg = TIER_CONFIG[tier];
@@ -390,7 +496,7 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.32 + i * 0.06, duration: 0.3 }}
-                className="card-border rounded-2xl p-4"
+                className="glass-card rounded-2xl p-4 pressable"
               >
                 {/* Avatar + name */}
                 <div className="flex items-center gap-3 mb-3">
@@ -504,7 +610,7 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.42, duration: 0.35 }}
-        className="card-border rounded-2xl overflow-hidden"
+        className="glass-card rounded-2xl overflow-hidden"
       >
         {/* Panel header */}
         <div
@@ -520,8 +626,61 @@ export default function CommandCentre({ user: _user, runAI }: CommandCentreProps
           </span>
         </div>
 
-        {/* Deals list */}
-        <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+        {/* Mobile: ios-row card list */}
+        <div className="md:hidden divide-y" style={{ borderColor: 'var(--border)' }}>
+          {recentDeals.map((deal, i) => (
+            <motion.div
+              key={deal.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.44 + i * 0.06, duration: 0.28 }}
+              className="ios-row px-4 py-3.5 pressable"
+            >
+              {/* Brand initials circle */}
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0"
+                style={{
+                  background: BRAND_GRADIENTS[i % BRAND_GRADIENTS.length],
+                  color: '#fff',
+                }}
+              >
+                {brandInitials(deal.brand_name)}
+              </div>
+
+              {/* Name + creators */}
+              <div className="flex-1 min-w-0">
+                <div
+                  className="text-xs font-semibold truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {deal.brand_name}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span
+                    className="text-[10px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded-full"
+                    style={stageBadgeStyle(deal.stage)}
+                  >
+                    {stageLabel(deal.stage)}
+                  </span>
+                  <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                    {deal.creator_names.join(', ')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Value right-aligned */}
+              <span
+                className="shrink-0 text-xs font-bold num"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {formatGBP(deal.deal_value)}
+              </span>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Desktop: original row layout */}
+        <div className="hidden md:block divide-y" style={{ borderColor: 'var(--border)' }}>
           {recentDeals.map((deal, i) => (
             <motion.div
               key={deal.id}

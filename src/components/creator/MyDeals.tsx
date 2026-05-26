@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Briefcase, Download, Upload, X, CheckCircle, Paperclip,
-  ThumbsUp, ThumbsDown, Link, FileText, ChevronDown,
+  ThumbsUp, ThumbsDown, Link, FileText, ChevronRight,
+  AlertCircle,
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
 import { DEMO_DEALS } from '../../data/demoSeed';
+import BottomSheet from '../shared/BottomSheet';
 
 interface MyDealsProps {
   user: Profile;
@@ -29,17 +31,28 @@ function formatDate(str: string): string {
   return new Date(str).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function useIsMobile(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
 // ── Stage config ──────────────────────────────────────────────
-const STAGE_CFG: Partial<Record<DealStage, { bg: string; color: string; label: string }>> = {
-  contracted:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Contracted'      },
-  brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered' },
-  content_live:    { bg: 'rgba(16,185,129,0.15)',  color: '#34d399', label: 'Content Live'    },
-  payment_pending: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Payment Pending' },
-  closed:          { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Closed'          },
-  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Prospecting'     },
-  pitched:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Pitched'         },
-  negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiating'     },
+const STAGE_CFG: Partial<Record<DealStage, { bg: string; color: string; label: string; border: string }>> = {
+  contracted:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Contracted',      border: '#6366f1' },
+  brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered', border: '#0ea5e9' },
+  content_live:    { bg: 'rgba(16,185,129,0.15)',  color: '#34d399', label: 'Content Live',    border: '#10b981' },
+  payment_pending: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Payment Pending', border: '#f59e0b' },
+  closed:          { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Closed',          border: '#475569' },
+  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Prospecting',     border: '#475569' },
+  pitched:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Pitched',         border: '#475569' },
+  negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiating',     border: '#f59e0b' },
 };
+
+const FILTER_TABS = [
+  { key: 'active',  label: 'In Progress' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'history', label: 'History' },
+] as const;
+type FilterKey = typeof FILTER_TABS[number]['key'];
 
 const ACTIVE_STAGES: DealStage[]  = ['contracted', 'brief_delivered', 'content_live', 'payment_pending'];
 const PAST_STAGES: DealStage[]    = ['closed'];
@@ -57,104 +70,178 @@ function PlatformDot({ platform }: { platform: string }) {
   );
 }
 
-// ── Submit modal ──────────────────────────────────────────────
-interface SubmitModalProps {
-  deal: Deal;
-  onClose: () => void;
-  onSubmit: (id: string) => void;
-}
-function SubmitModal({ deal, onClose, onSubmit }: SubmitModalProps) {
-  const [text, setText]       = useState('');
-  const [fileName, setFileName] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-
-  function handleSubmit() {
-    setSubmitted(true);
-    setTimeout(() => {
-      onSubmit(deal.id);
-      onClose();
-    }, 1200);
-  }
-
+// ── Brand initial circle ──────────────────────────────────────
+function BrandCircle({ name, size = 40 }: { name: string; size?: number }) {
+  const initial = name.charAt(0).toUpperCase();
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    <div
+      className="rounded-full flex items-center justify-center shrink-0 syne font-black"
+      style={{
+        width: size,
+        height: size,
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
+        color: 'var(--text-primary)',
+        fontSize: size * 0.36,
+      }}
     >
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 40 }}
-        className="w-full max-w-md rounded-2xl p-6"
-        style={{ background: '#0e0e16', border: '1px solid var(--border-hi)' }}
-      >
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <div className="syne text-base font-bold" style={{ color: 'var(--text-primary)' }}>Submit Content</div>
-            <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>{deal.brand_name}</div>
-          </div>
-          <button onClick={onClose} className="mt-0.5">
-            <X size={16} style={{ color: 'var(--text-faint)' }} />
-          </button>
-        </div>
-
-        {submitted ? (
-          <div className="flex flex-col items-center gap-3 py-8">
-            <CheckCircle size={36} style={{ color: 'var(--success)' }} />
-            <p className="text-sm font-semibold" style={{ color: 'var(--success)' }}>Submitted successfully</p>
-          </div>
-        ) : (
-          <>
-            <textarea
-              value={text}
-              onChange={e => setText(e.target.value)}
-              rows={4}
-              placeholder="Describe your submission or paste a link..."
-              className="w-full text-sm p-3 rounded-xl resize-none outline-none"
-              style={{
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            />
-            <label
-              className="mt-3 flex items-center gap-2 px-4 py-2.5 rounded-xl cursor-pointer text-sm font-medium w-full"
-              style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-            >
-              <Paperclip size={14} strokeWidth={1.8} />
-              {fileName || 'Attach file (optional)'}
-              <input
-                type="file"
-                className="hidden"
-                onChange={e => setFileName(e.target.files?.[0]?.name ?? '')}
-              />
-            </label>
-            <button
-              onClick={handleSubmit}
-              disabled={!text.trim()}
-              className="mt-4 w-full py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-85 disabled:opacity-40"
-              style={{ background: 'var(--accent)', color: '#fff' }}
-            >
-              Submit
-            </button>
-          </>
-        )}
-      </motion.div>
-    </motion.div>
+      {initial}
+    </div>
   );
 }
 
-// ── Inline proof panel ────────────────────────────────────────
-interface ProofPanelProps {
-  deal: Deal;
-  onClose: () => void;
-  onSubmit: (id: string) => void;
+// ── Stage progress bar ────────────────────────────────────────
+const STAGE_ORDER: DealStage[] = ['prospecting', 'pitched', 'negotiating', 'contracted', 'brief_delivered', 'content_live', 'payment_pending', 'closed'];
+function StageProgressBar({ stage }: { stage: DealStage }) {
+  const idx = STAGE_ORDER.indexOf(stage);
+  const pct = Math.round(((idx + 1) / STAGE_ORDER.length) * 100);
+  const cfg = STAGE_CFG[stage];
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-xs font-semibold" style={{ color: cfg?.color ?? 'var(--text-secondary)' }}>
+          {cfg?.label ?? stage}
+        </span>
+        <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{pct}%</span>
+      </div>
+      <div className="w-full rounded-full" style={{ height: 4, background: 'var(--bg-elevated)' }}>
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${pct}%`, background: cfg?.color ?? 'var(--accent)', transition: 'width 0.6s ease' }}
+        />
+      </div>
+    </div>
+  );
 }
-function ProofPanel({ deal, onClose, onSubmit }: ProofPanelProps) {
+
+// ── Deal detail sheet content ─────────────────────────────────
+interface DealDetailProps {
+  deal: Deal;
+  stage: DealStage;
+  proofSubmitted: boolean;
+  onSubmitProof: (id: string) => void;
+  onOpenProof: () => void;
+  onClose: () => void;
+}
+function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }: DealDetailProps) {
+  const cfg    = STAGE_CFG[stage];
+  const days   = deal.deadline ? daysUntil(deal.deadline) : null;
+  const pctCut = Math.round((deal.creator_payout / deal.deal_value) * 100);
+  const isOverdue = days !== null && days < 0;
+
+  return (
+    <div className="px-5 pb-8 space-y-5">
+      {/* Brand + title */}
+      <div className="flex items-center gap-3 pt-2">
+        <BrandCircle name={deal.brand_name} size={48} />
+        <div className="flex-1 min-w-0">
+          <div className="syne text-lg font-black truncate" style={{ color: 'var(--text-primary)' }}>
+            {deal.brand_name}
+          </div>
+          <div className="text-sm mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+            {deal.title}
+          </div>
+        </div>
+        {cfg && (
+          <span
+            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+            style={{ background: cfg.bg, color: cfg.color }}
+          >
+            {cfg.label}
+          </span>
+        )}
+      </div>
+
+      {/* Stage progress */}
+      <div className="glass-card rounded-xl p-4">
+        <StageProgressBar stage={stage} />
+      </div>
+
+      {/* Payout + deadline */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="glass-card rounded-xl p-4">
+          <div className="syne num text-2xl font-black" style={{ color: 'var(--accent)' }}>
+            {formatCurrency(deal.creator_payout)}
+          </div>
+          <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+            Your payout · {pctCut}% cut
+          </div>
+        </div>
+        {deal.deadline && days !== null && (
+          <div className="glass-card rounded-xl p-4">
+            <div
+              className="syne num text-2xl font-black"
+              style={{ color: isOverdue ? 'var(--danger)' : days <= 3 ? 'var(--warning)' : 'var(--text-primary)' }}
+            >
+              {isOverdue ? 'Overdue' : `${days}d`}
+            </div>
+            <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+              Due {formatDate(deal.deadline)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Deliverables */}
+      <div className="glass-card rounded-xl p-4">
+        <div className="text-xs font-black uppercase tracking-[0.15em] mb-2" style={{ color: 'var(--text-faint)' }}>
+          Deliverables
+        </div>
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          {deal.deliverables}
+        </p>
+      </div>
+
+      {/* Platform */}
+      <div className="flex items-center gap-2">
+        <PlatformDot platform={deal.platform} />
+        <span className="text-sm font-medium capitalize" style={{ color: 'var(--text-secondary)' }}>
+          {deal.platform}
+        </span>
+      </div>
+
+      {/* Actions */}
+      <div className="space-y-3">
+        {deal.brief_url && (
+          <button
+            className="pressable w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
+            style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+          >
+            <Download size={15} strokeWidth={2} />
+            Download Brief
+          </button>
+        )}
+        {PROOF_STAGES.includes(stage) && !proofSubmitted && (
+          <button
+            onClick={() => { onClose(); onOpenProof(); }}
+            className="pressable w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
+            style={{ background: 'var(--accent)', color: '#fff' }}
+          >
+            <FileText size={15} strokeWidth={2} />
+            Submit Proof of Post
+          </button>
+        )}
+        {proofSubmitted && (
+          <div
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
+            style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}
+          >
+            <CheckCircle size={15} strokeWidth={2} />
+            Proof Submitted
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Proof submission sheet content ────────────────────────────
+interface ProofSheetProps {
+  deal: Deal;
+  onSubmit: (id: string) => void;
+  onClose: () => void;
+}
+function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
   const [url, setUrl]         = useState('');
   const [notes, setNotes]     = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -164,91 +251,84 @@ function ProofPanel({ deal, onClose, onSubmit }: ProofPanelProps) {
     setSubmitted(true);
     setTimeout(() => {
       onSubmit(deal.id);
+      onClose();
     }, 1400);
   }
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.22 }}
-      style={{ overflow: 'hidden' }}
-    >
-      <div
-        className="mx-5 mb-4 p-4 rounded-xl"
-        style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-      >
-        {submitted ? (
-          <div className="flex items-center gap-2 py-2">
-            <CheckCircle size={16} style={{ color: 'var(--success)' }} />
-            <span className="text-sm font-semibold" style={{ color: 'var(--success)' }}>
-              Proof submitted successfully
-            </span>
-          </div>
-        ) : (
-          <>
-            <div className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)' }}>
-              Submit Proof of Post
-            </div>
-            <div className="relative mb-2">
-              <Link
-                size={12}
-                style={{
-                  position: 'absolute',
-                  left: 10,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--text-faint)',
-                }}
-              />
-              <input
-                type="url"
-                value={url}
-                onChange={e => setUrl(e.target.value)}
-                placeholder="Post URL (required)"
-                className="w-full text-xs pl-7 pr-3 py-2.5 rounded-lg outline-none"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </div>
-            <textarea
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              rows={2}
-              placeholder="Optional notes..."
-              className="w-full text-xs p-2.5 rounded-lg resize-none outline-none mb-3"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            />
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleProofSubmit}
-                disabled={!url.trim()}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-40"
-                style={{ background: 'var(--accent)', color: '#fff' }}
-              >
-                <Upload size={11} strokeWidth={2} />
-                Submit
-              </button>
-              <button
-                onClick={onClose}
-                className="px-3 py-2 rounded-lg text-xs font-medium"
-                style={{ color: 'var(--text-faint)', border: '1px solid var(--border)' }}
-              >
-                Cancel
-              </button>
-            </div>
-          </>
-        )}
+  if (submitted) {
+    return (
+      <div className="flex flex-col items-center gap-4 px-5 pb-10 pt-4">
+        <div
+          className="w-16 h-16 rounded-full flex items-center justify-center"
+          style={{ background: 'rgba(16,185,129,0.15)' }}
+        >
+          <CheckCircle size={32} style={{ color: 'var(--success)' }} />
+        </div>
+        <p className="text-base font-semibold" style={{ color: 'var(--success)' }}>Proof submitted!</p>
+        <p className="text-sm text-center" style={{ color: 'var(--text-secondary)' }}>
+          Your manager will review and advance this deal.
+        </p>
       </div>
-    </motion.div>
+    );
+  }
+
+  return (
+    <div className="px-5 pb-8 space-y-4">
+      <div className="text-xs font-semibold pt-2" style={{ color: 'var(--text-secondary)' }}>
+        Submitting for <span style={{ color: 'var(--text-primary)' }}>{deal.brand_name}</span>
+      </div>
+
+      {/* URL input */}
+      <div className="relative">
+        <Link
+          size={15}
+          style={{
+            position: 'absolute', left: 14, top: '50%',
+            transform: 'translateY(-50%)',
+            color: 'var(--text-faint)',
+            pointerEvents: 'none',
+          }}
+        />
+        <input
+          type="url"
+          value={url}
+          onChange={e => setUrl(e.target.value)}
+          placeholder="Post URL (required)"
+          className="w-full text-sm pl-10 pr-4 rounded-xl outline-none"
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
+            height: 52,
+          }}
+        />
+      </div>
+
+      {/* Notes */}
+      <textarea
+        value={notes}
+        onChange={e => setNotes(e.target.value)}
+        rows={3}
+        placeholder="Optional notes for your manager..."
+        className="w-full text-sm p-4 rounded-xl resize-none outline-none"
+        style={{
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-primary)',
+        }}
+      />
+
+      {/* Submit */}
+      <button
+        onClick={handleProofSubmit}
+        disabled={!url.trim()}
+        className="pressable w-full flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40"
+        style={{ background: 'var(--accent)', color: '#fff' }}
+      >
+        <Upload size={15} strokeWidth={2} />
+        Submit Proof
+      </button>
+    </div>
   );
 }
 
@@ -289,14 +369,14 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => onConfirm(reason)}
-            className="px-3 py-2 rounded-lg text-xs font-semibold"
+            className="flex-1 py-3 rounded-xl text-sm font-semibold"
             style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.3)' }}
           >
             Decline Deal
           </button>
           <button
             onClick={onCancel}
-            className="px-3 py-2 rounded-lg text-xs font-medium"
+            className="flex-1 py-3 rounded-xl text-sm font-medium"
             style={{ color: 'var(--text-faint)', border: '1px solid var(--border)' }}
           >
             Cancel
@@ -313,14 +393,20 @@ export default function MyDeals({ user }: MyDealsProps) {
   const [dealStages, setDealStages] = useState<Record<string, DealStage>>(
     () => Object.fromEntries(allMyDeals.map(d => [d.id, d.stage]))
   );
-  const [submitModalDeal, setSubmitModalDeal] = useState<Deal | null>(null);
+  const isMobile = useIsMobile();
+
+  // Active filter tab
+  const [activeFilter, setActiveFilter] = useState<FilterKey>('active');
 
   // Pending approval flow
-  const [declinedIds, setDeclinedIds] = useState<Set<string>>(new Set());
-  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [declinedIds, setDeclinedIds]   = useState<Set<string>>(new Set());
+  const [decliningId, setDecliningId]   = useState<string | null>(null);
 
-  // Inline proof panels
-  const [proofOpenId, setProofOpenId] = useState<string | null>(null);
+  // Deal detail sheet (mobile)
+  const [detailDeal, setDetailDeal]     = useState<Deal | null>(null);
+
+  // Proof sheet state
+  const [proofDeal, setProofDeal]       = useState<Deal | null>(null);
   const [proofSubmittedIds, setProofSubmittedIds] = useState<Set<string>>(new Set());
 
   const activeDeals  = allMyDeals.filter(d => ACTIVE_STAGES.includes(dealStages[d.id] ?? d.stage));
@@ -334,7 +420,6 @@ export default function MyDeals({ user }: MyDealsProps) {
   const thisMonthEarnings = activeDeals
     .filter(d => ['content_live', 'contracted'].includes(dealStages[d.id] ?? d.stage))
     .reduce((s, d) => s + d.creator_payout, 0);
-  const allTimeEarnings = 6720; // from DEMO_FINANCIALS
 
   function handleSubmitDeal(id: string) {
     setDealStages(prev => ({ ...prev, [id]: 'payment_pending' }));
@@ -351,13 +436,24 @@ export default function MyDeals({ user }: MyDealsProps) {
 
   function handleProofSubmitted(id: string) {
     setProofSubmittedIds(prev => new Set([...prev, id]));
-    setProofOpenId(null);
-    // Optionally advance stage
+    setProofDeal(null);
     setDealStages(prev => ({ ...prev, [id]: 'payment_pending' }));
   }
 
+  function handleDealTap(deal: Deal) {
+    if (isMobile) {
+      setDetailDeal(deal);
+    }
+  }
+
+  // Computed list by active filter tab
+  const visibleDeals =
+    activeFilter === 'active'  ? activeDeals :
+    activeFilter === 'pending' ? pendingDeals :
+    pastDeals;
+
   return (
-    <div className="px-4 py-5 max-w-2xl mx-auto space-y-6">
+    <div className="page-pad max-w-2xl mx-auto space-y-5">
 
       {/* Header */}
       <div>
@@ -366,42 +462,108 @@ export default function MyDeals({ user }: MyDealsProps) {
       </div>
 
       {/* Earnings summary */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2.5">
         {[
-          { label: 'This Month',    value: formatCurrency(thisMonthEarnings) },
-          { label: 'This Year',     value: formatCurrency(8480)              },
-          { label: 'All Time',      value: formatCurrency(allTimeEarnings)   },
+          { label: 'This Month', value: formatCurrency(thisMonthEarnings) },
+          { label: 'This Year',  value: formatCurrency(8480)              },
+          { label: 'All Time',   value: formatCurrency(6720)              },
         ].map(e => (
-          <div key={e.label} className="card-border p-4">
-            <div className="num text-lg font-black" style={{ color: 'var(--accent)' }}>{e.value}</div>
-            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-faint)' }}>{e.label}</div>
+          <div key={e.label} className="glass-card rounded-2xl p-4">
+            <div className="syne num text-lg font-black" style={{ color: 'var(--accent)' }}>{e.value}</div>
+            <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{e.label}</div>
           </div>
         ))}
       </div>
 
-      {/* Pending Approval */}
+      {/* Pending alert banner */}
       <AnimatePresence>
         {pendingDeals.length > 0 && (
-          <motion.section
+          <motion.button
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setActiveFilter('pending')}
+            className="pressable w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-left"
+            style={{
+              background: 'rgba(245,158,11,0.1)',
+              border: '1px solid rgba(245,158,11,0.3)',
+            }}
+          >
+            <div
+              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+              style={{ background: 'rgba(245,158,11,0.2)' }}
+            >
+              <AlertCircle size={15} strokeWidth={2} style={{ color: 'var(--warning)' }} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <span className="text-sm font-bold" style={{ color: 'var(--warning)' }}>
+                {pendingDeals.length} deal{pendingDeals.length > 1 ? 's' : ''} need{pendingDeals.length === 1 ? 's' : ''} your response
+              </span>
+            </div>
+            <ChevronRight size={15} strokeWidth={2} style={{ color: 'var(--warning)' }} />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* Filter tabs — horizontal scroll pills */}
+      <div
+        className="flex gap-2"
+        style={{ overflowX: 'auto', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
+      >
+        {FILTER_TABS.map(tab => {
+          const isActive = activeFilter === tab.key;
+          const count =
+            tab.key === 'active'  ? activeDeals.length :
+            tab.key === 'pending' ? pendingDeals.length :
+            pastDeals.length;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveFilter(tab.key)}
+              className="pill whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all"
+              style={{
+                background: isActive ? 'var(--accent)' : 'var(--bg-elevated)',
+                color: isActive ? '#fff' : 'var(--text-faint)',
+                border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                fontWeight: isActive ? 700 : 500,
+              }}
+            >
+              {tab.label}
+              {count > 0 && (
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{
+                    background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--bg-surface)',
+                    color: isActive ? '#fff' : 'var(--text-faint)',
+                  }}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Pending approval deals ───────────────────────────── */}
+      <AnimatePresence mode="wait">
+        {activeFilter === 'pending' && (
+          <motion.div
+            key="pending"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-3"
           >
-            <div className="flex items-center gap-2 mb-3">
-              <span className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>
-                Pending Approval
-              </span>
-              <span
-                className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--warning)' }}
-              >
-                {pendingDeals.length}
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {pendingDeals.map((deal, i) => {
+            {pendingDeals.length === 0 ? (
+              <div className="glass-card rounded-2xl p-8 flex flex-col items-center gap-2 text-center">
+                <CheckCircle size={28} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>No pending deals</p>
+              </div>
+            ) : (
+              pendingDeals.map((deal, i) => {
                 const stage = dealStages[deal.id] ?? deal.stage;
                 const stageCfg = STAGE_CFG[stage];
                 const isDeclinePanelOpen = decliningId === deal.id;
@@ -421,28 +583,27 @@ export default function MyDeals({ user }: MyDealsProps) {
                   >
                     {/* Highlight bar */}
                     <div
-                      className="px-5 py-1 text-[10px] font-bold"
+                      className="px-5 py-1.5 text-[10px] font-bold"
                       style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }}
                     >
                       Awaiting your response
                     </div>
 
                     <div className="p-5">
-                      <div className="flex items-start justify-between gap-3 mb-3">
+                      {/* Brand row */}
+                      <div className="flex items-center gap-3 mb-4">
+                        <BrandCircle name={deal.brand_name} size={44} />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-0.5">
                             <PlatformDot platform={deal.platform} />
-                            <span
-                              className="syne text-base font-bold truncate"
-                              style={{ color: 'var(--text-primary)' }}
-                            >
+                            <span className="syne text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
                               {deal.brand_name}
                             </span>
                           </div>
-                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
                             {deal.title}
                           </p>
-                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                          <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>
                             {deal.deliverables}
                           </p>
                         </div>
@@ -456,36 +617,27 @@ export default function MyDeals({ user }: MyDealsProps) {
                         )}
                       </div>
 
-                      <div className="num text-xl font-black mb-4" style={{ color: 'var(--warning)' }}>
+                      <div className="syne num text-2xl font-black mb-4" style={{ color: 'var(--warning)' }}>
                         {formatCurrency(deal.creator_payout)}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      {/* Accept / Decline — full width on mobile */}
+                      <div className="flex flex-col gap-2 sm:flex-row">
                         <button
                           onClick={() => handleAcceptDeal(deal.id)}
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-85"
+                          className="pressable flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
                           style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)' }}
                         >
-                          <ThumbsUp size={12} strokeWidth={2} />
+                          <ThumbsUp size={14} strokeWidth={2} />
                           Accept
                         </button>
                         <button
-                          onClick={() =>
-                            setDecliningId(isDeclinePanelOpen ? null : deal.id)
-                          }
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-85"
+                          onClick={() => setDecliningId(isDeclinePanelOpen ? null : deal.id)}
+                          className="pressable flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
                           style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
                         >
-                          <ThumbsDown size={12} strokeWidth={2} />
+                          <ThumbsDown size={14} strokeWidth={2} />
                           Decline
-                          <ChevronDown
-                            size={11}
-                            strokeWidth={2}
-                            style={{
-                              transform: isDeclinePanelOpen ? 'rotate(180deg)' : 'none',
-                              transition: 'transform 0.2s',
-                            }}
-                          />
                         </button>
                       </div>
                     </div>
@@ -500,182 +652,187 @@ export default function MyDeals({ user }: MyDealsProps) {
                     </AnimatePresence>
                   </motion.div>
                 );
-              })}
-            </div>
-          </motion.section>
+              })
+            )}
+          </motion.div>
         )}
-      </AnimatePresence>
 
-      {/* Active deals */}
-      <section>
-        <div className="flex items-center gap-2 mb-3">
-          <span className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>In Progress</span>
-          <span
-            className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-            style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+        {/* ── Active deals ─────────────────────────────────────── */}
+        {activeFilter === 'active' && (
+          <motion.div
+            key="active"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-3"
           >
-            {activeDeals.length}
-          </span>
-        </div>
+            {activeDeals.length === 0 && (
+              <div className="glass-card rounded-2xl p-8 flex flex-col items-center gap-2 text-center">
+                <Briefcase size={28} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>No active deals yet</p>
+              </div>
+            )}
+            {activeDeals.map((deal, i) => {
+              const stage    = dealStages[deal.id] ?? deal.stage;
+              const stageCfg = STAGE_CFG[stage];
+              const days     = deal.deadline ? daysUntil(deal.deadline) : null;
+              const pctCut   = Math.round((deal.creator_payout / deal.deal_value) * 100);
 
-        <div className="space-y-4">
-          {activeDeals.map((deal, i) => {
-            const stage = dealStages[deal.id] ?? deal.stage;
-            const stageCfg = STAGE_CFG[stage];
-            const days = deal.deadline ? daysUntil(deal.deadline) : null;
-            const isLive = stage === 'content_live';
-            const pctCut = Math.round((deal.creator_payout / deal.deal_value) * 100);
-
-            return (
-              <motion.div
-                key={deal.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: i * 0.07 }}
-                className="card-border overflow-hidden"
-              >
-                {isLive && (
-                  <div className="px-5 py-1.5 text-xs font-semibold" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
-                    Content Live
-                  </div>
-                )}
-                <div className="p-5">
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <PlatformDot platform={deal.platform} />
-                        <span className="syne text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                          {deal.brand_name}
-                        </span>
+              return (
+                <motion.div
+                  key={deal.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: i * 0.07 }}
+                >
+                  {/* Card — tappable on mobile to open detail sheet */}
+                  <div
+                    className="pressable glass-card rounded-2xl overflow-hidden"
+                    style={{ borderLeft: `3px solid ${stageCfg?.border ?? 'var(--border)'}` }}
+                    onClick={() => handleDealTap(deal)}
+                    role={isMobile ? 'button' : undefined}
+                    tabIndex={isMobile ? 0 : undefined}
+                  >
+                    {stage === 'content_live' && (
+                      <div className="px-5 py-1.5 text-xs font-semibold" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
+                        Content Live
                       </div>
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{deal.deliverables}</p>
-                    </div>
-                    {stageCfg && (
-                      <span
-                        className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-                        style={{ background: stageCfg.bg, color: stageCfg.color }}
-                      >
-                        {stageCfg.label}
-                      </span>
                     )}
-                  </div>
-
-                  <div className="flex items-end justify-between mb-4">
-                    <div>
-                      <div className="num text-xl font-black" style={{ color: 'var(--accent)' }}>
-                        {formatCurrency(deal.creator_payout)}
-                      </div>
-                      <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                        {pctCut}% creator cut
-                      </div>
-                    </div>
-                    {deal.deadline && days !== null && (
-                      <div className="text-right">
-                        <div
-                          className="num text-sm font-bold"
-                          style={{ color: days < 7 ? 'var(--danger)' : 'var(--text-secondary)' }}
-                        >
-                          {days < 0 ? 'Overdue' : `${days}d remaining`}
+                    <div className="p-4" style={{ minHeight: 72 }}>
+                      {/* Brand + stage pill */}
+                      <div className="flex items-center gap-3">
+                        <BrandCircle name={deal.brand_name} size={40} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <PlatformDot platform={deal.platform} />
+                            <span className="syne text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                              {deal.brand_name}
+                            </span>
+                          </div>
+                          <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
+                            {deal.deliverables}
+                          </p>
                         </div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                          Due {formatDate(deal.deadline)}
+                        {isMobile ? (
+                          <ChevronRight size={16} strokeWidth={2} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                        ) : (
+                          stageCfg && (
+                            <span
+                              className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                              style={{ background: stageCfg.bg, color: stageCfg.color }}
+                            >
+                              {stageCfg.label}
+                            </span>
+                          )
+                        )}
+                      </div>
+
+                      {/* Bottom row: payout + deadline + stage pill */}
+                      <div className="flex items-center justify-between mt-3 gap-2">
+                        <div className="flex items-center gap-3">
+                          <div>
+                            <span className="syne num text-base font-black" style={{ color: 'var(--accent)' }}>
+                              {formatCurrency(deal.creator_payout)}
+                            </span>
+                            <span className="text-[10px] ml-1" style={{ color: 'var(--text-faint)' }}>
+                              {pctCut}%
+                            </span>
+                          </div>
+                          {deal.deadline && days !== null && (
+                            <div
+                              className="text-xs font-semibold"
+                              style={{ color: days < 0 ? 'var(--danger)' : days <= 3 ? 'var(--warning)' : 'var(--text-faint)' }}
+                            >
+                              {days < 0 ? 'Overdue' : `${days}d left`}
+                            </div>
+                          )}
                         </div>
+                        {!isMobile && (
+                          <div className="flex items-center gap-2 flex-wrap" onClick={e => e.stopPropagation()}>
+                            {deal.brief_url && (
+                              <button
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
+                                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                              >
+                                <Download size={12} strokeWidth={2} />
+                                Brief
+                              </button>
+                            )}
+                            {PROOF_STAGES.includes(stage) && !proofSubmittedIds.has(deal.id) && (
+                              <button
+                                onClick={() => setProofDeal(deal)}
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
+                                style={{ background: 'var(--accent)', color: '#fff' }}
+                              >
+                                <FileText size={12} strokeWidth={2} />
+                                Submit Proof
+                              </button>
+                            )}
+                            {proofSubmittedIds.has(deal.id) && (
+                              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                                <CheckCircle size={12} strokeWidth={2} />
+                                Submitted
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {isMobile && stageCfg && (
+                          <span
+                            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                            style={{ background: stageCfg.bg, color: stageCfg.color }}
+                          >
+                            {stageCfg.label}
+                          </span>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        )}
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {deal.brief_url && (
-                      <button
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors"
-                        style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-                        onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-primary)')}
-                        onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                      >
-                        <Download size={12} strokeWidth={2} />
-                        Download Brief
-                      </button>
-                    )}
-                    {PROOF_STAGES.includes(stage) && !proofSubmittedIds.has(deal.id) && (
-                      <button
-                        onClick={() =>
-                          setProofOpenId(proofOpenId === deal.id ? null : deal.id)
-                        }
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80"
-                        style={{ background: 'var(--accent)', color: '#fff' }}
-                      >
-                        <FileText size={12} strokeWidth={2} />
-                        Submit Proof
-                        <ChevronDown
-                          size={11}
-                          strokeWidth={2}
-                          style={{
-                            transform: proofOpenId === deal.id ? 'rotate(180deg)' : 'none',
-                            transition: 'transform 0.2s',
-                          }}
-                        />
-                      </button>
-                    )}
-                    {proofSubmittedIds.has(deal.id) && (
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold" style={{ color: 'var(--success)' }}>
-                        <CheckCircle size={12} strokeWidth={2} />
-                        Proof submitted
-                      </div>
-                    )}
-                    {stage !== 'payment_pending' && stage !== 'content_live' && !PROOF_STAGES.includes(stage) && (
-                      <button
-                        onClick={() => setSubmitModalDeal(deal)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80"
-                        style={{ background: 'var(--accent)', color: '#fff' }}
-                      >
-                        <Upload size={12} strokeWidth={2} />
-                        Submit Content
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Inline proof panel */}
-                <AnimatePresence>
-                  {proofOpenId === deal.id && (
-                    <ProofPanel
-                      deal={deal}
-                      onClose={() => setProofOpenId(null)}
-                      onSubmit={handleProofSubmitted}
-                    />
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Past deals */}
-      {pastDeals.length > 0 && (
-        <section>
-          <div className="syne text-sm font-black mb-3" style={{ color: 'var(--text-primary)' }}>History</div>
-          <div className="space-y-2">
+        {/* ── History ──────────────────────────────────────────── */}
+        {activeFilter === 'history' && (
+          <motion.div
+            key="history"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-2"
+          >
+            {pastDeals.length === 0 && (
+              <div className="glass-card rounded-2xl p-8 flex flex-col items-center gap-2 text-center">
+                <Briefcase size={28} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>No completed deals yet</p>
+              </div>
+            )}
             {pastDeals.map((deal, i) => (
               <motion.div
                 key={deal.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: i * 0.05 }}
-                className="card-border px-5 py-4 flex items-center gap-3"
+                className="pressable glass-card rounded-2xl px-4 py-4 flex items-center gap-3"
+                style={{ minHeight: 72, borderLeft: '3px solid var(--text-faint)' }}
               >
+                <BrandCircle name={deal.brand_name} size={40} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
+                  <div className="flex items-center gap-1.5 mb-0.5">
                     <PlatformDot platform={deal.platform} />
                     <span className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                       {deal.brand_name}
                     </span>
                   </div>
-                  <div className="text-xs" style={{ color: 'var(--text-faint)' }}>{deal.deliverables}</div>
+                  <div className="text-xs truncate" style={{ color: 'var(--text-faint)' }}>{deal.deliverables}</div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <div className="text-right">
-                    <div className="num text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <div className="syne num text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                       {formatCurrency(deal.creator_payout)}
                     </div>
                     {deal.deadline && (
@@ -691,22 +848,46 @@ export default function MyDeals({ user }: MyDealsProps) {
                 </div>
               </motion.div>
             ))}
-          </div>
-        </section>
-      )}
-
-      <div className="h-2" />
-
-      {/* Submit modal */}
-      <AnimatePresence>
-        {submitModalDeal && (
-          <SubmitModal
-            deal={submitModalDeal}
-            onClose={() => setSubmitModalDeal(null)}
-            onSubmit={handleSubmitDeal}
-          />
+          </motion.div>
         )}
       </AnimatePresence>
+
+      <div className="mobile-nav-pad" />
+
+      {/* ── Deal detail BottomSheet (mobile) ─────────────────── */}
+      <BottomSheet
+        open={!!detailDeal}
+        onClose={() => setDetailDeal(null)}
+        title={detailDeal?.title ?? 'Deal Details'}
+        snapPoints="auto"
+      >
+        {detailDeal && (
+          <DealDetailContent
+            deal={detailDeal}
+            stage={dealStages[detailDeal.id] ?? detailDeal.stage}
+            proofSubmitted={proofSubmittedIds.has(detailDeal.id)}
+            onSubmitProof={handleProofSubmitted}
+            onOpenProof={() => { setDetailDeal(null); setProofDeal(detailDeal); }}
+            onClose={() => setDetailDeal(null)}
+          />
+        )}
+      </BottomSheet>
+
+      {/* ── Proof submission BottomSheet ──────────────────────── */}
+      <BottomSheet
+        open={!!proofDeal}
+        onClose={() => setProofDeal(null)}
+        title="Submit Proof of Post"
+        snapPoints="auto"
+      >
+        {proofDeal && (
+          <ProofSheetContent
+            deal={proofDeal}
+            onSubmit={handleProofSubmitted}
+            onClose={() => setProofDeal(null)}
+          />
+        )}
+      </BottomSheet>
     </div>
   );
 }

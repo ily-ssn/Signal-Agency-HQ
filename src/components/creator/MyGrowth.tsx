@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AreaChart, Area, LineChart, Line,
@@ -78,25 +78,28 @@ export default function MyGrowth({ user, runAI }: Props) {
     { label: 'Engagement rate', current: engRate, target: 5, suffix: '%', color: '#10b981' },
   ];
 
-  return (
-    <div className="p-5 lg:p-8 space-y-6 max-w-5xl mx-auto">
+  const xAxisInterval = points > 20 ? 6 : 3;
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
+  return (
+    <div className="page-pad space-y-5 max-w-5xl mx-auto">
+
+      {/* Header — title left, range toggle right, compact on mobile */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-1" style={{ color: 'var(--text-faint)' }}>
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-0.5" style={{ color: 'var(--text-faint)' }}>
             Analytics
           </p>
-          <h1 className="syne text-2xl lg:text-3xl font-black" style={{ color: 'var(--text-primary)' }}>
+          <h1 className="syne text-xl lg:text-3xl font-black leading-none" style={{ color: 'var(--text-primary)' }}>
             My Growth
           </h1>
         </div>
-        <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+        {/* Range pill switcher */}
+        <div className="flex items-center gap-0.5 rounded-xl p-1 shrink-0" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
           {(['7d', '30d', '90d'] as Range[]).map(r => (
             <button
               key={r}
               onClick={() => setRange(r)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all"
               style={{
                 background: range === r ? 'var(--accent)' : 'transparent',
                 color: range === r ? '#fff' : 'var(--text-faint)',
@@ -108,8 +111,8 @@ export default function MyGrowth({ user, runAI }: Props) {
         </div>
       </div>
 
-      {/* Platform stats */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* Platform stats — 3 cols, compact 70px height */}
+      <div className="grid grid-cols-3 gap-2 lg:gap-3">
         {[
           { icon: Instagram, label: 'Instagram', value: user.instagram_followers ?? 0, delta: igDelta, color: '#e1306c' },
           { icon: Music2, label: 'TikTok', value: user.tiktok_followers ?? 0, delta: ttDelta, color: '#6366f1' },
@@ -123,53 +126,56 @@ export default function MyGrowth({ user, runAI }: Props) {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }}
-              className="card-border rounded-2xl p-4"
+              className="card-border rounded-2xl p-3 flex flex-col justify-between"
+              style={{ minHeight: 70 }}
             >
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-6 h-6 rounded-lg flex items-center justify-center" style={{ background: p.color + '20' }}>
-                  <Icon size={13} style={{ color: p.color }} />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>
+              <div className="flex items-center gap-1.5">
+                {/* Platform color dot — no icon on mobile to save space */}
+                <div
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: p.color }}
+                />
+                <span className="text-[9px] font-black uppercase tracking-[0.1em] truncate" style={{ color: 'var(--text-faint)' }}>
                   {p.label}
                 </span>
               </div>
-              <div className="syne text-xl font-black num" style={{ color: 'var(--text-primary)' }}>
+              <div className="syne text-lg font-black num leading-none" style={{ color: 'var(--text-primary)' }}>
                 {fmt(p.value)}
               </div>
-              <div className="text-[11px] mt-1 font-semibold num" style={{ color: isPos ? 'var(--success)' : 'var(--danger)' }}>
-                {isPos ? '+' : ''}{fmt(p.delta)} this period
+              <div className="text-[10px] font-semibold num" style={{ color: isPos ? 'var(--success)' : 'var(--danger)' }}>
+                {isPos ? '+' : ''}{fmt(p.delta)}
               </div>
             </motion.div>
           );
         })}
       </div>
 
-      {/* Engagement ring + growth chart */}
+      {/* Engagement ring + follower growth chart */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Engagement ring */}
+        {/* Engagement ring — 80px on mobile */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.22 }}
-          className="card-border rounded-2xl p-5 flex flex-col items-center justify-center gap-3"
+          className="card-border rounded-2xl p-4 flex flex-col items-center justify-center gap-2"
         >
           <span className="text-[10px] font-black uppercase tracking-[0.15em]" style={{ color: 'var(--text-faint)' }}>
             Engagement Rate
           </span>
-          <svg width="90" height="90" viewBox="0 0 90 90">
-            <circle cx="45" cy="45" r="28" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
+          <svg width="80" height="80" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="28" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="7" />
             <circle
-              cx="45" cy="45" r="28"
+              cx="40" cy="40" r="28"
               fill="none"
               stroke="var(--success)"
-              strokeWidth="8"
+              strokeWidth="7"
               strokeLinecap="round"
               strokeDasharray={ringCirc}
               strokeDashoffset={ringOffset}
-              transform="rotate(-90 45 45)"
+              transform="rotate(-90 40 40)"
               style={{ transition: 'stroke-dashoffset 1s ease' }}
             />
-            <text x="45" y="49" textAnchor="middle" fill="var(--text-primary)" fontSize="14" fontWeight="700" fontFamily="Syne,sans-serif">
+            <text x="40" y="45" textAnchor="middle" fill="var(--text-primary)" fontSize="13" fontWeight="700" fontFamily="Syne,sans-serif">
               {engRate.toFixed(1)}%
             </text>
           </svg>
@@ -186,12 +192,12 @@ export default function MyGrowth({ user, runAI }: Props) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.28 }}
-          className="card-border rounded-2xl p-5 lg:col-span-2"
+          className="card-border rounded-2xl p-4 lg:col-span-2"
         >
-          <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-4" style={{ color: 'var(--text-secondary)' }}>
+          <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-secondary)' }}>
             Follower Growth
           </h2>
-          <ResponsiveContainer width="100%" height={140}>
+          <ResponsiveContainer width="100%" height={180}>
             <AreaChart data={slice} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="igG" x1="0" y1="0" x2="0" y2="1">
@@ -204,7 +210,7 @@ export default function MyGrowth({ user, runAI }: Props) {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-              <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} interval={xAxisInterval} />
               <YAxis tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} tickFormatter={fmt} />
               <Tooltip content={<CustomTooltip />} />
               <Area type="monotone" dataKey="ig_followers" stroke="#e1306c" strokeWidth={1.5} fill="url(#igG)" dot={false} />
@@ -219,15 +225,15 @@ export default function MyGrowth({ user, runAI }: Props) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.34 }}
-        className="card-border rounded-2xl p-5"
+        className="card-border rounded-2xl p-4"
       >
-        <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-4" style={{ color: 'var(--text-secondary)' }}>
+        <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-secondary)' }}>
           Engagement Rate Over Time
         </h2>
-        <ResponsiveContainer width="100%" height={120}>
+        <ResponsiveContainer width="100%" height={180}>
           <LineChart data={slice} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-            <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} />
+            <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} interval={xAxisInterval} />
             <YAxis tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
             <Tooltip content={<CustomTooltip />} />
             <Line type="monotone" dataKey="engagement_rate" stroke="var(--success)" strokeWidth={2} dot={false} />
@@ -240,7 +246,7 @@ export default function MyGrowth({ user, runAI }: Props) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.40 }}
-        className="card-border rounded-2xl p-5"
+        className="card-border rounded-2xl p-4"
       >
         <div className="flex items-center gap-2 mb-4">
           <Target size={15} style={{ color: 'var(--accent)' }} />
@@ -259,13 +265,14 @@ export default function MyGrowth({ user, runAI }: Props) {
                     {g.suffix ? g.current.toFixed(1) + g.suffix : fmt(g.current)} / {g.suffix ? g.target + g.suffix : fmt(g.target)}
                   </span>
                 </div>
-                <div className="xp-bar">
+                {/* Progress bar — 5px tall for better touch feel */}
+                <div className="xp-bar" style={{ height: 5, borderRadius: 3 }}>
                   <motion.div
                     className="xp-bar-fill"
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}
                     transition={{ delay: 0.5, duration: 0.8 }}
-                    style={{ background: g.color }}
+                    style={{ background: g.color, height: '100%', borderRadius: 3 }}
                   />
                 </div>
                 <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>{pct.toFixed(0)}% complete</div>
@@ -280,19 +287,20 @@ export default function MyGrowth({ user, runAI }: Props) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.46 }}
-        className="card-border rounded-2xl p-5"
+        className="card-border rounded-2xl p-4"
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <Zap size={15} style={{ color: 'var(--accent)' }} />
             <h2 className="text-xs font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-secondary)' }}>
               AI Growth Coach
             </h2>
           </div>
+          {/* Full-width on mobile, auto on sm+ */}
           <button
             onClick={getInsights}
             disabled={aiLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+            className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-xl text-xs font-semibold transition-all w-full sm:w-auto"
             style={{
               background: 'var(--accent-dim)',
               color: 'var(--accent)',
@@ -314,7 +322,8 @@ export default function MyGrowth({ user, runAI }: Props) {
         )}
 
         {!aiLoading && aiInsights && (
-          <div className="space-y-3">
+          /* Tips stack vertically on all sizes */
+          <div className="flex flex-col gap-3">
             {aiInsights.split('\n').filter(Boolean).map((tip, i) => (
               <motion.div
                 key={i}
@@ -342,6 +351,8 @@ export default function MyGrowth({ user, runAI }: Props) {
           </p>
         )}
       </motion.div>
+
+      <div className="mobile-nav-pad" />
     </div>
   );
 }

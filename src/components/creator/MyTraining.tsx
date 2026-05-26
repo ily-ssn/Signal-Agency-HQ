@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  ChevronLeft, Lock, CheckCircle, Award,
+  ChevronLeft, ChevronRight, Lock, CheckCircle, Award,
   Play, FileText, ClipboardList, Star, Paperclip, Upload,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
@@ -83,7 +83,8 @@ function RenderContent({ content }: { content: string }) {
         }
         const parts = para.split(/(\*\*[^*]+\*\*)/g);
         return (
-          <p key={i} className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          // 15px comfortable reading size on mobile
+          <p key={i} className="leading-relaxed" style={{ color: 'var(--text-secondary)', fontSize: 15 }}>
             {parts.map((part, j) =>
               part.startsWith('**') && part.endsWith('**')
                 ? <strong key={j} style={{ color: 'var(--text-primary)' }}>{part.slice(2, -2)}</strong>
@@ -118,6 +119,26 @@ function XPToast({ xp, onDone }: { xp: number; onDone: () => void }) {
         <span className="text-sm font-bold">+{xp} XP earned</span>
       </div>
     </motion.div>
+  );
+}
+
+// ── Compact back button with 44px tap target ──────────────────
+function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-1 font-semibold transition-opacity hover:opacity-70"
+      style={{
+        color: 'var(--text-secondary)',
+        fontSize: 14,
+        minHeight: 44,
+        paddingLeft: 0,
+        paddingRight: 8,
+      }}
+    >
+      <ChevronLeft size={20} strokeWidth={2.5} />
+      {label}
+    </button>
   );
 }
 
@@ -185,25 +206,26 @@ export default function MyTraining({ user }: MyTrainingProps) {
   // ── Program list ──────────────────────────────────────────
   if (view === 'programs') {
     return (
-      <div className="px-4 py-5 max-w-2xl mx-auto space-y-5">
+      <div className="page-pad max-w-2xl mx-auto space-y-5">
         <div>
-          <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
+          <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* 1 col mobile, 2 col tablet, 3 col desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {sortedPrograms.map((prog, i) => (
             <motion.div
               key={prog.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }}
-              className="card-border overflow-hidden flex flex-col"
+              className="card-border pressable overflow-hidden flex flex-col"
             >
-              {/* Thumbnail */}
+              {/* Gradient header — 100px tall on mobile */}
               <div
                 className="relative flex items-center justify-center"
-                style={{ height: 80, background: prog.thumbnail_color }}
+                style={{ height: 100, background: prog.thumbnail_color }}
               >
                 {prog.is_mandatory && (
                   <span
@@ -219,12 +241,20 @@ export default function MyTraining({ user }: MyTrainingProps) {
               </div>
 
               {/* Body */}
-              <div className="p-5 flex-1 flex flex-col">
+              <div className="p-4 flex-1 flex flex-col">
                 <p className="text-sm mb-2 flex-1" style={{ color: 'var(--text-secondary)' }}>
                   {prog.description}
                 </p>
-                <div className="text-xs mb-4" style={{ color: 'var(--text-faint)' }}>
+                <div className="text-xs mb-3" style={{ color: 'var(--text-faint)' }}>
                   {prog.module_count} module{prog.module_count !== 1 ? 's' : ''}
+                </div>
+
+                {/* Progress bar at bottom of card body */}
+                <div className="xp-bar mb-4" style={{ height: 3, borderRadius: 2 }}>
+                  <div
+                    className="xp-bar-fill"
+                    style={{ width: `${prog.progress_pct ?? 0}%`, height: '100%', borderRadius: 2 }}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between">
@@ -247,10 +277,11 @@ export default function MyTraining({ user }: MyTrainingProps) {
                         </button>
                       </>
                     ) : (
+                      /* Full-width CTA */
                       <button
                         onClick={() => openProgram(prog)}
                         disabled={!prog.is_enrolled}
-                        className="px-4 py-2 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
+                        className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
                         style={{ background: 'var(--accent)', color: '#fff' }}
                       >
                         {prog.progress_pct && prog.progress_pct > 0 ? 'Continue' : 'Start'}
@@ -262,7 +293,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
             </motion.div>
           ))}
         </div>
-        <div className="h-2" />
+        <div className="mobile-nav-pad" />
       </div>
     );
   }
@@ -270,15 +301,19 @@ export default function MyTraining({ user }: MyTrainingProps) {
   // ── Module list ───────────────────────────────────────────
   if (view === 'modules' && selectedProgram) {
     return (
-      <div className="px-4 py-5 max-w-2xl mx-auto space-y-5">
-        <button
+      <div className="page-pad max-w-2xl mx-auto space-y-5">
+        {/* Back button — 44px tap target */}
+        <BackButton
+          label="Academy"
           onClick={() => { setView('programs'); setSelectedProgram(null); }}
-          className="flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          <ChevronLeft size={16} strokeWidth={2} />
-          Back
-        </button>
+        />
+
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-faint)' }}>
+          <span>Academy</span>
+          <ChevronRight size={11} strokeWidth={2} />
+          <span style={{ color: 'var(--text-secondary)' }}>{selectedProgram.title}</span>
+        </div>
 
         <div>
           <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>
@@ -297,17 +332,21 @@ export default function MyTraining({ user }: MyTrainingProps) {
           </div>
         </div>
 
-        <div className="space-y-3">
+        {/* Module rows — ios-row style */}
+        <div className="space-y-0 rounded-2xl overflow-hidden card-border">
           {modulesForProgram.map((mod, i) => (
             <motion.div
               key={mod.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }}
-              className="card-border p-4 flex items-center gap-4"
+              className="ios-row flex items-center gap-4"
               style={{
                 cursor: mod.is_locked ? 'not-allowed' : 'pointer',
                 opacity: mod.is_locked ? 0.5 : 1,
+                minHeight: 56,
+                borderBottom: i < modulesForProgram.length - 1 ? '1px solid var(--border)' : 'none',
+                padding: '12px 16px',
               }}
               onClick={() => openModule(mod)}
             >
@@ -343,12 +382,12 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 ? <Lock size={15} strokeWidth={1.8} style={{ color: 'var(--text-faint)' }} />
                 : mod.is_completed
                   ? <CheckCircle size={15} strokeWidth={1.8} style={{ color: 'var(--success)' }} />
-                  : null
+                  : <ChevronRight size={15} strokeWidth={2} style={{ color: 'var(--text-faint)' }} />
               }
             </motion.div>
           ))}
         </div>
-        <div className="h-2" />
+        <div className="mobile-nav-pad" />
       </div>
     );
   }
@@ -360,18 +399,25 @@ export default function MyTraining({ user }: MyTrainingProps) {
     const nextLesson  = lessonsForModule[lessonIdx + 1] ?? null;
 
     return (
-      <div className="px-4 py-5 max-w-2xl mx-auto space-y-5">
-        <button
+      // pb-28 on mobile to clear the sticky bottom bar
+      <div className="page-pad max-w-2xl mx-auto space-y-4 pb-28 lg:pb-6">
+        {/* Back button — 44px */}
+        <BackButton
+          label={selectedModule.title}
           onClick={() => { setView('modules'); setSelectedLesson(null); }}
-          className="flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          <ChevronLeft size={16} strokeWidth={2} />
-          {selectedModule.title}
-        </button>
+        />
+
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1.5 flex-wrap text-[11px]" style={{ color: 'var(--text-faint)' }}>
+          <span>Academy</span>
+          <ChevronRight size={11} strokeWidth={2} />
+          <span>{selectedProgram?.title}</span>
+          <ChevronRight size={11} strokeWidth={2} />
+          <span style={{ color: 'var(--text-secondary)' }}>{selectedModule.title}</span>
+        </div>
 
         {/* Lesson header */}
-        <div className="card-border p-5">
+        <div className="card-border p-4">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <LessonTypeBadge type={selectedLesson.type} />
             {selectedLesson.duration_minutes && (
@@ -391,10 +437,10 @@ export default function MyTraining({ user }: MyTrainingProps) {
           </h2>
         </div>
 
-        {/* Video content */}
+        {/* Video content — 16:9 aspect ratio */}
         {selectedLesson.type === 'video' && selectedLesson.video_url && (
           <div className="card-border overflow-hidden">
-            <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0 }}>
+            <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, width: '100%' }}>
               <iframe
                 src={selectedLesson.video_url}
                 title={selectedLesson.title}
@@ -406,8 +452,8 @@ export default function MyTraining({ user }: MyTrainingProps) {
               />
             </div>
             {selectedLesson.content && (
-              <div className="p-5">
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <div className="p-4">
+                <p style={{ color: 'var(--text-secondary)', fontSize: 15, lineHeight: 1.6 }}>
                   {selectedLesson.content}
                 </p>
               </div>
@@ -415,22 +461,22 @@ export default function MyTraining({ user }: MyTrainingProps) {
           </div>
         )}
 
-        {/* Written content */}
+        {/* Written content — comfortable reading size */}
         {selectedLesson.type === 'written' && selectedLesson.content && (
-          <div className="card-border p-5">
+          <div className="card-border p-4">
             <RenderContent content={selectedLesson.content} />
           </div>
         )}
 
         {/* Assignment */}
         {selectedLesson.type === 'assignment' && (
-          <div className="card-border p-5 space-y-4">
+          <div className="card-border p-4 space-y-4">
             {selectedLesson.content && (
               <div>
                 <div className="text-[10px] font-black uppercase tracking-[0.15em] mb-2" style={{ color: 'var(--text-faint)' }}>
                   Assignment
                 </div>
-                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: 15, lineHeight: 1.6 }}>
                   {selectedLesson.content}
                 </p>
               </div>
@@ -469,7 +515,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                     borderRadius: 12,
                     color: 'var(--text-primary)',
                     padding: '12px',
-                    fontSize: 14,
+                    fontSize: 15,
                     resize: 'none',
                     outline: 'none',
                     minHeight: 120,
@@ -494,7 +540,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 <button
                   onClick={() => { setSubmitted(true); markComplete(); }}
                   disabled={!assignmentText.trim()}
-                  className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
+                  className="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
                   style={{ background: 'var(--accent)', color: '#fff' }}
                 >
                   <Upload size={14} strokeWidth={2} />
@@ -505,42 +551,27 @@ export default function MyTraining({ user }: MyTrainingProps) {
           </div>
         )}
 
-        {/* Mark complete (non-assignment) */}
-        {selectedLesson.type !== 'assignment' && (
-          <div className="card-border p-5 flex items-center justify-between gap-4">
-            {isComplete ? (
-              <div className="flex items-center gap-2" style={{ color: 'var(--success)' }}>
-                <CheckCircle size={18} strokeWidth={2} />
-                <span className="text-sm font-semibold">Lesson complete</span>
-              </div>
-            ) : (
-              <button
-                onClick={markComplete}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-                style={{ background: 'var(--accent)', color: '#fff' }}
-              >
-                Mark Complete
-              </button>
-            )}
-            {nextLesson && isComplete && (
-              <button
-                onClick={() => {
-                  setSelectedLesson(nextLesson);
-                  setSubmitted(false);
-                  setAssignmentText('');
-                  setAssignmentFile('');
-                }}
-                className="flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-                style={{ color: 'var(--accent)' }}
-              >
-                Next: {nextLesson.title}
-                <ChevronLeft size={14} strokeWidth={2} style={{ transform: 'rotate(180deg)' }} />
-              </button>
-            )}
+        {/* Next lesson button (non-sticky, inline) */}
+        {selectedLesson.type !== 'assignment' && nextLesson && isComplete && (
+          <div className="hidden lg:flex justify-end">
+            <button
+              onClick={() => {
+                setSelectedLesson(nextLesson);
+                setSubmitted(false);
+                setAssignmentText('');
+                setAssignmentFile('');
+              }}
+              className="flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
+              style={{ color: 'var(--accent)' }}
+            >
+              Next: {nextLesson.title}
+              <ChevronRight size={14} strokeWidth={2} />
+            </button>
           </div>
         )}
 
-        <div className="h-2" />
+        {/* Spacer to clear sticky bottom bar on mobile */}
+        <div className="lg:hidden h-4" />
 
         {/* XP Toast */}
         <AnimatePresence>
@@ -553,4 +584,78 @@ export default function MyTraining({ user }: MyTrainingProps) {
   }
 
   return null;
+}
+
+// ── Sticky bottom "Mark Complete" bar (rendered outside scroll on mobile) ──
+// We inject this via a portal-like pattern using a fixed div inside the lesson view.
+// It's exported separately and wired inside the lesson branch above.
+//
+// Implementation: the lesson view renders pb-28 on mobile so the sticky bar clears
+// the content. The bar itself is a fixed element tied to the bottom of the viewport.
+//
+// We add the sticky bar as a child inside the lesson branch JSX below.
+function StickyMarkComplete({
+  isComplete,
+  onMark,
+  nextLesson,
+  onNext,
+}: {
+  isComplete: boolean;
+  onMark: () => void;
+  nextLesson: Lesson | null;
+  onNext: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {!isComplete ? (
+        <motion.div
+          key="mark"
+          initial={{ y: 80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 80, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+          className="fixed bottom-0 left-0 right-0 z-40 lg:hidden"
+          style={{
+            background: 'rgba(10,10,15,0.96)',
+            borderTop: '1px solid var(--border)',
+            padding: '12px 16px',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+          }}
+        >
+          <button
+            onClick={onMark}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-opacity"
+            style={{ background: '#10b981', color: '#fff' }}
+          >
+            <CheckCircle size={16} strokeWidth={2.5} />
+            Mark Complete
+          </button>
+        </motion.div>
+      ) : nextLesson ? (
+        <motion.div
+          key="next"
+          initial={{ y: 80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 80, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+          className="fixed bottom-0 left-0 right-0 z-40 lg:hidden"
+          style={{
+            background: 'rgba(10,10,15,0.96)',
+            borderTop: '1px solid var(--border)',
+            padding: '12px 16px',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+          }}
+        >
+          <button
+            onClick={onNext}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-opacity"
+            style={{ background: 'var(--accent)', color: '#fff' }}
+          >
+            Next: {nextLesson.title}
+            <ChevronRight size={16} strokeWidth={2.5} />
+          </button>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
 }

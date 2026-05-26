@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Plus, X, MapPin, Users, TrendingUp, Star,
@@ -11,6 +11,7 @@ import {
 import type { Profile } from '../../types';
 import { DEMO_CREATORS, DEMO_DEALS, DEMO_STAFF } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
+import BottomSheet from '../shared/BottomSheet';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -34,6 +35,16 @@ function healthColor(score: number): string {
   if (score > 70) return '#10b981';
   if (score > 50) return '#f59e0b';
   return '#ef4444';
+}
+
+function useIsMobile(): boolean {
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const fn = () => setMobile(window.innerWidth < 768);
+    window.addEventListener('resize', fn);
+    return () => window.removeEventListener('resize', fn);
+  }, []);
+  return mobile;
 }
 
 // ── Filter chips config ───────────────────────────────────────────────────────
@@ -135,19 +146,103 @@ function HealthRing({ score }: { score: number }) {
 function CreatorCard({
   creator,
   onClick,
+  isMobile,
 }: {
   creator: Profile;
   onClick: () => void;
+  isMobile: boolean;
 }) {
   const hs = creator.health_score ?? 0;
   const hc = healthColor(hs);
 
+  if (isMobile) {
+    // Mobile: horizontal layout — avatar left, stats right stacked
+    return (
+      <motion.div
+        layout
+        whileTap={{ scale: 0.97 }}
+        onClick={onClick}
+        className="pressable card-border p-4 cursor-pointer"
+        style={{ borderRadius: 16 }}
+      >
+        <div className="flex items-center gap-3">
+          {/* Avatar — 52px */}
+          <Avatar name={creator.full_name} size={52} />
+
+          {/* Right: name, niche, stats */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-0.5">
+              <span className="syne font-bold text-sm truncate" style={{ color: 'var(--text-primary)' }}>
+                {creator.full_name}
+              </span>
+              {creator.tier && <TierBadge tier={creator.tier} />}
+            </div>
+            <div className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>
+              {creator.niche ?? 'Creator'}
+              {creator.location && (
+                <span style={{ color: 'var(--text-faint)' }}> · {creator.location}</span>
+              )}
+            </div>
+
+            {/* Mini stats row */}
+            <div className="flex items-center gap-3">
+              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+                {creator.instagram_followers ? fmt(creator.instagram_followers) : '—'}
+                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>IG</span>
+              </span>
+              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+                {creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—'}
+                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>TT</span>
+              </span>
+              <span className="syne font-bold text-xs num" style={{ color: '#6366f1' }}>
+                {creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—'}
+                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>eng</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Health bar — full width at bottom */}
+        <div className="mt-3">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[10px] font-black uppercase tracking-[0.1em]" style={{ color: 'var(--text-faint)' }}>
+              Health
+            </span>
+            <span className="num text-[11px] font-bold" style={{ color: hc }}>{hs}</span>
+          </div>
+          <div className="h-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${hs}%`, background: hc, transition: 'width 0.6s ease' }}
+            />
+          </div>
+        </div>
+
+        {/* View Details button — prominent on mobile */}
+        <button
+          onClick={(e) => { e.stopPropagation(); onClick(); }}
+          className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
+          style={{
+            background: 'rgba(99,102,241,0.1)',
+            border: '1px solid rgba(99,102,241,0.2)',
+            color: '#818cf8',
+            cursor: 'pointer',
+          }}
+        >
+          View Details
+          <ChevronRight size={12} />
+        </button>
+      </motion.div>
+    );
+  }
+
+  // Desktop layout (original)
   return (
     <motion.div
       layout
       whileHover={{ y: -2 }}
       onClick={onClick}
-      className="card-border p-5 cursor-pointer"
+      className="pressable card-border p-5 cursor-pointer"
       style={{ borderRadius: 16 }}
     >
       {/* Top row */}
@@ -624,9 +719,9 @@ function PanelNotes() {
   );
 }
 
-// ── Detail panel ─────────────────────────────────────────────────────────────
+// ── Detail panel content (shared between slide-in and BottomSheet) ────────────
 
-function CreatorDetailPanel({
+function CreatorDetailContent({
   creator,
   onClose,
   runAI,
@@ -658,26 +753,9 @@ function CreatorDetailPanel({
   }
 
   return (
-    <motion.div
-      initial={{ x: '100%', opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: '100%', opacity: 0 }}
-      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-      className="fixed right-0 top-0 bottom-0 flex flex-col"
-      style={{
-        width: 384,
-        background: 'var(--bg-surface)',
-        borderLeft: '1px solid var(--border)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        zIndex: 50,
-      }}
-    >
+    <div className="flex flex-col h-full">
       {/* Header */}
-      <div
-        className="p-5 flex-shrink-0"
-        style={{ borderBottom: '1px solid var(--border)' }}
-      >
+      <div className="p-5 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-3">
             <Avatar name={creator.full_name} size={56} />
@@ -693,37 +771,22 @@ function CreatorDetailPanel({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <HealthRing score={creator.health_score ?? 0} />
-            <button
-              onClick={onClose}
-              className="rounded-lg flex items-center justify-center ml-1"
-              style={{
-                width: 28,
-                height: 28,
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-faint)',
-                cursor: 'pointer',
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
+          <HealthRing score={creator.health_score ?? 0} />
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1">
+        <div className="flex gap-1 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className="flex-1 text-[11px] font-semibold py-1.5 rounded-lg transition-all"
+              className="flex-shrink-0 flex-1 text-[11px] font-semibold py-1.5 rounded-lg transition-all"
               style={{
                 background: activeTab === t.id ? 'rgba(99,102,241,0.2)' : 'transparent',
                 color: activeTab === t.id ? '#6366f1' : 'var(--text-faint)',
                 border: activeTab === t.id ? '1px solid rgba(99,102,241,0.3)' : '1px solid transparent',
                 cursor: 'pointer',
+                minWidth: 64,
               }}
             >
               {t.label}
@@ -802,6 +865,54 @@ function CreatorDetailPanel({
           {pitchLoading ? 'Generating...' : 'Gen Pitch'}
         </button>
       </div>
+    </div>
+  );
+}
+
+// ── Desktop slide-in panel ────────────────────────────────────────────────────
+
+function CreatorDetailPanel({
+  creator,
+  onClose,
+  runAI,
+}: {
+  creator: Profile;
+  onClose: () => void;
+  runAI: (p: string, s?: string) => Promise<string>;
+}) {
+  return (
+    <motion.div
+      initial={{ x: '100%', opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: '100%', opacity: 0 }}
+      transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+      className="fixed right-0 top-0 bottom-0 flex flex-col"
+      style={{
+        width: 384,
+        background: 'var(--bg-surface)',
+        borderLeft: '1px solid var(--border)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        zIndex: 50,
+      }}
+    >
+      {/* Close button */}
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 z-10 rounded-lg flex items-center justify-center"
+        style={{
+          width: 28,
+          height: 28,
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-faint)',
+          cursor: 'pointer',
+        }}
+      >
+        <X size={14} />
+      </button>
+
+      <CreatorDetailContent creator={creator} onClose={onClose} runAI={runAI} />
     </motion.div>
   );
 }
@@ -815,6 +926,7 @@ export default function CreatorRoster({
   user: Profile;
   runAI: (p: string, s?: string) => Promise<string>;
 }) {
+  const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterChip>('All');
   const [selectedCreator, setSelectedCreator] = useState<Profile | null>(null);
@@ -847,9 +959,9 @@ export default function CreatorRoster({
   }, [search, activeFilter]);
 
   return (
-    <div className="p-6">
+    <div className="page-pad">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div>
           <div
             className="text-[10px] font-black uppercase tracking-[0.2em]"
@@ -861,41 +973,50 @@ export default function CreatorRoster({
             Creator Roster
           </h1>
         </div>
-        <div className="flex items-center gap-3">
-          {/* Search */}
-          <div
-            className="flex items-center gap-2 px-3 py-2 rounded-xl"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+        {/* Add button — desktop only */}
+        {isLeadership(user) && (
+          <button
+            className="hidden md:flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white accent-bg"
+            style={{ cursor: 'pointer' }}
           >
-            <Search size={14} style={{ color: 'var(--text-faint)' }} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search creators..."
-              className="bg-transparent outline-none text-sm"
-              style={{ color: 'var(--text-primary)', width: 180 }}
-            />
-          </div>
-          {/* Add button */}
-          {isLeadership(user) && (
-            <button
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white accent-bg"
-              style={{ cursor: 'pointer' }}
-            >
-              <Plus size={14} />
-              Add Creator
-            </button>
-          )}
+            <Plus size={14} />
+            Add Creator
+          </button>
+        )}
+      </div>
+
+      {/* Search — full-width sticky on mobile */}
+      <div className="mb-3">
+        <div
+          className="flex items-center gap-2 px-3 rounded-2xl"
+          style={{
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            paddingTop: 10,
+            paddingBottom: 10,
+          }}
+        >
+          <Search size={15} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search creators..."
+            className="bg-transparent outline-none text-sm flex-1"
+            style={{ color: 'var(--text-primary)' }}
+          />
         </div>
       </div>
 
-      {/* Filter chips */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-6" style={{ scrollbarWidth: 'none' }}>
+      {/* Filter chips — horizontal scroll row, pill style, no wrapping */}
+      <div
+        className="flex gap-2 overflow-x-auto pb-3 mb-5"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {ALL_FILTERS.map((chip) => (
           <button
             key={chip}
             onClick={() => setActiveFilter(chip)}
-            className="flex-shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+            className="pill flex-shrink-0 transition-all"
             style={{
               background: activeFilter === chip ? '#6366f1' : 'var(--bg-surface)',
               color: activeFilter === chip ? '#fff' : 'var(--text-faint)',
@@ -908,13 +1029,14 @@ export default function CreatorRoster({
         ))}
       </div>
 
-      {/* Creator grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* Creator grid — responsive */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((creator) => (
           <div key={creator.id}>
             <CreatorCard
               creator={creator}
               onClick={() => setSelectedCreator(creator)}
+              isMobile={isMobile}
             />
           </div>
         ))}
@@ -929,26 +1051,42 @@ export default function CreatorRoster({
         )}
       </div>
 
-      {/* Backdrop */}
-      <AnimatePresence>
-        {selectedCreator && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedCreator(null)}
-              className="fixed inset-0"
-              style={{ background: 'rgba(0,0,0,0.5)', zIndex: 40 }}
-            />
-            <CreatorDetailPanel
+      {/* Mobile: BottomSheet detail / Desktop: slide-in panel */}
+      {isMobile ? (
+        <BottomSheet
+          open={!!selectedCreator}
+          onClose={() => setSelectedCreator(null)}
+          snapPoints="full"
+        >
+          {selectedCreator && (
+            <CreatorDetailContent
               creator={selectedCreator}
               onClose={() => setSelectedCreator(null)}
               runAI={runAI}
             />
-          </>
-        )}
-      </AnimatePresence>
+          )}
+        </BottomSheet>
+      ) : (
+        <AnimatePresence>
+          {selectedCreator && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedCreator(null)}
+                className="fixed inset-0"
+                style={{ background: 'rgba(0,0,0,0.5)', zIndex: 40 }}
+              />
+              <CreatorDetailPanel
+                creator={selectedCreator}
+                onClose={() => setSelectedCreator(null)}
+                runAI={runAI}
+              />
+            </>
+          )}
+        </AnimatePresence>
+      )}
     </div>
   );
 }

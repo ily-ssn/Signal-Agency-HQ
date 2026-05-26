@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, X, AlertCircle, ChevronDown, Zap, Calendar,
@@ -10,6 +10,7 @@ import {
 import type { Profile, Deal, DealStage } from '../../types';
 import { DEMO_DEALS } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
+import BottomSheet from '../shared/BottomSheet';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -35,6 +36,16 @@ function daysUntil(dateStr: string): number {
   const d = new Date(dateStr);
   const now = new Date();
   return Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function useIsMobile(): boolean {
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const fn = () => setMobile(window.innerWidth < 768);
+    window.addEventListener('resize', fn);
+    return () => window.removeEventListener('resize', fn);
+  }, []);
+  return mobile;
 }
 
 // ── Stage color config ────────────────────────────────────────────────────────
@@ -161,7 +172,15 @@ function StageProgressBar({ currentStage }: { currentStage: DealStage }) {
 
 // ── Deal card ─────────────────────────────────────────────────────────────────
 
-function DealCard({ deal, onClick }: { deal: Deal; onClick: () => void }) {
+function DealCard({
+  deal,
+  onClick,
+  isMobile,
+}: {
+  deal: Deal;
+  onClick: () => void;
+  isMobile: boolean;
+}) {
   const sc = STAGE_COLOR[deal.stage];
   const stageObj = DEAL_STAGES.find((s) => s.key === deal.stage);
   const deadlineDays = deal.deadline ? daysUntil(deal.deadline) : null;
@@ -170,9 +189,11 @@ function DealCard({ deal, onClick }: { deal: Deal; onClick: () => void }) {
   return (
     <motion.div
       layout
-      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.97 }}
+      whileHover={{ y: isMobile ? 0 : -2 }}
       onClick={onClick}
-      className="card-border rounded-2xl p-4 mb-2 cursor-pointer"
+      className="pressable card-border rounded-2xl p-4 mb-2 cursor-pointer"
+      style={{ minHeight: 80 }}
     >
       {/* Top: brand + platform */}
       <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -187,21 +208,46 @@ function DealCard({ deal, onClick }: { deal: Deal; onClick: () => void }) {
         <PlatformDot platform={deal.platform} />
       </div>
 
-      {/* Title */}
-      <p className="text-[11px] leading-snug mb-3" style={{ color: 'var(--text-secondary)' }}>
+      {/* Title — 1 line on mobile */}
+      <p
+        className="text-[11px] leading-snug mb-3"
+        style={{
+          color: 'var(--text-secondary)',
+          overflow: 'hidden',
+          display: '-webkit-box',
+          WebkitLineClamp: isMobile ? 1 : undefined,
+          WebkitBoxOrient: 'vertical',
+        }}
+      >
         {deal.title}
       </p>
 
       {/* Creators + value */}
       <div className="flex items-center justify-between mb-2">
-        <CreatorAvatarStack names={deal.creator_names} />
-        <div className="syne font-black text-sm num" style={{ color: '#6366f1' }}>
+        {!isMobile && <CreatorAvatarStack names={deal.creator_names} />}
+        <div className={`syne font-black text-sm num ${isMobile ? '' : ''}`} style={{ color: '#6366f1' }}>
           {fmtGBP(deal.deal_value)}
         </div>
+        {/* Deadline compact on mobile */}
+        {isMobile && deal.deadline && (
+          <div
+            className="flex items-center gap-1 text-[10px]"
+            style={{ color: isUrgent ? '#ef4444' : 'var(--text-faint)' }}
+          >
+            {isUrgent && <AlertCircle size={9} />}
+            <Calendar size={9} />
+            <span>
+              {new Date(deal.deadline).toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+              })}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Deadline */}
-      {deal.deadline && (
+      {/* Deadline — desktop only full row */}
+      {!isMobile && deal.deadline && (
         <div
           className="flex items-center gap-1 text-[10px] mb-2"
           style={{ color: isUrgent ? '#ef4444' : 'var(--text-faint)' }}
@@ -218,15 +264,17 @@ function DealCard({ deal, onClick }: { deal: Deal; onClick: () => void }) {
         </div>
       )}
 
-      {/* Stage badge */}
-      <div className="mt-1">
-        <span
-          className="text-[9px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-full"
-          style={{ color: sc.text, background: sc.bg }}
-        >
-          {stageObj?.short ?? deal.stage}
-        </span>
-      </div>
+      {/* Stage badge — hide on mobile (column already shows stage) */}
+      {!isMobile && (
+        <div className="mt-1">
+          <span
+            className="text-[9px] font-black uppercase tracking-[0.12em] px-2 py-0.5 rounded-full"
+            style={{ color: sc.text, background: sc.bg }}
+          >
+            {stageObj?.short ?? deal.stage}
+          </span>
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -237,16 +285,25 @@ function KanbanColumn({
   stage,
   deals,
   onCardClick,
+  isMobile,
 }: {
   stage: (typeof DEAL_STAGES)[number];
   deals: Deal[];
   onCardClick: (deal: Deal) => void;
+  isMobile: boolean;
 }) {
   const sc = STAGE_COLOR[stage.key];
   const total = deals.reduce((sum, d) => sum + d.deal_value, 0);
 
   return (
-    <div className="kanban-col flex-shrink-0 w-60">
+    <div
+      className="kanban-col flex-shrink-0"
+      style={{
+        width: isMobile ? '80vw' : 240,
+        minWidth: isMobile ? 'min(260px, 80vw)' : 220,
+        scrollSnapAlign: 'start',
+      }}
+    >
       {/* Column header */}
       <div
         className="rounded-xl p-3 mb-3"
@@ -257,31 +314,30 @@ function KanbanColumn({
         }}
       >
         <div className="flex items-center justify-between mb-1">
-          <span
-            className="text-xs font-bold"
-            style={{ color: sc.text }}
-          >
+          <span className="text-xs font-bold" style={{ color: sc.text }}>
             {stage.short}
           </span>
-          <span
-            className="text-[10px] font-black px-1.5 py-0.5 rounded-full num"
-            style={{ background: sc.bg, color: sc.text }}
-          >
-            {deals.length}
-          </span>
-        </div>
-        {total > 0 && (
-          <div className="num text-[11px] font-semibold" style={{ color: 'var(--text-faint)' }}>
-            {fmtGBP(total)}
+          <div className="flex items-center gap-1.5">
+            {total > 0 && (
+              <span className="num text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}>
+                {fmtGBP(total)}
+              </span>
+            )}
+            <span
+              className="text-[10px] font-black px-1.5 py-0.5 rounded-full num"
+              style={{ background: sc.bg, color: sc.text }}
+            >
+              {deals.length}
+            </span>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Cards */}
       <div>
         {deals.map((deal) => (
           <div key={deal.id}>
-            <DealCard deal={deal} onClick={() => onCardClick(deal)} />
+            <DealCard deal={deal} onClick={() => onCardClick(deal)} isMobile={isMobile} />
           </div>
         ))}
         {deals.length === 0 && (
@@ -301,9 +357,9 @@ function KanbanColumn({
   );
 }
 
-// ── Deal detail modal ─────────────────────────────────────────────────────────
+// ── Deal detail content (shared between modal and BottomSheet) ────────────────
 
-function DealDetailModal({
+function DealDetailContent({
   deal,
   onClose,
   onStageChange,
@@ -341,6 +397,252 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
   const isUrgent = deadlineDays !== null && deadlineDays < 7;
 
   return (
+    <div className="p-5 space-y-5">
+      {/* Header */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-1"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {deal.brand_name}
+        </div>
+        <h2 className="syne font-black text-xl" style={{ color: 'var(--text-primary)' }}>
+          {deal.title}
+        </h2>
+      </div>
+
+      {/* Stage progress */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Pipeline Stage
+        </div>
+        <StageProgressBar currentStage={deal.stage} />
+        <div className="mt-3">
+          <select
+            value={deal.stage}
+            onChange={(e) => onStageChange(deal.id, e.target.value as DealStage)}
+            className="w-full rounded-xl px-3 py-2 text-sm font-semibold outline-none"
+            style={{
+              background: sc.bg,
+              border: `1px solid ${sc.border}`,
+              color: sc.text,
+              cursor: 'pointer',
+              appearance: 'none',
+            }}
+          >
+            {DEAL_STAGES.map((s) => (
+              <option
+                key={s.key}
+                value={s.key}
+                style={{ background: '#11111a', color: 'var(--text-primary)' }}
+              >
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Financials */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'Deal Value', val: fmtGBP(deal.deal_value), color: '#6366f1' },
+          { label: 'Commission', val: `${deal.agency_commission_pct}%`, color: '#a78bfa' },
+          { label: 'Creator Payout', val: fmtGBP(deal.creator_payout), color: '#10b981' },
+        ].map((f) => (
+          <div
+            key={f.label}
+            className="rounded-xl p-3 text-center"
+            style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+          >
+            <div
+              className="text-[10px] uppercase tracking-widest mb-1"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              {f.label}
+            </div>
+            <div className="syne font-black text-sm num" style={{ color: f.color }}>
+              {f.val}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Details grid */}
+      <div className="grid grid-cols-2 gap-4">
+        {/* Left */}
+        <div className="space-y-3">
+          <div>
+            <div
+              className="text-[10px] font-black uppercase tracking-[0.2em] mb-1.5"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Platform
+            </div>
+            <div className="flex items-center gap-2">
+              <PlatformDot platform={deal.platform} />
+              <span className="text-sm capitalize" style={{ color: 'var(--text-primary)' }}>
+                {PLATFORM_CONFIG[deal.platform as keyof typeof PLATFORM_CONFIG]?.label ?? deal.platform}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div
+              className="text-[10px] font-black uppercase tracking-[0.2em] mb-1.5"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Deadline
+            </div>
+            <div
+              className="flex items-center gap-1.5 text-sm"
+              style={{ color: isUrgent ? '#ef4444' : 'var(--text-primary)' }}
+            >
+              {isUrgent && <AlertCircle size={13} />}
+              {deal.deadline
+                ? new Date(deal.deadline).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })
+                : 'TBD'}
+              {isUrgent && deadlineDays !== null && (
+                <span className="text-xs">({deadlineDays}d)</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Creators */}
+        <div>
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Creators Assigned
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {deal.creator_names.map((name) => (
+              <span
+                key={name}
+                className="text-xs px-2.5 py-1 rounded-full font-medium"
+                style={{
+                  background: 'rgba(99,102,241,0.12)',
+                  color: '#818cf8',
+                  border: '1px solid rgba(99,102,241,0.2)',
+                }}
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Deliverables */}
+      <div>
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Deliverables
+        </div>
+        <div
+          className="rounded-xl p-3 text-sm"
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-secondary)',
+            lineHeight: 1.5,
+          }}
+        >
+          {deal.deliverables}
+        </div>
+      </div>
+
+      {/* Notes */}
+      {deal.notes && (
+        <div>
+          <div
+            className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            Notes
+          </div>
+          <div
+            className="rounded-xl p-3 text-sm"
+            style={{
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.5,
+            }}
+          >
+            {deal.notes}
+          </div>
+        </div>
+      )}
+
+      {/* Generated brief */}
+      <AnimatePresence>
+        {briefText && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="rounded-xl p-4"
+            style={{
+              background: 'rgba(99,102,241,0.06)',
+              border: '1px solid rgba(99,102,241,0.2)',
+            }}
+          >
+            <div
+              className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
+              style={{ color: '#6366f1' }}
+            >
+              AI-Generated Brief
+            </div>
+            <p
+              className="text-xs leading-relaxed whitespace-pre-wrap"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {briefText}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Generate Brief — full-width prominent button */}
+      <button
+        onClick={handleGenerateBrief}
+        disabled={briefLoading}
+        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white accent-bg"
+        style={{ cursor: 'pointer', opacity: briefLoading ? 0.6 : 1 }}
+      >
+        <Zap size={15} />
+        {briefLoading ? 'Generating...' : 'Generate Brief'}
+      </button>
+    </div>
+  );
+}
+
+// ── Deal detail modal (desktop) ───────────────────────────────────────────────
+
+function DealDetailModal({
+  deal,
+  onClose,
+  onStageChange,
+  runAI,
+}: {
+  deal: Deal;
+  onClose: () => void;
+  onStageChange: (id: string, stage: DealStage) => void;
+  runAI: (p: string, s?: string) => Promise<string>;
+}) {
+  return (
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -374,253 +676,12 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
           <X size={14} />
         </button>
 
-        <div className="p-6">
-          {/* Header */}
-          <div className="mb-6">
-            <div
-              className="text-[10px] font-black uppercase tracking-[0.2em] mb-1"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {deal.brand_name}
-            </div>
-            <h2 className="syne font-black text-xl pr-10" style={{ color: 'var(--text-primary)' }}>
-              {deal.title}
-            </h2>
-          </div>
-
-          {/* Stage progress */}
-          <div className="mb-6">
-            <div
-              className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Pipeline Stage
-            </div>
-            <StageProgressBar currentStage={deal.stage} />
-            <div className="mt-3">
-              <select
-                value={deal.stage}
-                onChange={(e) => onStageChange(deal.id, e.target.value as DealStage)}
-                className="w-full rounded-xl px-3 py-2 text-sm font-semibold outline-none"
-                style={{
-                  background: sc.bg,
-                  border: `1px solid ${sc.border}`,
-                  color: sc.text,
-                  cursor: 'pointer',
-                  appearance: 'none',
-                }}
-              >
-                {DEAL_STAGES.map((s) => (
-                  <option
-                    key={s.key}
-                    value={s.key}
-                    style={{ background: '#11111a', color: 'var(--text-primary)' }}
-                  >
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Financials */}
-          <div className="grid grid-cols-3 gap-3 mb-6">
-            {[
-              { label: 'Deal Value', val: fmtGBP(deal.deal_value), color: '#6366f1' },
-              {
-                label: 'Commission',
-                val: `${deal.agency_commission_pct}%`,
-                color: '#a78bfa',
-              },
-              { label: 'Creator Payout', val: fmtGBP(deal.creator_payout), color: '#10b981' },
-            ].map((f) => (
-              <div
-                key={f.label}
-                className="rounded-xl p-3 text-center"
-                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-              >
-                <div
-                  className="text-[10px] uppercase tracking-widest mb-1"
-                  style={{ color: 'var(--text-faint)' }}
-                >
-                  {f.label}
-                </div>
-                <div className="syne font-black text-base num" style={{ color: f.color }}>
-                  {f.val}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Details grid */}
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            {/* Left */}
-            <div className="space-y-3">
-              <div>
-                <div
-                  className="text-[10px] font-black uppercase tracking-[0.2em] mb-1.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Platform
-                </div>
-                <div className="flex items-center gap-2">
-                  <PlatformDot platform={deal.platform} />
-                  <span className="text-sm capitalize" style={{ color: 'var(--text-primary)' }}>
-                    {PLATFORM_CONFIG[deal.platform as keyof typeof PLATFORM_CONFIG]?.label ?? deal.platform}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <div
-                  className="text-[10px] font-black uppercase tracking-[0.2em] mb-1.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Deadline
-                </div>
-                <div
-                  className="flex items-center gap-1.5 text-sm"
-                  style={{ color: isUrgent ? '#ef4444' : 'var(--text-primary)' }}
-                >
-                  {isUrgent && <AlertCircle size={13} />}
-                  {deal.deadline
-                    ? new Date(deal.deadline).toLocaleDateString('en-GB', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : 'TBD'}
-                  {isUrgent && deadlineDays !== null && (
-                    <span className="text-xs">({deadlineDays}d)</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Creators */}
-            <div>
-              <div
-                className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                Creators Assigned
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {deal.creator_names.map((name) => (
-                  <span
-                    key={name}
-                    className="text-xs px-2.5 py-1 rounded-full font-medium"
-                    style={{
-                      background: 'rgba(99,102,241,0.12)',
-                      color: '#818cf8',
-                      border: '1px solid rgba(99,102,241,0.2)',
-                    }}
-                  >
-                    {name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Deliverables */}
-          <div className="mb-4">
-            <div
-              className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Deliverables
-            </div>
-            <div
-              className="rounded-xl p-3 text-sm"
-              style={{
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-                lineHeight: 1.5,
-              }}
-            >
-              {deal.deliverables}
-            </div>
-          </div>
-
-          {/* Notes */}
-          {deal.notes && (
-            <div className="mb-6">
-              <div
-                className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                Notes
-              </div>
-              <div
-                className="rounded-xl p-3 text-sm"
-                style={{
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-secondary)',
-                  lineHeight: 1.5,
-                }}
-              >
-                {deal.notes}
-              </div>
-            </div>
-          )}
-
-          {/* Generated brief */}
-          <AnimatePresence>
-            {briefText && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="mb-6 rounded-xl p-4"
-                style={{
-                  background: 'rgba(99,102,241,0.06)',
-                  border: '1px solid rgba(99,102,241,0.2)',
-                }}
-              >
-                <div
-                  className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
-                  style={{ color: '#6366f1' }}
-                >
-                  AI-Generated Brief
-                </div>
-                <p
-                  className="text-xs leading-relaxed whitespace-pre-wrap"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {briefText}
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Actions */}
-          <div className="flex gap-3">
-            <button
-              onClick={handleGenerateBrief}
-              disabled={briefLoading}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white accent-bg"
-              style={{ cursor: 'pointer', opacity: briefLoading ? 0.6 : 1 }}
-            >
-              <Zap size={14} />
-              {briefLoading ? 'Generating...' : 'Generate Brief'}
-            </button>
-            <button
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-              style={{
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              Close
-            </button>
-          </div>
-        </div>
+        <DealDetailContent
+          deal={deal}
+          onClose={onClose}
+          onStageChange={onStageChange}
+          runAI={runAI}
+        />
       </div>
     </motion.div>
   );
@@ -897,6 +958,7 @@ export default function DealPipeline({
   user: Profile;
   runAI: (p: string, s?: string) => Promise<string>;
 }) {
+  const isMobile = useIsMobile();
   const [deals, setDeals] = useState<Deal[]>(DEMO_DEALS);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [showNewDeal, setShowNewDeal] = useState(false);
@@ -930,7 +992,7 @@ export default function DealPipeline({
     <div className="flex flex-col h-full">
       {/* Header */}
       <div
-        className="flex items-center justify-between px-6 py-5 flex-shrink-0"
+        className="flex items-center justify-between px-4 md:px-6 py-4 md:py-5 flex-shrink-0"
         style={{ borderBottom: '1px solid var(--border)' }}
       >
         <div>
@@ -951,9 +1013,10 @@ export default function DealPipeline({
             pipeline value
           </p>
         </div>
+        {/* Desktop "New Deal" button — hidden on mobile (FAB used instead) */}
         <button
           onClick={() => setShowNewDeal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white accent-bg"
+          className="hidden md:flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white accent-bg"
           style={{ cursor: 'pointer' }}
         >
           <Plus size={15} />
@@ -962,42 +1025,79 @@ export default function DealPipeline({
       </div>
 
       {/* Kanban board */}
-      <div className="flex-1 overflow-hidden px-6 pt-5 pb-2">
-        <div className="flex gap-4 overflow-x-auto pb-4 kanban-scroll h-full">
+      <div className="flex-1 overflow-hidden px-3 md:px-6 pt-4 md:pt-5 pb-2">
+        <div
+          className="flex gap-3 md:gap-4 overflow-x-auto pb-4 kanban-scroll h-full"
+          style={{ scrollSnapType: 'x mandatory' }}
+        >
           {DEAL_STAGES.map((stage) => (
             <div key={stage.key} className="flex-shrink-0">
               <KanbanColumn
                 stage={stage}
                 deals={dealsByStage[stage.key]}
                 onCardClick={setSelectedDeal}
+                isMobile={isMobile}
               />
             </div>
           ))}
         </div>
       </div>
 
-      {/* Modals */}
-      <AnimatePresence>
-        {selectedDeal && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedDeal(null)}
-              className="fixed inset-0"
-              style={{ background: 'rgba(0,0,0,0.6)', zIndex: 55 }}
-            />
-            <DealDetailModal
+      {/* Mobile FAB — fixed bottom-right */}
+      <button
+        onClick={() => setShowNewDeal(true)}
+        className="md:hidden fixed bottom-24 right-4 z-30 flex items-center justify-center rounded-full text-white accent-bg shadow-lg"
+        style={{
+          width: 56,
+          height: 56,
+          boxShadow: '0 8px 32px rgba(99,102,241,0.45)',
+          cursor: 'pointer',
+        }}
+        aria-label="New Deal"
+      >
+        <Plus size={24} />
+      </button>
+
+      {/* Deal detail — BottomSheet on mobile, modal on desktop */}
+      {isMobile ? (
+        <BottomSheet
+          open={!!selectedDeal}
+          onClose={() => setSelectedDeal(null)}
+          snapPoints="full"
+        >
+          {selectedDeal && (
+            <DealDetailContent
               deal={selectedDeal}
               onClose={() => setSelectedDeal(null)}
               onStageChange={handleStageChange}
               runAI={runAI}
             />
-          </>
-        )}
-      </AnimatePresence>
+          )}
+        </BottomSheet>
+      ) : (
+        <AnimatePresence>
+          {selectedDeal && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedDeal(null)}
+                className="fixed inset-0"
+                style={{ background: 'rgba(0,0,0,0.6)', zIndex: 55 }}
+              />
+              <DealDetailModal
+                deal={selectedDeal}
+                onClose={() => setSelectedDeal(null)}
+                onStageChange={handleStageChange}
+                runAI={runAI}
+              />
+            </>
+          )}
+        </AnimatePresence>
+      )}
 
+      {/* New Deal modal */}
       <AnimatePresence>
         {showNewDeal && (
           <>
