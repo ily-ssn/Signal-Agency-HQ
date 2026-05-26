@@ -170,6 +170,7 @@ export interface Resource {
   id: string;
   title: string;
   description: string;
+  preview_text?: string;
   category: 'rate-cards' | 'templates' | 'guides' | 'contracts' | 'media-kit';
   file_url: string;
   file_type: 'pdf' | 'doc' | 'xlsx' | 'zip';

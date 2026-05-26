@@ -23,7 +23,7 @@ export type CreatorPage =
   | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources'
   | 'earnings' | 'media-kit' | 'notifications'
   | 'negotiate' | 'campaign-perf' | 'availability' | 'community'
-  | 'ai-assistant' | 'daily-brief' | 'brain-feed';
+  | 'ai-assistant' | 'daily-brief';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'command',    label: 'Command Centre',   section: 'Overview'      },
@@ -64,7 +64,6 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'media-kit',     label: 'Media Kit',        section: 'Profile'   },
   { id: 'resources',     label: 'Resources'                              },
   { id: 'ai-assistant',  label: 'AI Assistant',     section: 'AI Brain'  },
-  { id: 'brain-feed',    label: 'Brain Feed'                             },
 ];
 
 export function getRoleLabel(role: UserRole): string {

@@ -4,7 +4,7 @@ import {
   LayoutDashboard, BookOpen, Briefcase, Zap,
   TrendingUp, FolderOpen, Bell, LogOut, X, Users,
   DollarSign, ImageIcon, BellRing, Search,
-  Bot, Newspaper, Database, ArrowLeftRight, BarChart2,
+  Bot, Newspaper, ArrowLeftRight, BarChart2,
   CalendarOff, Wallet,
 } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -29,7 +29,6 @@ const AvailabilityCalendar   = React.lazy(() => import('./AvailabilityCalendar')
 const CommunityFeed          = React.lazy(() => import('./CommunityFeed'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
-const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
 const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 
 // ── Props ─────────────────────────────────────────────────────
@@ -56,7 +55,6 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   community:       Users,
   'ai-assistant':  Bot,
   'daily-brief':   Newspaper,
-  'brain-feed':    Database,
 };
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
@@ -66,7 +64,7 @@ const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
   negotiate: 'Negotiate', 'campaign-perf': 'Results',
   availability: 'Avail', community: 'Community',
-  'ai-assistant': 'AI', 'daily-brief': 'Brief', 'brain-feed': 'Brain',
+  'ai-assistant': 'AI', 'daily-brief': 'Brief',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -152,7 +150,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
       case 'ai-assistant':    return <S fallback={F}><AIAssistant user={user} /></S>;
       case 'daily-brief':     return <S fallback={F}><CreatorDailyBrief user={user} /></S>;
-      case 'brain-feed':      return <S fallback={F}><BrainFeed user={user} /></S>;
     }
   }
 
