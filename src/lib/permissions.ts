@@ -15,29 +15,36 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 
 export type AgencyPage =
   | 'command' | 'roster' | 'pipeline' | 'brands' | 'training'
-  | 'financials' | 'analytics' | 'comms';
+  | 'financials' | 'analytics' | 'comms' | 'calendar' | 'pitch' | 'contracts';
 
 export type CreatorPage =
-  | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources';
+  | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources'
+  | 'earnings' | 'media-kit' | 'notifications';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
-  { id: 'command',   label: 'Command Centre', section: 'Overview' },
-  { id: 'roster',    label: 'Creator Roster', section: 'Management' },
-  { id: 'pipeline',  label: 'Deal Pipeline'  },
-  { id: 'brands',    label: 'Brand Vault'    },
-  { id: 'training',  label: 'Academy',       section: 'Content' },
-  { id: 'analytics', label: 'Analytics',     section: 'Intelligence' },
-  { id: 'financials',label: 'Financials'     },
-  { id: 'comms',     label: 'Comms',         section: 'Team' },
+  { id: 'command',   label: 'Command Centre', section: 'Overview'      },
+  { id: 'roster',    label: 'Creator Roster', section: 'Management'    },
+  { id: 'pipeline',  label: 'Deal Pipeline'                            },
+  { id: 'brands',    label: 'Brand Vault'                              },
+  { id: 'pitch',     label: 'Pitch Builder'                            },
+  { id: 'contracts', label: 'Contracts'                                },
+  { id: 'training',  label: 'Academy',        section: 'Content'       },
+  { id: 'calendar',  label: 'Content Calendar'                         },
+  { id: 'analytics', label: 'Analytics',      section: 'Intelligence'  },
+  { id: 'financials',label: 'Financials'                               },
+  { id: 'comms',     label: 'Comms',          section: 'Team'          },
 ];
 
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string }> = [
-  { id: 'home',          label: 'Home'         },
-  { id: 'academy',       label: 'Academy'      },
-  { id: 'deals',         label: 'My Deals'     },
-  { id: 'opportunities', label: 'Opportunities'},
-  { id: 'growth',        label: 'My Growth'    },
-  { id: 'resources',     label: 'Resources'    },
+  { id: 'home',          label: 'Home'            },
+  { id: 'academy',       label: 'Academy'         },
+  { id: 'deals',         label: 'My Deals'        },
+  { id: 'earnings',      label: 'Earnings'        },
+  { id: 'opportunities', label: 'Opportunities'   },
+  { id: 'growth',        label: 'My Growth'       },
+  { id: 'media-kit',     label: 'Media Kit'       },
+  { id: 'resources',     label: 'Resources'       },
+  { id: 'notifications', label: 'Notifications'   },
 ];
 
 export function getRoleLabel(role: UserRole): string {

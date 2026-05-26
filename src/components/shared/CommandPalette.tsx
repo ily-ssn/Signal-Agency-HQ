@@ -1,0 +1,426 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Search,
+  LayoutDashboard,
+  Users,
+  Layers,
+  FileText,
+  BarChart2,
+  Settings,
+  PlusCircle,
+  UserPlus,
+  Download,
+  Presentation,
+  X,
+} from 'lucide-react';
+
+interface Props {
+  onClose: () => void;
+  onNavigate: (page: string) => void;
+  pages: Array<{ id: string; label: string }>;
+}
+
+interface ResultItem {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+  section: 'pages' | 'actions';
+  action?: () => void;
+}
+
+interface Toast {
+  id: number;
+  message: string;
+}
+
+const PAGE_ICONS: Record<string, React.ElementType> = {
+  home: LayoutDashboard,
+  dashboard: LayoutDashboard,
+  command: LayoutDashboard,
+  roster: Users,
+  creators: Users,
+  pipeline: Layers,
+  deals: Layers,
+  reports: BarChart2,
+  analytics: BarChart2,
+  contracts: FileText,
+  documents: FileText,
+  settings: Settings,
+};
+
+function getPageIcon(id: string): React.ElementType {
+  return PAGE_ICONS[id.toLowerCase()] ?? FileText;
+}
+
+const QUICK_ACTIONS = [
+  { id: 'new-deal', label: 'New Deal', icon: PlusCircle },
+  { id: 'add-creator', label: 'Add Creator', icon: UserPlus },
+  { id: 'export-report', label: 'Export Report', icon: Download },
+  { id: 'generate-pitch', label: 'Generate Pitch', icon: Presentation },
+];
+
+export default function CommandPalette({ onClose, onNavigate, pages }: Props) {
+  const [query, setQuery] = useState('');
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const toastCounterRef = useRef(0);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const filteredPages: ResultItem[] = pages
+    .filter((p) => p.label.toLowerCase().includes(query.toLowerCase()))
+    .map((p) => ({
+      id: p.id,
+      label: p.label,
+      icon: getPageIcon(p.id),
+      section: 'pages' as const,
+    }));
+
+  const filteredActions: ResultItem[] = QUICK_ACTIONS.filter((a) =>
+    a.label.toLowerCase().includes(query.toLowerCase())
+  ).map((a) => ({
+    id: a.id,
+    label: a.label,
+    icon: a.icon,
+    section: 'actions' as const,
+  }));
+
+  const allResults: ResultItem[] = [...filteredPages, ...filteredActions];
+
+  const addToast = useCallback((message: string) => {
+    const id = ++toastCounterRef.current;
+    setToasts((prev) => [...prev, { id, message }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2000);
+  }, []);
+
+  const handleSelect = useCallback(
+    (item: ResultItem) => {
+      if (item.section === 'pages') {
+        onNavigate(item.id);
+        onClose();
+      } else {
+        addToast(`"${item.label}" triggered`);
+      }
+    },
+    [onNavigate, onClose, addToast]
+  );
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((i) => (i + 1) % Math.max(allResults.length, 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((i) =>
+          i === 0 ? Math.max(allResults.length - 1, 0) : i - 1
+        );
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const item = allResults[selectedIndex];
+        if (item) handleSelect(item);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [allResults, selectedIndex, handleSelect, onClose]);
+
+  const hasResults = allResults.length > 0;
+
+  return (
+    <>
+      {/* Backdrop */}
+      <motion.div
+        key="backdrop"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        onClick={onClose}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 50,
+          background: 'rgba(0,0,0,0.7)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'center',
+          paddingTop: '10vh',
+          paddingLeft: '1rem',
+          paddingRight: '1rem',
+        }}
+      >
+        {/* Panel */}
+        <motion.div
+          key="panel"
+          initial={{ opacity: 0, scale: 0.97, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.97, y: -8 }}
+          transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            width: '100%',
+            maxWidth: '32rem',
+            borderRadius: '1rem',
+            background: 'rgba(14,14,22,0.98)',
+            border: '1px solid var(--border-hi)',
+            backdropFilter: 'blur(40px)',
+            WebkitBackdropFilter: 'blur(40px)',
+            overflow: 'hidden',
+            boxShadow:
+              '0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04)',
+          }}
+        >
+          {/* Search row */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              padding: '0.875rem 1rem',
+              borderBottom: '1px solid var(--border)',
+            }}
+          >
+            <Search
+              size={18}
+              style={{ color: 'var(--text-faint)', flexShrink: 0 }}
+            />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search pages, creators, deals…"
+              style={{
+                flex: 1,
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                fontSize: '1.0625rem',
+                color: 'var(--text-primary)',
+                caretColor: 'var(--accent)',
+              }}
+            />
+            <kbd
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '0.125rem 0.375rem',
+                borderRadius: '0.375rem',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+                fontSize: '0.6875rem',
+                color: 'var(--text-faint)',
+                letterSpacing: '0.02em',
+                flexShrink: 0,
+              }}
+            >
+              ESC
+            </kbd>
+          </div>
+
+          {/* Results */}
+          <div style={{ maxHeight: '60vh', overflowY: 'auto', padding: '0.5rem' }}>
+            {!hasResults ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.5rem',
+                  padding: '2.5rem 1rem',
+                  color: 'var(--text-faint)',
+                }}
+              >
+                <Search size={20} />
+                <p style={{ fontSize: '0.8125rem', margin: 0 }}>
+                  No results for &ldquo;{query}&rdquo;
+                </p>
+              </div>
+            ) : (
+              <>
+                {filteredPages.length > 0 && (
+                  <Section
+                    label="Pages"
+                    items={filteredPages}
+                    globalOffset={0}
+                    selectedIndex={selectedIndex}
+                    onSelect={handleSelect}
+                  />
+                )}
+                {filteredActions.length > 0 && (
+                  <Section
+                    label="Quick Actions"
+                    items={filteredActions}
+                    globalOffset={filteredPages.length}
+                    selectedIndex={selectedIndex}
+                    onSelect={handleSelect}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+
+      {/* Toasts */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: '1.5rem',
+          right: '1.5rem',
+          zIndex: 60,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.5rem',
+          pointerEvents: 'none',
+        }}
+      >
+        <AnimatePresence>
+          {toasts.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.2 }}
+              style={{
+                padding: '0.625rem 1rem',
+                borderRadius: '0.75rem',
+                background: 'rgba(14,14,22,0.97)',
+                border: '1px solid var(--border-hi)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                fontSize: '0.8125rem',
+                color: 'var(--text-primary)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                pointerEvents: 'none',
+              }}
+            >
+              {toast.message}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}
+
+interface SectionProps {
+  label: string;
+  items: ResultItem[];
+  globalOffset: number;
+  selectedIndex: number;
+  onSelect: (item: ResultItem) => void;
+}
+
+function Section({ label, items, globalOffset, selectedIndex, onSelect }: SectionProps) {
+  return (
+    <div style={{ marginBottom: '0.25rem' }}>
+      <p
+        style={{
+          fontSize: '0.6875rem',
+          fontWeight: 600,
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          color: 'var(--text-faint)',
+          padding: '0.375rem 0.625rem 0.25rem',
+          margin: 0,
+        }}
+      >
+        {label}
+      </p>
+      {items.map((item, i) => {
+        const globalI = globalOffset + i;
+        const isSelected = globalI === selectedIndex;
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.id}
+            onClick={() => onSelect(item)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              width: '100%',
+              padding: '0.5rem 0.625rem',
+              borderRadius: '0.625rem',
+              border: 'none',
+              cursor: 'pointer',
+              textAlign: 'left',
+              background: isSelected ? 'var(--bg-elevated)' : 'transparent',
+              transition: 'background 0.1s',
+            }}
+            onMouseEnter={() => {}}
+          >
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '1.75rem',
+                height: '1.75rem',
+                borderRadius: '0.5rem',
+                background: isSelected ? 'var(--accent-dim)' : 'var(--bg-surface)',
+                border: '1px solid var(--border)',
+                flexShrink: 0,
+                transition: 'background 0.1s',
+              }}
+            >
+              <Icon
+                size={14}
+                style={{
+                  color: isSelected ? 'var(--accent)' : 'var(--text-secondary)',
+                }}
+              />
+            </span>
+            <span
+              style={{
+                flex: 1,
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+              }}
+            >
+              {item.label}
+            </span>
+            {globalI === 0 && (
+              <kbd
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.125rem 0.375rem',
+                  borderRadius: '0.375rem',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border)',
+                  fontSize: '0.625rem',
+                  color: 'var(--text-faint)',
+                  letterSpacing: '0.02em',
+                }}
+              >
+                ENTER
+              </kbd>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

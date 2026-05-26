@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Users, Layers, Building2, BookOpen,
   BarChart2, DollarSign, MessageCircle, Bell, LogOut,
-  ChevronRight, X,
+  X, Calendar, Presentation, FileText, Search,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -12,18 +12,18 @@ import {
 } from '../../lib/permissions';
 import { DEMO_NOTIFICATIONS_STAFF } from '../../data/demoSeed';
 
-// ── Page component imports (created by other agents) ─────────
 import CommandCentre from './CommandCentre';
-// Stub imports — these files will be created by other agents.
-// We use React.lazy with a fallback so the layout compiles even
-// if the files are not yet present.
-const CreatorRoster   = React.lazy(() => import('./CreatorRoster'));
-const DealPipeline    = React.lazy(() => import('./DealPipeline'));
-const BrandVault      = React.lazy(() => import('./BrandVault'));
-const TrainingAdmin   = React.lazy(() => import('./TrainingAdmin'));
-const AgencyAnalytics = React.lazy(() => import('./AgencyAnalytics'));
-const FinancialHub    = React.lazy(() => import('./FinancialHub'));
-const CommsHub        = React.lazy(() => import('./CommsHub'));
+const CreatorRoster    = React.lazy(() => import('./CreatorRoster'));
+const DealPipeline     = React.lazy(() => import('./DealPipeline'));
+const BrandVault       = React.lazy(() => import('./BrandVault'));
+const TrainingAdmin    = React.lazy(() => import('./TrainingAdmin'));
+const AgencyAnalytics  = React.lazy(() => import('./AgencyAnalytics'));
+const FinancialHub     = React.lazy(() => import('./FinancialHub'));
+const CommsHub         = React.lazy(() => import('./CommsHub'));
+const ContentCalendar  = React.lazy(() => import('../shared/ContentCalendar'));
+const PitchBuilder     = React.lazy(() => import('./PitchBuilder'));
+const ContractBuilder  = React.lazy(() => import('./ContractBuilder'));
+const CommandPalette   = React.lazy(() => import('../shared/CommandPalette'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -35,10 +35,13 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   analytics:  BarChart2,
   financials: DollarSign,
   comms:      MessageCircle,
+  calendar:   Calendar,
+  pitch:      Presentation,
+  contracts:  FileText,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'training', 'comms'];
+const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'calendar', 'comms'];
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -87,12 +90,12 @@ function notifAccent(type: string): string {
 export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
   const [activePage, setActivePage] = useState<AgencyPage>('command');
   const [notifOpen, setNotifOpen]   = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
   const notifRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
-  // Close notification dropdown on outside click
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
@@ -101,6 +104,19 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     }
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ⌘K / Ctrl+K command palette
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setPaletteOpen(o => !o);
+      }
+      if (e.key === 'Escape') setPaletteOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 
   function markAllRead() {
@@ -127,18 +143,22 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   // Page label for top bar
   const currentLabel = AGENCY_NAV.find(n => n.id === activePage)?.label ?? '';
 
-  // Render active page
   function renderPage() {
-    const pageProps = { user, runAI };
+    const S = React.Suspense;
+    const F = <PageFallback />;
+    const p = { user, runAI };
     switch (activePage) {
-      case 'command':    return <CommandCentre {...pageProps} />;
-      case 'roster':     return <React.Suspense fallback={<PageFallback />}><CreatorRoster {...pageProps} /></React.Suspense>;
-      case 'pipeline':   return <React.Suspense fallback={<PageFallback />}><DealPipeline {...pageProps} /></React.Suspense>;
-      case 'brands':     return <React.Suspense fallback={<PageFallback />}><BrandVault {...pageProps} /></React.Suspense>;
-      case 'training':   return <React.Suspense fallback={<PageFallback />}><TrainingAdmin {...pageProps} /></React.Suspense>;
-      case 'analytics':  return <React.Suspense fallback={<PageFallback />}><AgencyAnalytics user={user} /></React.Suspense>;
-      case 'financials': return <React.Suspense fallback={<PageFallback />}><FinancialHub user={user} /></React.Suspense>;
-      case 'comms':      return <React.Suspense fallback={<PageFallback />}><CommsHub user={user} /></React.Suspense>;
+      case 'command':    return <CommandCentre {...p} />;
+      case 'roster':     return <S fallback={F}><CreatorRoster {...p} /></S>;
+      case 'pipeline':   return <S fallback={F}><DealPipeline {...p} /></S>;
+      case 'brands':     return <S fallback={F}><BrandVault {...p} /></S>;
+      case 'training':   return <S fallback={F}><TrainingAdmin {...p} /></S>;
+      case 'analytics':  return <S fallback={F}><AgencyAnalytics user={user} /></S>;
+      case 'financials': return <S fallback={F}><FinancialHub user={user} /></S>;
+      case 'comms':      return <S fallback={F}><CommsHub user={user} /></S>;
+      case 'calendar':   return <S fallback={F}><ContentCalendar user={user} /></S>;
+      case 'pitch':      return <S fallback={F}><PitchBuilder user={user} runAI={runAI} /></S>;
+      case 'contracts':  return <S fallback={F}><ContractBuilder user={user} /></S>;
     }
   }
 
@@ -291,7 +311,19 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           </div>
 
           {/* Right side */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* Search / command palette trigger */}
+            <button
+              onClick={() => setPaletteOpen(true)}
+              className="hidden md:flex items-center gap-2 px-3 h-8 rounded-xl text-xs transition-colors"
+              style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--border-hi)')}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+            >
+              <Search size={13} />
+              <span>Search</span>
+              <span className="ml-1 text-[10px] px-1 rounded" style={{ background: 'var(--bg-surface)' }}>⌘K</span>
+            </button>
             {/* Notification bell */}
             <div className="relative" ref={notifRef}>
               <button
@@ -429,6 +461,17 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           {renderPage()}
         </main>
       </div>
+
+      {/* ── Command Palette overlay ─────────────────────────── */}
+      {paletteOpen && (
+        <React.Suspense fallback={null}>
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={(page: string) => { navigate(page as AgencyPage); setPaletteOpen(false); }}
+            pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.label }))}
+          />
+        </React.Suspense>
+      )}
 
       {/* ── Mobile bottom nav ───────────────────────────────── */}
       <nav

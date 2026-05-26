@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, BookOpen, Briefcase, Zap,
   TrendingUp, FolderOpen, Bell, LogOut, X, User,
+  DollarSign, ImageIcon, BellRing, Search,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -14,6 +15,11 @@ import MyTraining     from './MyTraining';
 import Opportunities  from './Opportunities';
 import MyGrowth       from './MyGrowth';
 import Resources      from './Resources';
+const MyEarnings         = React.lazy(() => import('./MyEarnings'));
+const MediaKit           = React.lazy(() => import('./MediaKit'));
+const NotificationCentre = React.lazy(() => import('../shared/NotificationCentre'));
+const ContentCalendar    = React.lazy(() => import('../shared/ContentCalendar'));
+const CommandPalette     = React.lazy(() => import('../shared/CommandPalette'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -30,13 +36,16 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   opportunities: Zap,
   growth:        TrendingUp,
   resources:     FolderOpen,
+  earnings:      DollarSign,
+  'media-kit':   ImageIcon,
+  notifications: BellRing,
 };
 
-// Mobile bottom nav: 5 tabs (home, academy, deals, opportunities, resources; 'Me' → resources)
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'resources'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
-  home: 'Home', academy: 'Academy', deals: 'Deals',
+  home: 'Home', academy: 'Learn', deals: 'Deals',
   opportunities: 'Opps', growth: 'Growth', resources: 'Me',
+  earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -69,8 +78,18 @@ function notifAccent(type: string): string {
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
   const [activePage, setActivePage]     = useState<CreatorPage>('home');
   const [notifOpen, setNotifOpen]       = useState(false);
+  const [paletteOpen, setPaletteOpen]   = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_CREATOR);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setPaletteOpen(o => !o); }
+      if (e.key === 'Escape') setPaletteOpen(false);
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
@@ -94,6 +113,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   }
 
   function renderPage() {
+    const S = React.Suspense;
+    const F = <div className="flex items-center justify-center h-64"><div className="skeleton w-48 h-6 rounded" /></div>;
     switch (activePage) {
       case 'home':          return <CreatorHome user={user} runAI={runAI} />;
       case 'academy':       return <MyTraining user={user} />;
@@ -101,6 +122,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'opportunities': return <Opportunities user={user} />;
       case 'growth':        return <MyGrowth user={user} runAI={runAI} />;
       case 'resources':     return <Resources user={user} />;
+      case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
+      case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
+      case 'notifications': return <S fallback={F}><NotificationCentre user={user} /></S>;
     }
   }
 
@@ -201,6 +225,18 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
           {/* Right */}
           <div className="flex items-center gap-2">
+            {/* Search */}
+            <button
+              onClick={() => setPaletteOpen(true)}
+              className="hidden lg:flex items-center gap-2 px-3 h-8 rounded-xl text-xs transition-colors"
+              style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--border-hi)')}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+            >
+              <Search size={13} />
+              <span>Search</span>
+              <span className="ml-1 text-[10px] px-1 rounded" style={{ background: 'var(--bg-surface)' }}>⌘K</span>
+            </button>
             {/* Notification bell */}
             <div className="relative" ref={notifRef}>
               <button
@@ -317,6 +353,17 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </AnimatePresence>
         </main>
       </div>
+
+      {/* ── Command Palette overlay ───────────────────────────── */}
+      {paletteOpen && (
+        <React.Suspense fallback={null}>
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={(page: string) => { navigate(page as CreatorPage); setPaletteOpen(false); }}
+            pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
+          />
+        </React.Suspense>
+      )}
 
       {/* ── Mobile bottom nav ─────────────────────────────────── */}
       <nav
