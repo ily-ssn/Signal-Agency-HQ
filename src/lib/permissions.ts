@@ -16,12 +16,14 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 export type AgencyPage =
   | 'command' | 'roster' | 'pipeline' | 'brands' | 'training'
   | 'financials' | 'analytics' | 'comms' | 'calendar' | 'pitch' | 'contracts'
-  | 'smart-match' | 'invoices' | 'approval' | 'brand-crm' | 'whitelabel' | 'onboarding';
+  | 'smart-match' | 'invoices' | 'approval' | 'brand-crm' | 'whitelabel' | 'onboarding'
+  | 'ai-assistant' | 'daily-brief' | 'brain-feed';
 
 export type CreatorPage =
   | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources'
   | 'earnings' | 'media-kit' | 'notifications'
-  | 'negotiate' | 'campaign-perf' | 'availability' | 'community';
+  | 'negotiate' | 'campaign-perf' | 'availability' | 'community'
+  | 'ai-assistant' | 'daily-brief' | 'brain-feed';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'command',    label: 'Command Centre',   section: 'Overview'      },
@@ -39,8 +41,11 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'analytics',  label: 'Analytics',        section: 'Intelligence'  },
   { id: 'financials', label: 'Financials'                                 },
   { id: 'comms',      label: 'Comms',            section: 'Team'          },
-  { id: 'whitelabel', label: 'White-label',      section: 'Settings'      },
-  { id: 'onboarding', label: 'Agency Setup'                               },
+  { id: 'whitelabel',    label: 'White-label',      section: 'Settings'      },
+  { id: 'onboarding',   label: 'Agency Setup'                             },
+  { id: 'ai-assistant', label: 'AI Assistant',     section: 'AI Brain'     },
+  { id: 'daily-brief',  label: 'Daily Brief'                              },
+  { id: 'brain-feed',   label: 'Brain Feed'                               },
 ];
 
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string }> = [
@@ -56,7 +61,10 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string }> = [
   { id: 'community',     label: 'Community'          },
   { id: 'media-kit',     label: 'Media Kit'          },
   { id: 'resources',     label: 'Resources'          },
-  { id: 'notifications', label: 'Notifications'      },
+  { id: 'notifications', label: 'Notifications'   },
+  { id: 'ai-assistant',  label: 'AI Assistant'    },
+  { id: 'daily-brief',   label: 'Daily Brief'     },
+  { id: 'brain-feed',    label: 'Brain Feed'      },
 ];
 
 export function getRoleLabel(role: UserRole): string {

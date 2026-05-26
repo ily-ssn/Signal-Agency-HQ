@@ -4,6 +4,7 @@ import {
   LayoutDashboard, BookOpen, Briefcase, Zap,
   TrendingUp, FolderOpen, Bell, LogOut, X, User,
   DollarSign, ImageIcon, BellRing, Search,
+  Bot, Newspaper, Database,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -26,6 +27,9 @@ const CampaignPerformance    = React.lazy(() => import('./CampaignPerformance'))
 const AvailabilityCalendar   = React.lazy(() => import('./AvailabilityCalendar'));
 const CommunityFeed          = React.lazy(() => import('./CommunityFeed'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
+const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
+const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
+const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -49,15 +53,19 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   'campaign-perf': TrendingUp,
   availability:    Bell,
   community:       User,
+  'ai-assistant': Bot,
+  'daily-brief':  Newspaper,
+  'brain-feed':   Database,
 };
 
-const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'resources'];
+const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', academy: 'Learn', deals: 'Deals',
   opportunities: 'Opps', growth: 'Growth', resources: 'Me',
   earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
   negotiate: 'Negotiate', 'campaign-perf': 'Results',
   availability: 'Avail', community: 'Community',
+  'ai-assistant': 'AI', 'daily-brief': 'Brief', 'brain-feed': 'Brain',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -141,6 +149,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'campaign-perf':   return <S fallback={F}><CampaignPerformance user={user} /></S>;
       case 'availability':    return <S fallback={F}><AvailabilityCalendar user={user} /></S>;
       case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
+      case 'ai-assistant':    return <S fallback={F}><AIAssistant user={user} /></S>;
+      case 'daily-brief':     return <S fallback={F}><CreatorDailyBrief user={user} /></S>;
+      case 'brain-feed':      return <S fallback={F}><BrainFeed user={user} /></S>;
     }
   }
 
@@ -486,7 +497,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       {/* ── Mobile bottom tab bar ─────────────────────────────── */}
       <nav className="tab-bar lg:hidden">
         {MOBILE_TABS.map(tab => {
-          const Icon = tab === 'resources' ? User : PAGE_ICONS[tab];
+          const Icon = PAGE_ICONS[tab];
           const isActive = activePage === tab;
           return (
             <button

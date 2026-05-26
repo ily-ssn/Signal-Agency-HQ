@@ -4,6 +4,7 @@ import {
   LayoutDashboard, Users, Layers, Building2, BookOpen,
   BarChart2, DollarSign, MessageCircle, Bell, LogOut,
   X, Calendar, Presentation, FileText, Search, Menu,
+  Bot, Newspaper, Database,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -32,6 +33,9 @@ const BrandCRM               = React.lazy(() => import('./BrandCRM'));
 const WhiteLabelSettings     = React.lazy(() => import('./WhiteLabelSettings'));
 const AgencyOnboarding       = React.lazy(() => import('./AgencyOnboarding'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
+const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
+const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
+const ManagerDailyBrief      = React.lazy(() => import('./ManagerDailyBrief'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -52,10 +56,13 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'brand-crm': Building2,
   whitelabel:  Layers,
   onboarding:  LayoutDashboard,
+  'ai-assistant': Bot,
+  'daily-brief':  Newspaper,
+  'brain-feed':   Database,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'calendar', 'comms'];
+const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'calendar', 'ai-assistant'];
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -185,6 +192,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'brand-crm':    return <S fallback={F}><BrandCRM user={user} /></S>;
       case 'whitelabel':   return <S fallback={F}><WhiteLabelSettings user={user} /></S>;
       case 'onboarding':   return <S fallback={F}><AgencyOnboarding user={user} /></S>;
+      case 'ai-assistant': return <S fallback={F}><AIAssistant user={user} /></S>;
+      case 'daily-brief':  return <S fallback={F}><ManagerDailyBrief user={user} /></S>;
+      case 'brain-feed':   return <S fallback={F}><BrainFeed user={user} /></S>;
     }
   }
 

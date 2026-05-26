@@ -1,0 +1,511 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Brain, Send, Trash2, ChevronRight } from 'lucide-react';
+import type { Profile } from '../../types';
+import { generateWithBrain, selectModule } from '../../lib/brain';
+import type { BrainResponse } from '../../lib/brain';
+
+interface Props {
+  user: Profile;
+}
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  moduleUsed?: string;
+  timestamp: Date;
+  isLoading?: boolean;
+}
+
+function getWelcomeContent(user: Profile): string {
+  const name = user.full_name?.split(' ')[0] || 'there';
+  if (user.role === 'creator') {
+    return `Hey ${name} — I'm Signal's AI. Ask me anything about your rates, content strategy, algorithm tips, contract reviews, or brand deals. What do you need?`;
+  }
+  return `Signal AI ready. Ask me about rate benchmarks, brand pitch psychology, campaign management, talent growth strategy, or get me to draft outreach scripts.`;
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+const CREATOR_PROMPTS = [
+  'What should I charge for a TikTok reel?',
+  'My reach dropped — what happened?',
+  'How do I negotiate a brand deal?',
+  'Build me a 30-day content plan',
+];
+
+const AGENCY_PROMPTS = [
+  'What are current micro-influencer rates?',
+  'How do I pitch a micro to a luxury brand?',
+  'Draft a cold email to a skincare brand',
+  'My client has 15K followers and is stuck',
+];
+
+function LoadingDots() {
+  return (
+    <div className="flex items-center gap-1 py-1">
+      {[0, 1, 2].map(i => (
+        <motion.div
+          key={i}
+          className="w-2 h-2 rounded-full"
+          style={{ background: 'var(--text-faint)' }}
+          animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1, 0.8] }}
+          transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function AIAssistant({ user }: Props) {
+  const isCreator = user.role === 'creator';
+
+  const initialWelcome: ChatMessage = {
+    id: 'welcome',
+    role: 'assistant',
+    content: getWelcomeContent(user),
+    moduleUsed: 'Signal AI',
+    timestamp: new Date(),
+  };
+
+  const [messages, setMessages] = useState<ChatMessage[]>([initialWelcome]);
+  const [input, setInput] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const suggestedPrompts = isCreator ? CREATOR_PROMPTS : AGENCY_PROMPTS;
+  const showSuggestions = messages.length === 1;
+
+  const activeModule = input.trim()
+    ? selectModule(input).name
+    : messages.filter(m => m.moduleUsed && m.role === 'assistant').slice(-1)[0]?.moduleUsed ?? 'Signal AI';
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // Auto-resize textarea
+  function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    setInput(e.target.value);
+    const el = e.target;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  async function handleSend(text?: string) {
+    const content = (text ?? input).trim();
+    if (!content || isGenerating) return;
+
+    const userMsg: ChatMessage = {
+      id: Date.now().toString(),
+      role: 'user',
+      content,
+      timestamp: new Date(),
+    };
+    const loadingMsg: ChatMessage = {
+      id: 'loading',
+      role: 'assistant',
+      content: '',
+      timestamp: new Date(),
+      isLoading: true,
+    };
+
+    setMessages(prev => [...prev, userMsg, loadingMsg]);
+    setInput('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+    setIsGenerating(true);
+
+    const history = messages
+      .filter(m => !m.isLoading)
+      .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
+    const response: BrainResponse = await generateWithBrain(content, user, history);
+
+    setMessages(prev =>
+      prev.map(m =>
+        m.id === 'loading'
+          ? {
+              id: Date.now().toString(),
+              role: 'assistant' as const,
+              content: response.text,
+              moduleUsed: response.moduleUsed,
+              timestamp: new Date(),
+            }
+          : m
+      )
+    );
+    setIsGenerating(false);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  }
+
+  function handleSuggestion(prompt: string) {
+    handleSend(prompt);
+  }
+
+  function clearChat() {
+    setMessages([initialWelcome]);
+    setInput('');
+    setIsGenerating(false);
+  }
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100dvh',
+        background: 'var(--bg-base)',
+        position: 'relative',
+      }}
+    >
+      {/* ── Header ── */}
+      <div
+        className="ios-header"
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: 'rgba(10,10,15,0.85)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderBottom: '1px solid var(--border)',
+          padding: '12px 16px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Brain size={18} style={{ color: 'var(--accent)' }} />
+            <motion.span
+              style={{
+                position: 'absolute',
+                top: -2,
+                right: -3,
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: 'var(--success)',
+                display: 'block',
+              }}
+              animate={{ opacity: [1, 0.4, 1] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            />
+          </div>
+          <span className="syne" style={{ fontWeight: 900, fontSize: 16, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+            Signal AI
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span
+            className="pill"
+            style={{
+              background: 'var(--accent-dim)',
+              color: 'var(--accent)',
+              fontSize: 11,
+              fontWeight: 600,
+              padding: '3px 10px',
+              borderRadius: 99,
+            }}
+          >
+            {activeModule}
+          </span>
+
+          <button
+            onClick={clearChat}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-faint)',
+              fontSize: 12,
+              padding: '4px 2px',
+            }}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      {/* ── Messages ── */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+          padding: '16px 16px 8px',
+        }}
+      >
+        <AnimatePresence initial={false}>
+          {messages.map(msg => (
+            <motion.div
+              key={msg.id}
+              initial={{ opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                maxWidth: msg.role === 'user' ? '85%' : '90%',
+                alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+              }}
+            >
+              {/* Assistant label + module */}
+              {msg.role === 'assistant' && !msg.isLoading && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginBottom: 4,
+                    paddingLeft: 2,
+                  }}
+                >
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.03em' }}>
+                    Signal AI
+                  </span>
+                  {msg.moduleUsed && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        color: 'var(--text-faint)',
+                        background: 'var(--bg-elevated)',
+                        borderRadius: 99,
+                        padding: '1px 7px',
+                        fontWeight: 500,
+                      }}
+                    >
+                      {msg.moduleUsed}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Bubble */}
+              <div
+                style={{
+                  background: msg.role === 'user' ? 'var(--accent-dim)' : 'var(--bg-surface)',
+                  border: '1px solid',
+                  borderColor: msg.role === 'user' ? 'var(--accent)' : 'var(--border)',
+                  borderRadius: msg.role === 'user' ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                  padding: msg.isLoading ? '12px 16px' : '10px 14px',
+                  position: 'relative',
+                }}
+              >
+                {msg.isLoading ? (
+                  <LoadingDots />
+                ) : (
+                  <p
+                    style={{
+                      fontSize: 15,
+                      lineHeight: 1.55,
+                      color: 'var(--text-primary)',
+                      margin: 0,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {msg.content}
+                  </p>
+                )}
+              </div>
+
+              {/* Timestamp */}
+              {!msg.isLoading && (
+                <span
+                  style={{
+                    fontSize: 10,
+                    color: 'var(--text-faint)',
+                    marginTop: 3,
+                    paddingLeft: msg.role === 'user' ? 0 : 4,
+                    paddingRight: msg.role === 'user' ? 4 : 0,
+                  }}
+                >
+                  {formatTime(msg.timestamp)}
+                </span>
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {/* Suggested prompts */}
+        <AnimatePresence>
+          {showSuggestions && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, delay: 0.15 }}
+              style={{ marginTop: 8 }}
+            >
+              <p style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 8, marginLeft: 2, fontWeight: 500 }}>
+                Try asking
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  overflowX: 'auto',
+                  paddingBottom: 4,
+                  scrollbarWidth: 'none',
+                }}
+              >
+                {suggestedPrompts.map(prompt => (
+                  <button
+                    key={prompt}
+                    onClick={() => handleSuggestion(prompt)}
+                    className="pressable"
+                    style={{
+                      flexShrink: 0,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-hi)',
+                      borderRadius: 20,
+                      padding: '7px 14px',
+                      fontSize: 13,
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {prompt}
+                    <ChevronRight size={12} style={{ color: 'var(--text-faint)' }} />
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="mobile-nav-pad" />
+        <div ref={bottomRef} />
+      </div>
+
+      {/* ── Module indicator strip ── */}
+      <div
+        style={{
+          padding: '6px 16px',
+          background: 'rgba(10,10,15,0.6)',
+          backdropFilter: 'blur(10px)',
+          borderTop: '1px solid var(--border)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        <Brain size={12} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+        <span style={{ fontSize: 11, color: 'var(--text-faint)', fontWeight: 500 }}>
+          {activeModule}
+        </span>
+      </div>
+
+      {/* ── Input area ── */}
+      <div
+        style={{
+          position: 'sticky',
+          bottom: 0,
+          padding: '10px 12px 12px',
+          background: 'rgba(10,10,15,0.92)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderTop: '1px solid var(--border)',
+          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+        }}
+      >
+        <div
+          className="glass-card"
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: 8,
+            padding: '8px 8px 8px 14px',
+            borderRadius: 22,
+            border: '1px solid var(--border-hi)',
+            background: 'var(--bg-surface)',
+          }}
+        >
+          <textarea
+            ref={textareaRef}
+            value={input}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask Signal AI anything..."
+            rows={1}
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              outline: 'none',
+              resize: 'none',
+              fontSize: 16, // 16px prevents iOS zoom
+              color: 'var(--text-primary)',
+              lineHeight: 1.5,
+              maxHeight: 120,
+              overflowY: 'auto',
+              fontFamily: 'inherit',
+              padding: 0,
+            }}
+          />
+
+          <motion.button
+            onClick={() => handleSend()}
+            disabled={!input.trim() || isGenerating}
+            whileTap={{ scale: 0.92 }}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              background: input.trim() && !isGenerating ? 'var(--accent)' : 'var(--bg-elevated)',
+              border: 'none',
+              cursor: input.trim() && !isGenerating ? 'pointer' : 'default',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              transition: 'background 0.2s ease',
+            }}
+          >
+            {isGenerating ? (
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+              >
+                <Brain size={16} style={{ color: 'var(--accent)' }} />
+              </motion.div>
+            ) : (
+              <Send
+                size={16}
+                style={{ color: input.trim() ? '#fff' : 'var(--text-faint)', marginLeft: 1 }}
+              />
+            )}
+          </motion.button>
+        </div>
+      </div>
+    </div>
+  );
+}
