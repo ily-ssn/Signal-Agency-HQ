@@ -167,6 +167,11 @@ button, a, [role="button"] {
   padding-bottom: var(--safe-bottom);
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
 }
+@media (min-width: 768px) {
+  .tab-bar {
+    display: none !important;
+  }
+}
 
 .tab-bar-item {
   display: flex;
@@ -206,6 +211,11 @@ button, a, [role="button"] {
 /* ── Page container with safe areas ────────────────────────── */
 .mobile-nav-pad {
   padding-bottom: calc(var(--tab-bar-height) + var(--safe-bottom) + 16px);
+}
+@media (min-width: 768px) {
+  .mobile-nav-pad {
+    padding-bottom: 0 !important;
+  }
 }
 
 /* ── Bottom Sheet ───────────────────────────────────────────── */

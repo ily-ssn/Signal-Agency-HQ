@@ -508,7 +508,7 @@ export default function MediaKit({ user }: Props) {
   const engagementRate = user.engagement_rate ?? 0;
 
   return (
-    <div className="px-4 py-5 max-w-5xl mx-auto">
+    <div className="page-pad max-w-5xl mx-auto">
       {/* Page header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -532,7 +532,7 @@ export default function MediaKit({ user }: Props) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="lg:sticky lg:top-5 lg:self-start w-full lg:w-[360px] shrink-0"
+          className="w-full lg:w-[360px] shrink-0"
         >
           <PreviewCard
             displayName={displayName}

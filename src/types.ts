@@ -219,6 +219,8 @@ export interface GrowthDataPoint {
   ig_followers: number;
   tt_followers: number;
   yt_subscribers: number;
+  tw_followers?: number;
+  th_followers?: number;
   engagement_rate: number;
   reach: number;
 }

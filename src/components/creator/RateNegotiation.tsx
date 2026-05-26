@@ -221,7 +221,7 @@ export default function RateNegotiation({ user: _user }: Props) {
     : null;
 
   return (
-    <div className="page-pad mobile-nav-pad">
+    <div className="page-pad max-w-5xl mx-auto">
 
       {/* ── Page header ───────────────────────────────────────── */}
       <div className="mb-6">
