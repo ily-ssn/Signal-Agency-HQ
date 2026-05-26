@@ -4,9 +4,10 @@ import {
   AreaChart, Area, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { Instagram, Music2, Youtube, TrendingUp, Zap, Target, RefreshCw } from 'lucide-react';
+import { TrendingUp, Zap, Target, RefreshCw } from 'lucide-react';
 import type { Profile } from '../../types';
 import { DEMO_GROWTH_DATA } from '../../data/demoSeed';
+import PlatformLogo from '../shared/PlatformLogo';
 
 interface Props {
   user: Profile;
@@ -39,6 +40,136 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
+// ── Best Posting Times heat grid ──────────────────────────────
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const TIME_SLOTS = ['Morning\n6–10am', 'Afternoon\n12–3pm', 'Evening\n6–9pm', 'Night\n9–11pm'];
+
+// Mocked engagement scores 0–100 per day × slot
+const HEAT_DATA: number[][] = [
+  // Mon   Tue   Wed   Thu   Fri   Sat   Sun
+  [  40,   55,   35,   50,   45,   30,   25 ], // Morning
+  [  50,   65,   70,   60,   55,   45,   40 ], // Afternoon
+  [  60,   90,   85,   88,   72,   65,   55 ], // Evening
+  [  30,   40,   45,   35,   50,   60,   50 ], // Night
+];
+
+const TOP_SLOTS = ['Tue 6–9pm', 'Thu 6–9pm', 'Wed 12–3pm'];
+
+function BestPostingTimes() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.48 }}
+      className="card-border rounded-2xl p-4"
+    >
+      <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-secondary)' }}>
+        Best Times to Post
+      </h2>
+
+      {/* Grid: rows = time slots, cols = days */}
+      <div style={{ overflowX: 'auto' }}>
+        <div style={{ minWidth: 320 }}>
+          {/* Day headers */}
+          <div className="grid mb-1" style={{ gridTemplateColumns: '56px repeat(7, 1fr)', gap: 3 }}>
+            <div />
+            {DAYS.map(d => (
+              <div key={d} className="text-center text-[9px] font-bold uppercase" style={{ color: 'var(--text-faint)' }}>
+                {d}
+              </div>
+            ))}
+          </div>
+
+          {/* Rows */}
+          {TIME_SLOTS.map((slot, si) => (
+            <div key={slot} className="grid mb-1" style={{ gridTemplateColumns: '56px repeat(7, 1fr)', gap: 3, alignItems: 'center' }}>
+              <div className="text-[8px] font-semibold leading-tight pr-1" style={{ color: 'var(--text-faint)', whiteSpace: 'pre-line' }}>
+                {slot}
+              </div>
+              {DAYS.map((_, di) => {
+                const score = HEAT_DATA[si][di];
+                const opacity = 0.1 + (score / 100) * 0.9;
+                return (
+                  <div
+                    key={di}
+                    title={`${score}% engagement`}
+                    className="rounded"
+                    style={{
+                      height: 22,
+                      background: `rgba(99,102,241,${opacity.toFixed(2)})`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Legend + top slots */}
+      <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>Low</span>
+          {[0.1, 0.3, 0.5, 0.7, 0.9].map(o => (
+            <div key={o} className="rounded" style={{ width: 14, height: 10, background: `rgba(99,102,241,${o})` }} />
+          ))}
+          <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>High</span>
+        </div>
+        <div className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+          Top: {TOP_SLOTS.join(' · ')}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Content Scorecard ─────────────────────────────────────────
+interface ScorecardMetric {
+  label: string;
+  value: string;
+  pct: number;
+  color: string;
+}
+
+const SCORECARD_METRICS: ScorecardMetric[] = [
+  { label: 'Reach Rate',         value: '68%',  pct: 68,  color: '#6366f1' },
+  { label: 'Save Rate',          value: '4.2%', pct: 42,  color: '#10b981' },
+  { label: 'Share Rate',         value: '2.8%', pct: 28,  color: '#0ea5e9' },
+  { label: 'Profile Visit Rate', value: '12%',  pct: 60,  color: '#f59e0b' },
+];
+
+function ContentScorecard() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.54 }}
+      className="card-border rounded-2xl p-4"
+    >
+      <h2 className="text-xs font-black uppercase tracking-[0.12em] mb-3" style={{ color: 'var(--text-secondary)' }}>
+        Content Scorecard
+      </h2>
+      <div className="grid grid-cols-2 gap-3">
+        {SCORECARD_METRICS.map(m => (
+          <div key={m.label} className="rounded-xl p-3" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="text-[10px] font-semibold mb-1" style={{ color: 'var(--text-faint)' }}>{m.label}</div>
+            <div className="syne num text-xl font-black mb-2" style={{ color: m.color }}>{m.value}</div>
+            <div className="w-full rounded-full" style={{ height: 3, background: 'var(--bg-surface)' }}>
+              <motion.div
+                className="h-full rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${m.pct}%` }}
+                transition={{ delay: 0.7, duration: 0.8 }}
+                style={{ background: m.color }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
 export default function MyGrowth({ user, runAI }: Props) {
   const [range, setRange] = useState<Range>('30d');
   const [aiInsights, setAiInsights] = useState('');
@@ -51,6 +182,8 @@ export default function MyGrowth({ user, runAI }: Props) {
   const igDelta = last.ig_followers - first.ig_followers;
   const ttDelta = last.tt_followers - first.tt_followers;
   const ytDelta = last.yt_subscribers - first.yt_subscribers;
+  const twDelta = (last.tw_followers ?? 0) - (first.tw_followers ?? 0);
+  const thDelta = (last.th_followers ?? 0) - (first.th_followers ?? 0);
 
   async function getInsights() {
     setAiLoading(true);
@@ -72,6 +205,9 @@ export default function MyGrowth({ user, runAI }: Props) {
   const ringCirc = 175.9;
   const ringOffset = ringCirc * (1 - Math.min(engRate / 10, 1));
 
+  // Viral score
+  const viralScore = 74;
+
   const goals = [
     { label: 'Instagram followers', current: user.instagram_followers ?? 0, target: 100000, color: '#e1306c' },
     { label: 'TikTok followers', current: user.tiktok_followers ?? 0, target: 50000, color: '#6366f1' },
@@ -80,10 +216,18 @@ export default function MyGrowth({ user, runAI }: Props) {
 
   const xAxisInterval = points > 20 ? 6 : 3;
 
+  const platformStats = [
+    { platform: 'instagram', label: 'Instagram', value: user.instagram_followers ?? 0,   delta: igDelta },
+    { platform: 'tiktok',   label: 'TikTok',    value: user.tiktok_followers ?? 0,       delta: ttDelta },
+    { platform: 'youtube',  label: 'YouTube',   value: user.youtube_subscribers ?? 0,    delta: ytDelta },
+    { platform: 'x',        label: 'Twitter/X', value: last.tw_followers ?? 12000,       delta: twDelta },
+    { platform: 'threads',  label: 'Threads',   value: last.th_followers ?? 5000,        delta: thDelta },
+  ];
+
   return (
     <div className="page-pad space-y-5 max-w-5xl mx-auto">
 
-      {/* Header — title left, range toggle right, compact on mobile */}
+      {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-0.5" style={{ color: 'var(--text-faint)' }}>
@@ -93,7 +237,6 @@ export default function MyGrowth({ user, runAI }: Props) {
             My Growth
           </h1>
         </div>
-        {/* Range pill switcher */}
         <div className="flex items-center gap-0.5 rounded-xl p-1 shrink-0" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
           {(['7d', '30d', '90d'] as Range[]).map(r => (
             <button
@@ -111,14 +254,9 @@ export default function MyGrowth({ user, runAI }: Props) {
         </div>
       </div>
 
-      {/* Platform stats — 3 cols, compact 70px height */}
-      <div className="grid grid-cols-3 gap-2 lg:gap-3">
-        {[
-          { icon: Instagram, label: 'Instagram', value: user.instagram_followers ?? 0, delta: igDelta, color: '#e1306c' },
-          { icon: Music2, label: 'TikTok', value: user.tiktok_followers ?? 0, delta: ttDelta, color: '#6366f1' },
-          { icon: Youtube, label: 'YouTube', value: user.youtube_subscribers ?? 0, delta: ytDelta, color: '#ff0000' },
-        ].map((p, i) => {
-          const Icon = p.icon;
+      {/* Platform stats — 5 cols on desktop, 2 on mobile */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 lg:gap-3">
+        {platformStats.map((p, i) => {
           const isPos = p.delta >= 0;
           return (
             <motion.div
@@ -130,16 +268,12 @@ export default function MyGrowth({ user, runAI }: Props) {
               style={{ minHeight: 70 }}
             >
               <div className="flex items-center gap-1.5">
-                {/* Platform color dot — no icon on mobile to save space */}
-                <div
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: p.color }}
-                />
+                <PlatformLogo platform={p.platform} size={14} />
                 <span className="text-[9px] font-black uppercase tracking-[0.1em] truncate" style={{ color: 'var(--text-faint)' }}>
                   {p.label}
                 </span>
               </div>
-              <div className="syne text-lg font-black num leading-none" style={{ color: 'var(--text-primary)' }}>
+              <div className="syne text-lg font-black num leading-none mt-1" style={{ color: 'var(--text-primary)' }}>
                 {fmt(p.value)}
               </div>
               <div className="text-[10px] font-semibold num" style={{ color: isPos ? 'var(--success)' : 'var(--danger)' }}>
@@ -152,7 +286,7 @@ export default function MyGrowth({ user, runAI }: Props) {
 
       {/* Engagement ring + follower growth chart */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Engagement ring — 80px on mobile */}
+        {/* Engagement ring */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -185,6 +319,27 @@ export default function MyGrowth({ user, runAI }: Props) {
             </div>
             <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>industry avg 2.5%</div>
           </div>
+
+          {/* Viral Score */}
+          <div className="w-full mt-2 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] font-black uppercase tracking-[0.1em]" style={{ color: 'var(--text-faint)' }}>
+                Viral Score
+              </span>
+              <span className="text-xs font-black syne num" style={{ color: 'var(--warning)' }}>
+                {viralScore}/100
+              </span>
+            </div>
+            <div className="w-full rounded-full" style={{ height: 4, background: 'rgba(255,255,255,0.06)' }}>
+              <motion.div
+                className="h-full rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${viralScore}%` }}
+                transition={{ delay: 0.8, duration: 0.9 }}
+                style={{ background: 'var(--warning)' }}
+              />
+            </div>
+          </div>
         </motion.div>
 
         {/* Follower growth chart */}
@@ -208,6 +363,14 @@ export default function MyGrowth({ user, runAI }: Props) {
                   <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
                   <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
                 </linearGradient>
+                <linearGradient id="twG" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#888888" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#888888" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="thG" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#aaaaaa" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#aaaaaa" stopOpacity={0} />
+                </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
               <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} interval={xAxisInterval} />
@@ -215,8 +378,25 @@ export default function MyGrowth({ user, runAI }: Props) {
               <Tooltip content={<CustomTooltip />} />
               <Area type="monotone" dataKey="ig_followers" stroke="#e1306c" strokeWidth={1.5} fill="url(#igG)" dot={false} />
               <Area type="monotone" dataKey="tt_followers" stroke="#6366f1" strokeWidth={1.5} fill="url(#ttG)" dot={false} />
+              <Area type="monotone" dataKey="tw_followers" stroke="#888888" strokeWidth={1.5} fill="url(#twG)" dot={false} />
+              <Area type="monotone" dataKey="th_followers" stroke="#aaaaaa" strokeWidth={1} fill="url(#thG)" dot={false} />
             </AreaChart>
           </ResponsiveContainer>
+
+          {/* Legend */}
+          <div className="flex flex-wrap gap-3 mt-2">
+            {[
+              { platform: 'instagram', label: 'Instagram', color: '#e1306c' },
+              { platform: 'tiktok',   label: 'TikTok',    color: '#6366f1' },
+              { platform: 'x',        label: 'Twitter/X', color: '#888888' },
+              { platform: 'threads',  label: 'Threads',   color: '#aaaaaa' },
+            ].map(l => (
+              <div key={l.label} className="flex items-center gap-1.5">
+                <PlatformLogo platform={l.platform} size={12} />
+                <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{l.label}</span>
+              </div>
+            ))}
+          </div>
         </motion.div>
       </div>
 
@@ -265,7 +445,6 @@ export default function MyGrowth({ user, runAI }: Props) {
                     {g.suffix ? g.current.toFixed(1) + g.suffix : fmt(g.current)} / {g.suffix ? g.target + g.suffix : fmt(g.target)}
                   </span>
                 </div>
-                {/* Progress bar — 5px tall for better touch feel */}
                 <div className="xp-bar" style={{ height: 5, borderRadius: 3 }}>
                   <motion.div
                     className="xp-bar-fill"
@@ -282,11 +461,17 @@ export default function MyGrowth({ user, runAI }: Props) {
         </div>
       </motion.div>
 
+      {/* Best Posting Times */}
+      <BestPostingTimes />
+
+      {/* Content Scorecard */}
+      <ContentScorecard />
+
       {/* AI Growth Coach */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.46 }}
+        transition={{ delay: 0.60 }}
         className="card-border rounded-2xl p-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
@@ -296,7 +481,6 @@ export default function MyGrowth({ user, runAI }: Props) {
               AI Growth Coach
             </h2>
           </div>
-          {/* Full-width on mobile, auto on sm+ */}
           <button
             onClick={getInsights}
             disabled={aiLoading}
@@ -322,7 +506,6 @@ export default function MyGrowth({ user, runAI }: Props) {
         )}
 
         {!aiLoading && aiInsights && (
-          /* Tips stack vertically on all sizes */
           <div className="flex flex-col gap-3">
             {aiInsights.split('\n').filter(Boolean).map((tip, i) => (
               <motion.div
