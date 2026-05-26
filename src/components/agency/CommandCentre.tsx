@@ -247,7 +247,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
       </motion.div>
 
       {/* ── Section 2 — KPI Cards ───────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
         <KpiCard
           label="Revenue This Month"
           value="£7,600"
@@ -728,7 +728,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
       </motion.div>
 
       {/* Bottom spacer */}
-      <div className="h-2" />
+      <div className="mobile-nav-pad" />
     </div>
   );
 }

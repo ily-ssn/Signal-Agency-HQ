@@ -3,9 +3,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft, ChevronRight, Lock, CheckCircle, Award,
   Play, FileText, ClipboardList, Star, Paperclip, Upload,
+  BookOpen,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
 import { DEMO_PROGRAMS, DEMO_MODULES, DEMO_LESSONS } from '../../data/demoSeed';
+import BottomSheet from '../shared/BottomSheet';
 
 interface MyTrainingProps {
   user: Profile;
@@ -142,6 +144,15 @@ function BackButton({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
+// ── Filter chip categories ────────────────────────────────────
+const CATEGORY_FILTERS = [
+  { key: 'all',        label: 'All' },
+  { key: 'inProgress', label: 'In Progress' },
+  { key: 'completed',  label: 'Completed' },
+  { key: 'mandatory',  label: 'Mandatory' },
+] as const;
+type CategoryFilter = typeof CATEGORY_FILTERS[number]['key'];
+
 // ── Main component ────────────────────────────────────────────
 export default function MyTraining({ user }: MyTrainingProps) {
   const [view, setView]                           = useState<View>('programs');
@@ -154,6 +165,10 @@ export default function MyTraining({ user }: MyTrainingProps) {
   const [assignmentText, setAssignmentText]       = useState('');
   const [assignmentFile, setAssignmentFile]       = useState('');
   const [submitted, setSubmitted]                 = useState(false);
+  // Course detail bottom sheet
+  const [sheetProgram, setSheetProgram]           = useState<Program | null>(null);
+  // Filter chip
+  const [categoryFilter, setCategoryFilter]       = useState<CategoryFilter>('all');
 
   const sortedPrograms = [...DEMO_PROGRAMS].sort((a, b) => {
     const scoreA = a.is_completed ? 2 : (a.progress_pct && a.progress_pct > 0) ? 0 : 1;
@@ -205,6 +220,25 @@ export default function MyTraining({ user }: MyTrainingProps) {
 
   // ── Program list ──────────────────────────────────────────
   if (view === 'programs') {
+    // Compute quick stats
+    const totalPrograms    = sortedPrograms.length;
+    const completedCount   = sortedPrograms.filter(p => p.is_completed).length;
+    const inProgressCount  = sortedPrograms.filter(p => !p.is_completed && (p.progress_pct ?? 0) > 0).length;
+
+    // Apply filter
+    const filteredPrograms = sortedPrograms.filter(prog => {
+      if (categoryFilter === 'all')        return true;
+      if (categoryFilter === 'completed')  return prog.is_completed;
+      if (categoryFilter === 'inProgress') return !prog.is_completed && (prog.progress_pct ?? 0) > 0;
+      if (categoryFilter === 'mandatory')  return prog.is_mandatory;
+      return true;
+    });
+
+    // Modules for sheet program
+    const sheetModules = sheetProgram
+      ? DEMO_MODULES.filter(m => m.program_id === sheetProgram.id).sort((a, b) => a.order_index - b.order_index)
+      : [];
+
     return (
       <div className="page-pad max-w-2xl mx-auto space-y-5">
         <div>
@@ -212,88 +246,242 @@ export default function MyTraining({ user }: MyTrainingProps) {
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
         </div>
 
-        {/* 1 col mobile, 2 col tablet, 3 col desktop */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sortedPrograms.map((prog, i) => (
+        {/* Compact stats — 3-col grid */}
+        <div className="grid grid-cols-3 gap-2.5">
+          {[
+            { label: 'Enrolled',    value: totalPrograms },
+            { label: 'In Progress', value: inProgressCount },
+            { label: 'Completed',   value: completedCount },
+          ].map(stat => (
+            <div key={stat.label} className="glass-card rounded-2xl p-3 text-center">
+              <div className="syne num text-xl font-black" style={{ color: 'var(--accent)' }}>{stat.value}</div>
+              <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Filter chips — horizontal scroll, pill style */}
+        <div
+          className="flex gap-2"
+          style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' } as React.CSSProperties}
+        >
+          {CATEGORY_FILTERS.map(f => {
+            const isActive = categoryFilter === f.key;
+            return (
+              <button
+                key={f.key}
+                onClick={() => setCategoryFilter(f.key)}
+                className="pill whitespace-nowrap shrink-0 transition-all"
+                style={{
+                  background: isActive ? 'var(--accent)' : 'var(--bg-elevated)',
+                  color: isActive ? '#fff' : 'var(--text-faint)',
+                  border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                  fontWeight: isActive ? 700 : 500,
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 1 col mobile, 2 col sm */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {filteredPrograms.map((prog, i) => (
             <motion.div
               key={prog.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }}
-              className="card-border pressable overflow-hidden flex flex-col"
+              className="glass-card pressable rounded-2xl overflow-hidden flex flex-col"
+              onClick={() => setSheetProgram(prog)}
             >
-              {/* Gradient header — 100px tall on mobile */}
+              {/* Colored header strip — 56px */}
               <div
-                className="relative flex items-center justify-center"
-                style={{ height: 100, background: prog.thumbnail_color }}
+                className="relative flex items-end justify-between px-3 pb-2.5"
+                style={{ height: 56, background: prog.thumbnail_color }}
               >
                 {prog.is_mandatory && (
                   <span
-                    className="absolute top-2.5 right-2.5 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide"
+                    className="text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide"
                     style={{ background: 'rgba(0,0,0,0.45)', color: '#fff' }}
                   >
                     Mandatory
                   </span>
                 )}
-                <span className="syne text-sm font-bold text-white text-center px-4 leading-tight drop-shadow">
-                  {prog.title}
-                </span>
+                {prog.is_completed && (
+                  <span
+                    className="ml-auto text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide"
+                    style={{ background: 'rgba(16,185,129,0.85)', color: '#fff' }}
+                  >
+                    Done
+                  </span>
+                )}
               </div>
 
               {/* Body */}
-              <div className="p-4 flex-1 flex flex-col">
-                <p className="text-sm mb-2 flex-1" style={{ color: 'var(--text-secondary)' }}>
-                  {prog.description}
+              <div className="p-4 flex-1 flex flex-col gap-2">
+                {/* Title — 2-line clamp, Syne bold */}
+                <p
+                  className="syne text-sm font-bold leading-snug"
+                  style={{
+                    color: 'var(--text-primary)',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  } as React.CSSProperties}
+                >
+                  {prog.title}
                 </p>
-                <div className="text-xs mb-3" style={{ color: 'var(--text-faint)' }}>
-                  {prog.module_count} module{prog.module_count !== 1 ? 's' : ''}
-                </div>
 
-                {/* Progress bar at bottom of card body */}
-                <div className="xp-bar mb-4" style={{ height: 3, borderRadius: 2 }}>
+                {/* Progress bar — 3px height */}
+                <div className="xp-bar" style={{ height: 3, borderRadius: 2 }}>
                   <div
                     className="xp-bar-fill"
                     style={{ width: `${prog.progress_pct ?? 0}%`, height: '100%', borderRadius: 2 }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <ProgressRing pct={prog.progress_pct ?? 0} />
-                  <div className="flex flex-col items-end gap-2">
-                    {prog.is_completed ? (
-                      <>
-                        <span
-                          className="text-[10px] font-bold px-2.5 py-1 rounded-full"
-                          style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}
-                        >
-                          Completed
-                        </span>
-                        <button
-                          className="flex items-center gap-1 text-xs font-semibold transition-opacity hover:opacity-70"
-                          style={{ color: 'var(--text-faint)' }}
-                        >
-                          <Award size={12} strokeWidth={2} />
-                          Certificate
-                        </button>
-                      </>
-                    ) : (
-                      /* Full-width CTA */
-                      <button
-                        onClick={() => openProgram(prog)}
-                        disabled={!prog.is_enrolled}
-                        className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
-                        style={{ background: 'var(--accent)', color: '#fff' }}
-                      >
-                        {prog.progress_pct && prog.progress_pct > 0 ? 'Continue' : 'Start'}
-                      </button>
-                    )}
-                  </div>
+                {/* Duration + lesson count row */}
+                <div className="flex items-center gap-2 mt-auto pt-1" style={{ color: 'var(--text-faint)' }}>
+                  <span className="text-[10px]">
+                    {prog.module_count} module{prog.module_count !== 1 ? 's' : ''}
+                  </span>
+                  <span className="text-[10px]">·</span>
+                  <span className="text-[10px]">{prog.progress_pct ?? 0}% complete</span>
                 </div>
               </div>
             </motion.div>
           ))}
         </div>
+
         <div className="mobile-nav-pad" />
+
+        {/* Course detail BottomSheet */}
+        <BottomSheet
+          open={!!sheetProgram}
+          onClose={() => setSheetProgram(null)}
+          title={sheetProgram?.title ?? ''}
+          snapPoints="full"
+        >
+          {sheetProgram && (
+            <div className="flex flex-col" style={{ minHeight: 0 }}>
+              {/* Colored header strip inside sheet */}
+              <div
+                className="mx-5 mt-2 mb-4 rounded-xl flex items-center justify-center"
+                style={{ height: 56, background: sheetProgram.thumbnail_color }}
+              >
+                <BookOpen size={22} style={{ color: 'rgba(255,255,255,0.85)' }} />
+              </div>
+
+              {/* Description */}
+              <div className="px-5 pb-4 space-y-4 flex-1">
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {sheetProgram.description}
+                </p>
+
+                {/* Progress */}
+                <div className="glass-card rounded-xl p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Progress</span>
+                    <span className="text-xs font-bold num" style={{ color: 'var(--accent)' }}>
+                      {sheetProgram.progress_pct ?? 0}%
+                    </span>
+                  </div>
+                  <div className="xp-bar" style={{ height: 4, borderRadius: 2 }}>
+                    <div
+                      className="xp-bar-fill"
+                      style={{ width: `${sheetProgram.progress_pct ?? 0}%`, height: '100%', borderRadius: 2 }}
+                    />
+                  </div>
+                </div>
+
+                {/* Lesson list */}
+                {sheetModules.length > 0 && (
+                  <div>
+                    <div className="ios-section-header">Modules</div>
+                    <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+                      {sheetModules.map((mod, idx) => (
+                        <div
+                          key={mod.id}
+                          className="ios-row flex items-center gap-3"
+                          style={{
+                            padding: '12px 16px',
+                            borderBottom: idx < sheetModules.length - 1 ? '1px solid var(--border)' : 'none',
+                            opacity: mod.is_locked ? 0.5 : 1,
+                          }}
+                        >
+                          <div
+                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-black"
+                            style={{
+                              background: mod.is_locked ? 'var(--bg-elevated)' : 'var(--accent-dim)',
+                              color: mod.is_locked ? 'var(--text-faint)' : 'var(--accent)',
+                            }}
+                          >
+                            {mod.is_completed
+                              ? <CheckCircle size={14} strokeWidth={2} />
+                              : mod.order_index
+                            }
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                              {mod.title}
+                            </div>
+                            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                              {mod.lesson_count} lesson{mod.lesson_count !== 1 ? 's' : ''} · +{mod.xp_reward} XP
+                            </div>
+                          </div>
+                          {mod.is_locked
+                            ? <Lock size={14} strokeWidth={1.8} style={{ color: 'var(--text-faint)' }} />
+                            : mod.is_completed
+                              ? <CheckCircle size={14} strokeWidth={1.8} style={{ color: 'var(--success)' }} />
+                              : <ChevronRight size={14} strokeWidth={2} style={{ color: 'var(--text-faint)' }} />
+                          }
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky start/continue button */}
+              <div
+                className="px-5 pt-3"
+                style={{
+                  borderTop: '1px solid var(--border)',
+                  paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
+                  background: 'var(--bg-base)',
+                }}
+              >
+                {sheetProgram.is_completed ? (
+                  <button
+                    className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+                    style={{
+                      background: 'rgba(16,185,129,0.12)',
+                      color: 'var(--success)',
+                      border: '1px solid rgba(16,185,129,0.25)',
+                      height: 52,
+                    }}
+                  >
+                    <Award size={16} strokeWidth={2} />
+                    View Certificate
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => { setSheetProgram(null); openProgram(sheetProgram); }}
+                    disabled={!sheetProgram.is_enrolled}
+                    className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40"
+                    style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
+                  >
+                    <Play size={16} strokeWidth={2} fill="currentColor" />
+                    {sheetProgram.progress_pct && sheetProgram.progress_pct > 0 ? 'Continue Program' : 'Start Program'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </BottomSheet>
       </div>
     );
   }
@@ -515,7 +703,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                     borderRadius: 12,
                     color: 'var(--text-primary)',
                     padding: '12px',
-                    fontSize: 15,
+                    fontSize: 16, /* prevent iOS zoom */
                     resize: 'none',
                     outline: 'none',
                     minHeight: 120,

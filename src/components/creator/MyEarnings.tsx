@@ -158,7 +158,7 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay }}
-      className="card-border p-4 flex flex-col gap-2"
+      className="card-border pressable p-4 flex flex-col gap-2"
     >
       <div
         style={{
@@ -176,12 +176,15 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
       </div>
       <div>
         <div
-          className="num text-xl font-black"
+          className="syne num text-xl font-black"
           style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
         >
           {value}
         </div>
-        <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
+        <div
+          className="text-[10px] uppercase tracking-wide mt-0.5"
+          style={{ color: 'var(--text-faint)' }}
+        >
           {label}
         </div>
       </div>
@@ -235,7 +238,7 @@ export default function MyEarnings({ user }: Props) {
 
   if (allDeals.length === 0) {
     return (
-      <div className="px-4 py-5 max-w-2xl mx-auto">
+      <div className="page-pad max-w-2xl mx-auto">
         <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
           My Earnings
         </h1>
@@ -251,7 +254,7 @@ export default function MyEarnings({ user }: Props) {
   }
 
   return (
-    <div className="px-4 py-5 max-w-2xl mx-auto space-y-6">
+    <div className="page-pad max-w-2xl mx-auto space-y-6">
 
       {/* Header */}
       <div>
@@ -327,24 +330,25 @@ export default function MyEarnings({ user }: Props) {
         </ResponsiveContainer>
       </motion.div>
 
-      {/* Filter tabs */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Filter size={13} style={{ color: 'var(--text-faint)' }} />
+      {/* Filter tabs — horizontal pill row, no wrap, 40px min-height */}
+      <div
+        className="flex items-center gap-2 overflow-x-auto"
+        style={{ scrollbarWidth: 'none' }}
+      >
+        <Filter size={13} className="shrink-0" style={{ color: 'var(--text-faint)' }} />
         {FILTERS.map(f => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
+            className="pill shrink-0 transition-all"
             style={{
-              padding: '4px 14px',
-              borderRadius: 999,
-              fontSize: 12,
-              fontWeight: 600,
-              border: '1px solid',
+              minHeight: 40,
+              paddingLeft: 16,
+              paddingRight: 16,
               borderColor: filter === f.key ? 'var(--accent)' : 'var(--border)',
               background: filter === f.key ? 'var(--accent-dim)' : 'transparent',
               color: filter === f.key ? 'var(--accent)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              transition: 'all 0.15s ease',
             }}
           >
             {f.label}
@@ -369,65 +373,64 @@ export default function MyEarnings({ user }: Props) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.97 }}
                   transition={{ duration: 0.22, delay: i * 0.05 }}
-                  className="card-border p-4"
+                  className="ios-row pressable px-4 py-3 card-border"
                   style={{
                     borderLeft: `3px solid ${GROUP_INDICATOR[group]}`,
+                    minHeight: 64,
                   }}
                 >
-                  <div className="flex items-center gap-3">
-                    {/* Brand logo circle */}
-                    <BrandCircle name={deal.brand_name} />
+                  {/* Brand logo circle — 36px */}
+                  <BrandCircle name={deal.brand_name} />
 
-                    {/* Brand + title */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span
-                          className="text-sm font-semibold truncate"
-                          style={{ color: 'var(--text-primary)' }}
-                        >
-                          {deal.brand_name}
-                        </span>
-                        <PlatformDot platform={deal.platform} />
-                      </div>
-                      <div
-                        className="text-xs truncate"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {deal.title}
-                      </div>
-                      {deal.deadline && (
-                        <div
-                          className="text-[10px] mt-0.5"
-                          style={{ color: 'var(--text-faint)' }}
-                        >
-                          {formatDate(deal.deadline)}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Payout + badge */}
-                    <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
-                      <div
-                        className="syne text-lg font-black"
+                  {/* Brand name + deal title in middle */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span
+                        className="text-sm font-semibold line-clamp-1"
                         style={{ color: 'var(--text-primary)' }}
                       >
-                        {formatCurrency(deal.creator_payout)}
-                      </div>
-                      {badge && (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '2px 10px',
-                            borderRadius: 999,
-                            background: badge.bg,
-                            color: badge.color,
-                          }}
-                        >
-                          {badge.label}
-                        </span>
-                      )}
+                        {deal.brand_name}
+                      </span>
+                      <PlatformDot platform={deal.platform} />
                     </div>
+                    <div
+                      className="text-xs line-clamp-1"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {deal.title}
+                    </div>
+                    {deal.deadline && (
+                      <div
+                        className="text-[10px] mt-0.5"
+                        style={{ color: 'var(--text-faint)' }}
+                      >
+                        {formatDate(deal.deadline)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payout + status badge on right */}
+                  <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+                    <div
+                      className="syne text-base font-black num"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {formatCurrency(deal.creator_payout)}
+                    </div>
+                    {badge && (
+                      <span
+                        className="pill"
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          background: badge.bg,
+                          color: badge.color,
+                          padding: '2px 10px',
+                        }}
+                      >
+                        {badge.label}
+                      </span>
+                    )}
                   </div>
                 </motion.div>
               );
@@ -462,7 +465,7 @@ export default function MyEarnings({ user }: Props) {
         of deal value
       </div>
 
-      <div className="h-2" />
+      <div className="mobile-nav-pad" />
     </div>
   );
 }

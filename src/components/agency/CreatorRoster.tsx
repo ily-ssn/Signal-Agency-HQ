@@ -156,82 +156,56 @@ function CreatorCard({
   const hc = healthColor(hs);
 
   if (isMobile) {
-    // Mobile: horizontal layout — avatar left, stats right stacked
+    // Mobile: ios-row — avatar 44px left, name+handle middle, tier badge + engagement right
+    const creatorDeals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+    const totalEarnings = creatorDeals.reduce((s, d) => s + d.deal_value, 0);
+    const earningsStr = totalEarnings >= 1000
+      ? `£${(totalEarnings / 1000).toFixed(1)}k`
+      : totalEarnings > 0 ? `£${totalEarnings}` : '—';
+
     return (
       <motion.div
         layout
         whileTap={{ scale: 0.97 }}
         onClick={onClick}
-        className="pressable card-border p-4 cursor-pointer"
-        style={{ borderRadius: 16 }}
+        className="ios-row pressable px-4 py-3 cursor-pointer"
+        style={{
+          borderBottom: '1px solid var(--border)',
+          minHeight: 64,
+        }}
       >
-        <div className="flex items-center gap-3">
-          {/* Avatar — 52px */}
-          <Avatar name={creator.full_name} size={52} />
+        {/* Avatar — 44px w-11 h-11 */}
+        <Avatar name={creator.full_name} size={44} className="w-11 h-11 rounded-full" />
 
-          {/* Right: name, niche, stats */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <span className="syne font-bold text-sm truncate" style={{ color: 'var(--text-primary)' }}>
-                {creator.full_name}
-              </span>
-              {creator.tier && <TierBadge tier={creator.tier} />}
-            </div>
-            <div className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>
-              {creator.niche ?? 'Creator'}
-              {creator.location && (
-                <span style={{ color: 'var(--text-faint)' }}> · {creator.location}</span>
-              )}
-            </div>
-
-            {/* Mini stats row */}
-            <div className="flex items-center gap-3">
-              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
-                {creator.instagram_followers ? fmt(creator.instagram_followers) : '—'}
-                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>IG</span>
-              </span>
-              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
-                {creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—'}
-                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>TT</span>
-              </span>
-              <span className="syne font-bold text-xs num" style={{ color: '#6366f1' }}>
-                {creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—'}
-                <span className="text-[9px] font-normal ml-0.5" style={{ color: 'var(--text-faint)' }}>eng</span>
-              </span>
-            </div>
+        {/* Middle: name + niche/handle */}
+        <div className="flex-1 min-w-0">
+          <div
+            className="text-sm font-semibold line-clamp-1"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {creator.full_name}
+          </div>
+          <div
+            className="text-xs line-clamp-1 mt-0.5"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {creator.niche ?? 'Creator'}
+            {creator.location && (
+              <span style={{ color: 'var(--text-faint)' }}> · {creator.location}</span>
+            )}
           </div>
         </div>
 
-        {/* Health bar — full width at bottom */}
-        <div className="mt-3">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] font-black uppercase tracking-[0.1em]" style={{ color: 'var(--text-faint)' }}>
-              Health
-            </span>
-            <span className="num text-[11px] font-bold" style={{ color: hc }}>{hs}</span>
-          </div>
-          <div className="h-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${hs}%`, background: hc, transition: 'width 0.6s ease' }}
-            />
-          </div>
+        {/* Right: tier badge + earnings */}
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          {creator.tier && <TierBadge tier={creator.tier} />}
+          <span
+            className="syne text-xs font-bold num"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {earningsStr}
+          </span>
         </div>
-
-        {/* View Details button — prominent on mobile */}
-        <button
-          onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
-          style={{
-            background: 'rgba(99,102,241,0.1)',
-            border: '1px solid rgba(99,102,241,0.2)',
-            color: '#818cf8',
-            cursor: 'pointer',
-          }}
-        >
-          View Details
-          <ChevronRight size={12} />
-        </button>
       </motion.div>
     );
   }
@@ -1001,8 +975,8 @@ export default function CreatorRoster({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search creators..."
-            className="bg-transparent outline-none text-sm flex-1"
-            style={{ color: 'var(--text-primary)' }}
+            className="bg-transparent outline-none text-base flex-1 py-0.5"
+            style={{ color: 'var(--text-primary)', fontSize: 16 }}
           />
         </div>
       </div>
@@ -1029,27 +1003,54 @@ export default function CreatorRoster({
         ))}
       </div>
 
-      {/* Creator grid — responsive */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((creator) => (
-          <div key={creator.id}>
-            <CreatorCard
-              creator={creator}
-              onClick={() => setSelectedCreator(creator)}
-              isMobile={isMobile}
-            />
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div
-            className="col-span-3 text-center py-16"
-            style={{ color: 'var(--text-faint)' }}
-          >
-            <Users size={40} className="mx-auto mb-3 opacity-20" />
-            <p className="text-sm">No creators match your filters</p>
-          </div>
-        )}
-      </div>
+      {/* Creator list — ios-row list on mobile, grid on desktop */}
+      {isMobile ? (
+        <div
+          className="glass-card rounded-2xl overflow-hidden"
+        >
+          {filtered.map((creator) => (
+            <div key={creator.id}>
+              <CreatorCard
+                creator={creator}
+                onClick={() => setSelectedCreator(creator)}
+                isMobile={isMobile}
+              />
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <div
+              className="text-center py-16"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              <Users size={40} className="mx-auto mb-3 opacity-20" />
+              <p className="text-sm">No creators match your filters</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((creator) => (
+            <div key={creator.id}>
+              <CreatorCard
+                creator={creator}
+                onClick={() => setSelectedCreator(creator)}
+                isMobile={isMobile}
+              />
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <div
+              className="col-span-3 text-center py-16"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              <Users size={40} className="mx-auto mb-3 opacity-20" />
+              <p className="text-sm">No creators match your filters</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mobile-nav-pad" />
 
       {/* Mobile: BottomSheet detail / Desktop: slide-in panel */}
       {isMobile ? (

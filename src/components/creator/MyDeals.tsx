@@ -130,82 +130,119 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
   const isOverdue = days !== null && days < 0;
 
   return (
-    <div className="px-5 pb-8 space-y-5">
-      {/* Brand + title */}
-      <div className="flex items-center gap-3 pt-2">
-        <BrandCircle name={deal.brand_name} size={48} />
-        <div className="flex-1 min-w-0">
-          <div className="syne text-lg font-black truncate" style={{ color: 'var(--text-primary)' }}>
-            {deal.brand_name}
+    <div className="flex flex-col" style={{ minHeight: 0 }}>
+      {/* Scrollable content */}
+      <div className="px-5 pb-4 space-y-5 flex-1">
+        {/* Brand + title */}
+        <div className="flex items-center gap-3 pt-2">
+          <BrandCircle name={deal.brand_name} size={48} />
+          <div className="flex-1 min-w-0">
+            <div className="syne text-lg font-black truncate" style={{ color: 'var(--text-primary)' }}>
+              {deal.brand_name}
+            </div>
+            <div className="text-sm mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+              {deal.title}
+            </div>
           </div>
-          <div className="text-sm mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
-            {deal.title}
-          </div>
-        </div>
-        {cfg && (
-          <span
-            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-            style={{ background: cfg.bg, color: cfg.color }}
-          >
-            {cfg.label}
-          </span>
-        )}
-      </div>
-
-      {/* Stage progress */}
-      <div className="glass-card rounded-xl p-4">
-        <StageProgressBar stage={stage} />
-      </div>
-
-      {/* Payout + deadline */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="glass-card rounded-xl p-4">
-          <div className="syne num text-2xl font-black" style={{ color: 'var(--accent)' }}>
-            {formatCurrency(deal.creator_payout)}
-          </div>
-          <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
-            Your payout · {pctCut}% cut
-          </div>
-        </div>
-        {deal.deadline && days !== null && (
-          <div className="glass-card rounded-xl p-4">
-            <div
-              className="syne num text-2xl font-black"
-              style={{ color: isOverdue ? 'var(--danger)' : days <= 3 ? 'var(--warning)' : 'var(--text-primary)' }}
+          {cfg && (
+            <span
+              className="pill shrink-0"
+              style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}20` }}
             >
-              {isOverdue ? 'Overdue' : `${days}d`}
+              {cfg.label}
+            </span>
+          )}
+        </div>
+
+        {/* Stage progress */}
+        <div className="glass-card rounded-xl p-4">
+          <StageProgressBar stage={stage} />
+        </div>
+
+        {/* Payout + deadline */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="glass-card rounded-xl p-4">
+            <div className="syne num text-2xl font-black" style={{ color: 'var(--accent)' }}>
+              {formatCurrency(deal.creator_payout)}
             </div>
             <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
-              Due {formatDate(deal.deadline)}
+              Your payout · {pctCut}% cut
+            </div>
+          </div>
+          {deal.deadline && days !== null && (
+            <div className="glass-card rounded-xl p-4">
+              <div
+                className="syne num text-2xl font-black"
+                style={{ color: isOverdue ? 'var(--danger)' : days <= 3 ? 'var(--warning)' : 'var(--text-primary)' }}
+              >
+                {isOverdue ? 'Overdue' : `${days}d`}
+              </div>
+              <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
+                Due {formatDate(deal.deadline)}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Deliverables / content requirements */}
+        <div>
+          <div className="ios-section-header">Content Requirements</div>
+          <div className="glass-card rounded-xl p-4">
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              {deal.deliverables}
+            </p>
+          </div>
+        </div>
+
+        {/* Platform */}
+        <div className="flex items-center gap-2">
+          <PlatformDot platform={deal.platform} />
+          <span className="text-sm font-medium capitalize" style={{ color: 'var(--text-secondary)' }}>
+            {deal.platform}
+          </span>
+        </div>
+
+        {/* Submit Content/Proof section */}
+        {PROOF_STAGES.includes(stage) && !proofSubmitted && (
+          <div>
+            <div className="ios-section-header">Submit Content / Proof</div>
+            <div
+              className="rounded-xl flex flex-col items-center justify-center gap-2 py-6"
+              style={{
+                border: '1.5px dashed var(--border)',
+                background: 'var(--bg-surface)',
+              }}
+            >
+              <Upload size={22} style={{ color: 'var(--text-faint)' }} />
+              <span className="text-xs font-medium" style={{ color: 'var(--text-faint)' }}>
+                Tap "Submit Proof" below to add your post URL
+              </span>
+              <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                Supported: post links, screenshots, video links
+              </span>
             </div>
           </div>
         )}
       </div>
 
-      {/* Deliverables */}
-      <div className="glass-card rounded-xl p-4">
-        <div className="text-xs font-black uppercase tracking-[0.15em] mb-2" style={{ color: 'var(--text-faint)' }}>
-          Deliverables
-        </div>
-        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          {deal.deliverables}
-        </p>
-      </div>
-
-      {/* Platform */}
-      <div className="flex items-center gap-2">
-        <PlatformDot platform={deal.platform} />
-        <span className="text-sm font-medium capitalize" style={{ color: 'var(--text-secondary)' }}>
-          {deal.platform}
-        </span>
-      </div>
-
-      {/* Actions */}
-      <div className="space-y-3">
+      {/* Sticky action buttons at bottom of sheet */}
+      <div
+        className="px-5 pt-3 space-y-2.5"
+        style={{
+          borderTop: '1px solid var(--border)',
+          paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
+          background: 'var(--bg-base)',
+        }}
+      >
         {deal.brief_url && (
           <button
-            className="pressable w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+            className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+            style={{
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-secondary)',
+              height: 52,
+            }}
           >
             <Download size={15} strokeWidth={2} />
             Download Brief
@@ -214,8 +251,8 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
         {PROOF_STAGES.includes(stage) && !proofSubmitted && (
           <button
             onClick={() => { onClose(); onOpenProof(); }}
-            className="pressable w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'var(--accent)', color: '#fff' }}
+            className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+            style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
           >
             <FileText size={15} strokeWidth={2} />
             Submit Proof of Post
@@ -223,8 +260,8 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
         )}
         {proofSubmitted && (
           <div
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}
+            className="w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+            style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)', height: 52 }}
           >
             <CheckCircle size={15} strokeWidth={2} />
             Proof Submitted
@@ -294,11 +331,12 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
           value={url}
           onChange={e => setUrl(e.target.value)}
           placeholder="Post URL (required)"
-          className="w-full text-sm pl-10 pr-4 rounded-xl outline-none"
+          className="w-full pl-10 pr-4 rounded-xl outline-none"
           style={{
             background: 'var(--bg-elevated)',
             border: '1px solid var(--border)',
             color: 'var(--text-primary)',
+            fontSize: 16, /* prevent iOS zoom */
             height: 52,
           }}
         />
@@ -310,11 +348,13 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
         onChange={e => setNotes(e.target.value)}
         rows={3}
         placeholder="Optional notes for your manager..."
-        className="w-full text-sm p-4 rounded-xl resize-none outline-none"
+        className="w-full p-4 rounded-xl resize-none outline-none"
         style={{
           background: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
           color: 'var(--text-primary)',
+          fontSize: 16, /* prevent iOS zoom */
+          minHeight: 80,
         }}
       />
 
@@ -357,27 +397,38 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
         <textarea
           value={reason}
           onChange={e => setReason(e.target.value)}
-          rows={2}
+          rows={3}
           placeholder="e.g. not a good fit, rates too low..."
-          className="w-full text-xs p-2.5 rounded-lg resize-none outline-none mb-3"
+          className="w-full p-3 rounded-lg resize-none outline-none mb-3"
           style={{
             background: 'var(--bg-surface)',
             border: '1px solid var(--border)',
             color: 'var(--text-primary)',
+            fontSize: 16, /* prevent iOS zoom */
+            minHeight: 80,
           }}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2">
           <button
             onClick={() => onConfirm(reason)}
-            className="flex-1 py-3 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.3)' }}
+            className="pressable w-full flex items-center justify-center rounded-xl text-sm font-semibold"
+            style={{
+              background: 'rgba(239,68,68,0.15)',
+              color: 'var(--danger)',
+              border: '1px solid rgba(239,68,68,0.3)',
+              height: 52,
+            }}
           >
             Decline Deal
           </button>
           <button
             onClick={onCancel}
-            className="flex-1 py-3 rounded-xl text-sm font-medium"
-            style={{ color: 'var(--text-faint)', border: '1px solid var(--border)' }}
+            className="pressable w-full flex items-center justify-center rounded-xl text-sm font-medium"
+            style={{
+              color: 'var(--text-faint)',
+              border: '1px solid var(--border)',
+              height: 52,
+            }}
           >
             Cancel
           </button>
@@ -609,8 +660,8 @@ export default function MyDeals({ user }: MyDealsProps) {
                         </div>
                         {stageCfg && (
                           <span
-                            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-                            style={{ background: stageCfg.bg, color: stageCfg.color }}
+                            className="pill shrink-0"
+                            style={{ background: stageCfg.bg, color: stageCfg.color, border: `1px solid ${stageCfg.border}30` }}
                           >
                             {stageCfg.label}
                           </span>
@@ -621,20 +672,30 @@ export default function MyDeals({ user }: MyDealsProps) {
                         {formatCurrency(deal.creator_payout)}
                       </div>
 
-                      {/* Accept / Decline — full width on mobile */}
-                      <div className="flex flex-col gap-2 sm:flex-row">
+                      {/* Accept / Decline — full-width, 52px touch targets */}
+                      <div className="flex flex-col gap-2">
                         <button
                           onClick={() => handleAcceptDeal(deal.id)}
-                          className="pressable flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
-                          style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)' }}
+                          className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+                          style={{
+                            background: 'rgba(16,185,129,0.15)',
+                            color: 'var(--success)',
+                            border: '1px solid rgba(16,185,129,0.3)',
+                            height: 52,
+                          }}
                         >
                           <ThumbsUp size={14} strokeWidth={2} />
-                          Accept
+                          Accept Deal
                         </button>
                         <button
                           onClick={() => setDecliningId(isDeclinePanelOpen ? null : deal.id)}
-                          className="pressable flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
-                          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
+                          className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
+                          style={{
+                            background: 'rgba(239,68,68,0.1)',
+                            color: 'var(--danger)',
+                            border: '1px solid rgba(239,68,68,0.25)',
+                            height: 52,
+                          }}
                         >
                           <ThumbsDown size={14} strokeWidth={2} />
                           Decline
@@ -699,8 +760,8 @@ export default function MyDeals({ user }: MyDealsProps) {
                         Content Live
                       </div>
                     )}
-                    <div className="p-4" style={{ minHeight: 72 }}>
-                      {/* Brand + stage pill */}
+                    <div className="p-4" style={{ minHeight: 80 }}>
+                      {/* Top row: brand name + status badge */}
                       <div className="flex items-center gap-3">
                         <BrandCircle name={deal.brand_name} size={40} />
                         <div className="flex-1 min-w-0">
@@ -710,26 +771,23 @@ export default function MyDeals({ user }: MyDealsProps) {
                               {deal.brand_name}
                             </span>
                           </div>
-                          <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
-                            {deal.deliverables}
+                          {/* Title in bold */}
+                          <p className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                            {deal.title}
                           </p>
                         </div>
-                        {isMobile ? (
-                          <ChevronRight size={16} strokeWidth={2} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
-                        ) : (
-                          stageCfg && (
-                            <span
-                              className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-                              style={{ background: stageCfg.bg, color: stageCfg.color }}
-                            >
-                              {stageCfg.label}
-                            </span>
-                          )
+                        {stageCfg && (
+                          <span
+                            className="pill shrink-0"
+                            style={{ background: stageCfg.bg, color: stageCfg.color, border: `1px solid ${stageCfg.border}30` }}
+                          >
+                            {stageCfg.label}
+                          </span>
                         )}
                       </div>
 
-                      {/* Bottom row: payout + deadline + stage pill */}
-                      <div className="flex items-center justify-between mt-3 gap-2">
+                      {/* Bottom row: value + deadline (smaller text) */}
+                      <div className="flex items-center justify-between mt-2.5 gap-2">
                         <div className="flex items-center gap-3">
                           <div>
                             <span className="syne num text-base font-black" style={{ color: 'var(--accent)' }}>
@@ -778,13 +836,8 @@ export default function MyDeals({ user }: MyDealsProps) {
                           </div>
                         )}
 
-                        {isMobile && stageCfg && (
-                          <span
-                            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-                            style={{ background: stageCfg.bg, color: stageCfg.color }}
-                          >
-                            {stageCfg.label}
-                          </span>
+                        {isMobile && (
+                          <ChevronRight size={16} strokeWidth={2} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
                         )}
                       </div>
                     </div>
@@ -859,7 +912,7 @@ export default function MyDeals({ user }: MyDealsProps) {
         open={!!detailDeal}
         onClose={() => setDetailDeal(null)}
         title={detailDeal?.title ?? 'Deal Details'}
-        snapPoints="auto"
+        snapPoints="full"
       >
         {detailDeal && (
           <DealDetailContent
@@ -878,7 +931,7 @@ export default function MyDeals({ user }: MyDealsProps) {
         open={!!proofDeal}
         onClose={() => setProofDeal(null)}
         title="Submit Proof of Post"
-        snapPoints="auto"
+        snapPoints="full"
       >
         {proofDeal && (
           <ProofSheetContent
