@@ -326,7 +326,7 @@ function NotificationRow({
         {/* Action button */}
         {action_label && (
           <button
-            onClick={(e) => { e.stopPropagation(); onNavigate?.(notification.action_page ?? ''); }}
+            onClick={(e) => { e.stopPropagation(); if (notification.action_page) onNavigate?.(notification.action_page); }}
             style={{
               marginTop: 8,
               padding: '4px 12px',

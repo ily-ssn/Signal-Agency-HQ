@@ -1278,8 +1278,8 @@ export default function ContentCalendar({ user: _user }: Props) {
                       </div>
 
                       {/* Events */}
-                      {visibleItems.map((ev, idx) => (
-                        <div key={idx} style={{ minWidth: 0 }}>
+                      {visibleItems.map((ev) => (
+                        <div key={ev.kind === 'deal' ? ev.deal.id : ev.post.id} style={{ minWidth: 0 }}>
                           {ev.kind === 'deal' ? (
                             <DealPill
                               deal={ev.deal}
@@ -1430,8 +1430,8 @@ export default function ContentCalendar({ user: _user }: Props) {
                         —
                       </div>
                     )}
-                    {events.map((ev, idx) => (
-                      <React.Fragment key={idx}>
+                    {events.map((ev) => (
+                      <React.Fragment key={ev.kind === 'deal' ? ev.deal.id : ev.post.id}>
                         <WeekEventCard
                           event={ev}
                           onClick={(e) => openPopover(e, ev)}

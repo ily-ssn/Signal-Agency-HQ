@@ -577,7 +577,7 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
 
 // ── Main component ────────────────────────────────────────────
 export default function MyDeals({ user }: MyDealsProps) {
-  const allMyDeals = DEMO_DEALS.filter(d => d.creator_ids.includes('creator-maya'));
+  const allMyDeals = DEMO_DEALS.filter(d => d.creator_ids.includes(user.id));
   const [dealStages, setDealStages] = useState<Record<string, DealStage>>(
     () => Object.fromEntries(allMyDeals.map(d => [d.id, d.stage]))
   );

@@ -160,7 +160,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   const healthScore = user.health_score ?? 82;
 
   // Deals
-  const myDeals     = DEMO_DEALS.filter(d => d.creator_ids.includes('creator-maya'));
+  const myDeals     = DEMO_DEALS.filter(d => d.creator_ids.includes(user.id));
   const activeDeals = myDeals.filter(d =>
     ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage),
   );
@@ -489,7 +489,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                         {deal.brand_name}
                       </span>
                       <span className="text-xs ml-1.5" style={{ color: 'var(--text-secondary)' }}>
-                        {deal.deliverables?.split(',')[0]}
+                        {deal.deliverables?.split(',').at(0)?.trim() || '—'}
                       </span>
                     </div>
                     <span className="text-xs font-bold shrink-0" style={{ color }}>
