@@ -24,6 +24,7 @@ import {
 
 interface Props {
   user: Profile;
+  onNavigate?: (page: string) => void;
 }
 
 type FilterTab = 'all' | 'deal' | 'payment' | 'content' | 'training' | 'growth' | 'warning';
@@ -208,6 +209,7 @@ interface NotificationRowProps {
   notification: AppNotification;
   onRead: (id: string) => void;
   onDismiss: (id: string) => void;
+  onNavigate?: (page: string) => void;
   index: number;
   key?: React.Key;
 }
@@ -216,6 +218,7 @@ function NotificationRow({
   notification,
   onRead,
   onDismiss,
+  onNavigate,
   index,
 }: NotificationRowProps) {
   const { id, title, message, type, is_read, created_at, priority, action_label } = notification;
@@ -323,7 +326,7 @@ function NotificationRow({
         {/* Action button */}
         {action_label && (
           <button
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onNavigate?.(notification.action_page ?? ''); }}
             style={{
               marginTop: 8,
               padding: '4px 12px',
@@ -490,7 +493,7 @@ function EmptyNotifications() {
 
 // ── Main component ────────────────────────────────────────────
 
-export default function NotificationCentre({ user }: Props) {
+export default function NotificationCentre({ user, onNavigate }: Props) {
   const initialNotifications =
     user.role === 'creator'
       ? DEMO_NOTIFICATIONS_CREATOR
@@ -740,6 +743,7 @@ export default function NotificationCentre({ user }: Props) {
                         notification={notification}
                         onRead={markAsRead}
                         onDismiss={dismissNotification}
+                        onNavigate={onNavigate}
                         index={index}
                       />
                     ))}

@@ -23,7 +23,7 @@ export type CreatorPage =
   | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources'
   | 'earnings' | 'media-kit' | 'notifications'
   | 'negotiate' | 'campaign-perf' | 'availability' | 'community'
-  | 'ai-assistant' | 'daily-brief';
+  | 'ai-assistant' | 'daily-brief' | 'settings';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'command',    label: 'Command Centre',   section: 'Overview'      },
@@ -63,6 +63,7 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'community',     label: 'Community'                              },
   { id: 'media-kit',     label: 'Media Kit',        section: 'Profile'   },
   { id: 'resources',     label: 'Resources'                              },
+  { id: 'settings',      label: 'Settings'                               },
   { id: 'ai-assistant',  label: 'AI Assistant',     section: 'AI Brain'  },
 ];
 

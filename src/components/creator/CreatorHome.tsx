@@ -16,6 +16,7 @@ import PlatformLogo from '../shared/PlatformLogo';
 interface CreatorHomeProps {
   user: Profile;
   runAI: (prompt: string, system?: string) => Promise<string>;
+  onNavigate: (page: string) => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -138,7 +139,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 }
 
 // ── Main component ────────────────────────────────────────────
-export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
+export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProps) {
   const [aiTip, setAiTip]       = useState('');
   const [aiLoading, setAiLoading] = useState(true);
   const [chartTab, setChartTab]  = useState<ChartTab>('instagram');
@@ -389,7 +390,7 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
               <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
                 Active Deals
               </span>
-              <button className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
+              <button onClick={() => onNavigate('deals')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
                 View all <ArrowRight size={10} strokeWidth={2.5} />
               </button>
             </div>
@@ -398,6 +399,7 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
             {activeDeals.slice(0, 3).map(deal => (
               <button
                 key={deal.id}
+                onClick={() => onNavigate('deals')}
                 className="w-full flex items-center gap-3 px-4 text-left transition-colors hover:opacity-80"
                 style={{ height: 48, borderBottom: '1px solid var(--border)' }}
               >
@@ -433,6 +435,7 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
             {/* CTA */}
             <div className="px-4 py-2.5">
               <button
+                onClick={() => onNavigate('opportunities')}
                 className="w-full text-center text-xs font-bold py-2 rounded-lg transition-all"
                 style={{
                   background: 'var(--accent-dim)',
@@ -508,7 +511,7 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
               <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
                 Matched Opportunities
               </span>
-              <button className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
+              <button onClick={() => onNavigate('opportunities')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
                 View all <ArrowRight size={10} strokeWidth={2.5} />
               </button>
             </div>
@@ -739,13 +742,14 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
             className="grid grid-cols-2 gap-2"
           >
             {[
-              { label: 'View Deals',   icon: <Target size={13} strokeWidth={2} />,    color: '#6366f1' },
-              { label: 'Find Opps',    icon: <TrendingUp size={13} strokeWidth={2} />, color: '#10b981' },
-              { label: 'My Growth',    icon: <BarChart2 size={13} strokeWidth={2} />,  color: '#f59e0b' },
-              { label: 'Academy',      icon: <BookOpen size={13} strokeWidth={2} />,   color: '#38bdf8' },
+              { label: 'View Deals',   icon: <Target size={13} strokeWidth={2} />,    color: '#6366f1', page: 'deals' },
+              { label: 'Find Opps',    icon: <TrendingUp size={13} strokeWidth={2} />, color: '#10b981', page: 'opportunities' },
+              { label: 'My Growth',    icon: <BarChart2 size={13} strokeWidth={2} />,  color: '#f59e0b', page: 'growth' },
+              { label: 'Academy',      icon: <BookOpen size={13} strokeWidth={2} />,   color: '#38bdf8', page: 'academy' },
             ].map(qa => (
               <button
                 key={qa.label}
+                onClick={() => onNavigate(qa.page)}
                 className="flex items-center gap-2 text-xs font-semibold px-3 py-2.5 rounded-xl transition-opacity hover:opacity-80"
                 style={{
                   background: 'var(--bg-surface)',
@@ -819,6 +823,7 @@ export default function CreatorHome({ user, runAI }: CreatorHomeProps) {
             </AnimatePresence>
 
             <button
+              onClick={() => onNavigate('ai-assistant')}
               className="mt-2.5 flex items-center gap-1 text-[10px] font-bold"
               style={{ color: 'var(--accent)' }}
             >

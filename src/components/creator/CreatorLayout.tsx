@@ -5,7 +5,7 @@ import {
   TrendingUp, FolderOpen, Bell, LogOut, X, Users,
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
-  CalendarOff, Wallet,
+  CalendarOff, Wallet, Settings,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -30,6 +30,7 @@ const CommunityFeed          = React.lazy(() => import('./CommunityFeed'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
 const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
+const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -55,6 +56,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   community:       Users,
   'ai-assistant':  Bot,
   'daily-brief':   Newspaper,
+  settings:        Settings,
 };
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
@@ -65,6 +67,7 @@ const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   negotiate: 'Negotiate', 'campaign-perf': 'Results',
   availability: 'Avail', community: 'Community',
   'ai-assistant': 'AI', 'daily-brief': 'Brief',
+  settings: 'Settings',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -135,7 +138,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const S = React.Suspense;
     const F = <div className="flex items-center justify-center h-64"><div className="skeleton w-48 h-6 rounded" /></div>;
     switch (activePage) {
-      case 'home':          return <CreatorHome user={user} runAI={runAI} />;
+      case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
       case 'academy':       return <MyTraining user={user} />;
       case 'deals':         return <MyDeals user={user} />;
       case 'opportunities': return <Opportunities user={user} />;
@@ -143,13 +146,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'resources':     return <Resources user={user} />;
       case 'earnings':        return <S fallback={F}><MyEarnings user={user} /></S>;
       case 'media-kit':       return <S fallback={F}><MediaKit user={user} /></S>;
-      case 'notifications':   return <S fallback={F}><NotificationCentre user={user} /></S>;
+      case 'notifications':   return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;
       case 'negotiate':       return <S fallback={F}><RateNegotiation user={user} /></S>;
       case 'campaign-perf':   return <S fallback={F}><CampaignPerformance user={user} /></S>;
       case 'availability':    return <S fallback={F}><AvailabilityCalendar user={user} /></S>;
       case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
       case 'ai-assistant':    return <S fallback={F}><AIAssistant user={user} /></S>;
       case 'daily-brief':     return <S fallback={F}><CreatorDailyBrief user={user} /></S>;
+      case 'settings':        return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
     }
   }
 
@@ -159,7 +163,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       {/* ── Desktop sidebar ──────────────────────────────────── */}
       <aside
         className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
-        style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--border)' }}
+        style={{
+          background: 'rgba(10,10,15,0.85)',
+          borderColor: 'var(--border)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+        }}
       >
         {/* Logo */}
         <div className="px-5 pt-6 pb-5">
@@ -186,20 +195,22 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     {item.section}
                   </div>
                 )}
-                <button
-                  onClick={() => navigate(item.id)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
-                  style={{
-                    background: isActive ? 'var(--accent-dim)' : 'transparent',
-                    color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                    borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                  }}
-                  onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
-                  onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
-                >
-                  <Icon size={15} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </button>
+                <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                  <button
+                    onClick={() => navigate(item.id)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
+                    style={{
+                      background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
+                      boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
+                    }}
+                    onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+                    onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
+                  >
+                    <Icon size={15} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                  </button>
+                </motion.div>
               </React.Fragment>
             );
           })}
@@ -207,7 +218,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
         {/* User footer */}
         <div className="px-3 py-4 border-t" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-2.5 px-2 mb-3">
+          <button
+            onClick={() => navigate('settings')}
+            className="w-full flex items-center gap-2.5 px-2 mb-3 rounded-xl py-1.5 transition-colors text-left"
+            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+          >
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
               style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
@@ -222,7 +238,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 Creator
               </div>
             </div>
-          </div>
+          </button>
           <button
             onClick={onLogout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
@@ -240,7 +256,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* ── iOS-style sticky header ──────────────────────── */}
-        <header className="ios-header">
+        <header
+          className="ios-header"
+          style={{
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            background: 'rgba(10,10,15,0.85)',
+          }}
+        >
           {/* Mobile: logo left, actions right */}
           <div className="md:hidden flex items-center justify-between w-full">
             {/* Logo with indigo glow */}
@@ -254,9 +277,16 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   transform: 'scale(1.1)',
                 }}
               />
-              <span className="syne text-lg font-black relative" style={{ color: 'var(--text-primary)' }}>
+              <motion.span
+                key={activePage}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="syne text-lg font-black relative"
+                style={{ color: 'var(--text-primary)' }}
+              >
                 Signal.
-              </span>
+              </motion.span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -277,12 +307,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               </button>
 
               {/* Avatar */}
-              <div
+              <button
+                onClick={() => navigate('settings')}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
                 style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
               >
                 {avatarInitial(user.full_name)}
-              </div>
+              </button>
             </div>
           </div>
 
@@ -307,7 +338,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </button>
             <div className="flex items-center gap-2">
 
-              {/* Notification bell (desktop) */}
+              {/* Notification bell (desktop only — no dropdown on mobile) */}
               <div className="relative" ref={notifRef}>
                 <button
                   onClick={() => setNotifOpen(o => !o)}
@@ -327,7 +358,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   )}
                 </button>
 
-                {/* Desktop dropdown */}
+                {/* Desktop-only dropdown (hidden on mobile via parent hidden md:flex) */}
                 <AnimatePresence>
                   {notifOpen && (
                     <motion.div
@@ -340,6 +371,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         background: 'rgba(14,14,22,0.98)',
                         border: '1px solid var(--border-hi)',
                         backdropFilter: 'blur(20px)',
+                        WebkitBackdropFilter: 'blur(20px)',
                       }}
                     >
                       <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -413,11 +445,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="h-full"
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              style={{ height: '100%' }}
             >
               {renderPage()}
             </motion.div>
@@ -448,17 +480,19 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               className="tab-bar-item pressable"
               style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)', opacity: isActive ? 1 : 0.7 }}
             >
-              {/* Active indicator pill above icon (iOS style) */}
-              <div style={{ height: 16, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: 2 }}>
+              {/* Active indicator dot above icon */}
+              <div style={{ height: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
                 <AnimatePresence>
                   {isActive && (
                     <motion.div
                       layoutId="tab-indicator"
-                      initial={false}
-                      transition={{ type: 'spring', stiffness: 400, damping: 35 }}
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0, opacity: 0 }}
+                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
                       style={{
-                        width: 28,
-                        height: 3,
+                        width: 4,
+                        height: 4,
                         borderRadius: 999,
                         background: 'var(--accent)',
                       }}
@@ -467,11 +501,16 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 </AnimatePresence>
               </div>
 
-              <Icon
-                size={isActive ? 22 : 20}
-                strokeWidth={isActive ? 2.2 : 1.6}
-                style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)' }}
-              />
+              <motion.div
+                whileTap={{ scale: 0.85 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+              >
+                <Icon
+                  size={isActive ? 22 : 20}
+                  strokeWidth={isActive ? 2.2 : 1.6}
+                  style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)' }}
+                />
+              </motion.div>
               <span
                 style={{
                   fontSize: 10,
