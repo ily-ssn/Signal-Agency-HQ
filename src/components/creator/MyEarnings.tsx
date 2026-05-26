@@ -1,0 +1,468 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  DollarSign, TrendingUp, Clock, BarChart2, Filter,
+} from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+} from 'recharts';
+import type { Profile, Deal, DealStage } from '../../types';
+import { PLATFORM_CONFIG } from '../../types';
+import { DEMO_DEALS } from '../../data/demoSeed';
+
+interface Props {
+  user: Profile;
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function formatCurrency(n: number): string {
+  return `£${n.toLocaleString('en-GB')}`;
+}
+
+function formatDate(str: string): string {
+  return new Date(str).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function getMonthKey(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+}
+
+// ── Stage color coding ────────────────────────────────────────
+type StageGroup = 'closed' | 'payment_pending' | 'content_live' | 'other';
+
+function stageGroup(stage: DealStage): StageGroup {
+  if (stage === 'closed') return 'closed';
+  if (stage === 'payment_pending') return 'payment_pending';
+  if (stage === 'content_live') return 'content_live';
+  return 'other';
+}
+
+const STAGE_BADGE: Record<DealStage, { bg: string; color: string; label: string }> = {
+  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Prospecting'     },
+  pitched:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Pitched'         },
+  negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiating'     },
+  contracted:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Contracted'      },
+  brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered' },
+  content_live:    { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Content Live'    },
+  payment_pending: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Payment Pending' },
+  closed:          { bg: 'rgba(16,185,129,0.15)',  color: '#10b981', label: 'Paid'            },
+};
+
+const GROUP_INDICATOR: Record<StageGroup, string> = {
+  closed:          '#10b981',
+  payment_pending: '#f59e0b',
+  content_live:    '#818cf8',
+  other:           '#475569',
+};
+
+// ── Filter tabs ───────────────────────────────────────────────
+type EarningsFilter = 'all' | 'paid' | 'pending' | 'inprogress';
+
+const FILTERS: { key: EarningsFilter; label: string }[] = [
+  { key: 'all',        label: 'All'         },
+  { key: 'paid',       label: 'Paid'        },
+  { key: 'pending',    label: 'Pending'     },
+  { key: 'inprogress', label: 'In Progress' },
+];
+
+function filterDeals(deals: Deal[], filter: EarningsFilter): Deal[] {
+  if (filter === 'all')        return deals;
+  if (filter === 'paid')       return deals.filter(d => d.stage === 'closed');
+  if (filter === 'pending')    return deals.filter(d => d.stage === 'payment_pending');
+  if (filter === 'inprogress') return deals.filter(d =>
+    !['closed', 'payment_pending', 'prospecting', 'pitched'].includes(d.stage)
+  );
+  return deals;
+}
+
+// ── Custom Tooltip ────────────────────────────────────────────
+function CustomTooltip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div
+      style={{
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border-hi)',
+        borderRadius: 10,
+        padding: '8px 14px',
+      }}
+    >
+      <div style={{ color: 'var(--text-faint)', fontSize: 11, marginBottom: 2 }}>{label}</div>
+      <div style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 14 }}>
+        {formatCurrency(payload[0].value)}
+      </div>
+    </div>
+  );
+}
+
+// ── Brand logo circle ─────────────────────────────────────────
+function BrandCircle({ name }: { name: string }) {
+  const initials = name
+    .split(' ')
+    .map(w => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <div
+      style={{
+        width: 36,
+        height: 36,
+        borderRadius: '50%',
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        fontSize: 11,
+        fontWeight: 700,
+        color: 'var(--text-secondary)',
+        letterSpacing: '0.05em',
+      }}
+    >
+      {initials}
+    </div>
+  );
+}
+
+// ── Platform dot ──────────────────────────────────────────────
+function PlatformDot({ platform }: { platform: string }) {
+  const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG] ?? PLATFORM_CONFIG.multi;
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        width: 7,
+        height: 7,
+        borderRadius: '50%',
+        background: cfg.color,
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+// ── Stat card ─────────────────────────────────────────────────
+interface StatCardProps {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  accent?: boolean;
+  delay?: number;
+}
+function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay }}
+      className="card-border p-4 flex flex-col gap-2"
+    >
+      <div
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 9,
+          background: accent ? 'var(--accent-dim)' : 'var(--bg-elevated)',
+          border: '1px solid var(--border)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {icon}
+      </div>
+      <div>
+        <div
+          className="num text-xl font-black"
+          style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
+        >
+          {value}
+        </div>
+        <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
+          {label}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────
+export default function MyEarnings({ user }: Props) {
+  const [filter, setFilter] = useState<EarningsFilter>('all');
+
+  // For demo, show all deals
+  const allDeals = DEMO_DEALS;
+
+  // Sort by created_at desc
+  const sortedDeals = [...allDeals].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  const filteredDeals = filterDeals(sortedDeals, filter);
+
+  // Stats
+  const closedDeals    = allDeals.filter(d => d.stage === 'closed');
+  const pendingDeals   = allDeals.filter(d => ['payment_pending', 'content_live'].includes(d.stage));
+  const pipelineDeals  = allDeals.filter(d =>
+    !['closed', 'prospecting', 'pitched'].includes(d.stage)
+  );
+
+  const totalEarned  = closedDeals.reduce((s, d) => s + d.creator_payout, 0);
+  const totalPending = pendingDeals.reduce((s, d) => s + d.creator_payout, 0);
+  const totalPipeline = pipelineDeals.reduce((s, d) => s + d.creator_payout, 0);
+  const avgDealValue  = allDeals.length
+    ? Math.round(allDeals.reduce((s, d) => s + d.creator_payout, 0) / allDeals.length)
+    : 0;
+
+  // Monthly chart data
+  const monthMap = new Map<string, number>();
+  // Maintain insertion order by iterating sorted chronologically
+  const chronological = [...allDeals].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+  for (const deal of chronological) {
+    const key = getMonthKey(deal.created_at);
+    monthMap.set(key, (monthMap.get(key) ?? 0) + deal.creator_payout);
+  }
+  const chartData = Array.from(monthMap.entries()).map(([month, total]) => ({ month, total }));
+
+  // Agency commission — use first deal's pct as representative (all demo deals are 20%)
+  const commissionPct = allDeals[0]?.agency_commission_pct ?? 20;
+  const creatorPct = 100 - commissionPct;
+
+  if (allDeals.length === 0) {
+    return (
+      <div className="px-4 py-5 max-w-2xl mx-auto">
+        <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
+          My Earnings
+        </h1>
+        <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
+          Your deal payouts and financial overview
+        </p>
+        <div className="flex flex-col items-center gap-3 mt-16" style={{ color: 'var(--text-faint)' }}>
+          <DollarSign size={40} strokeWidth={1.4} />
+          <p className="text-sm">No earnings yet. Your deal payouts will appear here.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-5 max-w-2xl mx-auto space-y-6">
+
+      {/* Header */}
+      <div>
+        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
+          My Earnings
+        </h1>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
+          Your deal payouts and financial overview
+        </p>
+      </div>
+
+      {/* Stats row */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard
+          icon={<DollarSign size={15} style={{ color: 'var(--accent)' }} />}
+          label="Total Earned"
+          value={formatCurrency(totalEarned)}
+          accent
+          delay={0}
+        />
+        <StatCard
+          icon={<Clock size={15} style={{ color: 'var(--warning)' }} />}
+          label="Pending"
+          value={formatCurrency(totalPending)}
+          delay={0.06}
+        />
+        <StatCard
+          icon={<TrendingUp size={15} style={{ color: 'var(--success)' }} />}
+          label="Pipeline"
+          value={formatCurrency(totalPipeline)}
+          delay={0.12}
+        />
+        <StatCard
+          icon={<BarChart2 size={15} style={{ color: 'var(--text-secondary)' }} />}
+          label="Avg Deal Value"
+          value={formatCurrency(avgDealValue)}
+          delay={0.18}
+        />
+      </div>
+
+      {/* Monthly bar chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.22 }}
+        className="card-border p-5"
+      >
+        <div className="syne text-sm font-black mb-4" style={{ color: 'var(--text-primary)' }}>
+          Monthly Earnings
+        </div>
+        <ResponsiveContainer width="100%" height={160}>
+          <BarChart data={chartData} barSize={28}>
+            <XAxis
+              dataKey="month"
+              tick={{ fill: '#475569', fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fill: '#475569', fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={v => `£${(v / 1000).toFixed(0)}k`}
+              width={38}
+            />
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+            <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+              {chartData.map((_, idx) => (
+                <Cell key={idx} fill="var(--accent)" fillOpacity={0.75} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </motion.div>
+
+      {/* Filter tabs */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Filter size={13} style={{ color: 'var(--text-faint)' }} />
+        {FILTERS.map(f => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            style={{
+              padding: '4px 14px',
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 600,
+              border: '1px solid',
+              borderColor: filter === f.key ? 'var(--accent)' : 'var(--border)',
+              background: filter === f.key ? 'var(--accent-dim)' : 'transparent',
+              color: filter === f.key ? 'var(--accent)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Earnings list */}
+      <section>
+        <div className="space-y-3">
+          <AnimatePresence mode="popLayout">
+            {filteredDeals.map((deal, i) => {
+              const badge = STAGE_BADGE[deal.stage];
+              const group = stageGroup(deal.stage);
+              const platformCfg = PLATFORM_CONFIG[deal.platform as keyof typeof PLATFORM_CONFIG] ?? PLATFORM_CONFIG.multi;
+
+              return (
+                <motion.div
+                  key={deal.id}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.22, delay: i * 0.05 }}
+                  className="card-border p-4"
+                  style={{
+                    borderLeft: `3px solid ${GROUP_INDICATOR[group]}`,
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    {/* Brand logo circle */}
+                    <BrandCircle name={deal.brand_name} />
+
+                    {/* Brand + title */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span
+                          className="text-sm font-semibold truncate"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {deal.brand_name}
+                        </span>
+                        <PlatformDot platform={deal.platform} />
+                      </div>
+                      <div
+                        className="text-xs truncate"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {deal.title}
+                      </div>
+                      {deal.deadline && (
+                        <div
+                          className="text-[10px] mt-0.5"
+                          style={{ color: 'var(--text-faint)' }}
+                        >
+                          {formatDate(deal.deadline)}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Payout + badge */}
+                    <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+                      <div
+                        className="syne text-lg font-black"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {formatCurrency(deal.creator_payout)}
+                      </div>
+                      {badge && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 10px',
+                            borderRadius: 999,
+                            background: badge.bg,
+                            color: badge.color,
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+
+          {filteredDeals.length === 0 && (
+            <div
+              className="flex flex-col items-center gap-2 py-10"
+              style={{ color: 'var(--text-faint)' }}
+            >
+              <DollarSign size={28} strokeWidth={1.4} />
+              <p className="text-sm">No deals match this filter.</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Agency commission note */}
+      <div
+        className="px-4 py-3 rounded-xl text-xs"
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-faint)',
+        }}
+      >
+        Agency commission: {commissionPct}% — Your cut is{' '}
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+          {creatorPct}%
+        </span>{' '}
+        of deal value
+      </div>
+
+      <div className="h-2" />
+    </div>
+  );
+}

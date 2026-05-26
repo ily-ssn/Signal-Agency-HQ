@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Briefcase, Download, Upload, X, CheckCircle, Paperclip,
+  ThumbsUp, ThumbsDown, Link, FileText, ChevronDown,
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
@@ -40,8 +41,10 @@ const STAGE_CFG: Partial<Record<DealStage, { bg: string; color: string; label: s
   negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiating'     },
 };
 
-const ACTIVE_STAGES: DealStage[] = ['contracted', 'brief_delivered', 'content_live', 'payment_pending'];
-const PAST_STAGES: DealStage[]   = ['closed'];
+const ACTIVE_STAGES: DealStage[]  = ['contracted', 'brief_delivered', 'content_live', 'payment_pending'];
+const PAST_STAGES: DealStage[]    = ['closed'];
+const PENDING_STAGES: DealStage[] = ['prospecting', 'pitched'];
+const PROOF_STAGES: DealStage[]   = ['brief_delivered', 'content_live'];
 
 // ── Platform dot ──────────────────────────────────────────────
 function PlatformDot({ platform }: { platform: string }) {
@@ -145,6 +148,165 @@ function SubmitModal({ deal, onClose, onSubmit }: SubmitModalProps) {
   );
 }
 
+// ── Inline proof panel ────────────────────────────────────────
+interface ProofPanelProps {
+  deal: Deal;
+  onClose: () => void;
+  onSubmit: (id: string) => void;
+}
+function ProofPanel({ deal, onClose, onSubmit }: ProofPanelProps) {
+  const [url, setUrl]         = useState('');
+  const [notes, setNotes]     = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  function handleProofSubmit() {
+    if (!url.trim()) return;
+    setSubmitted(true);
+    setTimeout(() => {
+      onSubmit(deal.id);
+    }, 1400);
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: 'auto' }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ duration: 0.22 }}
+      style={{ overflow: 'hidden' }}
+    >
+      <div
+        className="mx-5 mb-4 p-4 rounded-xl"
+        style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+      >
+        {submitted ? (
+          <div className="flex items-center gap-2 py-2">
+            <CheckCircle size={16} style={{ color: 'var(--success)' }} />
+            <span className="text-sm font-semibold" style={{ color: 'var(--success)' }}>
+              Proof submitted successfully
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)' }}>
+              Submit Proof of Post
+            </div>
+            <div className="relative mb-2">
+              <Link
+                size={12}
+                style={{
+                  position: 'absolute',
+                  left: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-faint)',
+                }}
+              />
+              <input
+                type="url"
+                value={url}
+                onChange={e => setUrl(e.target.value)}
+                placeholder="Post URL (required)"
+                className="w-full text-xs pl-7 pr-3 py-2.5 rounded-lg outline-none"
+                style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </div>
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={2}
+              placeholder="Optional notes..."
+              className="w-full text-xs p-2.5 rounded-lg resize-none outline-none mb-3"
+              style={{
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-primary)',
+              }}
+            />
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleProofSubmit}
+                disabled={!url.trim()}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-40"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                <Upload size={11} strokeWidth={2} />
+                Submit
+              </button>
+              <button
+                onClick={onClose}
+                className="px-3 py-2 rounded-lg text-xs font-medium"
+                style={{ color: 'var(--text-faint)', border: '1px solid var(--border)' }}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Decline reason panel ──────────────────────────────────────
+interface DeclinePanelProps {
+  onConfirm: (reason: string) => void;
+  onCancel: () => void;
+}
+function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
+  const [reason, setReason] = useState('');
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: 'auto' }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ duration: 0.2 }}
+      style={{ overflow: 'hidden' }}
+    >
+      <div
+        className="mx-4 mb-3 p-4 rounded-xl"
+        style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}
+      >
+        <div className="text-xs font-semibold mb-2" style={{ color: 'var(--danger)' }}>
+          Reason for declining (optional)
+        </div>
+        <textarea
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+          rows={2}
+          placeholder="e.g. not a good fit, rates too low..."
+          className="w-full text-xs p-2.5 rounded-lg resize-none outline-none mb-3"
+          style={{
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
+          }}
+        />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onConfirm(reason)}
+            className="px-3 py-2 rounded-lg text-xs font-semibold"
+            style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.3)' }}
+          >
+            Decline Deal
+          </button>
+          <button
+            onClick={onCancel}
+            className="px-3 py-2 rounded-lg text-xs font-medium"
+            style={{ color: 'var(--text-faint)', border: '1px solid var(--border)' }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────
 export default function MyDeals({ user }: MyDealsProps) {
   const allMyDeals = DEMO_DEALS.filter(d => d.creator_ids.includes('creator-maya'));
@@ -153,8 +315,20 @@ export default function MyDeals({ user }: MyDealsProps) {
   );
   const [submitModalDeal, setSubmitModalDeal] = useState<Deal | null>(null);
 
-  const activeDeals = allMyDeals.filter(d => ACTIVE_STAGES.includes(dealStages[d.id] ?? d.stage));
-  const pastDeals   = allMyDeals.filter(d => PAST_STAGES.includes(dealStages[d.id] ?? d.stage));
+  // Pending approval flow
+  const [declinedIds, setDeclinedIds] = useState<Set<string>>(new Set());
+  const [decliningId, setDecliningId] = useState<string | null>(null);
+
+  // Inline proof panels
+  const [proofOpenId, setProofOpenId] = useState<string | null>(null);
+  const [proofSubmittedIds, setProofSubmittedIds] = useState<Set<string>>(new Set());
+
+  const activeDeals  = allMyDeals.filter(d => ACTIVE_STAGES.includes(dealStages[d.id] ?? d.stage));
+  const pastDeals    = allMyDeals.filter(d => PAST_STAGES.includes(dealStages[d.id] ?? d.stage));
+  const pendingDeals = allMyDeals.filter(d => {
+    const stage = dealStages[d.id] ?? d.stage;
+    return PENDING_STAGES.includes(stage) && !declinedIds.has(d.id);
+  });
 
   // Earnings
   const thisMonthEarnings = activeDeals
@@ -163,6 +337,22 @@ export default function MyDeals({ user }: MyDealsProps) {
   const allTimeEarnings = 6720; // from DEMO_FINANCIALS
 
   function handleSubmitDeal(id: string) {
+    setDealStages(prev => ({ ...prev, [id]: 'payment_pending' }));
+  }
+
+  function handleAcceptDeal(id: string) {
+    setDealStages(prev => ({ ...prev, [id]: 'negotiating' }));
+  }
+
+  function handleDeclineConfirm(id: string, _reason: string) {
+    setDecliningId(null);
+    setDeclinedIds(prev => new Set([...prev, id]));
+  }
+
+  function handleProofSubmitted(id: string) {
+    setProofSubmittedIds(prev => new Set([...prev, id]));
+    setProofOpenId(null);
+    // Optionally advance stage
     setDealStages(prev => ({ ...prev, [id]: 'payment_pending' }));
   }
 
@@ -188,6 +378,133 @@ export default function MyDeals({ user }: MyDealsProps) {
           </div>
         ))}
       </div>
+
+      {/* Pending Approval */}
+      <AnimatePresence>
+        {pendingDeals.length > 0 && (
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="flex items-center gap-2 mb-3">
+              <span className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>
+                Pending Approval
+              </span>
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--warning)' }}
+              >
+                {pendingDeals.length}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {pendingDeals.map((deal, i) => {
+                const stage = dealStages[deal.id] ?? deal.stage;
+                const stageCfg = STAGE_CFG[stage];
+                const isDeclinePanelOpen = decliningId === deal.id;
+
+                return (
+                  <motion.div
+                    key={deal.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    transition={{ duration: 0.22, delay: i * 0.06 }}
+                    className="rounded-2xl overflow-hidden"
+                    style={{
+                      border: '1px solid rgba(245,158,11,0.3)',
+                      background: 'rgba(245,158,11,0.04)',
+                    }}
+                  >
+                    {/* Highlight bar */}
+                    <div
+                      className="px-5 py-1 text-[10px] font-bold"
+                      style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }}
+                    >
+                      Awaiting your response
+                    </div>
+
+                    <div className="p-5">
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <PlatformDot platform={deal.platform} />
+                            <span
+                              className="syne text-base font-bold truncate"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {deal.brand_name}
+                            </span>
+                          </div>
+                          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            {deal.title}
+                          </p>
+                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                            {deal.deliverables}
+                          </p>
+                        </div>
+                        {stageCfg && (
+                          <span
+                            className="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                            style={{ background: stageCfg.bg, color: stageCfg.color }}
+                          >
+                            {stageCfg.label}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="num text-xl font-black mb-4" style={{ color: 'var(--warning)' }}>
+                        {formatCurrency(deal.creator_payout)}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleAcceptDeal(deal.id)}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-85"
+                          style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)' }}
+                        >
+                          <ThumbsUp size={12} strokeWidth={2} />
+                          Accept
+                        </button>
+                        <button
+                          onClick={() =>
+                            setDecliningId(isDeclinePanelOpen ? null : deal.id)
+                          }
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-85"
+                          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
+                        >
+                          <ThumbsDown size={12} strokeWidth={2} />
+                          Decline
+                          <ChevronDown
+                            size={11}
+                            strokeWidth={2}
+                            style={{
+                              transform: isDeclinePanelOpen ? 'rotate(180deg)' : 'none',
+                              transition: 'transform 0.2s',
+                            }}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <AnimatePresence>
+                      {isDeclinePanelOpen && (
+                        <DeclinePanel
+                          onConfirm={(reason) => handleDeclineConfirm(deal.id, reason)}
+                          onCancel={() => setDecliningId(null)}
+                        />
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Active deals */}
       <section>
@@ -279,7 +596,33 @@ export default function MyDeals({ user }: MyDealsProps) {
                         Download Brief
                       </button>
                     )}
-                    {stage !== 'payment_pending' && stage !== 'content_live' && (
+                    {PROOF_STAGES.includes(stage) && !proofSubmittedIds.has(deal.id) && (
+                      <button
+                        onClick={() =>
+                          setProofOpenId(proofOpenId === deal.id ? null : deal.id)
+                        }
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80"
+                        style={{ background: 'var(--accent)', color: '#fff' }}
+                      >
+                        <FileText size={12} strokeWidth={2} />
+                        Submit Proof
+                        <ChevronDown
+                          size={11}
+                          strokeWidth={2}
+                          style={{
+                            transform: proofOpenId === deal.id ? 'rotate(180deg)' : 'none',
+                            transition: 'transform 0.2s',
+                          }}
+                        />
+                      </button>
+                    )}
+                    {proofSubmittedIds.has(deal.id) && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold" style={{ color: 'var(--success)' }}>
+                        <CheckCircle size={12} strokeWidth={2} />
+                        Proof submitted
+                      </div>
+                    )}
+                    {stage !== 'payment_pending' && stage !== 'content_live' && !PROOF_STAGES.includes(stage) && (
                       <button
                         onClick={() => setSubmitModalDeal(deal)}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-80"
@@ -291,6 +634,17 @@ export default function MyDeals({ user }: MyDealsProps) {
                     )}
                   </div>
                 </div>
+
+                {/* Inline proof panel */}
+                <AnimatePresence>
+                  {proofOpenId === deal.id && (
+                    <ProofPanel
+                      deal={deal}
+                      onClose={() => setProofOpenId(null)}
+                      onSubmit={handleProofSubmitted}
+                    />
+                  )}
+                </AnimatePresence>
               </motion.div>
             );
           })}

@@ -1,0 +1,931 @@
+import React, { useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Instagram, Music2, Youtube, MapPin, Link2, Download,
+  Eye, EyeOff, CheckCircle, Loader2, BookOpen,
+  DollarSign, ToggleLeft, ToggleRight, User, Sliders,
+  Image, ExternalLink, Copy, Check,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
+import { DEMO_DEALS } from '../../data/demoSeed';
+
+interface Props {
+  user: Profile;
+}
+
+// ── Tier → default base rate ──────────────────────────────────
+const TIER_BASE_RATE: Record<string, number> = {
+  nano: 200,
+  micro: 500,
+  macro: 2000,
+  mega: 10000,
+};
+
+// ── Helpers ───────────────────────────────────────────────────
+function formatFollowers(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
+  return String(n);
+}
+
+function brandInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+// Deterministic colour from brand name
+function brandColor(name: string): string {
+  const palette = [
+    '#6366f1', '#ec4899', '#10b981', '#f59e0b',
+    '#3b82f6', '#8b5cf6', '#ef4444', '#14b8a6',
+  ];
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffffffff;
+  return palette[Math.abs(h) % palette.length];
+}
+
+function nameInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+// ── Sub-components ────────────────────────────────────────────
+
+interface PlatformStatBoxProps {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  color: string;
+}
+function PlatformStatBox({ icon, label, value, color }: PlatformStatBoxProps) {
+  return (
+    <div
+      className="flex-1 rounded-xl px-3 py-3 flex flex-col gap-1"
+      style={{
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border)',
+      }}
+    >
+      <div className="flex items-center gap-1.5">
+        <span style={{ color }}>{icon}</span>
+        <span className="text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}>
+          {label}
+        </span>
+      </div>
+      <div className="num text-base font-black" style={{ color }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+interface ToastProps {
+  message: string;
+  // React 19: key is part of props type
+  key?: React.Key;
+}
+function Toast({ message }: ToastProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 8, scale: 0.95 }}
+      transition={{ duration: 0.2 }}
+      className="fixed bottom-6 left-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-xl"
+      style={{
+        transform: 'translateX(-50%)',
+        background: 'rgba(16,185,129,0.15)',
+        border: '1px solid rgba(16,185,129,0.3)',
+        color: 'var(--success)',
+        backdropFilter: 'blur(12px)',
+      }}
+    >
+      <Check size={14} strokeWidth={2.5} />
+      {message}
+    </motion.div>
+  );
+}
+
+// ── Section heading ───────────────────────────────────────────
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="text-[10px] font-black uppercase tracking-[0.2em] mb-4"
+      style={{ color: 'var(--text-faint)' }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// ── Field ─────────────────────────────────────────────────────
+interface FieldProps {
+  label: string;
+  children: React.ReactNode;
+  // React 19: key is part of props type
+  key?: React.Key;
+}
+function Field({ label, children }: FieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '10px 12px',
+  borderRadius: '10px',
+  background: 'var(--bg-elevated)',
+  border: '1px solid var(--border)',
+  color: 'var(--text-primary)',
+  fontSize: '13px',
+  outline: 'none',
+};
+
+// ── Preview card ──────────────────────────────────────────────
+interface PreviewCardProps {
+  displayName: string;
+  bio: string;
+  location: string;
+  niche: string;
+  tier: string | null | undefined;
+  igFollowers: number;
+  ttFollowers: number;
+  engagementRate: number;
+  showInstagram: boolean;
+  showTikTok: boolean;
+  showYouTube: boolean;
+  baseRate: number;
+  storyRate: number;
+  reelRate: number;
+  ytRate: number;
+  visibleBrandIds: Set<string>;
+  allDeals: typeof DEMO_DEALS;
+}
+function PreviewCard({
+  displayName,
+  bio,
+  location,
+  niche,
+  tier,
+  igFollowers,
+  ttFollowers,
+  engagementRate,
+  showInstagram,
+  showTikTok,
+  showYouTube,
+  baseRate,
+  storyRate,
+  reelRate,
+  ytRate,
+  visibleBrandIds,
+  allDeals,
+}: PreviewCardProps) {
+  const tierCfg = tier ? TIER_CONFIG[tier as keyof typeof TIER_CONFIG] : null;
+  const initials = nameInitials(displayName || 'Creator');
+
+  const visibleBrands = allDeals
+    .filter(d => visibleBrandIds.has(d.id))
+    .map(d => d.brand_name)
+    .filter((name, idx, arr) => arr.indexOf(name) === idx); // dedupe
+
+  const defaultBio = `${niche || 'Lifestyle'} creator based in ${location || 'the UK'}. Partnering with brands that align with my aesthetic and audience.`;
+
+  return (
+    <div
+      className="rounded-2xl overflow-hidden"
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-hi)',
+      }}
+    >
+      {/* Header gradient strip */}
+      <div
+        className="h-16"
+        style={{
+          background: 'linear-gradient(135deg, rgba(99,102,241,0.4) 0%, rgba(168,85,247,0.3) 50%, rgba(236,72,153,0.2) 100%)',
+        }}
+      />
+
+      <div className="px-5 pb-5 -mt-8">
+        {/* Avatar */}
+        <div
+          className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-black mb-3 border-[3px]"
+          style={{
+            background: 'linear-gradient(135deg, #6366f1, #a78bfa)',
+            borderColor: 'var(--bg-base)',
+            color: '#fff',
+            fontFamily: 'Syne, sans-serif',
+          }}
+        >
+          {initials}
+        </div>
+
+        {/* Name + badges */}
+        <div className="flex items-start justify-between gap-2 mb-1">
+          <h2
+            className="syne text-xl font-black leading-tight"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            {displayName || 'Your Name'}
+          </h2>
+          {tierCfg && (
+            <span
+              className="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 mt-1"
+              style={{ background: tierCfg.bg, color: tierCfg.color }}
+            >
+              {tierCfg.label}
+            </span>
+          )}
+        </div>
+
+        {niche && (
+          <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
+            {niche}
+          </p>
+        )}
+
+        {location && (
+          <div className="flex items-center gap-1 mb-4 text-xs" style={{ color: 'var(--text-faint)' }}>
+            <MapPin size={11} strokeWidth={1.8} />
+            {location}
+          </div>
+        )}
+
+        {/* Platform stats */}
+        {(showInstagram || showTikTok || showYouTube) && (
+          <div className="flex gap-2 mb-4">
+            {showInstagram && (
+              <PlatformStatBox
+                icon={<Instagram size={11} strokeWidth={2} />}
+                label="Instagram"
+                value={formatFollowers(igFollowers)}
+                color={PLATFORM_CONFIG.instagram.color}
+              />
+            )}
+            {showTikTok && (
+              <PlatformStatBox
+                icon={<Music2 size={11} strokeWidth={2} />}
+                label="TikTok"
+                value={formatFollowers(ttFollowers)}
+                color={PLATFORM_CONFIG.tiktok.color}
+              />
+            )}
+            {showYouTube && (
+              <PlatformStatBox
+                icon={<Youtube size={11} strokeWidth={2} />}
+                label="Engagement"
+                value={`${engagementRate}%`}
+                color={PLATFORM_CONFIG.youtube.color}
+              />
+            )}
+            {!showYouTube && showInstagram && (
+              <PlatformStatBox
+                icon={<Sliders size={11} strokeWidth={2} />}
+                label="Engagement"
+                value={`${engagementRate}%`}
+                color="#a78bfa"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Divider */}
+        <div style={{ height: 1, background: 'var(--border)', margin: '0 0 16px' }} />
+
+        {/* Rate card */}
+        <div className="mb-4">
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-2" style={{ color: 'var(--text-faint)' }}>
+            Rates
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Starting from</span>
+              <span className="num text-sm font-black" style={{ color: 'var(--accent)' }}>
+                £{baseRate.toLocaleString('en-GB')} / post
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Story / set</span>
+              <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                £{storyRate.toLocaleString('en-GB')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Reel</span>
+              <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                £{reelRate.toLocaleString('en-GB')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>YouTube video</span>
+              <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                £{ytRate.toLocaleString('en-GB')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Past brands */}
+        {visibleBrands.length > 0 && (
+          <>
+            <div style={{ height: 1, background: 'var(--border)', margin: '0 0 16px' }} />
+            <div className="mb-4">
+              <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-3" style={{ color: 'var(--text-faint)' }}>
+                Past Brands
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {visibleBrands.map(name => (
+                  <div
+                    key={name}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg"
+                    style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+                  >
+                    <div
+                      className="w-5 h-5 rounded-md flex items-center justify-center text-[8px] font-black shrink-0"
+                      style={{ background: brandColor(name), color: '#fff' }}
+                    >
+                      {brandInitials(name)}
+                    </div>
+                    <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                      {name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Bio */}
+        <div style={{ height: 1, background: 'var(--border)', margin: '0 0 16px' }} />
+        <div className="mb-5">
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-2" style={{ color: 'var(--text-faint)' }}>
+            About
+          </div>
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            {bio || defaultBio}
+          </p>
+        </div>
+
+        {/* CTA */}
+        <button
+          className="w-full py-3 rounded-xl text-sm font-bold transition-opacity hover:opacity-85"
+          style={{ background: 'var(--accent)', color: '#fff' }}
+        >
+          Book Me
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Toggle switch ─────────────────────────────────────────────
+interface ToggleSwitchProps {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  sub?: string;
+}
+function ToggleSwitch({ checked, onChange, label, sub }: ToggleSwitchProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="flex items-center justify-between w-full py-2"
+    >
+      <div className="text-left">
+        <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+          {label}
+        </div>
+        {sub && (
+          <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+            {sub}
+          </div>
+        )}
+      </div>
+      {checked ? (
+        <ToggleRight size={24} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+      ) : (
+        <ToggleLeft size={24} strokeWidth={1.8} style={{ color: 'var(--text-faint)' }} />
+      )}
+    </button>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────
+export default function MediaKit({ user }: Props) {
+  const tierKey = (user.tier ?? 'micro') as keyof typeof TIER_CONFIG;
+  const tierDefaultRate = TIER_BASE_RATE[tierKey] ?? 500;
+
+  // Editor state (mirrors preview)
+  const [displayName, setDisplayName] = useState(user.full_name);
+  const [bio, setBio]                 = useState(user.bio ?? '');
+  const [location, setLocation]       = useState(user.location ?? '');
+  const [niche, setNiche]             = useState(user.niche ?? '');
+
+  const [showInstagram, setShowInstagram] = useState(!!user.instagram_handle);
+  const [showTikTok, setShowTikTok]       = useState(!!user.tiktok_handle);
+  const [showYouTube, setShowYouTube]     = useState(false);
+
+  const [baseRate, setBaseRate]   = useState(tierDefaultRate);
+  const [storyRate, setStoryRate] = useState(Math.round(tierDefaultRate * 0.4));
+  const [reelRate, setReelRate]   = useState(Math.round(tierDefaultRate * 1.5));
+  const [ytRate, setYtRate]       = useState(Math.round(tierDefaultRate * 3));
+
+  // Brand visibility — start all checked
+  const [visibleBrandIds, setVisibleBrandIds] = useState<Set<string>>(
+    () => new Set(DEMO_DEALS.map(d => d.id))
+  );
+
+  // Share / export UI
+  const [toast, setToast]             = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading]   = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  // Publish
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished]   = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  }, []);
+
+  function handleCopyLink() {
+    const fakeUrl = `https://signalagency.app/kit/${user.username}`;
+    navigator.clipboard.writeText(fakeUrl).catch(() => {});
+    showToast('Link copied to clipboard!');
+  }
+
+  function handleDownloadPdf() {
+    if (pdfLoading) return;
+    setPdfLoading(true);
+    setTimeout(() => {
+      setPdfLoading(false);
+      showToast('PDF ready (demo)');
+    }, 1500);
+  }
+
+  function handlePublish() {
+    if (publishing || published) return;
+    setPublishing(true);
+    setTimeout(() => {
+      setPublishing(false);
+      setPublished(true);
+      setTimeout(() => setPublished(false), 1800);
+    }, 900);
+  }
+
+  function toggleBrand(id: string) {
+    setVisibleBrandIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const igFollowers = user.instagram_followers ?? 0;
+  const ttFollowers = user.tiktok_followers ?? 0;
+  const engagementRate = user.engagement_rate ?? 0;
+
+  return (
+    <div className="px-4 py-5 max-w-5xl mx-auto">
+      {/* Page header */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="mb-6"
+      >
+        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
+          Media Kit
+        </h1>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
+          Build and share your creator profile with brands
+        </p>
+      </motion.div>
+
+      {/* Two-column layout */}
+      <div className="flex flex-col lg:flex-row gap-6">
+
+        {/* ── Left: Preview panel ───────────────────────────────── */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.05 }}
+          className="lg:sticky lg:top-5 lg:self-start w-full lg:w-[360px] shrink-0"
+        >
+          <PreviewCard
+            displayName={displayName}
+            bio={bio}
+            location={location}
+            niche={niche}
+            tier={user.tier}
+            igFollowers={igFollowers}
+            ttFollowers={ttFollowers}
+            engagementRate={engagementRate}
+            showInstagram={showInstagram}
+            showTikTok={showTikTok}
+            showYouTube={showYouTube}
+            baseRate={baseRate}
+            storyRate={storyRate}
+            reelRate={reelRate}
+            ytRate={ytRate}
+            visibleBrandIds={visibleBrandIds}
+            allDeals={DEMO_DEALS}
+          />
+
+          {/* Share / export actions */}
+          <div className="mt-4 space-y-2">
+            <button
+              onClick={handleCopyLink}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+              style={{
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-hi)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Copy size={14} strokeWidth={2} />
+              Copy Link
+            </button>
+
+            <button
+              onClick={handleDownloadPdf}
+              disabled={pdfLoading}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-60"
+              style={{
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-hi)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {pdfLoading ? (
+                <>
+                  <Loader2 size={14} strokeWidth={2} className="animate-spin" />
+                  Preparing&hellip;
+                </>
+              ) : (
+                <>
+                  <Download size={14} strokeWidth={2} />
+                  Download PDF
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => setPreviewOpen(v => !v)}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+              style={{
+                background: previewOpen ? 'var(--accent-dim)' : 'var(--bg-elevated)',
+                border: `1px solid ${previewOpen ? 'rgba(99,102,241,0.3)' : 'var(--border-hi)'}`,
+                color: previewOpen ? 'var(--accent)' : 'var(--text-primary)',
+              }}
+            >
+              {previewOpen ? (
+                <><EyeOff size={14} strokeWidth={2} /> Hide Full Page</>
+              ) : (
+                <><Eye size={14} strokeWidth={2} /> Preview Full Page</>
+              )}
+            </button>
+
+            {/* Full page preview panel */}
+            <AnimatePresence>
+              {previewOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="overflow-hidden"
+                >
+                  <div
+                    className="mt-2 rounded-xl p-4 text-sm"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <ExternalLink size={13} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+                      <span className="font-semibold text-xs" style={{ color: 'var(--text-primary)' }}>
+                        Full page preview
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--text-faint)' }}>
+                      Your public media kit lives at{' '}
+                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                        signalagency.app/kit/{user.username}
+                      </span>
+                      . Publish your changes to make them visible to brands.
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+
+        {/* ── Right: Editor panel ────────────────────────────────── */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.1 }}
+          className="flex-1 min-w-0 space-y-4"
+        >
+
+          {/* Profile section */}
+          <div
+            className="rounded-2xl p-5"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-hi)',
+            }}
+          >
+            <div className="flex items-center gap-2 mb-5">
+              <User size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <SectionHeading>Profile</SectionHeading>
+            </div>
+
+            <div className="space-y-4">
+              <Field label="Display Name">
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  style={inputStyle}
+                  placeholder="Your creator name"
+                />
+              </Field>
+
+              <Field label="Bio">
+                <textarea
+                  value={bio}
+                  onChange={e => setBio(e.target.value)}
+                  rows={3}
+                  placeholder="Describe yourself and what you create..."
+                  style={{ ...inputStyle, resize: 'vertical', lineHeight: '1.6' }}
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Location">
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={e => setLocation(e.target.value)}
+                    style={inputStyle}
+                    placeholder="e.g. London, UK"
+                  />
+                </Field>
+                <Field label="Niche">
+                  <input
+                    type="text"
+                    value={niche}
+                    onChange={e => setNiche(e.target.value)}
+                    style={inputStyle}
+                    placeholder="e.g. Beauty / Lifestyle"
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          {/* Platforms section */}
+          <div
+            className="rounded-2xl p-5"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-hi)',
+            }}
+          >
+            <div className="flex items-center gap-2 mb-5">
+              <Link2 size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <SectionHeading>Platforms</SectionHeading>
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
+              <div className="pb-3">
+                <ToggleSwitch
+                  checked={showInstagram}
+                  onChange={setShowInstagram}
+                  label="Instagram"
+                  sub={
+                    user.instagram_handle
+                      ? `${user.instagram_handle} · ${formatFollowers(igFollowers)} followers`
+                      : 'Not connected'
+                  }
+                />
+              </div>
+              <div className="py-3">
+                <ToggleSwitch
+                  checked={showTikTok}
+                  onChange={setShowTikTok}
+                  label="TikTok"
+                  sub={
+                    user.tiktok_handle
+                      ? `${user.tiktok_handle} · ${formatFollowers(ttFollowers)} followers`
+                      : 'Not connected'
+                  }
+                />
+              </div>
+              <div className="pt-3">
+                <ToggleSwitch
+                  checked={showYouTube}
+                  onChange={setShowYouTube}
+                  label="YouTube"
+                  sub={
+                    user.youtube_handle
+                      ? `${user.youtube_handle} · ${formatFollowers(user.youtube_subscribers ?? 0)} subscribers`
+                      : 'Not connected'
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Rates section */}
+          <div
+            className="rounded-2xl p-5"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-hi)',
+            }}
+          >
+            <div className="flex items-center gap-2 mb-5">
+              <DollarSign size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <SectionHeading>Rates</SectionHeading>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { label: 'Base Rate (£ / post)', value: baseRate, set: setBaseRate },
+                { label: 'Story Set (£)', value: storyRate, set: setStoryRate },
+                { label: 'Reel (£)', value: reelRate, set: setReelRate },
+                { label: 'YouTube Video (£)', value: ytRate, set: setYtRate },
+              ].map(({ label, value, set }) => (
+                <Field key={label} label={label}>
+                  <input
+                    type="number"
+                    min={0}
+                    value={value}
+                    onChange={e => set(Number(e.target.value) || 0)}
+                    style={{ ...inputStyle, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          {/* Brand history section */}
+          <div
+            className="rounded-2xl p-5"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-hi)',
+            }}
+          >
+            <div className="flex items-center gap-2 mb-5">
+              <BookOpen size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <SectionHeading>Brand History</SectionHeading>
+            </div>
+
+            <p className="text-xs mb-4" style={{ color: 'var(--text-faint)' }}>
+              Choose which past brand deals to display on your media kit.
+            </p>
+
+            <div className="space-y-2">
+              {DEMO_DEALS.map((deal, i) => {
+                const checked = visibleBrandIds.has(deal.id);
+                return (
+                  <motion.label
+                    key={deal.id}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.2, delay: i * 0.04 }}
+                    className="flex items-center gap-3 cursor-pointer p-3 rounded-xl transition-colors"
+                    style={{
+                      background: checked ? 'var(--accent-dim)' : 'var(--bg-elevated)',
+                      border: `1px solid ${checked ? 'rgba(99,102,241,0.25)' : 'var(--border)'}`,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleBrand(deal.id)}
+                      className="sr-only"
+                    />
+                    <div
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0"
+                      style={{ background: brandColor(deal.brand_name), color: '#fff' }}
+                    >
+                      {brandInitials(deal.brand_name)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                        {deal.brand_name}
+                      </div>
+                      <div className="text-xs truncate" style={{ color: 'var(--text-faint)' }}>
+                        {deal.title}
+                      </div>
+                    </div>
+                    <div
+                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                      style={{
+                        background: checked ? 'var(--accent)' : 'transparent',
+                        border: `1.5px solid ${checked ? 'var(--accent)' : 'var(--text-faint)'}`,
+                      }}
+                    >
+                      {checked && <Check size={11} strokeWidth={3} color="#fff" />}
+                    </div>
+                  </motion.label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Publish button */}
+          <motion.button
+            onClick={handlePublish}
+            disabled={publishing}
+            whileTap={{ scale: 0.98 }}
+            className="w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-70"
+            style={{
+              background: published
+                ? 'rgba(16,185,129,0.2)'
+                : 'var(--accent)',
+              border: published
+                ? '1px solid rgba(16,185,129,0.4)'
+                : 'none',
+              color: published ? 'var(--success)' : '#fff',
+            }}
+          >
+            <AnimatePresence mode="wait">
+              {published ? (
+                <motion.span
+                  key="done"
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  className="flex items-center gap-2"
+                >
+                  <CheckCircle size={16} strokeWidth={2} />
+                  Changes Published
+                </motion.span>
+              ) : publishing ? (
+                <motion.span
+                  key="loading"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex items-center gap-2"
+                >
+                  <Loader2 size={15} strokeWidth={2} className="animate-spin" />
+                  Publishing&hellip;
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="idle"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="flex items-center gap-2"
+                >
+                  <Image size={15} strokeWidth={1.8} />
+                  Publish Changes
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
+
+          <div className="h-4" />
+        </motion.div>
+      </div>
+
+      {/* Toast */}
+      <AnimatePresence>
+        {toast && <Toast key={toast} message={toast} />}
+      </AnimatePresence>
+    </div>
+  );
+}
