@@ -15,36 +15,48 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 
 export type AgencyPage =
   | 'command' | 'roster' | 'pipeline' | 'brands' | 'training'
-  | 'financials' | 'analytics' | 'comms' | 'calendar' | 'pitch' | 'contracts';
+  | 'financials' | 'analytics' | 'comms' | 'calendar' | 'pitch' | 'contracts'
+  | 'smart-match' | 'invoices' | 'approval' | 'brand-crm' | 'whitelabel' | 'onboarding';
 
 export type CreatorPage =
   | 'home' | 'deals' | 'academy' | 'opportunities' | 'growth' | 'resources'
-  | 'earnings' | 'media-kit' | 'notifications';
+  | 'earnings' | 'media-kit' | 'notifications'
+  | 'negotiate' | 'campaign-perf' | 'availability' | 'community';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
-  { id: 'command',   label: 'Command Centre', section: 'Overview'      },
-  { id: 'roster',    label: 'Creator Roster', section: 'Management'    },
-  { id: 'pipeline',  label: 'Deal Pipeline'                            },
-  { id: 'brands',    label: 'Brand Vault'                              },
-  { id: 'pitch',     label: 'Pitch Builder'                            },
-  { id: 'contracts', label: 'Contracts'                                },
-  { id: 'training',  label: 'Academy',        section: 'Content'       },
-  { id: 'calendar',  label: 'Content Calendar'                         },
-  { id: 'analytics', label: 'Analytics',      section: 'Intelligence'  },
-  { id: 'financials',label: 'Financials'                               },
-  { id: 'comms',     label: 'Comms',          section: 'Team'          },
+  { id: 'command',    label: 'Command Centre',   section: 'Overview'      },
+  { id: 'roster',     label: 'Creator Roster',   section: 'Management'    },
+  { id: 'pipeline',   label: 'Deal Pipeline'                              },
+  { id: 'brands',     label: 'Brand Vault'                                },
+  { id: 'brand-crm',  label: 'Brand CRM'                                  },
+  { id: 'smart-match',label: 'Smart Match'                                },
+  { id: 'approval',   label: 'Content Approval'                           },
+  { id: 'invoices',   label: 'Invoices'                                   },
+  { id: 'pitch',      label: 'Pitch Builder'                              },
+  { id: 'contracts',  label: 'Contracts'                                  },
+  { id: 'training',   label: 'Academy',          section: 'Content'       },
+  { id: 'calendar',   label: 'Content Calendar'                           },
+  { id: 'analytics',  label: 'Analytics',        section: 'Intelligence'  },
+  { id: 'financials', label: 'Financials'                                 },
+  { id: 'comms',      label: 'Comms',            section: 'Team'          },
+  { id: 'whitelabel', label: 'White-label',      section: 'Settings'      },
+  { id: 'onboarding', label: 'Agency Setup'                               },
 ];
 
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string }> = [
-  { id: 'home',          label: 'Home'            },
-  { id: 'academy',       label: 'Academy'         },
-  { id: 'deals',         label: 'My Deals'        },
-  { id: 'earnings',      label: 'Earnings'        },
-  { id: 'opportunities', label: 'Opportunities'   },
-  { id: 'growth',        label: 'My Growth'       },
-  { id: 'media-kit',     label: 'Media Kit'       },
-  { id: 'resources',     label: 'Resources'       },
-  { id: 'notifications', label: 'Notifications'   },
+  { id: 'home',          label: 'Home'               },
+  { id: 'academy',       label: 'Academy'            },
+  { id: 'deals',         label: 'My Deals'           },
+  { id: 'negotiate',     label: 'Negotiations'       },
+  { id: 'earnings',      label: 'Earnings'           },
+  { id: 'campaign-perf', label: 'Campaign Results'   },
+  { id: 'opportunities', label: 'Opportunities'      },
+  { id: 'growth',        label: 'My Growth'          },
+  { id: 'availability',  label: 'Availability'       },
+  { id: 'community',     label: 'Community'          },
+  { id: 'media-kit',     label: 'Media Kit'          },
+  { id: 'resources',     label: 'Resources'          },
+  { id: 'notifications', label: 'Notifications'      },
 ];
 
 export function getRoleLabel(role: UserRole): string {

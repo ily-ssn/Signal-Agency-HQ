@@ -15,11 +15,17 @@ import MyTraining     from './MyTraining';
 import Opportunities  from './Opportunities';
 import MyGrowth       from './MyGrowth';
 import Resources      from './Resources';
-const MyEarnings         = React.lazy(() => import('./MyEarnings'));
-const MediaKit           = React.lazy(() => import('./MediaKit'));
-const NotificationCentre = React.lazy(() => import('../shared/NotificationCentre'));
-const ContentCalendar    = React.lazy(() => import('../shared/ContentCalendar'));
-const CommandPalette     = React.lazy(() => import('../shared/CommandPalette'));
+const MyEarnings             = React.lazy(() => import('./MyEarnings'));
+const MediaKit               = React.lazy(() => import('./MediaKit'));
+const NotificationCentre     = React.lazy(() => import('../shared/NotificationCentre'));
+const ContentCalendar        = React.lazy(() => import('../shared/ContentCalendar'));
+const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
+const RateNegotiation        = React.lazy(() => import('./RateNegotiation'));
+const ContentBriefViewer     = React.lazy(() => import('./ContentBriefViewer'));
+const CampaignPerformance    = React.lazy(() => import('./CampaignPerformance'));
+const AvailabilityCalendar   = React.lazy(() => import('./AvailabilityCalendar'));
+const CommunityFeed          = React.lazy(() => import('./CommunityFeed'));
+const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -30,15 +36,19 @@ interface CreatorLayoutProps {
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
-  home:          LayoutDashboard,
-  academy:       BookOpen,
-  deals:         Briefcase,
-  opportunities: Zap,
-  growth:        TrendingUp,
-  resources:     FolderOpen,
-  earnings:      DollarSign,
-  'media-kit':   ImageIcon,
-  notifications: BellRing,
+  home:            LayoutDashboard,
+  academy:         BookOpen,
+  deals:           Briefcase,
+  opportunities:   Zap,
+  growth:          TrendingUp,
+  resources:       FolderOpen,
+  earnings:        DollarSign,
+  'media-kit':     ImageIcon,
+  notifications:   BellRing,
+  negotiate:       DollarSign,
+  'campaign-perf': TrendingUp,
+  availability:    Bell,
+  community:       User,
 };
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'resources'];
@@ -46,6 +56,8 @@ const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', academy: 'Learn', deals: 'Deals',
   opportunities: 'Opps', growth: 'Growth', resources: 'Me',
   earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
+  negotiate: 'Negotiate', 'campaign-perf': 'Results',
+  availability: 'Avail', community: 'Community',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -122,9 +134,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'opportunities': return <Opportunities user={user} />;
       case 'growth':        return <MyGrowth user={user} runAI={runAI} />;
       case 'resources':     return <Resources user={user} />;
-      case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
-      case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
-      case 'notifications': return <S fallback={F}><NotificationCentre user={user} /></S>;
+      case 'earnings':        return <S fallback={F}><MyEarnings user={user} /></S>;
+      case 'media-kit':       return <S fallback={F}><MediaKit user={user} /></S>;
+      case 'notifications':   return <S fallback={F}><NotificationCentre user={user} /></S>;
+      case 'negotiate':       return <S fallback={F}><RateNegotiation user={user} /></S>;
+      case 'campaign-perf':   return <S fallback={F}><CampaignPerformance user={user} /></S>;
+      case 'availability':    return <S fallback={F}><AvailabilityCalendar user={user} /></S>;
+      case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
     }
   }
 
