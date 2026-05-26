@@ -53,6 +53,7 @@ type CalendarEvent =
 
 interface Props {
   user: Profile;
+  deals?: Deal[];
 }
 
 // ── Static demo data ──────────────────────────────────────────────────────────
@@ -891,7 +892,7 @@ function CalendarLegend() {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-export default function ContentCalendar({ user: _user }: Props) {
+export default function ContentCalendar({ user: _user, deals: dealsProp }: Props) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -903,8 +904,11 @@ export default function ContentCalendar({ user: _user }: Props) {
 
   const today = todayYMD();
 
+  // Use prop deals if provided (for creator-specific view), otherwise fall back to all deals
+  const activeDeals = dealsProp ?? DEMO_DEALS;
+
   // Build lookup maps keyed by date string
-  const dealsByDate = DEMO_DEALS.reduce<Record<string, Deal[]>>((acc, deal) => {
+  const dealsByDate = activeDeals.reduce<Record<string, Deal[]>>((acc, deal) => {
     if (deal.deadline) {
       const key = deal.deadline.slice(0, 10);
       if (!acc[key]) acc[key] = [];

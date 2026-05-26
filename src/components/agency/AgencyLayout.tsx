@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Layers, Building2, BookOpen,
   BarChart2, DollarSign, MessageCircle, Bell, LogOut,
   X, Calendar, Presentation, FileText, Search, Menu,
-  Bot, Newspaper, Database,
+  Bot, Newspaper, Database, Kanban,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -36,12 +36,14 @@ const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificati
 const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
 const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
 const ManagerDailyBrief      = React.lazy(() => import('./ManagerDailyBrief'));
+const DealKanban             = React.lazy(() => import('./DealKanban'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   command:     LayoutDashboard,
   roster:      Users,
   pipeline:    Layers,
+  'deal-kanban': Kanban,
   brands:      Building2,
   training:    BookOpen,
   analytics:   BarChart2,
@@ -177,7 +179,8 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     switch (activePage) {
       case 'command':    return <CommandCentre {...p} />;
       case 'roster':     return <S fallback={F}><CreatorRoster {...p} /></S>;
-      case 'pipeline':   return <S fallback={F}><DealPipeline {...p} /></S>;
+      case 'pipeline':    return <S fallback={F}><DealPipeline {...p} /></S>;
+      case 'deal-kanban': return <S fallback={F}><DealKanban user={user} /></S>;
       case 'brands':     return <S fallback={F}><BrandVault {...p} /></S>;
       case 'training':   return <S fallback={F}><TrainingAdmin {...p} /></S>;
       case 'analytics':  return <S fallback={F}><AgencyAnalytics user={user} /></S>;
