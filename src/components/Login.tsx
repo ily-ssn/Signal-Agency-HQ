@@ -37,16 +37,264 @@ const DEMO_ACCOUNTS: Array<{ profile: Profile; description: string }> = [
   },
 ];
 
-const ROLE_COLORS: Record<string, string> = {
-  owner: '#f59e0b',
-  admin: '#6366f1',
-  ops: '#10b981',
-  creator: '#e1306c',
+// Gradient per role for avatar circles
+const ROLE_GRADIENTS: Record<string, string> = {
+  owner: 'linear-gradient(135deg, #f59e0b, #d97706)',
+  admin: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+  ops:   'linear-gradient(135deg, #10b981, #059669)',
+  creator: 'linear-gradient(135deg, #6366f1, #3b82f6)',
 };
 
 function initials(name: string): string {
   const p = name.trim().split(' ');
   return p.length >= 2 ? (p[0][0] + p[p.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+}
+
+// Shared login form + demo cards used by both mobile and desktop panels
+function LoginContent({
+  email, setEmail,
+  password, setPassword,
+  showPass, setShowPass,
+  busy, errorText,
+  showDemoPanel, setShowDemoPanel,
+  handleLogin, loginAsDemo,
+  dark,
+}: {
+  email: string; setEmail: (v: string) => void;
+  password: string; setPassword: (v: string) => void;
+  showPass: boolean; setShowPass: (v: boolean) => void;
+  busy: boolean; errorText: string;
+  showDemoPanel: boolean; setShowDemoPanel: (fn: (o: boolean) => boolean) => void;
+  handleLogin: (e: React.FormEvent) => void;
+  loginAsDemo: (p: Profile) => void;
+  dark?: boolean;
+}) {
+  const labelColor   = dark ? 'rgba(255,255,255,0.45)' : undefined;
+  const headingColor = dark ? '#f1f5f9' : '#0f172a';
+  const subColor     = dark ? 'rgba(255,255,255,0.40)' : '#64748b';
+
+  const inputCls = dark
+    ? 'w-full rounded-xl border px-4 text-base text-white placeholder-white/25 outline-none transition'
+    : 'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50';
+
+  const inputStyle: React.CSSProperties = dark
+    ? {
+        height: 52,
+        background: 'rgba(255,255,255,0.06)',
+        border: '1px solid rgba(255,255,255,0.10)',
+        backdropFilter: 'blur(8px)',
+        color: '#f1f5f9',
+        fontSize: 16,
+      }
+    : { height: 52, fontSize: 16 };
+
+  return (
+    <>
+      {/* Heading */}
+      <div className="mb-6">
+        <h2 className="text-2xl font-black tracking-tight" style={{ color: headingColor }}>
+          Welcome back
+        </h2>
+        <p className="mt-1.5 text-sm" style={{ color: subColor }}>
+          Sign in to your dashboard
+        </p>
+      </div>
+
+      {/* Demo accounts */}
+      <div
+        className="mb-5 overflow-hidden"
+        style={{
+          borderRadius: 20,
+          border: dark ? '1px solid rgba(255,255,255,0.10)' : '1px solid #e2e8f0',
+          background: dark ? 'rgba(255,255,255,0.04)' : 'transparent',
+          backdropFilter: dark ? 'blur(20px)' : undefined,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowDemoPanel(o => !o)}
+          className="pressable w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition-colors"
+          style={{
+            background: dark ? 'rgba(255,255,255,0.04)' : '#f8fafc',
+            color: dark ? 'rgba(255,255,255,0.75)' : '#374151',
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5" style={{ color: '#6366f1' }} />
+            Try a demo account
+          </span>
+          <motion.div
+            animate={{ rotate: showDemoPanel ? 90 : 0 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          >
+            <ChevronRight className="w-4 h-4" style={{ color: dark ? 'rgba(255,255,255,0.30)' : '#94a3b8' }} />
+          </motion.div>
+        </button>
+
+        <AnimatePresence>
+          {showDemoPanel && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              className="overflow-hidden"
+            >
+              <div className="p-3 flex flex-col gap-2" style={{ background: dark ? 'rgba(0,0,0,0.2)' : '#fff' }}>
+                {DEMO_ACCOUNTS.map((acct, i) => {
+                  const gradient = ROLE_GRADIENTS[acct.profile.role] ?? ROLE_GRADIENTS.admin;
+                  return (
+                    <motion.div
+                      key={acct.profile.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.05 }}
+                      className="pressable flex items-center gap-3 px-3 rounded-xl cursor-pointer"
+                      style={{
+                        height: 72,
+                        background: dark ? 'rgba(255,255,255,0.05)' : '#f8fafc',
+                        border: dark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9',
+                        backdropFilter: dark ? 'blur(8px)' : undefined,
+                      }}
+                      onClick={() => loginAsDemo(acct.profile)}
+                    >
+                      {/* Avatar */}
+                      <div
+                        className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-black shrink-0 text-white"
+                        style={{ background: gradient, boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}
+                      >
+                        {initials(acct.profile.full_name)}
+                      </div>
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold truncate" style={{ color: dark ? '#f1f5f9' : '#0f172a' }}>
+                          {acct.profile.full_name}
+                        </div>
+                        <div
+                          className="text-xs mt-0.5 font-semibold uppercase tracking-wide"
+                          style={{ color: '#6366f1' }}
+                        >
+                          {getRoleLabel(acct.profile.role)}
+                        </div>
+                        <div className="text-[11px] mt-0.5 truncate" style={{ color: dark ? 'rgba(255,255,255,0.35)' : '#94a3b8' }}>
+                          {acct.description}
+                        </div>
+                      </div>
+                      {/* Login pill */}
+                      <div
+                        className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full text-white"
+                        style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', whiteSpace: 'nowrap' }}
+                      >
+                        Login
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Divider */}
+      <div className="relative mb-5">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t" style={{ borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e2e8f0' }} />
+        </div>
+        <div className="relative flex justify-center">
+          <span
+            className="px-3 text-xs font-medium"
+            style={{ background: dark ? 'transparent' : '#fff', color: dark ? 'rgba(255,255,255,0.35)' : '#94a3b8' }}
+          >
+            or sign in with email
+          </span>
+        </div>
+      </div>
+
+      {/* Form */}
+      <form onSubmit={handleLogin} className="space-y-4">
+        <div>
+          <label
+            className="block text-xs font-bold uppercase tracking-widest mb-2"
+            style={{ color: labelColor ?? '#64748b' }}
+          >
+            Email
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={inputCls}
+            style={inputStyle}
+            placeholder="you@example.com"
+            required
+          />
+        </div>
+
+        <div>
+          <label
+            className="block text-xs font-bold uppercase tracking-widest mb-2"
+            style={{ color: labelColor ?? '#64748b' }}
+          >
+            Password
+          </label>
+          <div className="relative">
+            <input
+              type={showPass ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={inputCls}
+              style={{ ...inputStyle, paddingRight: 48 }}
+              placeholder="Your password"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass(!showPass)}
+              className="pressable absolute right-4 top-1/2 -translate-y-1/2 transition"
+              style={{ color: dark ? 'rgba(255,255,255,0.40)' : '#94a3b8' }}
+            >
+              {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {errorText && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+            >
+              {errorText}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="pressable w-full rounded-xl text-base font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed"
+          style={{
+            height: 52,
+            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+            boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+          }}
+        >
+          {busy ? (
+            <span className="flex items-center justify-center gap-2">
+              <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Signing in...
+            </span>
+          ) : 'Sign in to Signal'}
+        </button>
+      </form>
+    </>
+  );
 }
 
 export default function Login({ onDemoLogin }: Props) {
@@ -70,105 +318,103 @@ export default function Login({ onDemoLogin }: Props) {
     onDemoLogin?.(profile);
   }
 
+  const sharedProps = {
+    email, setEmail,
+    password, setPassword,
+    showPass, setShowPass,
+    busy, errorText,
+    showDemoPanel, setShowDemoPanel,
+    handleLogin, loginAsDemo,
+  };
+
   return (
-    <div className="flex min-h-screen bg-[#0A0F1E] text-white overflow-hidden">
-      {/* Left panel — desktop only */}
-      <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-12 overflow-hidden">
-        {/* Gradient orbs */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-40 -left-40 w-96 h-96 bg-violet-600/30 rounded-full blur-3xl" />
-          <div className="absolute top-1/2 -right-20 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 left-1/3 w-72 h-72 bg-pink-500/15 rounded-full blur-3xl" />
-        </div>
+    <div className="flex min-h-screen overflow-hidden" style={{ background: '#0a0a0f' }}>
 
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-16">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center font-black text-lg shadow-lg shadow-violet-500/30">
-              S
-            </div>
-            <div>
-              <div className="font-bold text-lg tracking-tight">Signal Agency</div>
-              <div className="text-xs text-white/40 tracking-widest uppercase">HQ Platform</div>
-            </div>
-          </div>
+      {/* ── MOBILE: full-screen experience (hidden on md+) ───── */}
+      <div
+        className="md:hidden flex flex-col items-center justify-center min-h-screen w-full px-6 relative overflow-hidden"
+        style={{
+          background: '#0a0a0f',
+          backgroundImage: [
+            'radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.15) 0%, transparent 60%)',
+            'radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.10) 0%, transparent 60%)',
+          ].join(', '),
+        }}
+      >
+        {/* Floating ambient orb */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 340,
+            height: 340,
+            background: 'radial-gradient(circle, rgba(99,102,241,0.22), transparent 70%)',
+            filter: 'blur(60px)',
+            animation: 'pulse 4s ease-in-out infinite',
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
 
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/70 mb-6">
-              <Sparkles className="w-3 h-3 text-violet-400" />
-              Built for creators and the people who grow them
-            </div>
-            <h1 className="text-5xl font-black tracking-tight leading-[1.1] mb-6">
-              Your career,<br />
-              <span className="bg-gradient-to-r from-violet-400 to-pink-400 bg-clip-text text-transparent">
-                on signal.
-              </span>
-            </h1>
-            <p className="text-lg text-white/50 leading-relaxed max-w-md">
-              From training to brand deals — everything you need to grow as a creator, all in one place.
-            </p>
-          </motion.div>
-        </div>
-
-        <div className="relative z-10 grid grid-cols-2 gap-4">
-          {features.map((f, i) => (
-            <motion.div
-              key={f.label}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + i * 0.08 }}
-              className="rounded-2xl border border-white/8 bg-white/5 p-4 backdrop-blur-sm"
-            >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500/30 to-indigo-500/30 flex items-center justify-center mb-3">
-                <f.icon className="w-4 h-4 text-violet-300" />
-              </div>
-              <div className="font-semibold text-sm mb-1">{f.label}</div>
-              <div className="text-xs text-white/45 leading-relaxed">{f.desc}</div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right panel — full screen on mobile, right column on desktop */}
-      <div className="flex flex-1 flex-col min-h-screen lg:min-h-0 items-center justify-center bg-white lg:justify-center p-6 lg:p-8">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          className="w-full max-w-md"
+          transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+          className="w-full max-w-sm relative z-10"
         >
-          {/* Mobile logo + brand — larger, more breathing room */}
-          <div className="lg:hidden flex items-center gap-3 mb-10">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center font-black text-xl shadow-lg shadow-violet-500/25">
-              S
+          {/* Logo */}
+          <div className="flex flex-col items-center mb-8 text-center">
+            <div
+              className="syne text-3xl font-black tracking-tight mb-1"
+              style={{ color: '#f1f5f9' }}
+            >
+              Signal.
             </div>
-            <div>
-              <div className="font-bold text-slate-900 text-xl leading-tight">Signal Agency</div>
-              <div className="text-xs text-slate-400 tracking-widest uppercase mt-0.5">HQ Platform</div>
+            <div
+              className="text-[10px] font-black uppercase tracking-[0.22em]"
+              style={{ color: 'rgba(255,255,255,0.35)' }}
+            >
+              Creator Portal
             </div>
+            <h1
+              className="text-2xl font-black tracking-tight mt-6"
+              style={{ color: '#f1f5f9' }}
+            >
+              Welcome back
+            </h1>
+            <p className="text-sm mt-1.5" style={{ color: 'rgba(255,255,255,0.40)' }}>
+              Sign in to your dashboard
+            </p>
           </div>
 
-          {/* Heading */}
-          <div className="mb-6">
-            <h2 className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900">Welcome back</h2>
-            <p className="mt-2 text-sm text-slate-500">Sign in to your dashboard</p>
-          </div>
-
-          {/* Demo login section */}
-          <div className="mb-6 rounded-2xl border border-slate-200 overflow-hidden">
+          {/* Demo accounts */}
+          <div
+            className="mb-5 overflow-hidden"
+            style={{
+              borderRadius: 20,
+              border: '1px solid rgba(255,255,255,0.10)',
+              background: 'rgba(255,255,255,0.04)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+            }}
+          >
             <button
               type="button"
               onClick={() => setShowDemoPanel(o => !o)}
-              className="pressable w-full flex items-center justify-between px-4 py-3.5 bg-slate-50 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+              className="pressable w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition-colors"
+              style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.75)' }}
             >
               <span className="flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                <Sparkles className="w-3.5 h-3.5" style={{ color: '#6366f1' }} />
                 Try a demo account
               </span>
               <motion.div
                 animate={{ rotate: showDemoPanel ? 90 : 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               >
-                <ChevronRight className="w-4 h-4 text-slate-400" />
+                <ChevronRight className="w-4 h-4" style={{ color: 'rgba(255,255,255,0.30)' }} />
               </motion.div>
             </button>
 
@@ -181,49 +427,48 @@ export default function Login({ onDemoLogin }: Props) {
                   transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                   className="overflow-hidden"
                 >
-                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white">
+                  <div className="p-3 flex flex-col gap-2" style={{ background: 'rgba(0,0,0,0.25)' }}>
                     {DEMO_ACCOUNTS.map((acct, i) => {
-                      const color = ROLE_COLORS[acct.profile.role] ?? '#6366f1';
+                      const gradient = ROLE_GRADIENTS[acct.profile.role] ?? ROLE_GRADIENTS.admin;
                       return (
-                        <motion.button
+                        <motion.div
                           key={acct.profile.id}
                           initial={{ opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: i * 0.05 }}
-                          type="button"
+                          className="pressable flex items-center gap-3 px-3 rounded-xl cursor-pointer"
+                          style={{
+                            height: 72,
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            backdropFilter: 'blur(8px)',
+                          }}
                           onClick={() => loginAsDemo(acct.profile)}
-                          className="pressable flex items-center gap-2.5 p-3.5 rounded-xl border border-slate-100 hover:border-violet-200 hover:bg-violet-50 transition-all text-left group"
                         >
                           <div
-                            className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white"
-                            style={{ background: color }}
+                            className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-black shrink-0 text-white"
+                            style={{ background: gradient, boxShadow: '0 2px 8px rgba(0,0,0,0.4)' }}
                           >
                             {initials(acct.profile.full_name)}
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-slate-800 truncate leading-tight">
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-bold truncate" style={{ color: '#f1f5f9' }}>
                               {acct.profile.full_name}
                             </div>
-                            {/* Role with colored dot */}
-                            <div className="flex items-center gap-1 mt-0.5">
-                              <span
-                                className="w-1.5 h-1.5 rounded-full shrink-0"
-                                style={{ background: color }}
-                              />
-                              <span
-                                className="text-[10px] font-semibold uppercase tracking-wide"
-                                style={{ color }}
-                              >
-                                {getRoleLabel(acct.profile.role)}
-                              </span>
+                            <div className="text-xs mt-0.5 font-semibold uppercase tracking-wide" style={{ color: '#6366f1' }}>
+                              {getRoleLabel(acct.profile.role)}
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                            <div className="text-[11px] mt-0.5 truncate" style={{ color: 'rgba(255,255,255,0.35)' }}>
                               {acct.description}
                             </div>
                           </div>
-                          {/* Tappable chevron */}
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-violet-400 transition-colors shrink-0" />
-                        </motion.button>
+                          <div
+                            className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full text-white"
+                            style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', whiteSpace: 'nowrap' }}
+                          >
+                            Login
+                          </div>
+                        </motion.div>
                       );
                     })}
                   </div>
@@ -232,65 +477,68 @@ export default function Login({ onDemoLogin }: Props) {
             </AnimatePresence>
           </div>
 
-          {/* Divider — only shown when demo panel is NOT expanded on mobile */}
-          <AnimatePresence>
-            {!showDemoPanel && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="relative mb-6"
-              >
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-white px-3 text-xs text-slate-400 font-medium">or sign in with email</span>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Show the divider again on desktop regardless */}
-          {showDemoPanel && (
-            <div className="hidden lg:block relative mb-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-xs text-slate-400 font-medium">or sign in with email</span>
-              </div>
+          {/* Divider */}
+          <div className="relative mb-5">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t" style={{ borderColor: 'rgba(255,255,255,0.10)' }} />
             </div>
-          )}
+            <div className="relative flex justify-center">
+              <span className="px-3 text-xs font-medium" style={{ color: 'rgba(255,255,255,0.35)', background: 'transparent' }}>
+                or sign in with email
+              </span>
+            </div>
+          </div>
 
+          {/* Email/Password form */}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Email</label>
+              <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'rgba(255,255,255,0.40)' }}>
+                Email
+              </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
+                className="w-full rounded-xl border outline-none transition text-white placeholder-white/25"
+                style={{
+                  height: 52,
+                  fontSize: 16,
+                  padding: '0 16px',
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  backdropFilter: 'blur(8px)',
+                }}
                 placeholder="you@example.com"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">Password</label>
+              <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'rgba(255,255,255,0.40)' }}>
+                Password
+              </label>
               <div className="relative">
                 <input
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 pr-12 text-base text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50"
+                  className="w-full rounded-xl border outline-none transition text-white placeholder-white/25"
+                  style={{
+                    height: 52,
+                    fontSize: 16,
+                    padding: '0 48px 0 16px',
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.10)',
+                    backdropFilter: 'blur(8px)',
+                  }}
                   placeholder="Your password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  className="pressable absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                  className="pressable absolute right-4 top-1/2 -translate-y-1/2 transition"
+                  style={{ color: 'rgba(255,255,255,0.40)' }}
                 >
                   {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -303,7 +551,7 @@ export default function Login({ onDemoLogin }: Props) {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                  className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
                 >
                   {errorText}
                 </motion.div>
@@ -313,7 +561,12 @@ export default function Login({ onDemoLogin }: Props) {
             <button
               type="submit"
               disabled={busy}
-              className="pressable w-full rounded-2xl px-4 py-4 text-base font-bold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 shadow-lg shadow-violet-200 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
+              className="pressable w-full rounded-xl text-base font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{
+                height: 52,
+                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+              }}
             >
               {busy ? (
                 <span className="flex items-center justify-center gap-2">
@@ -327,6 +580,136 @@ export default function Login({ onDemoLogin }: Props) {
             </button>
           </form>
         </motion.div>
+      </div>
+
+      {/* ── DESKTOP: split layout (hidden below md) ─────────── */}
+      <div
+        className="hidden md:flex w-full"
+        style={{
+          backgroundImage: [
+            'radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.12) 0%, transparent 60%)',
+            'radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.08) 0%, transparent 60%)',
+          ].join(', '),
+        }}
+      >
+        {/* Left panel */}
+        <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-12 overflow-hidden">
+          {/* Gradient orbs */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute -top-40 -left-40 w-96 h-96 bg-violet-600/25 rounded-full blur-3xl" />
+            <div className="absolute top-1/2 -right-20 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl" />
+            <div className="absolute -bottom-20 left-1/3 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl" />
+          </div>
+
+          <div className="relative z-10">
+            <div className="flex items-center gap-3 mb-16">
+              <div
+                className="syne text-2xl font-black tracking-tight"
+                style={{ color: '#f1f5f9' }}
+              >
+                Signal.
+              </div>
+              <div
+                className="text-[10px] font-black uppercase tracking-[0.22em] mt-0.5"
+                style={{ color: 'rgba(255,255,255,0.35)' }}
+              >
+                Creator Portal
+              </div>
+            </div>
+
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+              <div
+                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold mb-6"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  background: 'rgba(255,255,255,0.05)',
+                  color: 'rgba(255,255,255,0.65)',
+                }}
+              >
+                <Sparkles className="w-3 h-3" style={{ color: '#a78bfa' }} />
+                Built for creators and the people who grow them
+              </div>
+              <h1 className="text-5xl font-black tracking-tight leading-[1.1] mb-6" style={{ color: '#f1f5f9' }}>
+                Your career,<br />
+                <span className="bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent">
+                  on signal.
+                </span>
+              </h1>
+              <p className="text-lg leading-relaxed max-w-md" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                From training to brand deals — everything you need to grow as a creator, all in one place.
+              </p>
+            </motion.div>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 gap-4">
+            {features.map((f, i) => (
+              <motion.div
+                key={f.label}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.08 }}
+                className="rounded-2xl p-4"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'rgba(255,255,255,0.04)',
+                  backdropFilter: 'blur(12px)',
+                }}
+              >
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center mb-3"
+                  style={{ background: 'rgba(99,102,241,0.20)' }}
+                >
+                  <f.icon className="w-4 h-4" style={{ color: '#a78bfa' }} />
+                </div>
+                <div className="font-semibold text-sm mb-1" style={{ color: '#f1f5f9' }}>{f.label}</div>
+                <div className="text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.40)' }}>{f.desc}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right panel — login card */}
+        <div className="flex flex-1 flex-col items-center justify-center p-6 lg:p-8 relative">
+          {/* Ambient orb behind card */}
+          <div
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              width: 300,
+              height: 300,
+              background: 'radial-gradient(circle, rgba(99,102,241,0.25), transparent 70%)',
+              filter: 'blur(60px)',
+              animation: 'pulse 4s ease-in-out infinite',
+              pointerEvents: 'none',
+              zIndex: 0,
+            }}
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            className="w-full max-w-md relative z-10 p-8 rounded-3xl"
+            style={{
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.10)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+            }}
+          >
+            {/* Desktop logo inside card */}
+            <div className="flex items-center gap-2 mb-7">
+              <span className="syne text-xl font-black tracking-tight" style={{ color: '#f1f5f9' }}>Signal.</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                Creator Portal
+              </span>
+            </div>
+
+            <LoginContent {...sharedProps} dark />
+          </motion.div>
+        </div>
       </div>
     </div>
   );
