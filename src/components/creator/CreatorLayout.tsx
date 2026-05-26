@@ -160,7 +160,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
       {/* ── Desktop sidebar ──────────────────────────────────── */}
       <aside
-        className="hidden lg:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
+        className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
         style={{ background: 'rgba(10,10,15,0.97)', borderColor: 'var(--border)' }}
       >
         {/* Logo */}
@@ -173,27 +173,36 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </div>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-3 space-y-0.5">
+        {/* Nav — grouped by section */}
+        <nav className="flex-1 px-3 pb-3">
           {CREATOR_NAV.map(item => {
             const Icon = PAGE_ICONS[item.id];
             const isActive = activePage === item.id;
             return (
-              <button
-                key={item.id}
-                onClick={() => navigate(item.id)}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
-                style={{
-                  background: isActive ? 'var(--accent-dim)' : 'transparent',
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                  borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                }}
-                onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
-                onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
-              >
-                <Icon size={15} strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </button>
+              <React.Fragment key={item.id}>
+                {item.section && (
+                  <div
+                    className="ios-section-header mt-4 mb-1"
+                    style={{ paddingLeft: 12, paddingRight: 12 }}
+                  >
+                    {item.section}
+                  </div>
+                )}
+                <button
+                  onClick={() => navigate(item.id)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
+                  style={{
+                    background: isActive ? 'var(--accent-dim)' : 'transparent',
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
+                    borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
+                  }}
+                  onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+                  onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
+                >
+                  <Icon size={15} strokeWidth={1.8} />
+                  <span>{item.label}</span>
+                </button>
+              </React.Fragment>
             );
           })}
         </nav>
@@ -235,7 +244,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         {/* ── iOS-style sticky header ──────────────────────── */}
         <header className="ios-header">
           {/* Mobile: logo left, actions right */}
-          <div className="lg:hidden flex items-center justify-between w-full">
+          <div className="md:hidden flex items-center justify-between w-full">
             {/* Logo with indigo glow */}
             <div className="relative">
               <div
@@ -253,90 +262,21 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Notification bell */}
-              <div className="relative" ref={notifRef}>
-                <button
-                  onClick={() => setNotifOpen(o => !o)}
-                  className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
-                  style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
-                >
-                  <Bell size={20} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
-                  {unreadCount > 0 && (
-                    <span
-                      className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
-                    >
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* Mobile notification dropdown */}
-                <AnimatePresence>
-                  {notifOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-12 rounded-2xl overflow-hidden shadow-2xl"
-                      style={{
-                        width: 'calc(100vw - 32px)',
-                        maxWidth: 360,
-                        background: 'rgba(14,14,22,0.98)',
-                        border: '1px solid var(--border-hi)',
-                        backdropFilter: 'blur(20px)',
-                      }}
-                    >
-                      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-                        <span className="text-xs font-black uppercase tracking-[0.15em]" style={{ color: 'var(--text-secondary)' }}>
-                          Notifications
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {unreadCount > 0 && (
-                            <button onClick={markAllRead} className="text-[10px] font-semibold" style={{ color: 'var(--accent)' }}>
-                              Mark all read
-                            </button>
-                          )}
-                          <button onClick={() => setNotifOpen(false)}>
-                            <X size={14} style={{ color: 'var(--text-faint)' }} />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="max-h-[340px] overflow-y-auto">
-                        {notifications.map(n => (
-                          <div
-                            key={n.id}
-                            className="px-4 py-3 flex gap-3 cursor-pointer transition-colors"
-                            style={{
-                              borderBottom: '1px solid var(--border)',
-                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
-                            }}
-                          >
-                            <div className="pt-1.5 shrink-0">
-                              <div
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ background: n.is_read ? 'var(--text-faint)' : notifAccent(n.type) }}
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="text-xs font-semibold" style={{ color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
-                                {n.title}
-                              </div>
-                              <div className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-faint)' }}>
-                                {n.message}
-                              </div>
-                              <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>
-                                {timeAgo(n.created_at)}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+              {/* Notification bell — navigates to notifications page on mobile */}
+              <button
+                onClick={() => navigate('notifications')}
+                className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
+              >
+                <Bell size={20} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                    style={{ background: 'var(--accent)', color: '#fff' }}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
 
               {/* Avatar */}
               <div
@@ -349,7 +289,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </div>
 
           {/* Desktop: spacer + right actions */}
-          <div className="hidden lg:flex items-center justify-between w-full">
+          <div className="hidden md:flex items-center justify-between w-full">
             <div />
             <div className="flex items-center gap-2">
               {/* Search */}
@@ -465,7 +405,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
         {/* Page content */}
         <main
-          className="flex-1 overflow-y-auto mobile-nav-pad lg:pb-0"
+          className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
           style={{ background: 'var(--bg-base)', overscrollBehavior: 'contain' }}
         >
           <AnimatePresence mode="wait">
@@ -495,7 +435,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       )}
 
       {/* ── Mobile bottom tab bar ─────────────────────────────── */}
-      <nav className="tab-bar lg:hidden">
+      <nav className="tab-bar md:hidden">
         {MOBILE_TABS.map(tab => {
           const Icon = PAGE_ICONS[tab];
           const isActive = activePage === tab;

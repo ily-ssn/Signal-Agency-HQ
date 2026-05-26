@@ -48,23 +48,23 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'brain-feed',   label: 'Brain Feed'                               },
 ];
 
-export const CREATOR_NAV: Array<{ id: CreatorPage; label: string }> = [
-  { id: 'home',          label: 'Home'               },
-  { id: 'academy',       label: 'Academy'            },
-  { id: 'deals',         label: 'My Deals'           },
-  { id: 'negotiate',     label: 'Negotiations'       },
-  { id: 'earnings',      label: 'Earnings'           },
-  { id: 'campaign-perf', label: 'Campaign Results'   },
-  { id: 'opportunities', label: 'Opportunities'      },
-  { id: 'growth',        label: 'My Growth'          },
-  { id: 'availability',  label: 'Availability'       },
-  { id: 'community',     label: 'Community'          },
-  { id: 'media-kit',     label: 'Media Kit'          },
-  { id: 'resources',     label: 'Resources'          },
-  { id: 'notifications', label: 'Notifications'   },
-  { id: 'ai-assistant',  label: 'AI Assistant'    },
-  { id: 'daily-brief',   label: 'Daily Brief'     },
-  { id: 'brain-feed',    label: 'Brain Feed'      },
+export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [
+  { id: 'home',          label: 'Home',             section: 'Overview'  },
+  { id: 'daily-brief',   label: 'Daily Brief'                            },
+  { id: 'notifications', label: 'Notifications'                          },
+  { id: 'opportunities', label: 'Opportunities',    section: 'Career'    },
+  { id: 'deals',         label: 'My Deals'                               },
+  { id: 'negotiate',     label: 'Negotiations'                           },
+  { id: 'earnings',      label: 'Earnings'                               },
+  { id: 'campaign-perf', label: 'Campaign Results'                       },
+  { id: 'academy',       label: 'Academy',          section: 'Growth'    },
+  { id: 'growth',        label: 'My Growth'                              },
+  { id: 'availability',  label: 'Availability'                           },
+  { id: 'community',     label: 'Community'                              },
+  { id: 'media-kit',     label: 'Media Kit',        section: 'Profile'   },
+  { id: 'resources',     label: 'Resources'                              },
+  { id: 'ai-assistant',  label: 'AI Assistant',     section: 'AI Brain'  },
+  { id: 'brain-feed',    label: 'Brain Feed'                             },
 ];
 
 export function getRoleLabel(role: UserRole): string {

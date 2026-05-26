@@ -353,107 +353,22 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               <Search size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
             </button>
 
-            {/* Bell */}
-            <div className="relative" ref={notifRef}>
-              <button
-                onClick={() => setNotifOpen(o => !o)}
-                className="relative w-9 h-9 flex items-center justify-center rounded-xl pressable"
-                aria-label="Notifications"
-              >
-                <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
-                {unreadCount > 0 && (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
-                  >
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Notification dropdown — mobile */}
-              <AnimatePresence>
-                {notifOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-12 w-80 rounded-2xl overflow-hidden shadow-lg z-50"
-                    style={{
-                      background: 'rgba(14,14,22,0.98)',
-                      border: '1px solid var(--border-hi)',
-                      backdropFilter: 'blur(20px)',
-                    }}
-                  >
-                    <div
-                      className="flex items-center justify-between px-4 py-3 border-b"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <span
-                        className="text-xs font-black uppercase tracking-[0.15em]"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        Notifications
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {unreadCount > 0 && (
-                          <button
-                            onClick={markAllRead}
-                            className="text-[10px] font-semibold"
-                            style={{ color: 'var(--accent)' }}
-                          >
-                            Mark all read
-                          </button>
-                        )}
-                        <button onClick={() => setNotifOpen(false)}>
-                          <X size={14} style={{ color: 'var(--text-faint)' }} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto">
-                      {notifications.length === 0 ? (
-                        <div className="px-4 py-6 text-center text-sm" style={{ color: 'var(--text-faint)' }}>
-                          No notifications
-                        </div>
-                      ) : (
-                        notifications.map(n => (
-                          <div
-                            key={n.id}
-                            className="px-4 py-3 flex gap-3 transition-colors cursor-pointer"
-                            style={{
-                              borderBottom: '1px solid var(--border)',
-                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
-                            }}
-                          >
-                            <div className="pt-1.5 shrink-0">
-                              <div
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ background: n.is_read ? 'var(--text-faint)' : notifAccent(n.type) }}
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div
-                                className="text-xs font-semibold"
-                                style={{ color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)' }}
-                              >
-                                {n.title}
-                              </div>
-                              <div className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-faint)' }}>
-                                {n.message}
-                              </div>
-                              <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>
-                                {timeAgo(n.created_at)}
-                              </div>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {/* Bell — navigates to command centre on mobile */}
+            <button
+              onClick={() => setActivePage('command')}
+              className="relative w-9 h-9 flex items-center justify-center rounded-xl pressable"
+              aria-label="Notifications"
+            >
+              <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+              {unreadCount > 0 && (
+                <span
+                  className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                  {unreadCount}
+                </span>
+              )}
+            </button>
 
             {/* Avatar */}
             <div
