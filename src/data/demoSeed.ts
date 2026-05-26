@@ -511,11 +511,11 @@ export const DEMO_MESSAGES: Message[] = [
 
 // ── Growth analytics ──────────────────────────────────────────
 export const DEMO_GROWTH_DATA: GrowthDataPoint[] = [
-  { date: 'Jan', ig_followers: 68000, tt_followers: 98000, yt_subscribers: 4200, engagement_rate: 4.2, reach: 120000 },
-  { date: 'Feb', ig_followers: 71500, tt_followers: 104000, yt_subscribers: 4800, engagement_rate: 4.8, reach: 135000 },
-  { date: 'Mar', ig_followers: 74200, tt_followers: 112000, yt_subscribers: 5100, engagement_rate: 5.1, reach: 148000 },
-  { date: 'Apr', ig_followers: 78800, tt_followers: 118000, yt_subscribers: 5600, engagement_rate: 4.6, reach: 159000 },
-  { date: 'May', ig_followers: 84200, tt_followers: 129000, yt_subscribers: 6200, engagement_rate: 5.3, reach: 178000 },
+  { date: 'Jan', ig_followers: 68000, tt_followers: 98000, yt_subscribers: 4200, tw_followers: 8000,  th_followers: 2000, engagement_rate: 4.2, reach: 120000 },
+  { date: 'Feb', ig_followers: 71500, tt_followers: 104000, yt_subscribers: 4800, tw_followers: 8900,  th_followers: 2700, engagement_rate: 4.8, reach: 135000 },
+  { date: 'Mar', ig_followers: 74200, tt_followers: 112000, yt_subscribers: 5100, tw_followers: 9800,  th_followers: 3400, engagement_rate: 5.1, reach: 148000 },
+  { date: 'Apr', ig_followers: 78800, tt_followers: 118000, yt_subscribers: 5600, tw_followers: 10900, th_followers: 4100, engagement_rate: 4.6, reach: 159000 },
+  { date: 'May', ig_followers: 84200, tt_followers: 129000, yt_subscribers: 6200, tw_followers: 12000, th_followers: 5000, engagement_rate: 5.3, reach: 178000 },
 ];
 
 // ── Health flags ──────────────────────────────────────────────
