@@ -29,15 +29,9 @@ export async function generateWithBrain(
   const module = selectModule(query);
   const ctx = buildContext(user);
 
-  // For small talk with no API key, skip API call entirely
+  // Small talk: always use instant local response, never hit the API
   if (module.id === 'SMALL_TALK_AND_GENERAL') {
-    const demoResp = getSmallTalkResponse(query);
-    try {
-      const key = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-      if (!key) return { text: demoResp, moduleUsed: module.name };
-    } catch {
-      return { text: demoResp, moduleUsed: module.name };
-    }
+    return { text: getSmallTalkResponse(query), moduleUsed: module.name };
   }
 
   const systemPrompt = `${SIGNAL_PERSONALITY}\n\n${module.systemPrompt}\n\n${formatContextForPrompt(ctx)}`;

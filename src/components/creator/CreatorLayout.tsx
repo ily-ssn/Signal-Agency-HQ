@@ -437,10 +437,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </div>
         </header>
 
+        {/* Spacer so content isn't hidden behind the fixed mobile header */}
+        <div className="ios-header-pad md:hidden" />
+
         {/* Page content */}
         <main
           className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
-          style={{ background: 'var(--bg-base)', overscrollBehavior: 'contain' }}
+          style={{ background: 'var(--bg-base)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
         >
           <AnimatePresence mode="wait">
             <motion.div

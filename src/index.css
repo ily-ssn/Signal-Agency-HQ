@@ -165,10 +165,10 @@ button, a, [role="button"] {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: rgba(10,10,15,0.85) !important;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border-top: 1px solid rgba(255,255,255,0.08);
+  background: rgba(10,10,15,0.55) !important;
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border-top: 1px solid rgba(255,255,255,0.06);
   padding-bottom: var(--safe-bottom);
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
 }
@@ -207,10 +207,25 @@ button, a, [role="button"] {
   align-items: center;
   padding: 0 16px;
   height: var(--header-height);
-  background: rgba(10,10,15,0.88);
-  backdrop-filter: blur(24px) saturate(1.8);
-  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  background: rgba(10,10,15,0.72);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
   border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+/* On mobile: fixed so it never disappears on swipe */
+@media (max-width: 767px) {
+  .ios-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding-top: var(--safe-top);
+    height: calc(var(--header-height) + var(--safe-top));
+  }
+  .ios-header-pad {
+    height: calc(var(--header-height) + var(--safe-top));
+    flex-shrink: 0;
+  }
 }
 
 /* ── Page container with safe areas ────────────────────────── */
@@ -256,6 +271,15 @@ button, a, [role="button"] {
   background: rgba(255,255,255,0.2);
   margin: 12px auto 0;
   flex-shrink: 0;
+}
+
+/* ── Smooth momentum scroll on all scroll containers ─────────── */
+.overflow-y-auto,
+.overflow-x-auto,
+[style*="overflow-y: auto"],
+[style*="overflow-y:auto"] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* ── Kanban scrollbar ───────────────────────────────────────── */
@@ -357,11 +381,12 @@ button, a, [role="button"] {
 .pressable {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.1s ease, opacity 0.1s ease;
+  transition: transform 0.12s var(--ease-out), opacity 0.12s ease;
+  will-change: transform;
 }
 .pressable:active {
-  transform: scale(0.97);
-  opacity: 0.85;
+  transform: scale(0.96);
+  opacity: 0.82;
 }
 
 /* ── Mobile page padding ────────────────────────────────────── */

@@ -173,27 +173,28 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.07 }}
-      className="glass-card rounded-2xl overflow-hidden"
+      className="glass-card rounded-2xl overflow-hidden pressable"
       style={{ borderLeft: `3px solid ${cfg?.border ?? 'var(--border)'}` }}
+      onClick={isMobile ? onTap : undefined}
     >
       {stage === 'content_live' && (
-        <div className="px-4 py-1 text-[10px] font-bold uppercase tracking-wide" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
-          Content Live
+        <div className="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
+          Live
         </div>
       )}
 
-      <div className="p-4">
-        {/* Top row */}
-        <div className="flex items-start gap-3">
-          <BrandCircle name={deal.brand_name} size={42} />
+      <div className={isMobile ? 'p-3' : 'p-4'}>
+        {/* Top row: avatar + info + status */}
+        <div className="flex items-center gap-2.5">
+          <BrandCircle name={deal.brand_name} size={isMobile ? 36 : 42} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-              <PlatformLogo platform={deal.platform} size={14} />
+            <div className="flex items-center gap-1.5">
+              <PlatformLogo platform={deal.platform} size={12} />
               <span className="syne text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
                 {deal.brand_name}
               </span>
             </div>
-            <p className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>{deal.title}</p>
+            <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>{deal.title}</p>
           </div>
           {cfg && (
             <span
@@ -205,35 +206,33 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
           )}
         </div>
 
-        {/* Mid row: payout + deadline */}
-        <div className="flex items-center justify-between mt-3 gap-2">
-          <span className="syne num text-lg font-black" style={{ color: 'var(--accent)' }}>
+        {/* Bottom row: payout + deadline + chevron */}
+        <div className="flex items-center justify-between mt-2 gap-2">
+          <span className={`syne num font-black ${isMobile ? 'text-base' : 'text-lg'}`} style={{ color: 'var(--accent)' }}>
             {formatCurrency(deal.creator_payout)}
           </span>
           <div className="flex items-center gap-2">
             {deal.deadline && <DeadlineChip deadline={deal.deadline} />}
-            {/* Expand chevron — desktop only (mobile taps whole card) */}
-            <button
-              onClick={isMobile ? onTap : () => setExpanded(v => !v)}
-              className="flex items-center justify-center rounded-lg transition-all"
-              style={{
-                width: 28, height: 28,
-                background: expanded ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                border: '1px solid var(--border)',
-                color: expanded ? 'var(--accent)' : 'var(--text-faint)',
-              }}
-              aria-label={expanded ? 'Collapse' : 'Expand'}
-            >
-              {isMobile
-                ? <ChevronRight size={14} strokeWidth={2} />
-                : <ChevronDown size={14} strokeWidth={2} style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
-              }
-            </button>
+            {!isMobile && (
+              <button
+                onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
+                className="flex items-center justify-center rounded-lg transition-all"
+                style={{
+                  width: 28, height: 28,
+                  background: expanded ? 'var(--accent-dim)' : 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  color: expanded ? 'var(--accent)' : 'var(--text-faint)',
+                }}
+              >
+                <ChevronDown size={14} strokeWidth={2} style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+              </button>
+            )}
+            {isMobile && <ChevronRight size={14} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />}
           </div>
         </div>
 
         {/* Progress bar */}
-        <div className="mt-3">
+        <div className={isMobile ? 'mt-2' : 'mt-3'}>
           <CompactProgress stage={stage} />
         </div>
       </div>
@@ -887,7 +886,7 @@ export default function MyDeals({ user }: MyDealsProps) {
               <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>No deals in this category</p>
             </div>
           ) : (
-            <div className="grid gap-4">
+            <div className="grid gap-3">
               {newFilteredDeals.map((deal, i) => {
                 const stage = dealStages[deal.id] ?? deal.stage;
                 const isPending = PENDING_STAGES.includes(stage);
