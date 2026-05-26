@@ -5,7 +5,7 @@ import {
   TrendingUp, FolderOpen, Bell, LogOut, X, Users,
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
-  CalendarOff, Wallet, Settings,
+  CalendarOff, Wallet, Settings, Calculator,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -32,6 +32,7 @@ const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'))
 const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
 const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
+const RateCalculator         = React.lazy(() => import('./RateCalculator'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -55,9 +56,10 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   'campaign-perf': BarChart2,
   availability:    CalendarOff,
   community:       Users,
-  'ai-assistant':  Bot,
-  'daily-brief':   Newspaper,
-  settings:        Settings,
+  'ai-assistant':    Bot,
+  'daily-brief':     Newspaper,
+  settings:          Settings,
+  'rate-calculator': Calculator,
 };
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
@@ -68,7 +70,7 @@ const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   negotiate: 'Negotiate', 'campaign-perf': 'Results',
   availability: 'Avail', community: 'Community',
   'ai-assistant': 'AI', 'daily-brief': 'Brief',
-  settings: 'Settings',
+  settings: 'Settings', 'rate-calculator': 'Rates',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -160,7 +162,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
       case 'ai-assistant':    return <S fallback={F}><AIAssistant user={user} /></S>;
       case 'daily-brief':     return <S fallback={F}><CreatorDailyBrief user={user} /></S>;
-      case 'settings':        return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
+      case 'settings':          return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
+      case 'rate-calculator':   return <S fallback={F}><RateCalculator user={user} /></S>;
     }
   }
 

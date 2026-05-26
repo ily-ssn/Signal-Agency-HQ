@@ -14,7 +14,7 @@ export const canManageDeals     = (u: Profile | null): boolean => isStaff(u);
 export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 
 export type AgencyPage =
-  | 'command' | 'roster' | 'pipeline' | 'brands' | 'training'
+  | 'command' | 'roster' | 'pipeline' | 'deal-kanban' | 'brands' | 'training'
   | 'financials' | 'analytics' | 'comms' | 'calendar' | 'pitch' | 'contracts'
   | 'smart-match' | 'invoices' | 'approval' | 'brand-crm' | 'whitelabel' | 'onboarding'
   | 'ai-assistant' | 'daily-brief' | 'brain-feed';
@@ -28,7 +28,8 @@ export type CreatorPage =
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'command',    label: 'Command Centre',   section: 'Overview'      },
   { id: 'roster',     label: 'Creator Roster',   section: 'Management'    },
-  { id: 'pipeline',   label: 'Deal Pipeline'                              },
+  { id: 'pipeline',    label: 'Deal Pipeline',    section: 'Deals'         },
+  { id: 'deal-kanban', label: 'Deal Kanban'                               },
   { id: 'brands',     label: 'Brand Vault'                                },
   { id: 'brand-crm',  label: 'Brand CRM'                                  },
   { id: 'smart-match',label: 'Smart Match'                                },
