@@ -1,0 +1,598 @@
+import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Instagram, Music2, Youtube, MapPin, Mail, ExternalLink,
+} from 'lucide-react';
+import { supabase } from '../../lib/supabaseClient';
+
+// ── Demo fallback ─────────────────────────────────────────────
+const DEMO_PUBLIC_PROFILE = {
+  full_name: 'Maya Johnson',
+  username: 'maya',
+  niche: 'Lifestyle & Beauty',
+  bio: 'UK lifestyle & beauty creator. Making everyday moments feel special. 📸✨',
+  instagram_followers: 84200,
+  tiktok_followers: 127000,
+  youtube_subscribers: 12400,
+  engagement_rate: 4.7,
+  instagram_handle: 'mayajohnson',
+  tiktok_handle: 'mayajohnson',
+  location: 'London, UK',
+};
+
+type PublicProfile = typeof DEMO_PUBLIC_PROFILE;
+
+// ── Helpers ───────────────────────────────────────────────────
+function formatFollowers(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
+  return String(n);
+}
+
+function nameInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+// ── Rate calculation (micro CPM formula) ─────────────────────
+interface RateCard {
+  igReel: [number, number];
+  ttVideo: [number, number];
+  igStory: [number, number];
+  ytIntegration: [number, number];
+}
+
+function calcRates(followers: number, er: number): RateCard {
+  // micro tier (10K–100K): CPM £28–80
+  const cpmLow  = followers <= 100_000 ? 28 : followers <= 1_000_000 ? 18 : 10;
+  const cpmHigh = followers <= 100_000 ? 80 : followers <= 1_000_000 ? 55 : 35;
+  const erBonus = er > 5 ? 1.2 : 1;
+  const base1k  = followers / 1000;
+  const low  = Math.round(base1k * cpmLow  * erBonus / 50) * 50;
+  const high = Math.round(base1k * cpmHigh * erBonus / 50) * 50;
+
+  return {
+    igReel:        [low, high],
+    ttVideo:       [Math.round(low * 0.75 / 50) * 50, Math.round(high * 0.75 / 50) * 50],
+    igStory:       [Math.round(low * 0.35 / 50) * 50, Math.round(high * 0.35 / 50) * 50],
+    ytIntegration: [Math.round(low * 2.5 / 50) * 50, Math.round(high * 2.5 / 50) * 50],
+  };
+}
+
+function fmtRange([lo, hi]: [number, number]): string {
+  return `£${lo.toLocaleString('en-GB')}–${hi.toLocaleString('en-GB')}`;
+}
+
+// ── Skeleton loader ───────────────────────────────────────────
+function SkeletonPulse({ width, height, radius = 8 }: { key?: React.Key; width: string | number; height: number; radius?: number }) {
+  return (
+    <div
+      style={{
+        width,
+        height,
+        borderRadius: radius,
+        background: 'rgba(255,255,255,0.07)',
+        animation: 'pulse 1.5s ease-in-out infinite',
+      }}
+    />
+  );
+}
+
+function LoadingSkeleton() {
+  return (
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 20px' }}>
+      <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
+      {/* Header strip */}
+      <div style={{ height: 120, borderRadius: '0 0 24px 24px', background: 'rgba(99,102,241,0.15)', marginBottom: 32 }} />
+      {/* Avatar + name */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, marginBottom: 32 }}>
+        <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+        <SkeletonPulse width={180} height={24} radius={6} />
+        <SkeletonPulse width={120} height={16} radius={6} />
+      </div>
+      {/* Stat boxes */}
+      <div style={{ display: 'flex', gap: 12, marginBottom: 28 }}>
+        {[1, 2, 3].map(i => (
+          <div key={i} style={{ flex: 1 }}>
+            <SkeletonPulse width="100%" height={72} radius={16} />
+          </div>
+        ))}
+      </div>
+      {/* Content blocks */}
+      {[1, 2].map(i => (
+        <div key={i} style={{ marginBottom: 12 }}>
+          <SkeletonPulse width="100%" height={120} radius={16} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Stat box ──────────────────────────────────────────────────
+function StatBox({
+  icon, label, value, color,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  color: string;
+}) {
+  return (
+    <div
+      style={{
+        flex: 1,
+        borderRadius: 16,
+        padding: '16px 14px',
+        background: 'rgba(255,255,255,0.04)',
+        border: '1px solid rgba(255,255,255,0.07)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ color }}>{icon}</span>
+        <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(241,245,249,0.4)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
+          {label}
+        </span>
+      </div>
+      <div style={{ fontSize: 22, fontWeight: 900, color, fontFamily: 'Syne, sans-serif', lineHeight: 1 }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+// ── Niche pills ───────────────────────────────────────────────
+function NichePills({ niche }: { niche: string }) {
+  const pills = niche.split(/[,&\/]/).map(s => s.trim()).filter(Boolean);
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {pills.map(p => (
+        <span
+          key={p}
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            padding: '5px 12px',
+            borderRadius: 20,
+            background: 'rgba(99,102,241,0.12)',
+            border: '1px solid rgba(99,102,241,0.25)',
+            color: '#a5b4fc',
+          }}
+        >
+          {p}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ── Rate row ──────────────────────────────────────────────────
+function RateRow({ label, range }: { label: string; range: string }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+      <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9', fontVariantNumeric: 'tabular-nums' }}>{range}</span>
+    </div>
+  );
+}
+
+// ── Platform badge ────────────────────────────────────────────
+function PlatformBadge({ icon, handle, color }: { icon: React.ReactNode; handle: string; color: string }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '5px 12px',
+        borderRadius: 20,
+        background: `${color}18`,
+        border: `1px solid ${color}40`,
+        fontSize: 12,
+        fontWeight: 600,
+        color,
+      }}
+    >
+      {icon}
+      @{handle}
+    </div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────
+export default function PublicMediaKit() {
+  const username = window.location.pathname.split('/kit/')[1]?.split('/')[0] ?? '';
+
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('username', username)
+          .single();
+        if (data) {
+          setProfile(data as PublicProfile);
+        } else {
+          // Demo mode fallback
+          if (username === 'maya' || username === '') {
+            setProfile(DEMO_PUBLIC_PROFILE);
+          } else {
+            setNotFound(true);
+          }
+        }
+      } catch {
+        // Supabase unreachable — use demo if username matches
+        if (username === 'maya' || username === '') {
+          setProfile(DEMO_PUBLIC_PROFILE);
+        } else {
+          setNotFound(true);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [username]);
+
+  // ── Render states ────────────────────────────────────────────
+
+  const pageStyle: React.CSSProperties = {
+    minHeight: '100vh',
+    background: '#0a0a0f',
+    color: '#f1f5f9',
+    fontFamily: 'Inter, system-ui, sans-serif',
+  };
+
+  const topBarStyle: React.CSSProperties = {
+    position: 'sticky',
+    top: 0,
+    zIndex: 10,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0 24px',
+    height: 52,
+    background: 'rgba(10,10,15,0.85)',
+    backdropFilter: 'blur(16px)',
+    borderBottom: '1px solid rgba(255,255,255,0.07)',
+  };
+
+  if (loading) {
+    return (
+      <div style={pageStyle}>
+        <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
+        {/* Top bar */}
+        <div style={topBarStyle}>
+          <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9' }}>
+            Signal.
+          </span>
+          <span style={{ fontSize: 12, color: 'rgba(241,245,249,0.4)' }}>signal-agency.com</span>
+        </div>
+        <div style={{ paddingTop: 40 }}>
+          <LoadingSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div style={{ ...pageStyle, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9', marginBottom: 8 }}>
+          Signal.
+        </div>
+        <div style={{ fontSize: 48 }}>🔍</div>
+        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 24, color: '#f1f5f9', margin: 0 }}>
+          Creator not found
+        </h1>
+        <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.5)', margin: 0 }}>
+          No media kit found for @{username}
+        </p>
+        <a
+          href="https://signal-agency.com"
+          style={{ marginTop: 8, fontSize: 13, color: '#6366f1', textDecoration: 'none' }}
+        >
+          signal-agency.com
+        </a>
+      </div>
+    );
+  }
+
+  if (!profile) return null;
+
+  const rates = calcRates(
+    Math.max(profile.instagram_followers ?? 0, profile.tiktok_followers ?? 0),
+    profile.engagement_rate ?? 0,
+  );
+
+  const initials = nameInitials(profile.full_name ?? 'C');
+  const mailtoUrl = `mailto:collabs@signal-agency.com?subject=Collab with ${encodeURIComponent(profile.full_name ?? '')}`;
+
+  return (
+    <div style={pageStyle}>
+      {/* Top bar */}
+      <div style={topBarStyle}>
+        <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9' }}>
+          Signal.
+        </span>
+        <a
+          href="https://signal-agency.com"
+          target="_blank"
+          rel="noreferrer"
+          style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'rgba(241,245,249,0.4)', textDecoration: 'none' }}
+        >
+          signal-agency.com
+          <ExternalLink size={11} strokeWidth={1.8} />
+        </a>
+      </div>
+
+      {/* Centered card wrapper */}
+      <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 16px 64px' }}>
+
+        {/* Gradient hero header */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          style={{
+            background: 'linear-gradient(135deg, rgba(99,102,241,0.35) 0%, rgba(139,92,246,0.25) 50%, rgba(59,130,246,0.2) 100%)',
+            borderRadius: '0 0 28px 28px',
+            padding: '36px 28px 28px',
+            marginBottom: 32,
+            border: '1px solid rgba(99,102,241,0.2)',
+            borderTop: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: 10,
+          }}
+        >
+          {/* Avatar */}
+          <div
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #6366f1, #a78bfa)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 28,
+              fontWeight: 900,
+              color: '#fff',
+              fontFamily: 'Syne, sans-serif',
+              border: '3px solid rgba(255,255,255,0.12)',
+              flexShrink: 0,
+              marginBottom: 4,
+            }}
+          >
+            {initials}
+          </div>
+
+          {/* Name */}
+          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 26, color: '#f1f5f9', margin: 0, lineHeight: 1.15 }}>
+            {profile.full_name}
+          </h1>
+
+          {/* Handle + location */}
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>
+            {profile.instagram_handle && <span>@{profile.instagram_handle}</span>}
+            {profile.location && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <MapPin size={12} strokeWidth={1.8} />
+                {profile.location}
+              </span>
+            )}
+          </div>
+
+          {/* Niche label */}
+          {profile.niche && (
+            <span style={{
+              fontSize: 12,
+              fontWeight: 700,
+              padding: '4px 14px',
+              borderRadius: 20,
+              background: 'rgba(99,102,241,0.2)',
+              border: '1px solid rgba(99,102,241,0.35)',
+              color: '#a5b4fc',
+              letterSpacing: '0.03em',
+            }}>
+              {profile.niche}
+            </span>
+          )}
+
+          {/* Platform badges */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            {profile.instagram_handle && (
+              <PlatformBadge
+                icon={<Instagram size={13} strokeWidth={2} />}
+                handle={profile.instagram_handle}
+                color="#e1306c"
+              />
+            )}
+            {profile.tiktok_handle && (
+              <PlatformBadge
+                icon={<Music2 size={13} strokeWidth={2} />}
+                handle={profile.tiktok_handle}
+                color="#ff0050"
+              />
+            )}
+          </div>
+        </motion.div>
+
+        {/* Stats row */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.1 }}
+          style={{ display: 'flex', gap: 12, marginBottom: 24 }}
+        >
+          {(profile.instagram_followers ?? 0) > 0 && (
+            <StatBox
+              icon={<Instagram size={13} strokeWidth={2} />}
+              label="Instagram"
+              value={formatFollowers(profile.instagram_followers ?? 0)}
+              color="#e1306c"
+            />
+          )}
+          {(profile.engagement_rate ?? 0) > 0 && (
+            <StatBox
+              icon={<span style={{ fontSize: 11, fontWeight: 800 }}>ER</span>}
+              label="Engagement"
+              value={`${profile.engagement_rate}%`}
+              color="#a78bfa"
+            />
+          )}
+          {(profile.tiktok_followers ?? 0) > 0 && (
+            <StatBox
+              icon={<Music2 size={13} strokeWidth={2} />}
+              label="TikTok"
+              value={formatFollowers(profile.tiktok_followers ?? 0)}
+              color="#ff0050"
+            />
+          )}
+          {(profile.youtube_subscribers ?? 0) > 0 && (
+            <StatBox
+              icon={<Youtube size={13} strokeWidth={2} />}
+              label="YouTube"
+              value={formatFollowers(profile.youtube_subscribers ?? 0)}
+              color="#ff0000"
+            />
+          )}
+        </motion.div>
+
+        {/* About */}
+        {profile.bio && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.15 }}
+            style={{
+              borderRadius: 18,
+              padding: '20px 22px',
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              marginBottom: 20,
+            }}
+          >
+            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 10 }}>
+              About
+            </div>
+            <p style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(241,245,249,0.7)', margin: 0 }}>
+              {profile.bio}
+            </p>
+          </motion.div>
+        )}
+
+        {/* Content Niches */}
+        {profile.niche && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.2 }}
+            style={{
+              borderRadius: 18,
+              padding: '20px 22px',
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              marginBottom: 20,
+            }}
+          >
+            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 12 }}>
+              Content Niches
+            </div>
+            <NichePills niche={profile.niche} />
+          </motion.div>
+        )}
+
+        {/* Rate Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.25 }}
+          style={{
+            borderRadius: 18,
+            padding: '20px 22px',
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.07)',
+            marginBottom: 24,
+          }}
+        >
+          <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 4 }}>
+            Rate Card
+          </div>
+          <p style={{ fontSize: 12, color: 'rgba(241,245,249,0.35)', margin: '0 0 12px', fontStyle: 'italic' }}>
+            Indicative rates — final pricing on application
+          </p>
+          <RateRow label="IG Reel"             range={fmtRange(rates.igReel)} />
+          <RateRow label="TikTok Video"         range={fmtRange(rates.ttVideo)} />
+          <RateRow label="IG Story Set"         range={fmtRange(rates.igStory)} />
+          <div style={{ padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>YouTube Integration</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(rates.ytIntegration)}</span>
+          </div>
+        </motion.div>
+
+        {/* Book a Collab CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.3 }}
+          style={{ marginBottom: 40 }}
+        >
+          <a
+            href={mailtoUrl}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              width: '100%',
+              padding: '16px 24px',
+              borderRadius: 16,
+              background: 'linear-gradient(135deg, #6366f1, #3b82f6)',
+              color: '#fff',
+              fontSize: 15,
+              fontWeight: 800,
+              fontFamily: 'Syne, sans-serif',
+              textDecoration: 'none',
+              boxShadow: '0 8px 32px rgba(99,102,241,0.35)',
+              transition: 'opacity 0.15s',
+            }}
+            onMouseOver={e => (e.currentTarget.style.opacity = '0.88')}
+            onMouseOut={e => (e.currentTarget.style.opacity = '1')}
+          >
+            <Mail size={17} strokeWidth={2} />
+            Book a Collab →
+          </a>
+        </motion.div>
+
+        {/* Footer */}
+        <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(241,245,249,0.3)' }}>
+          <span>Powered by </span>
+          <a
+            href="https://signal-agency.com"
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: '#6366f1', textDecoration: 'none', fontWeight: 700 }}
+          >
+            Signal Agency
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}

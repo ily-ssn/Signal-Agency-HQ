@@ -7,6 +7,8 @@ import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
 import CreatorLayout from './components/creator/CreatorLayout';
 
+const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
+
 // ── Profile hydration ─────────────────────────────────────────
 function fallbackProfile(authUser: User): Profile {
   const role = (authUser.user_metadata?.role ?? 'creator') as Profile['role'];
@@ -37,7 +39,6 @@ async function hydrateProfile(authUser: User): Promise<Profile> {
 
 // ── AI runner ─────────────────────────────────────────────────
 async function generateOffline(prompt: string): Promise<string> {
-  // Gemini fallback for demo mode
   try {
     const key = (import.meta as any).env?.VITE_GEMINI_API_KEY
       || (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY);
@@ -51,8 +52,8 @@ async function generateOffline(prompt: string): Promise<string> {
   }
 }
 
-// ── App ───────────────────────────────────────────────────────
-export default function App() {
+// ── Authenticated app shell ────────────────────────────────────
+function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -138,4 +139,16 @@ export default function App() {
     return <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />;
   }
   return <AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} />;
+}
+
+// ── App ───────────────────────────────────────────────────────
+export default function App() {
+  if (window.location.pathname.startsWith('/kit/')) {
+    return (
+      <React.Suspense fallback={<div style={{ background: '#0a0a0f', minHeight: '100vh' }} />}>
+        <PublicMediaKit />
+      </React.Suspense>
+    );
+  }
+  return <AuthenticatedApp />;
 }

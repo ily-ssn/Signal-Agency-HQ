@@ -470,9 +470,13 @@ export default function MediaKit({ user }: Props) {
   }, []);
 
   function handleCopyLink() {
-    const fakeUrl = `https://signalagency.app/kit/${user.username}`;
-    navigator.clipboard.writeText(fakeUrl).catch(() => {});
-    showToast('Link copied to clipboard!');
+    const shareUrl = `${window.location.origin}/kit/${user.username}`;
+    try {
+      navigator.clipboard.writeText(shareUrl).catch(() => {});
+    } catch {
+      // clipboard not available — still show toast
+    }
+    showToast('Link copied! Share with brands.');
   }
 
   function handleDownloadPdf() {
@@ -560,13 +564,13 @@ export default function MediaKit({ user }: Props) {
               onClick={handleCopyLink}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
               style={{
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border-hi)',
-                color: 'var(--text-primary)',
+                background: 'var(--accent)',
+                border: 'none',
+                color: '#fff',
               }}
             >
               <Copy size={14} strokeWidth={2} />
-              Copy Link
+              Share Media Kit
             </button>
 
             <button
@@ -635,7 +639,7 @@ export default function MediaKit({ user }: Props) {
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--text-faint)' }}>
                       Your public media kit lives at{' '}
                       <span className="font-semibold" style={{ color: 'var(--accent)' }}>
-                        signalagency.app/kit/{user.username}
+                        {window.location.origin}/kit/{user.username}
                       </span>
                       . Publish your changes to make them visible to brands.
                     </p>

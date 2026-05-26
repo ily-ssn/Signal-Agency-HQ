@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Briefcase, Download, Upload, X, CheckCircle, Paperclip,
@@ -10,6 +10,7 @@ import { PLATFORM_CONFIG } from '../../types';
 import { DEMO_DEALS } from '../../data/demoSeed';
 import PlatformLogo from '../shared/PlatformLogo';
 import BottomSheet from '../shared/BottomSheet';
+import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 
 interface MyDealsProps {
   user: Profile;
@@ -603,6 +604,36 @@ export default function MyDeals({ user }: MyDealsProps) {
   const [proofDeal, setProofDeal]       = useState<Deal | null>(null);
   const [proofSubmittedIds, setProofSubmittedIds] = useState<Set<string>>(new Set());
 
+  // Realtime deal update toast
+  const [realtimeToast, setRealtimeToast] = useState<string | null>(null);
+
+  function showRealtimeToast(msg: string) {
+    setRealtimeToast(msg);
+    setTimeout(() => setRealtimeToast(null), 4000);
+  }
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return; // demo mode — no realtime
+    const channel = supabase
+      .channel('deals-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'deals',
+          filter: `creator_ids=cs.{${user.id}}`,
+        },
+        (payload) => {
+          const updated = payload.new as Deal;
+          setDealStages(prev => ({ ...prev, [updated.id]: updated.stage }));
+          showRealtimeToast(`Deal updated: ${updated.brand_name} is now ${updated.stage.replace('_', ' ')}`);
+        }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id]);
+
   const activeDeals  = allMyDeals.filter(d => ACTIVE_STAGES.includes(dealStages[d.id] ?? d.stage));
   const pastDeals    = allMyDeals.filter(d => PAST_STAGES.includes(dealStages[d.id] ?? d.stage));
   const pendingDeals = allMyDeals.filter(d => {
@@ -1054,6 +1085,39 @@ export default function MyDeals({ user }: MyDealsProps) {
           />
         )}
       </BottomSheet>
+
+      {/* Realtime deal update toast */}
+      <AnimatePresence>
+        {realtimeToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            style={{
+              position: 'fixed',
+              bottom: 'calc(var(--tab-bar-height, 72px) + 16px)',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 99,
+              background: 'rgba(14,14,22,0.95)',
+              border: '1px solid rgba(99,102,241,0.3)',
+              borderRadius: 12,
+              padding: '10px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 13,
+              color: 'var(--text-primary)',
+              whiteSpace: 'nowrap',
+              backdropFilter: 'blur(20px)',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+            }}
+          >
+            <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', flexShrink: 0 }} />
+            {realtimeToast}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
