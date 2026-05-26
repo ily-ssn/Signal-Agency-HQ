@@ -258,8 +258,114 @@ export default function RateNegotiation({ user: _user }: Props) {
         ))}
       </div>
 
-      {/* ── Thread list ───────────────────────────────────────── */}
-      <div className="flex flex-col gap-3">
+      {/* ── Desktop split panel ──────────────────────────────────── */}
+      <div className="hidden md:flex gap-0 rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)', minHeight: 520 }}>
+        {/* Left: thread list */}
+        <div className="w-72 shrink-0 flex flex-col" style={{ borderRight: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
+          <div className="p-2 flex-1 overflow-y-auto space-y-0.5">
+            {threads.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-12">
+                <MessageSquare size={24} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-xs" style={{ color: 'var(--text-faint)' }}>No active negotiations</p>
+              </div>
+            ) : threads.map((thread, i) => {
+              const latestOffer = thread.offers[thread.offers.length - 1];
+              const isSelected = activeThread?.id === thread.id;
+              const cfg = STATUS_CFG[thread.status];
+              return (
+                <motion.button
+                  key={thread.id}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                  onClick={() => openThread(thread)}
+                  className="w-full text-left px-3 py-3 rounded-xl transition-all"
+                  style={{
+                    background: isSelected ? 'var(--accent-dim)' : 'transparent',
+                    borderLeft: `3px solid ${isSelected ? 'var(--accent)' : cfg.color}`,
+                  }}
+                >
+                  <div className="flex items-center justify-between mb-1 gap-2">
+                    <span className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>{thread.brandName}</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: cfg.bg, color: cfg.color }}>{cfg.label}</span>
+                  </div>
+                  <div className="text-[10px] truncate mb-1" style={{ color: 'var(--text-faint)' }}>{thread.dealTitle}</div>
+                  <div className="syne num text-sm font-black" style={{ color: 'var(--text-secondary)' }}>{formatAmount(latestOffer.amount)}</div>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+        {/* Right: thread detail (inline on desktop) */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {activeThread ? (
+            <div className="flex-1 overflow-y-auto px-6 pt-5 pb-4 flex flex-col gap-5">
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>{activeThread.brandName}</span>
+                <PlatformBadge platform={activeThread.platform} />
+                <StatusBadge status={activeThread.status} />
+              </div>
+              <p className="text-sm -mt-3" style={{ color: 'var(--text-secondary)' }}>{activeThread.dealTitle}</p>
+              {activeThread.status === 'agreed' && agreedAmount && (
+                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                  <CheckCircle2 size={20} style={{ color: '#10b981', flexShrink: 0 }} />
+                  <div>
+                    <p className="font-semibold text-sm" style={{ color: '#10b981' }}>Deal Agreed</p>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Confirmed: <span className="num font-bold">{formatAmount(agreedAmount)}</span></p>
+                  </div>
+                </div>
+              )}
+              {activeThread.status === 'declined' && (
+                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)' }}>
+                  <XCircle size={20} style={{ color: '#ef4444', flexShrink: 0 }} />
+                  <p className="text-sm font-semibold" style={{ color: '#ef4444' }}>Offer declined</p>
+                </div>
+              )}
+              <div className="flex flex-col gap-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>Offer History</p>
+                {activeThread.offers.map(offer => <OfferBubble key={offer.id} offer={offer} />)}
+              </div>
+              {activeThread.status === 'awaiting_brand' && (
+                <div className="rounded-xl p-4 flex items-center gap-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+                  <Clock size={16} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Counter sent. Waiting for the brand to respond.</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: 'var(--text-faint)' }}>
+              <MessageSquare size={32} strokeWidth={1.5} />
+              <p className="text-sm">Select a negotiation to view the thread</p>
+            </div>
+          )}
+          {/* Counter input — always at bottom when thread is active and it's your move */}
+          {activeThread?.status === 'your_move' && (
+            <div className="px-6 py-4 flex flex-col gap-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-base)' }}>
+              {latestBrandOffer && <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Brand offer: <span className="num font-bold" style={{ color: 'var(--text-primary)' }}>{formatAmount(latestBrandOffer.amount)}</span></p>}
+              <div className="flex gap-2">
+                <div className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1" style={{ background: 'var(--bg-surface)', border: `1px solid ${inputError ? '#ef4444' : 'var(--border-hi)'}` }}>
+                  <span className="num font-bold text-sm" style={{ color: 'var(--text-secondary)' }}>£</span>
+                  <input type="number" value={counterAmount} onChange={e => { setCounterAmount(e.target.value); setInputError(''); }} placeholder="Counter amount" className="flex-1 bg-transparent outline-none text-sm num" style={{ color: 'var(--text-primary)', fontSize: 16 }} />
+                </div>
+                <button onClick={handleCounter} className="px-4 rounded-xl text-sm font-semibold" style={{ background: 'var(--accent)', color: '#fff', height: 44 }}>
+                  <Send size={14} />
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={handleAccept} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                  <CheckCircle2 size={13} className="inline mr-1" />Accept
+                </button>
+                <button onClick={handleDecline} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                  <XCircle size={13} className="inline mr-1" />Decline
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Mobile thread list ───────────────────────────────────── */}
+      <div className="md:hidden flex flex-col gap-3">
         {threads.map((thread, i) => {
           const latestOffer = thread.offers[thread.offers.length - 1];
           return (
@@ -327,15 +433,15 @@ export default function RateNegotiation({ user: _user }: Props) {
         })}
       </div>
 
-      {/* ── Empty state ───────────────────────────────────────── */}
       {threads.length === 0 && (
-        <div className="flex flex-col items-center gap-3 py-16">
+        <div className="md:hidden flex flex-col items-center gap-3 py-16">
           <MessageSquare size={36} style={{ color: 'var(--text-faint)' }} />
           <p className="text-sm" style={{ color: 'var(--text-faint)' }}>No active negotiations</p>
         </div>
       )}
 
-      {/* ── BottomSheet detail ────────────────────────────────── */}
+      {/* ── BottomSheet detail (mobile only) ─────────────────────── */}
+      <div className="md:hidden">
       <BottomSheet
         open={!!activeThread}
         onClose={closeSheet}
@@ -500,6 +606,7 @@ export default function RateNegotiation({ user: _user }: Props) {
           </div>
         )}
       </BottomSheet>
+      </div>
     </div>
   );
 }

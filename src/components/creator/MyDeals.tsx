@@ -667,8 +667,11 @@ export default function MyDeals({ user }: MyDealsProps) {
     });
   })();
 
+  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const selectedDeal = selectedDealId ? allMyDeals.find(d => d.id === selectedDealId) ?? null : null;
+
   return (
-    <div className="page-pad max-w-2xl mx-auto space-y-5">
+    <div className="page-pad max-w-6xl mx-auto space-y-5">
 
       {/* Header */}
       <div>
@@ -805,7 +808,70 @@ export default function MyDeals({ user }: MyDealsProps) {
         </div>
       </div>
 
-      {/* Deal cards grid */}
+      {/* Desktop split panel */}
+      <div className="hidden md:flex gap-0 rounded-2xl overflow-hidden" style={{ border: '1px solid var(--border)', minHeight: 480 }}>
+        {/* Left: deal list */}
+        <div className="w-72 shrink-0 flex flex-col" style={{ borderRight: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
+          <div className="p-3 flex-1 overflow-y-auto space-y-0.5">
+            {newFilteredDeals.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-12">
+                <Briefcase size={24} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-xs" style={{ color: 'var(--text-faint)' }}>No deals here</p>
+              </div>
+            ) : newFilteredDeals.map((deal, i) => {
+              const stage = dealStages[deal.id] ?? deal.stage;
+              const cfg = STAGE_CFG[stage];
+              const isSelected = selectedDealId === deal.id;
+              return (
+                <motion.button
+                  key={deal.id}
+                  initial={{ opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                  onClick={() => setSelectedDealId(isSelected ? null : deal.id)}
+                  className="w-full text-left px-3 py-3 rounded-xl transition-all"
+                  style={{
+                    background: isSelected ? 'var(--accent-dim)' : 'transparent',
+                    borderLeft: `3px solid ${isSelected ? 'var(--accent)' : (cfg?.border ?? 'transparent')}`,
+                  }}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <BrandCircle name={deal.brand_name} size={28} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{deal.brand_name}</div>
+                      <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>{deal.title}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pl-9">
+                    {cfg && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: cfg.bg, color: cfg.color }}>{cfg.label}</span>}
+                    <span className="syne num text-xs font-black ml-auto" style={{ color: 'var(--accent)' }}>{formatCurrency(deal.creator_payout)}</span>
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+        {/* Right: deal detail */}
+        <div className="flex-1 overflow-y-auto">
+          {selectedDeal ? (
+            <DealDetailContent
+              deal={selectedDeal}
+              stage={dealStages[selectedDeal.id] ?? selectedDeal.stage}
+              proofSubmitted={proofSubmittedIds.has(selectedDeal.id)}
+              onSubmitProof={(id) => handleSubmitDeal(id)}
+              onOpenProof={() => setProofDeal(selectedDeal)}
+              onClose={() => setSelectedDealId(null)}
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full gap-3" style={{ color: 'var(--text-faint)' }}>
+              <Briefcase size={32} strokeWidth={1.5} />
+              <p className="text-sm">Select a deal to view details</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile deal cards */}
       <AnimatePresence mode="wait">
         <motion.div
           key={newFilter}
@@ -813,6 +879,7 @@ export default function MyDeals({ user }: MyDealsProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.22 }}
+          className="md:hidden"
         >
           {newFilteredDeals.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 flex flex-col items-center gap-2 text-center">
@@ -820,7 +887,7 @@ export default function MyDeals({ user }: MyDealsProps) {
               <p className="text-sm font-medium" style={{ color: 'var(--text-faint)' }}>No deals in this category</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid gap-4">
               {newFilteredDeals.map((deal, i) => {
                 const stage = dealStages[deal.id] ?? deal.stage;
                 const isPending = PENDING_STAGES.includes(stage);
@@ -952,7 +1019,7 @@ export default function MyDeals({ user }: MyDealsProps) {
         </motion.div>
       </AnimatePresence>
 
-      <div className="mobile-nav-pad" />
+      <div className="mobile-nav-pad md:hidden" />
 
       {/* Deal detail BottomSheet (mobile) */}
       <BottomSheet

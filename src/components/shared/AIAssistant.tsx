@@ -21,9 +21,9 @@ interface ChatMessage {
 function getWelcomeContent(user: Profile): string {
   const name = user.full_name?.split(' ')[0] || 'there';
   if (user.role === 'creator') {
-    return `Hey ${name} — I'm Signal's AI. Ask me anything about your rates, content strategy, algorithm tips, contract reviews, or brand deals. What do you need?`;
+    return `Hey ${name} — I'm Signal's AI. Ask me about rates, negotiations, contract red flags, content strategy, or algorithm tips. What do you need?`;
   }
-  return `Signal AI ready. Ask me about rate benchmarks, brand pitch psychology, campaign management, talent growth strategy, or get me to draft outreach scripts.`;
+  return `Signal AI ready, ${name}. Rate benchmarks, brand pitch strategy, outreach scripts, campaign management, talent growth — what's on?`;
 }
 
 function formatTime(date: Date): string {
@@ -32,16 +32,20 @@ function formatTime(date: Date): string {
 
 const CREATOR_PROMPTS = [
   'What should I charge for a TikTok reel?',
-  'My reach dropped — what happened?',
-  'How do I negotiate a brand deal?',
-  'Build me a 30-day content plan',
+  'How do I negotiate a lowball offer?',
+  'My Instagram reach dropped — what happened?',
+  'Draft a cold pitch email to a beauty brand',
+  'What contract clauses should I watch out for?',
+  'How do I grow from 10K to 100K faster?',
 ];
 
 const AGENCY_PROMPTS = [
-  'What are current micro-influencer rates?',
-  'How do I pitch a micro to a luxury brand?',
-  'Draft a cold email to a skincare brand',
-  'My client has 15K followers and is stuck',
+  'What are current micro-influencer rates in the UK?',
+  'How do I pitch a micro creator to a luxury brand?',
+  'Draft a cold outreach email to a skincare brand for Maya',
+  'What contract clauses should I always include?',
+  'My creator has 15K followers — how do they grow faster?',
+  'What makes a brand choose micro over macro creators?',
 ];
 
 function LoadingDots() {
