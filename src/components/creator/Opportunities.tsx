@@ -93,6 +93,7 @@ interface CardProps {
   index: number;
   hasInterest: boolean;
   onToggle: (id: string) => void;
+  key?: React.Key;
 }
 
 function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {

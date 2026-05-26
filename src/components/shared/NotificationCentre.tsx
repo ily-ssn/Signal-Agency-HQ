@@ -1,4 +1,4 @@
-import { useState, useMemo, type ReactNode } from 'react';
+import React, { useState, useMemo, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bell,
@@ -121,6 +121,7 @@ interface NotificationRowProps {
   onRead: (id: string) => void;
   onDismiss: (id: string) => void;
   index: number;
+  key?: React.Key;
 }
 
 function NotificationRow({
