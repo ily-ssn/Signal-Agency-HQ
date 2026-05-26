@@ -2,8 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle, Zap, Clock, Users, Tag } from 'lucide-react';
 import type { Profile, Opportunity } from '../../types';
-import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
+import { TIER_CONFIG } from '../../types';
 import { DEMO_OPPORTUNITIES } from '../../data/demoSeed';
+import { PlatformBadge } from '../shared/PlatformLogo';
 
 interface Props {
   user: Profile;
@@ -54,35 +55,6 @@ function SpotDots({ spotsLeft, total }: { spotsLeft: number; total: number }) {
 }
 
 type FilterChip = 'all' | 'niche' | 'closing';
-
-// ── Platform badge ────────────────────────────────────────────
-function PlatformBadge({ platform }: { platform: string }) {
-  const cfg =
-    PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG] ??
-    PLATFORM_CONFIG.multi;
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full"
-      style={{
-        background: 'rgba(255,255,255,0.06)',
-        color: cfg.color,
-        border: '1px solid rgba(255,255,255,0.07)',
-      }}
-    >
-      <span
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: '50%',
-          background: cfg.color,
-          display: 'inline-block',
-          flexShrink: 0,
-        }}
-      />
-      {cfg.label}
-    </span>
-  );
-}
 
 // ── Stat card ─────────────────────────────────────────────────
 function StatCard({

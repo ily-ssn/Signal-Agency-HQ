@@ -6,18 +6,15 @@ import {
   Plus,
   X,
   Calendar,
-  Instagram,
-  Youtube,
   Clock,
   User,
   Tag,
   CheckCircle2,
   Circle,
-  Zap,
-  Film,
 } from 'lucide-react';
 import type { Profile, Deal, Platform } from '../../types';
 import { PLATFORM_CONFIG, DEAL_STAGES } from '../../types';
+import PlatformLogo from './PlatformLogo';
 import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -131,32 +128,10 @@ function getStagelLabel(stage: string): string {
   return DEAL_STAGES.find((s) => s.key === stage)?.label ?? stage;
 }
 
-function getPlatformIcon(platform: Platform) {
-  switch (platform) {
-    case 'instagram': return <Instagram size={12} />;
-    case 'youtube':   return <Youtube size={12} />;
-    case 'tiktok':    return <Film size={12} />;
-    default:          return <Zap size={12} />;
-  }
-}
-
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function PlatformDot({ platform }: { platform: string }) {
-  const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        width: 7,
-        height: 7,
-        borderRadius: '50%',
-        background: color,
-        flexShrink: 0,
-      }}
-    />
-  );
+  return <PlatformLogo platform={platform} size={10} />;
 }
 
 function DealPill({ deal, onClick }: { deal: Deal; onClick: (e: React.MouseEvent) => void }) {
@@ -335,21 +310,7 @@ function DealPopoverContent({ deal }: { deal: Deal }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {/* Platform + title */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingRight: 20 }}>
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            background: cfg?.color ?? '#6366f1',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            flexShrink: 0,
-          }}
-        >
-          {getPlatformIcon(deal.platform as Platform)}
-        </div>
+        <PlatformLogo platform={platform} size={28} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.3 }}>
             {deal.title}
@@ -410,21 +371,7 @@ function PostPopoverContent({ post }: { post: ScheduledPost }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingRight: 20 }}>
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            background: cfg?.color ?? '#6366f1',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            flexShrink: 0,
-          }}
-        >
-          {getPlatformIcon(post.platform)}
-        </div>
+        <PlatformLogo platform={post.platform} size={28} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.3 }}>
             {post.title}
@@ -906,15 +853,7 @@ function CalendarLegend() {
         const cfg = PLATFORM_CONFIG[p];
         return (
           <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span
-              style={{
-                display: 'inline-block',
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: cfg.color,
-              }}
-            />
+            <PlatformLogo platform={p} size={14} />
             <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{cfg.label}</span>
           </div>
         );

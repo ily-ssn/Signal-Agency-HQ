@@ -399,18 +399,18 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           </span>
 
           {/* Right side */}
-          <div className="flex items-center gap-2">
-            {/* Search / command palette trigger */}
+          <div className="flex items-center gap-3">
+            {/* Search / command palette trigger — wide */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-2 px-3 h-8 rounded-xl text-xs transition-colors"
-              style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}
-              onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--border-hi)')}
-              onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-all"
+              style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)', minWidth: 260 }}
+              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
             >
-              <Search size={13} />
-              <span>Search</span>
-              <span className="ml-1 text-[10px] px-1 rounded" style={{ background: 'var(--bg-surface)' }}>⌘K</span>
+              <Search size={14} />
+              <span className="flex-1 text-left">Search or jump to...</span>
+              <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
 
             {/* Notification bell */}

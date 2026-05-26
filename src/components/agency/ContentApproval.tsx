@@ -6,10 +6,9 @@ import {
   Clock,
   ChevronRight,
   RotateCcw,
-  Instagram,
-  Youtube,
 } from 'lucide-react';
 import BottomSheet from '../shared/BottomSheet';
+import PlatformLogo from '../shared/PlatformLogo';
 import type { Profile } from '../../types';
 
 interface Props {
@@ -128,12 +127,7 @@ const STAGE_LABELS: Record<Stage, string> = {
 };
 
 function PlatformIcon({ platform }: { platform: string }) {
-  if (platform === 'instagram') return <Instagram size={12} />;
-  if (platform === 'youtube') return <Youtube size={12} />;
-  // TikTok — no dedicated Lucide icon, use a simple T label
-  return (
-    <span style={{ fontSize: 10, fontWeight: 700, lineHeight: 1 }}>TK</span>
-  );
+  return <PlatformLogo platform={platform} size={14} />;
 }
 
 function stageBadgeStyle(stage: Stage): React.CSSProperties {

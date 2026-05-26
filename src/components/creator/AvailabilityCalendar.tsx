@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, CalendarDays, XCircle, Repeat } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -96,12 +96,60 @@ function SummaryStat({ label, value, color }: { label: string; value: string | n
 
 // ── Main component ────────────────────────────────────────────
 
+type RecurrenceType = 'weekly' | 'biweekly' | 'monthly';
+
 export default function AvailabilityCalendar({ user: _user }: Props) {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [blocked, setBlocked] = useState<Set<string>>(INIT_BLOCKED);
   const [recurringEnabled, setRecurringEnabled] = useState(false);
+
+  // Recurring form state
+  const [recurDays, setRecurDays] = useState<number[]>([]);        // 0=Mon … 6=Sun
+  const [recurType, setRecurType] = useState<RecurrenceType>('weekly');
+  const [recurUntil, setRecurUntil] = useState('');
+  const [recurSuccess, setRecurSuccess] = useState<string | null>(null);
+
+  // Auto-clear success message
+  useEffect(() => {
+    if (!recurSuccess) return;
+    const t = setTimeout(() => setRecurSuccess(null), 2000);
+    return () => clearTimeout(t);
+  }, [recurSuccess]);
+
+  function toggleRecurDay(d: number) {
+    setRecurDays(prev =>
+      prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d]
+    );
+  }
+
+  function applyRecurring() {
+    if (!recurUntil || recurDays.length === 0) return;
+    const untilDate = new Date(recurUntil);
+    const newBlocked = new Set(blocked);
+    const current = new Date();
+    current.setHours(0, 0, 0, 0);
+
+    while (current <= untilDate) {
+      const dayOfWeek = current.getDay(); // 0=Sun, 1=Mon…
+      const jsDay = recurDays.map(d => (d + 1) % 7);
+      if (jsDay.includes(dayOfWeek)) {
+        newBlocked.add(current.toISOString().slice(0, 10));
+      }
+      if (recurType === 'monthly') {
+        current.setMonth(current.getMonth() + 1);
+      } else if (recurType === 'biweekly') {
+        current.setDate(current.getDate() + 14);
+      } else {
+        current.setDate(current.getDate() + 1);
+      }
+    }
+
+    const added = newBlocked.size - blocked.size;
+    setBlocked(newBlocked);
+    setRecurSuccess(`${added} date${added === 1 ? '' : 's'} blocked`);
+  }
 
   // Deal deadlines for this creator (show all as reference)
   const dealDeadlines = useMemo(() => {
@@ -343,7 +391,7 @@ export default function AvailabilityCalendar({ user: _user }: Props) {
           </button>
         </div>
 
-        {/* Recurring toggle */}
+        {/* Recurring toggle row */}
         <div
           className="ios-row mt-3 flex items-center justify-between"
           style={{
@@ -388,6 +436,134 @@ export default function AvailabilityCalendar({ user: _user }: Props) {
             />
           </button>
         </div>
+
+        {/* Recurring expanded panel */}
+        <AnimatePresence>
+          {recurringEnabled && (
+            <motion.div
+              key="recurring-panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: 'easeInOut' }}
+              style={{ overflow: 'hidden' }}
+            >
+              <div
+                className="mt-2 rounded-2xl p-4 space-y-4"
+                style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+              >
+                {/* Day of week selector */}
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
+                    Days of the week
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {WEEKDAY_LABELS.map((label, i) => {
+                      const selected = recurDays.includes(i);
+                      return (
+                        <button
+                          key={label}
+                          onClick={() => toggleRecurDay(i)}
+                          className="pressable pill text-xs font-semibold"
+                          style={{
+                            minWidth: 40,
+                            background: selected ? 'rgba(239,68,68,0.18)' : 'var(--bg-elevated)',
+                            color: selected ? 'var(--danger)' : 'var(--text-secondary)',
+                            border: `1px solid ${selected ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Recurrence type */}
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
+                    Repeat
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {([
+                      { value: 'weekly',   label: 'Every week'    },
+                      { value: 'biweekly', label: 'Every 2 weeks' },
+                      { value: 'monthly',  label: 'Monthly'       },
+                    ] as { value: RecurrenceType; label: string }[]).map(opt => {
+                      const active = recurType === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          onClick={() => setRecurType(opt.value)}
+                          className="pressable pill text-xs font-semibold"
+                          style={{
+                            background: active ? 'var(--accent)' : 'var(--bg-elevated)',
+                            color: active ? '#fff' : 'var(--text-secondary)',
+                            border: `1px solid ${active ? 'transparent' : 'var(--border)'}`,
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Until date */}
+                <div>
+                  <div className="text-xs font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
+                    Until
+                  </div>
+                  <input
+                    type="date"
+                    value={recurUntil}
+                    onChange={e => setRecurUntil(e.target.value)}
+                    min={TODAY}
+                    className="w-full rounded-xl px-4 outline-none"
+                    style={{
+                      height: 44,
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-primary)',
+                      fontSize: 16,
+                    }}
+                  />
+                </div>
+
+                {/* Apply button + success message */}
+                <button
+                  onClick={applyRecurring}
+                  disabled={recurDays.length === 0 || !recurUntil}
+                  className="pressable w-full flex items-center justify-center rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    height: 44,
+                    background: 'rgba(239,68,68,0.1)',
+                    color: 'var(--danger)',
+                    border: '1px solid rgba(239,68,68,0.3)',
+                  }}
+                >
+                  Apply Recurring Block
+                </button>
+
+                <AnimatePresence>
+                  {recurSuccess && (
+                    <motion.div
+                      key="recur-success"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="text-center text-sm font-semibold"
+                      style={{ color: 'var(--success)' }}
+                    >
+                      {recurSuccess}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Upcoming blocked periods */}

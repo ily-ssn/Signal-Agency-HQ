@@ -2,9 +2,10 @@ import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Zap, ChevronDown, ChevronUp, Send, CheckCircle, XCircle, Users, Activity, TrendingUp } from 'lucide-react';
 import BottomSheet from '../shared/BottomSheet';
+import PlatformLogo, { PlatformBadge } from '../shared/PlatformLogo';
 import { DEMO_CREATORS, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
 import type { Profile } from '../../types';
-import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
+import { TIER_CONFIG } from '../../types';
 import type { Opportunity } from '../../types';
 
 interface Props { user: Profile }
@@ -224,8 +225,6 @@ export default function SmartMatch({ user: _user }: Props) {
                 const results = getMatchResults(opp);
                 const isCollapsed = collapsed[opp.id];
                 const days = daysUntil(opp.deadline);
-                const platformCfg = PLATFORM_CONFIG[opp.platform as keyof typeof PLATFORM_CONFIG];
-
                 return (
                   <div key={opp.id}>
                     {/* Opportunity header */}
@@ -247,17 +246,7 @@ export default function SmartMatch({ user: _user }: Props) {
                             <span className="syne" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
                               {opp.brand_name}
                             </span>
-                            <span
-                              className="pill"
-                              style={{
-                                fontSize: 10,
-                                background: 'rgba(99,102,241,0.15)',
-                                color: platformCfg?.color ?? 'var(--accent)',
-                                fontWeight: 600,
-                              }}
-                            >
-                              {platformCfg?.label ?? opp.platform}
-                            </span>
+                            <PlatformBadge platform={opp.platform} size={12} />
                           </div>
                           <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 8px' }}>
                             {opp.title}

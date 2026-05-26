@@ -6,12 +6,13 @@ import {
   BarChart2, Instagram, Activity,
 } from 'lucide-react';
 import {
-  TIER_CONFIG, XP_LEVELS, DEAL_STAGES, PLATFORM_CONFIG,
+  TIER_CONFIG, XP_LEVELS, DEAL_STAGES,
 } from '../../types';
 import type { Profile } from '../../types';
 import { DEMO_CREATORS, DEMO_DEALS, DEMO_STAFF } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
+import PlatformLogo from '../shared/PlatformLogo';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -253,7 +254,7 @@ function CreatorCard({
           style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
         >
           <div className="flex items-center gap-1">
-            <span className="status-dot" style={{ background: '#e1306c' }} />
+            <PlatformLogo platform="instagram" size={12} />
             <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
               IG
             </span>
@@ -269,7 +270,7 @@ function CreatorCard({
           style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
         >
           <div className="flex items-center gap-1">
-            <span className="status-dot" style={{ background: '#f1f5f9' }} />
+            <PlatformLogo platform="tiktok" size={12} />
             <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
               TT
             </span>

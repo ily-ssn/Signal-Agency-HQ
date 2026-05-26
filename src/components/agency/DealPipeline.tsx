@@ -11,6 +11,7 @@ import type { Profile, Deal, DealStage } from '../../types';
 import { DEMO_DEALS } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
+import PlatformLogo from '../shared/PlatformLogo';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -64,29 +65,7 @@ const STAGE_COLOR: Record<DealStage, { text: string; bg: string; border: string;
 // ── Platform dot ─────────────────────────────────────────────────────────────
 
 function PlatformDot({ platform }: { platform: string }) {
-  const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
-  const label = (platform.charAt(0).toUpperCase()) as string;
-
-  if (platform === 'multi') {
-    return (
-      <div
-        className="flex items-center justify-center rounded text-[9px] font-black text-white"
-        style={{ width: 16, height: 16, background: 'linear-gradient(135deg,#6366f1,#ec4899)', flexShrink: 0 }}
-      >
-        M
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex items-center justify-center rounded text-[9px] font-black text-white"
-      style={{ width: 16, height: 16, background: color, flexShrink: 0 }}
-    >
-      {label}
-    </div>
-  );
+  return <PlatformLogo platform={platform} size={16} />;
 }
 
 // ── Creator avatar stack ─────────────────────────────────────────────────────

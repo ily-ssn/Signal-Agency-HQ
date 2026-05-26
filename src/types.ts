@@ -261,7 +261,9 @@ export const PLATFORM_CONFIG = {
   instagram: { label: 'Instagram', color: '#e1306c', bg: 'linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045)' },
   tiktok:    { label: 'TikTok',    color: '#ff0050', bg: '#010101' },
   youtube:   { label: 'YouTube',   color: '#ff0000', bg: '#ff0000' },
-  x:         { label: 'X',         color: '#f1f5f9', bg: '#000000' },
-  linkedin:  { label: 'LinkedIn',  color: '#0a66c2', bg: '#0a66c2' },
+  x:         { label: 'X',         color: '#ffffff', bg: '#000000' },
+  twitter:   { label: 'X',         color: '#ffffff', bg: '#000000' },
+  threads:   { label: 'Threads',   color: '#ffffff', bg: '#000000' },
+  linkedin:  { label: 'LinkedIn',  color: '#0A66C2', bg: '#0a66c2' },
   multi:     { label: 'Multi',     color: '#6366f1', bg: 'linear-gradient(135deg,#6366f1,#ec4899)' },
 };
