@@ -260,7 +260,7 @@ button, a, [role="button"] {
   border-top: 1px solid rgba(255,255,255,0.1);
   padding-bottom: var(--safe-bottom);
   max-height: 92vh;
-  overflow-y: auto;
+  overflow: hidden; /* inner content div handles scrolling via flex: 1 */
   overscroll-behavior: contain;
 }
 
