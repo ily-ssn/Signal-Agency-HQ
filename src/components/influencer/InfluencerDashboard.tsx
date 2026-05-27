@@ -647,6 +647,8 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
                         analytics: 'bg-blue-100 text-blue-700',
                         mindset: 'bg-emerald-100 text-emerald-700',
                         platform_growth: 'bg-violet-100 text-violet-700',
+                        mental_health: 'bg-rose-100 text-rose-700',
+                        finance_legal: 'bg-amber-100 text-amber-700',
                       };
                       return (
                         <motion.div
@@ -698,6 +700,16 @@ export default function InfluencerDashboard({ user, onLogout }: Props) {
                                 exit={{ opacity: 0, height: 0 }}
                                 className="mt-4 pt-4 border-t border-slate-100"
                               >
+                                {mod.content_url && (
+                                  <div className="mb-4 rounded-2xl overflow-hidden" style={{ position: 'relative', paddingBottom: '56.25%', height: 0 }}>
+                                    <iframe
+                                      src={mod.content_url}
+                                      title={mod.title}
+                                      allowFullScreen
+                                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
+                                    />
+                                  </div>
+                                )}
                                 {mod.tips && mod.tips.length > 0 && (
                                   <div className="space-y-2 mb-4">
                                     <p className="text-xs font-bold text-slate-700 uppercase tracking-wide">Key Takeaways</p>

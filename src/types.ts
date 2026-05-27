@@ -100,7 +100,7 @@ export interface TrainingModule {
   id: string;
   title: string;
   description: string;
-  category: 'content_creation' | 'brand_deals' | 'analytics' | 'mindset' | 'platform_growth';
+  category: 'content_creation' | 'brand_deals' | 'analytics' | 'mindset' | 'platform_growth' | 'mental_health' | 'finance_legal';
   duration_minutes: number;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   emoji: string;
