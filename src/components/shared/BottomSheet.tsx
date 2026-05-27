@@ -43,23 +43,23 @@ export default function BottomSheet({ open, onClose, title, children, snapPoints
             onClick={onClose}
           />
 
-          {/* Sheet */}
+          {/* Sheet — flex column so content area can scroll independently */}
           <motion.div
             className="bottom-sheet"
-            style={{ maxHeight: maxH }}
+            style={{ maxHeight: maxH, display: 'flex', flexDirection: 'column' }}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 380, damping: 40, mass: 0.8 }}
           >
             {/* Handle */}
-            <div className="bottom-sheet-handle" />
+            <div className="bottom-sheet-handle" style={{ flexShrink: 0 }} />
 
             {/* Header */}
             {title && (
               <div
                 className="flex items-center justify-between px-5 py-4"
-                style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
+                style={{ borderBottom: '1px solid rgba(255,255,255,0.07)', flexShrink: 0 }}
               >
                 <span className="syne text-base font-black" style={{ color: 'var(--text-primary)' }}>
                   {title}
@@ -76,8 +76,8 @@ export default function BottomSheet({ open, onClose, title, children, snapPoints
               </div>
             )}
 
-            {/* Content */}
-            <div style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>
+            {/* Content — fills remaining height, scrolls internally */}
+            <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0, WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
               {children}
             </div>
           </motion.div>

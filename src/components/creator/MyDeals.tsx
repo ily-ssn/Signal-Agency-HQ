@@ -328,8 +328,8 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
   const isOverdue = days !== null && days < 0;
 
   return (
-    <div className="flex flex-col" style={{ minHeight: 0 }}>
-      <div className="px-5 pb-4 space-y-5 flex-1">
+    <div className="flex flex-col" style={{ height: '100%', minHeight: 0 }}>
+      <div className="px-5 pb-4 space-y-5 flex-1" style={{ overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
         <div className="flex items-center gap-3 pt-2">
           <BrandCircle name={deal.brand_name} size={48} />
           <div className="flex-1 min-w-0">
@@ -416,6 +416,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
           borderTop: '1px solid var(--border)',
           paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
           background: 'var(--bg-base)',
+          flexShrink: 0,
         }}
       >
         {deal.brief_url && (
