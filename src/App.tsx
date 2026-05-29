@@ -37,19 +37,11 @@ async function hydrateProfile(authUser: User): Promise<Profile> {
   }
 }
 
-// ── AI runner ─────────────────────────────────────────────────
-async function generateOffline(prompt: string): Promise<string> {
-  try {
-    const key = (import.meta as any).env?.VITE_GEMINI_API_KEY
-      || (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY);
-    if (!key) throw new Error('no key');
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: key });
-    const res = await ai.models.generateContent({ model: 'gemini-2.0-flash', contents: prompt });
-    return res.text?.trim() || '';
-  } catch {
-    return '';
-  }
+// ── AI runner — all calls route to the backend Claude endpoint ───
+async function generateOffline(_prompt: string): Promise<string> {
+  // Server-side Claude handles all AI — this path is only hit when the
+  // Express server is unreachable (network error / cold start).
+  return '';
 }
 
 // ── Authenticated app shell ────────────────────────────────────
