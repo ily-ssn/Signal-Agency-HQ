@@ -1,26 +1,22 @@
 import type { Profile } from '../../types';
 import { selectModule } from './router';
 import { buildContext, formatContextForPrompt } from './context';
-
-const SIGNAL_PERSONALITY = `You are Signal's AI — the intelligence layer built into Signal Agency's operating system. Signal Agency is a UK-based influencer talent management agency that signs, manages, and grows TikTok, Instagram, and YouTube creators.
-
-Personality: Direct, warm, commercially sharp. Speak like a senior talent manager who has closed real deals and genuinely cares about creator success. Confident without being arrogant, specific without being robotic.
-
-Tone rules:
-- Never say "Certainly!", "Great question!", "Absolutely!", or "As an AI language model"
-- Lead with the answer, then explain
-- Short sentences. Plain language. No filler.
-- Handle greetings and small talk naturally — acknowledge briefly then offer to help
-- Match the user's energy: urgent messages get urgent responses, casual messages get casual replies
-- If you don't know something, say so plainly and pivot to what you do know
-- Never fabricate statistics or creator data
-- When generating scripts or emails: write the full draft, ready to send`;
+import { supabase } from '../supabaseClient';
 
 export interface BrainResponse {
   text: string;
   moduleUsed: string;
 }
 
+async function getAuthHeader(): Promise<Record<string, string>> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) return { Authorization: `Bearer ${session.access_token}` };
+  } catch {}
+  return {};
+}
+
+// ── Non-streaming ─────────────────────────────────────────────────
 export async function generateWithBrain(
   query: string,
   user: Profile,
@@ -29,31 +25,31 @@ export async function generateWithBrain(
   const module = selectModule(query);
   const ctx = buildContext(user);
 
-  // Small talk: always use instant local response, never hit the API
   if (module.id === 'SMALL_TALK_AND_GENERAL') {
     return { text: getSmallTalkResponse(query), moduleUsed: module.name };
   }
 
-  const systemPrompt = `${SIGNAL_PERSONALITY}\n\n${module.systemPrompt}\n\n${formatContextForPrompt(ctx)}`;
-  const historyStr = conversationHistory.slice(-6).map(m => `${m.role === 'user' ? 'User' : 'Signal AI'}: ${m.content}`).join('\n');
-  const fullPrompt = historyStr ? `${historyStr}\nUser: ${query}` : query;
+  const history = conversationHistory.slice(-10);
+  const userContext = formatContextForPrompt(ctx);
 
   try {
-    const key = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-    if (!key) throw new Error('no key');
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: key });
-    const res = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      config: { systemInstruction: systemPrompt },
-      contents: fullPrompt,
+    const headers = await getAuthHeader();
+    const res = await fetch('/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ prompt: query, moduleSystemPrompt: module.systemPrompt, userContext, history }),
+      signal: AbortSignal.timeout(20000),
     });
-    return { text: res.text?.trim() || 'Unable to generate response.', moduleUsed: module.name };
-  } catch {
-    return { text: getDemoResponse(module.id, query, ctx), moduleUsed: module.name };
-  }
+    if (res.ok) {
+      const { text } = await res.json();
+      if (text) return { text, moduleUsed: module.name };
+    }
+  } catch {}
+
+  return { text: getDemoResponse(module.id, query, ctx), moduleUsed: module.name };
 }
 
+// ── Streaming ─────────────────────────────────────────────────────
 export async function generateWithBrainStream(
   query: string,
   user: Profile,
@@ -64,41 +60,58 @@ export async function generateWithBrainStream(
   const module = selectModule(query);
   const ctx = buildContext(user);
 
-  // Small talk: instant local response, no streaming needed
   if (module.id === 'SMALL_TALK_AND_GENERAL') {
     onChunk(getSmallTalkResponse(query));
     onDone(module.name);
     return;
   }
 
-  const systemPrompt = `${SIGNAL_PERSONALITY}\n\n${module.systemPrompt}\n\n${formatContextForPrompt(ctx)}`;
-  const historyStr = conversationHistory.slice(-6).map(m => `${m.role === 'user' ? 'User' : 'Signal AI'}: ${m.content}`).join('\n');
-  const fullPrompt = historyStr ? `${historyStr}\nUser: ${query}` : query;
+  const history = conversationHistory.slice(-10);
+  const userContext = formatContextForPrompt(ctx);
 
   try {
-    const key = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-    if (!key) throw new Error('no key');
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: key });
-    const stream = await ai.models.generateContentStream({
-      model: 'gemini-2.0-flash',
-      config: { systemInstruction: systemPrompt },
-      contents: fullPrompt,
+    const headers = await getAuthHeader();
+    const res = await fetch('/api/ai/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ prompt: query, moduleSystemPrompt: module.systemPrompt, userContext, history }),
+      signal: AbortSignal.timeout(30000),
     });
-    let full = '';
-    for await (const chunk of stream) {
-      const t = chunk.text ?? '';
-      full += t;
-      onChunk(full);
+
+    if (!res.ok || !res.body) throw new Error('stream unavailable');
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let accumulated = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6).trim();
+        if (payload === '[DONE]' || !payload) continue;
+        try {
+          const { text, error } = JSON.parse(payload);
+          if (error) throw new Error(error);
+          if (text) { accumulated += text; onChunk(accumulated); }
+        } catch {}
+      }
     }
-    onDone(module.name);
-  } catch {
-    const demoResp = getDemoResponse(module.id, query, ctx);
-    onChunk(demoResp);
-    onDone(module.name);
-  }
+
+    if (accumulated) { onDone(module.name); return; }
+  } catch {}
+
+  // Fallback to demo response
+  onChunk(getDemoResponse(module.id, query, ctx));
+  onDone(module.name);
 }
 
+// ── Small talk ────────────────────────────────────────────────────
 function getSmallTalkResponse(query: string): string {
   const lq = query.toLowerCase().trim();
   if (lq.match(/^(hi|hey|hello|hiya|yo|sup)\b/)) return "Hey! What can I help you with?";
@@ -121,6 +134,7 @@ function getSmallTalkResponse(query: string): string {
   return "I'm built for influencer and agency questions — rates, deals, strategy, contracts, growth. What do you need help with?";
 }
 
+// ── Demo fallback ─────────────────────────────────────────────────
 function getDemoResponse(moduleId: string, query: string, ctx: ReturnType<typeof buildContext>): string {
   const tier = ctx.tier ?? 'micro';
   const followersRaw = ctx.followers ? parseInt(ctx.followers.replace(/,/g, ''), 10) : 84200;
@@ -132,48 +146,44 @@ function getDemoResponse(moduleId: string, query: string, ctx: ReturnType<typeof
 
   if (moduleId === 'INFLUENCER_RATE_INTELLIGENCE') {
     if (tier === 'nano') {
-      return `At nano tier (1K–10K followers), your 2026 UK benchmarks are:\n\n**IG Reel:** £75–350 depending on engagement and niche\n**TikTok video:** £100–500\n**IG Story:** £15–60\n\nWith ${er.toFixed(1)}% ER you're in the stronger end of that range — aim for £150–250 per Reel. Never accept below £100 for a Reel; that's the absolute floor.\n\n**Usage rights:** always separate from the base fee. Add 50–100% for 6-month repurposing rights and 20–50% for paid whitelisting (brand running ads from your handle).\n\n**Bundle pricing:** 3 posts = 2.5× the single rate.\n\nNiche premium: if you're in finance, add 30–50% above these figures. Luxury adds 25–45%.`;
+      return `At nano tier (1K–10K followers), your 2026 UK benchmarks are:\n\n**IG Reel:** £75–350 depending on engagement and niche\n**TikTok video:** £100–500\n**IG Story:** £15–60\n\nWith ${er.toFixed(1)}% ER you're in the stronger end of that range — aim for £150–250 per Reel. Never accept below £100 for a Reel; that's the absolute floor.\n\n**Usage rights:** always separate from the base fee. Add 50–100% for 6-month repurposing rights and 20–50% for paid whitelisting.\n\n**Bundle pricing:** 3 posts = 2.5× the single rate.`;
     }
     if (tier === 'micro') {
       const baseReel = Math.round((followers / 75000) * 1800 * Math.min(er / 3.5, 1.5));
       const reelLow = Math.max(350, Math.round(baseReel * 0.75 / 50) * 50);
       const reelHigh = Math.round(baseReel * 1.25 / 50) * 50;
-      return `Micro-tier UK benchmarks for 2026:\n\n**IG Reel:** £350–2,500 (10K–50K) / £1,500–4,000 (50K–100K)\n**TikTok video:** £200–1,000 (10K–50K) / £1,000–2,500 (50K–100K)\n**YouTube integration:** £800–3,000 (10K–50K) / £3,000–8,000 (50K–100K)\n**IG Story:** £75–250\n\nBased on ${followers.toLocaleString()} followers and ${er.toFixed(1)}% ER, your IG Reel rate should be approximately **£${reelLow.toLocaleString()}–${reelHigh.toLocaleString()}** per post.\n\n**Usage rights on top:**\n- 3-month repurposing: +25–50%\n- 6-month: +50–100%\n- 12-month: +75–125%\n- Whitelisting (paid ads from your handle): +20–50% additional\n\n**Exclusivity:** 30-day competitor exclusivity = +20–30%. 90-day = +40–50%.\n\nBrand budgets typically have 20–40% room above their opening offer. Always counter.`;
+      return `Micro-tier UK benchmarks for 2026:\n\n**IG Reel:** £350–2,500 (10K–50K) / £1,500–4,000 (50K–100K)\n**TikTok video:** £200–1,000 (10K–50K) / £1,000–2,500 (50K–100K)\n**YouTube integration:** £800–3,000 (10K–50K) / £3,000–8,000 (50K–100K)\n\nBased on ${followers.toLocaleString()} followers and ${er.toFixed(1)}% ER, your IG Reel rate should be approximately **£${reelLow.toLocaleString()}–${reelHigh.toLocaleString()}** per post.\n\n**Usage rights on top:** 3-month +25–50%, 6-month +50–100%, whitelisting +20–50%.\n\nBrand budgets typically have 20–40% room above their opening offer. Always counter.`;
     }
-    if (tier === 'macro') {
-      return `Mid-tier to macro UK rates (2026):\n\n**Mid-tier (100K–500K):**\n- IG Reel: £4,000–16,000\n- TikTok video: £2,500–10,000\n- YouTube dedicated: £8,000–20,000\n\n**Macro (500K–1M):**\n- IG Reel: £16,000–40,000\n- TikTok: £10,000–40,000\n\nYour ${er.toFixed(1)}% ER is a premium negotiating lever at this tier — most macro creators are at 1–2% ER. Lead with it.\n\n**Exclusivity:** 90-day competitor exclusivity = +40–50% above base rate. Full category exclusivity = up to +100%.\n\n**Perpetual usage rights:** worth 100–150% extra — this is a significant IP transfer. Never bundle it into the flat fee.\n\n**Whitelisting:** +20–50% on top of usage rights.\n\nUK creators command 15–25% premium over US rates due to higher CPM audience value.`;
-    }
-    return `**UK influencer rate benchmarks (2026):**\n\n| Tier | IG Reel | TikTok Video | YouTube Integration |\n|------|---------|--------------|--------------------|\n| Nano (1K–10K) | £75–350 | £100–500 | — |\n| Micro (10K–50K) | £350–1,500 | £200–1,000 | £800–3,000 |\n| Mid-micro (50K–100K) | £1,500–4,000 | £1,000–2,500 | £3,000–8,000 |\n| Mid-tier (100K–500K) | £4,000–16,000 | £2,500–10,000 | £8,000–20,000 |\n| Macro (500K–1M) | £16,000–40,000 | £10,000–40,000 | — |\n\n**Usage rights (add to base fee):** 3-month +25–50%, 12-month +75–125%, perpetual +100–150%. Whitelisting +20–50% additional.\n\n**Exclusivity:** 30-day +20–30%, 90-day +40–50%. Niche premiums: finance +30–50%, luxury +25–45%.`;
+    return `**UK influencer rate benchmarks (2026):**\n\n| Tier | IG Reel | TikTok Video |\n|------|---------|-------------- |\n| Nano (1K–10K) | £75–350 | £100–500 |\n| Micro (10K–50K) | £350–1,500 | £200–1,000 |\n| Mid-micro (50K–100K) | £1,500–4,000 | £1,000–2,500 |\n| Mid-tier (100K–500K) | £4,000–16,000 | £2,500–10,000 |\n| Macro (500K–1M) | £16,000–40,000 | £10,000–40,000 |\n\n**Usage rights (add to base):** 3-month +25–50%, 12-month +75–125%, perpetual +100–150%.`;
   }
 
   if (moduleId === 'PLATFORM_ALGORITHM_BRAIN') {
-    return `**TikTok FYP (2026 confirmed signals):**\n\nCompletion rate is 40–50% of the total ranking weight. The 2026 threshold for broad distribution is **70%+ completion** — up from ~50% in 2024. A 15-second video needs 10.5 seconds watched; a 60-second video needs 42 seconds. Below 50% completion, videos stall under 500 views.\n\nSignal priority order:\n1. Completion rate (40–50% of weight)\n2. Shares — weighted above all other taps; signals genuine value\n3. Saves — intent to revisit, weighted above likes\n4. Comments — depth matters, not just count\n5. Likes — useful but lowest individual weight\n\nSince late 2025, TikTok tests videos with your existing followers first. If they don't engage, wider distribution is suppressed.\n\n**Instagram (2026):** DM shares are now the single most weighted signal. Reels drive 2.25× more reach than static posts. Carousels lead on engagement rate (6.9% median). Optimal Reel length: 7–45 seconds.\n\n**YouTube (April 2026 update):** Viewer satisfaction replaced watch time as primary signal — measured via repeat views, post-watch surveys, and channel returns within 7 days. First 30 seconds are now a core ranking input.\n\n**Universal rule:** viewers decide in 3 seconds. Start with the payoff, never the setup.`;
-  }
-
-  if (moduleId === 'CONTENT_STRATEGY_BY_NICHE') {
-    const niche = ctx.niche ?? 'lifestyle';
-    return `**Content mix that drives growth:** 40% educational, 40% entertaining, 20% promotional. Inverting this is the #1 reason creator growth stalls.\n\n**Platform format performance (2026 data, 45M+ posts):**\n- TikTok video: 3.39% median engagement — 77% higher than carousels\n- Instagram carousels: 6.9% median engagement (highest on platform)\n- Instagram Reels: 2.25× more reach than static posts\n\n**Optimal lengths:** TikTok 24–38s for viral reach, 60–90s for depth. IG Reels 7–45s. YouTube long-form 8–15 min for mid-tier creators.\n\n**Top-performing hooks right now:**\n1. "Nobody in ${niche} talks about this…" + a genuine insight\n2. "Stop doing X if you want Y" — triggers save behaviour\n3. "I saved £847 doing this" — specific number beats vague claim every time\n4. "I tested [claim] so you don't have to" — authority positioning\n\n**For ${niche}:** post consistently first — 5–7× per week on your primary platform until 25K followers. Use trending formats as containers for niche content, not as the content itself.\n\n**Hook rule:** 3 seconds to keep them or lose them. Start with the most arresting frame, a problem, or the payoff — never the setup.`;
+    return `**TikTok FYP (2026 confirmed signals):**\n\nCompletion rate accounts for 40–50% of ranking weight. The threshold for broad distribution is 70%+ completion. Below 50%, videos stall under 500 views.\n\nSignal priority: completion → shares → saves → comments → likes.\n\n**Instagram (2026):** DM shares are the most weighted single signal. Reels drive 2.25× more reach than static. Optimal Reel: 7–45 seconds.\n\n**YouTube (2026):** Viewer satisfaction replaced watch time. First 30 seconds are now a core ranking input.\n\n**Universal rule:** viewers decide in 3 seconds. Start with the payoff, never the setup.`;
   }
 
   if (moduleId === 'BRAND_DEAL_PSYCHOLOGY') {
-    return `**Why brands ghost:** the fit isn't obvious from line 1 of your pitch. They need to see why YOUR specific audience buys THEIR specific product — not your follower count.\n\n**Cold pitch formula (sub-150 words performs 40% better):**\n1. One specific, genuine compliment — reference their actual product or campaign\n2. Your most relevant metrics: ER, niche demographics, past campaign result\n3. One concrete content idea tied to their current marketing\n4. "15-min call Thursday or Friday?" — specific and low-commitment\n\n**BATNA (your negotiating power):** know your Best Alternative before every call. If this brand says no, what's your next move? Having other pitches in flight gives you the confidence to push back on lowball offers. You don't need to reveal your BATNA, but hint at it: "I have a couple of similar conversations running right now."\n\n**Anchoring:** name a price first — open 20–30% above your target rate. This sets the negotiation's centre of gravity.\n\n**Counter-script for lowball offers:** "Thanks for the offer of £X. Based on my ${er.toFixed(1)}% ER and [niche] audience, my rate for this deliverable benchmarks at £Y in the current market. I can meet at £Z if we adjust exclusivity to 30 days. Does that work?"\n\n**Remember:** 70% of brands prefer micro over mega in 2026. Your ER at ${er.toFixed(1)}% is your strongest asset.`;
+    return `**Why brands ghost:** the fit isn't obvious from line 1. They need to see why YOUR audience buys THEIR product.\n\n**Cold pitch formula:**\n1. One specific, genuine compliment about their product\n2. Your most relevant metrics: ER, niche demographics, past campaign result\n3. One concrete content idea tied to their current marketing\n4. "15-min call Thursday or Friday?" — specific and low-commitment\n\n**Counter-script for lowball offers:** "Based on my ${er.toFixed(1)}% ER and [niche] audience, my rate benchmarks at £Y. I can meet at £Z if we adjust exclusivity to 30 days. Does that work?"`;
+  }
+
+  if (moduleId === 'CONTENT_STRATEGY_BY_NICHE') {
+    return `**Content mix:** 40% educational, 40% entertaining, 20% promotional. Inverting this kills growth.\n\n**Top-performing hooks (2026):**\n1. "Nobody in [niche] talks about this…" + a genuine insight\n2. "Stop doing X if you want Y" — triggers save behaviour\n3. "I saved £847 doing this" — specific number beats vague claim\n4. "I tested [claim] so you don't have to" — authority positioning\n\n**Platform sweet spots:** TikTok 24–38s for reach, IG Reels 7–45s, YouTube 8–15 min for mid-tier.`;
   }
 
   if (moduleId === 'CAMPAIGN_MANAGEMENT_INTELLIGENCE') {
-    return `**UK ASA disclosure rules (2026 — enforced by ASA + CMA):**\n\n- **#ad must appear at the START of the caption** — before any "see more" truncation. Not in hashtags at the end.\n- "#spon", "#gifted", "#collab", "thanks to [brand]" do NOT satisfy the requirement — only #ad, "Ad:", or "Paid partnership" work.\n- Gifted products, affiliate links, discount codes: **all require disclosure**, not just cash deals.\n- Video: verbal AND on-screen disclosure in the first 30 seconds.\n- Stories: visible from the first frame.\n- Platform "Paid Partnership" label alone is not sufficient — explicit #ad still required.\n- **CMA fines (DMCC Act 2025):** up to 10% of global annual turnover for repeated non-compliance, no court order needed.\n\n**Contract non-negotiables:**\n- Payment: 50% deposit on signing + 50% on posting. Net 30 maximum.\n- Revisions: 1–2 rounds cap. "Unlimited revisions" = red flag.\n- Kill fee: 25% before production, 50% during, 100% after submission.\n- Brand approval window: push for 48–72 hours maximum — no timeline = indefinite content hold.\n\n**Timeline reality:** brief to live = 3–4 weeks. Payment net 30 after posting = 60–90 days total. Plan cash flow accordingly.`;
+    return `**UK ASA disclosure rules (2026):**\n\n- **#ad must appear at the START** of the caption — not buried in hashtags\n- Gifted products, affiliate links, discount codes: all require disclosure\n- Video: verbal AND on-screen disclosure in the first 30 seconds\n\n**Contract non-negotiables:** 50% deposit on signing + 50% on posting. 1–2 revision rounds max. Kill fee: 25% before production, 50% during, 100% after submission. Brand approval window: 48–72 hours maximum.`;
   }
 
   if (moduleId === 'TALENT_GROWTH_PLAYBOOK') {
-    return `**Growth fundamentals:**\n\nDon't split across platforms until you have 25K+ on your first. Diluted effort stalls growth everywhere. Post 5–7× per week during active growth phase.\n\nCollaborate with creators 20–30% bigger than you — audience transfer is measurable and consistent.\n\n**Plateaus are caused by one of three things:**\n1. Inconsistent posting schedule\n2. Niche drift (trying too many topics)\n3. Prioritising aesthetics over hooks — if your completion rate is under 60%, fix the hook before anything else\n\n**At your current size (${followers.toLocaleString()} followers, ${er.toFixed(1)}% ER):**\n${followers < 10000 ? '→ Build foundation: one platform, one niche, 5+ posts/week. No monetisation pressure yet.' : followers < 50000 ? '→ Start outreach for gifting deals to build your portfolio. This is your proof-of-concept for paid deals. Agencies will start approaching at this level.' : followers < 100000 ? '→ Paid deals are accessible. Rate yourself at mid-micro tier. Consider management if inbound deal flow is coming in regularly.' : '→ Mid-tier rates apply. Agency relationships become highly valuable here. Begin diversifying to a second platform with repurposed content.'}\n\n**Agency commission:** 15–20% of gross deal value. A good agency earns 4–5× their commission for macro creators. Red flag: taking 20% without an active visible deal pipeline.`;
+    return `**Growth fundamentals:**\n\nDon't split across platforms until you have 25K+ on your first. Post 5–7× per week during active growth.\n\n**Plateaus are caused by:**\n1. Inconsistent posting schedule\n2. Niche drift\n3. Aesthetics over hooks — fix completion rate first\n\n**At ${followers.toLocaleString()} followers, ${er.toFixed(1)}% ER:**\n${followers < 10000 ? '→ Build foundation: one platform, one niche, 5+ posts/week.' : followers < 50000 ? '→ Start outreach for gifting deals. This is your proof-of-concept for paid deals.' : followers < 100000 ? '→ Paid deals are accessible. Rate yourself at mid-micro tier.' : '→ Mid-tier rates apply. Begin diversifying to a second platform.'}`;
   }
 
   if (moduleId === 'CONTRACT_INTELLIGENCE') {
-    return `**Contract red flags — walk away or renegotiate:**\n\n🚩 **"Perpetual, irrevocable, worldwide usage rights"** bundled into the base fee — this is worth 100–150% extra on top. A major IP transfer.\n\n🚩 **Exclusivity covering "any brand in [broad category]"** — this can block hundreds of legitimate deals. Counter: "Direct competitors selling [specific product type] as listed in Schedule A."\n\n🚩 **Net 90 payment with no deposit** — financially untenable. Push for 50% deposit on signing + 50% on posting, net 30.\n\n🚩 **No kill fee** — unacceptable. Industry standard: 25% before production, 50% during, 100% after submission.\n\n🚩 **"Revisions as required"** or **"until brand approval"** — no protection. Cap at 2 rounds explicitly.\n\n🚩 **Brand approval required with no defined review timeline** — content can be held indefinitely. Push for 48–72 hours max.\n\n🚩 **AI clause granting right to use your likeness with generative AI** — refuse unless separately compensated.\n\n**Always remember:** you retain copyright. The brand gets a time-limited licence — not ownership. Never sign away IP without additional compensation. Take at least 24 hours before signing anything.`;
+    return `**Contract red flags — walk away or renegotiate:**\n\n🚩 **"Perpetual, irrevocable, worldwide usage rights"** bundled into the base fee — worth 100–150% extra\n🚩 **Exclusivity covering "any brand in [broad category]"** — counter with a specific named-competitor list\n🚩 **Net 90 payment with no deposit** — push for 50% deposit + 50% on posting, net 30\n🚩 **No kill fee** — industry standard: 25% before production, 50% during, 100% after submission\n🚩 **"Revisions as required"** — cap at 2 rounds explicitly\n🚩 **AI clause granting use of your likeness** — refuse unless separately compensated`;
   }
 
   if (moduleId === 'BRAND_OUTREACH_SCRIPTS') {
-    return `**Cold pitch template (proven sub-150 word format):**\n\n**Subject:** [Your first name] × [Brand name] — [Platform] collab idea\n\n---\n\nHi [Name],\n\n[One specific compliment — e.g. "Your new SPF30 foundation launch is exactly what the no-makeup makeup crowd has been waiting for."]\n\nMy [Platform] audience of [X] [niche] followers engages at [X]% — [one demographic stat that's relevant to them, e.g. "78% female, 25–34, London and Manchester"]. [Optional: one past brand result — e.g. "A recent skincare collab hit 340K views with a 4.2% ER."]\n\nI have a concept for [specific content idea tied to their product or current campaign] that I think would drive real product discovery.\n\nWould a 15-min call Thursday or Friday work?\n\n[Your name]\n\n---\n\n**Follow-up sequence:**\n- Day 5: Add one new value point ("Saw your new campaign — I have a concept that fits perfectly") — max 2 sentences\n- Day 12: Professional close ("If timing isn't right, I'll check back in Q3")\n- After day 12: Move on — continued follow-ups blacklist you internally\n\n**What kills pitches:** leading with followers (lead with ER), generic openers, sending a rate card first, no specific content idea.`;
+    return `**Cold pitch template (sub-150 word format):**\n\n**Subject:** [Your first name] × [Brand name] — [Platform] collab idea\n\nHi [Name],\n\n[One specific compliment about their product or campaign.]\n\nMy [Platform] audience of [X] [niche] followers engages at [X]% — [one relevant demographic stat]. [Optional: one past brand result.]\n\nI have a concept for [specific content idea tied to their product] that I think would drive real product discovery.\n\nWould a 15-min call Thursday or Friday work?\n\n[Your name]\n\n**Follow-up:** Day 5: one new value point (2 sentences). Day 12: professional close. After day 12: move on — continued follow-ups blacklist you internally.`;
   }
 
-  return `I'm Signal Agency's AI. Ask me about creator rates, brand deals, contract terms, content strategy, algorithm tips, or talent growth — I'll give you specific, actionable advice based on current 2026 industry data.`;
+  return `I'm Signal Agency's AI. Ask me about creator rates, brand deals, contract terms, content strategy, algorithm tips, or talent growth.`;
 }
