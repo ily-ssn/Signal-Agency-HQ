@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   RotateCw, TrendingUp, AlertTriangle, Zap, BookOpen,
@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { DEAL_STAGES } from '../../types';
+import { generateWithBrainStream } from '../../lib/brain';
+import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
 
 // ── Props ─────────────────────────────────────────────────────
 interface Props {
@@ -93,10 +95,39 @@ export default function ManagerDailyBrief({ user }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const firstName = user.full_name.split(' ')[0];
 
+  // ── AI Brief state ────────────────────────────────────────
+  const [briefText, setBriefText] = useState('');
+  const [briefLoading, setBriefLoading] = useState(false);
+
+  useEffect(() => {
+    const today = new Date().toISOString().split('T')[0];
+    const activeDeals = DEMO_DEALS.filter(d => !['closed', 'prospecting'].includes(d.stage));
+    const overdueDeals = DEMO_DEALS.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
+    const pipelineValue = activeDeals.reduce((s, d) => s + d.deal_value, 0);
+    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals${overdueDeals.length > 0 ? ` (${overdueDeals.map(d => d.brand_name).join(', ')})` : ''}, ${DEMO_CREATORS.length} creators on roster, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
+    setBriefLoading(true);
+    generateWithBrainStream(
+      prompt, user, [],
+      (accumulated) => setBriefText(accumulated),
+      () => setBriefLoading(false),
+    );
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+
   function handleRefresh() {
     if (refreshing) return;
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1500);
+    setBriefText('');
+    setBriefLoading(true);
+    const today = new Date().toISOString().split('T')[0];
+    const activeDeals = DEMO_DEALS.filter(d => !['closed', 'prospecting'].includes(d.stage));
+    const overdueDeals = DEMO_DEALS.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
+    const pipelineValue = activeDeals.reduce((s, d) => s + d.deal_value, 0);
+    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals, ${DEMO_CREATORS.length} creators, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
+    generateWithBrainStream(
+      prompt, user, [],
+      (accumulated) => setBriefText(accumulated),
+      () => { setBriefLoading(false); setRefreshing(false); },
+    );
   }
 
   return (
@@ -195,30 +226,24 @@ export default function ManagerDailyBrief({ user }: Props) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
           >
-            {/* ── AI Headline ── */}
-            <div
-              className="glass-card"
-              style={{
-                borderLeft: '3px solid var(--accent)',
-                marginBottom: 28,
-                padding: '16px 18px',
-              }}
-            >
-              <p
-                className="syne"
-                style={{
-                  fontSize: 16,
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  margin: 0,
-                  lineHeight: 1.5,
-                }}
-              >
-                {DAILY_BRIEF.headline}
-              </p>
-              <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '6px 0 0', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                Signal AI
-              </p>
+            {/* ── AI Brief ── */}
+            <div className="mb-7 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderLeft: '3px solid var(--accent)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+                {briefLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
+              </div>
+              {briefLoading && !briefText && (
+                <div className="space-y-2">
+                  {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
+                </div>
+              )}
+              {briefText && (
+                <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+                  {briefText}
+                  {briefLoading && <span className="inline-block w-0.5 h-4 ml-0.5 animate-pulse" style={{ background: 'var(--accent)', verticalAlign: 'text-bottom' }} />}
+                </div>
+              )}
             </div>
 
             {/* ── Section 1: Deals ── */}

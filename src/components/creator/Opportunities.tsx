@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, Zap, Clock, Users, Tag } from 'lucide-react';
+import { CheckCircle, Zap, Clock, Users, Tag, Copy } from 'lucide-react';
 import type { Profile, Opportunity } from '../../types';
 import { TIER_CONFIG } from '../../types';
 import { DEMO_OPPORTUNITIES } from '../../data/demoSeed';
 import { PlatformBadge } from '../shared/PlatformLogo';
+import { generateWithBrainStream } from '../../lib/brain';
 
 interface Props {
   user: Profile;
@@ -87,10 +88,16 @@ interface CardProps {
   index: number;
   hasInterest: boolean;
   onToggle: (id: string) => void;
+  pitchShown: boolean;
+  pitchText: string;
+  pitchLoading: boolean;
+  pitchCopied: boolean;
+  onDraftPitch: () => void;
+  onCopyPitch: () => void;
   key?: React.Key;
 }
 
-function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
+function OpportunityCard({ opp, index, hasInterest, onToggle, pitchShown, pitchText, pitchLoading, pitchCopied, onDraftPitch, onCopyPitch }: CardProps) {
   const days = daysUntil(opp.deadline);
   const spotsLeft = opp.spots_available - opp.spots_taken;
   const allTaken = spotsLeft <= 0;
@@ -238,6 +245,45 @@ function OpportunityCard({ opp, index, hasInterest, onToggle }: CardProps) {
 
         <div className="flex-1" />
 
+        {/* Draft Pitch button */}
+        <div className="mt-1">
+          <button
+            onClick={onDraftPitch}
+            disabled={pitchLoading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
+            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+          >
+            <span>✦</span> {pitchLoading ? 'Thinking…' : pitchShown ? 'Hide Pitch' : 'Draft Pitch'}
+          </button>
+        </div>
+
+        {/* AI Pitch panel */}
+        {pitchShown && (
+          <div className="mt-3 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+              {pitchLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
+              {pitchText && !pitchLoading && (
+                <button onClick={onCopyPitch} className="ml-auto flex items-center gap-1 text-xs font-semibold" style={{ color: pitchCopied ? 'var(--success)' : '#6366f1' }}>
+                  <Copy size={11} />{pitchCopied ? 'Copied!' : 'Copy'}
+                </button>
+              )}
+            </div>
+            {pitchLoading && !pitchText && (
+              <div className="space-y-2">
+                {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
+              </div>
+            )}
+            {pitchText && (
+              <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+                {pitchText}
+                {pitchLoading && <span className="inline-block w-0.5 h-4 ml-0.5 animate-pulse" style={{ background: 'var(--accent)', verticalAlign: 'text-bottom' }} />}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* CTA — full-width on mobile */}
         <div className="mt-1">
           <AnimatePresence mode="wait">
@@ -287,6 +333,34 @@ export default function Opportunities({ user }: Props) {
         DEMO_OPPORTUNITIES.filter((o) => o.has_expressed_interest).map((o) => o.id)
       )
   );
+
+  // ── Pitch email state ──────────────────────────────────────
+  const [pitchDealId, setPitchDealId] = useState<string | null>(null);
+  const [pitchText, setPitchText] = useState<Record<string, string>>({});
+  const [pitchLoading, setPitchLoading] = useState<Record<string, boolean>>({});
+  const [pitchCopied, setPitchCopied] = useState<Record<string, boolean>>({});
+
+  async function handleDraftPitch(opp: Opportunity) {
+    if (pitchDealId === opp.id) { setPitchDealId(null); return; }
+    setPitchDealId(opp.id);
+    if (pitchText[opp.id]) return;
+    setPitchLoading(prev => ({ ...prev, [opp.id]: true }));
+    const totalFollowers = (user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0);
+    const prompt = `Creator profile: niche ${user.niche ?? 'lifestyle'}, ${totalFollowers.toLocaleString()} total followers (IG: ${(user.instagram_followers ?? 0).toLocaleString()}, TikTok: ${(user.tiktok_followers ?? 0).toLocaleString()}), engagement rate ${user.engagement_rate ?? 3.2}%. Opportunity: Brand ${opp.brand_name}, platform ${opp.platform}, budget £${opp.pay_min.toLocaleString()}–£${opp.pay_max.toLocaleString()}, campaign: ${opp.title}. Write a personalised pitch email. System: You are an expert influencer pitch writer. Write a short, personalised cold pitch email for this creator to this brand. Under 120 words, ready to send. Include subject line.`;
+    generateWithBrainStream(
+      prompt, user, [],
+      (accumulated) => setPitchText(prev => ({ ...prev, [opp.id]: accumulated })),
+      () => setPitchLoading(prev => ({ ...prev, [opp.id]: false })),
+    );
+  }
+
+  async function copyPitch(id: string) {
+    const text = pitchText[id];
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); } catch {}
+    setPitchCopied(prev => ({ ...prev, [id]: true }));
+    setTimeout(() => setPitchCopied(prev => ({ ...prev, [id]: false })), 2000);
+  }
 
   const userNiche = user.niche ?? null;
   const userTier = user.tier ?? null;
@@ -440,6 +514,12 @@ export default function Opportunities({ user }: Props) {
                 index={i}
                 hasInterest={interested.has(opp.id)}
                 onToggle={toggleInterest}
+                pitchShown={pitchDealId === opp.id}
+                pitchText={pitchText[opp.id] ?? ''}
+                pitchLoading={pitchLoading[opp.id] ?? false}
+                pitchCopied={pitchCopied[opp.id] ?? false}
+                onDraftPitch={() => handleDraftPitch(opp)}
+                onCopyPitch={() => copyPitch(opp.id)}
               />
             ))}
           </motion.div>

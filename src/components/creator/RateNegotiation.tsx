@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   MessageSquare, ChevronRight, CheckCircle2, Clock, AlertCircle,
-  XCircle, TrendingUp, DollarSign, Send,
+  XCircle, TrendingUp, DollarSign, Send, GraduationCap,
 } from 'lucide-react';
 import type { Profile, Platform } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
 import BottomSheet from '../shared/BottomSheet';
+import { generateWithBrain } from '../../lib/brain';
 
 interface Props {
   user: Profile;
@@ -149,11 +150,33 @@ function OfferBubble({ offer }: { offer: OfferEntry; key?: React.Key }) {
 
 // ── Main component ─────────────────────────────────────────────
 
-export default function RateNegotiation({ user: _user }: Props) {
+export default function RateNegotiation({ user }: Props) {
   const [threads, setThreads] = useState<NegThread[]>(INITIAL_THREADS);
   const [activeThread, setActiveThread] = useState<NegThread | null>(null);
   const [counterAmount, setCounterAmount] = useState('');
   const [inputError, setInputError] = useState('');
+
+  // ── Negotiation Coach state ────────────────────────────────
+  const [coachOffer, setCoachOffer] = useState('');
+  const [coachText, setCoachText] = useState('');
+  const [coachLoading, setCoachLoading] = useState(false);
+
+  async function handleCoachMe() {
+    const offerNum = parseFloat(coachOffer.replace(/[^0-9.]/g, ''));
+    if (!offerNum) return;
+    setCoachLoading(true);
+    setCoachText('');
+    const followers = (user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0);
+    const prompt = `Brand offer: £${offerNum.toLocaleString()}. Creator: ${user.tier ?? 'micro'} tier, ${followers.toLocaleString()} followers, ${user.engagement_rate ?? 3.2}% engagement rate, niche: ${user.niche ?? 'lifestyle'}. Should I accept, counter, or decline? What should my counter-offer be? Give me a 2-sentence script to say. System: You are a UK influencer rate negotiation coach. Given this brand offer and creator stats, suggest: (1) whether to accept/counter/decline, (2) exact counter-offer amount, (3) a 2-sentence script to say. Be direct.`;
+    try {
+      const result = await generateWithBrain(prompt, user);
+      setCoachText(result.text);
+    } catch {
+      setCoachText('Unable to load coaching advice right now.');
+    } finally {
+      setCoachLoading(false);
+    }
+  }
 
   const activeCount      = threads.filter(t => t.status === 'your_move').length;
   const awaitingCount    = threads.filter(t => t.status === 'awaiting_brand').length;
@@ -439,6 +462,59 @@ export default function RateNegotiation({ user: _user }: Props) {
           <p className="text-sm" style={{ color: 'var(--text-faint)' }}>No active negotiations</p>
         </div>
       )}
+
+      {/* ── Negotiation Coach ─────────────────────────────────────── */}
+      <div className="mt-6 glass-card rounded-2xl p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <GraduationCap size={15} style={{ color: 'var(--accent)' }} />
+          <h2 className="text-xs font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-secondary)' }}>
+            Negotiation Coach
+          </h2>
+        </div>
+        <p className="text-xs mb-3" style={{ color: 'var(--text-faint)' }}>
+          Enter a brand's offer and get personalised coaching on whether to accept, counter, or decline.
+        </p>
+        <div className="flex gap-2 mb-3">
+          <div className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <span className="num font-bold text-sm" style={{ color: 'var(--text-secondary)' }}>£</span>
+            <input
+              type="number"
+              value={coachOffer}
+              onChange={e => setCoachOffer(e.target.value)}
+              placeholder="Enter brand's offer"
+              className="flex-1 bg-transparent outline-none text-sm num"
+              style={{ color: 'var(--text-primary)', fontSize: 16 }}
+            />
+          </div>
+          <button
+            onClick={handleCoachMe}
+            disabled={coachLoading || !coachOffer}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
+            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+          >
+            <span>✦</span> {coachLoading ? 'Thinking…' : 'Coach Me'}
+          </button>
+        </div>
+        {(coachLoading || coachText) && (
+          <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+              {coachLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
+            </div>
+            {coachLoading && !coachText && (
+              <div className="space-y-2">
+                {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
+              </div>
+            )}
+            {coachText && (
+              <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+                {coachText}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* ── BottomSheet detail (mobile only) ─────────────────────── */}
       <div className="md:hidden">

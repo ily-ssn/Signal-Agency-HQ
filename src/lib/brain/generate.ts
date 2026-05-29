@@ -8,6 +8,13 @@ export interface BrainResponse {
   moduleUsed: string;
 }
 
+function makeAbortSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+}
+
 async function getAuthHeader(): Promise<Record<string, string>> {
   try {
     const { data: { session } } = await supabase.auth.getSession();
@@ -38,7 +45,7 @@ export async function generateWithBrain(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ prompt: query, moduleSystemPrompt: module.systemPrompt, userContext, history }),
-      signal: AbortSignal.timeout(20000),
+      signal: makeAbortSignal(20000),
     });
     if (res.ok) {
       const { text } = await res.json();
@@ -75,7 +82,7 @@ export async function generateWithBrainStream(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ prompt: query, moduleSystemPrompt: module.systemPrompt, userContext, history }),
-      signal: AbortSignal.timeout(30000),
+      signal: makeAbortSignal(30000),
     });
 
     if (!res.ok || !res.body) throw new Error('stream unavailable');

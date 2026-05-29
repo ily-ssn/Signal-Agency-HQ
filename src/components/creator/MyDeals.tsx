@@ -11,6 +11,7 @@ import { DEMO_DEALS } from '../../data/demoSeed';
 import PlatformLogo from '../shared/PlatformLogo';
 import BottomSheet from '../shared/BottomSheet';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
+import { generateWithBrain } from '../../lib/brain';
 
 interface MyDealsProps {
   user: Profile;
@@ -608,6 +609,28 @@ export default function MyDeals({ user }: MyDealsProps) {
   // Realtime deal update toast
   const [realtimeToast, setRealtimeToast] = useState<string | null>(null);
 
+  // AI Contract Review
+  const [aiReviewDealId, setAiReviewDealId] = useState<string | null>(null);
+  const [aiReviewResults, setAiReviewResults] = useState<Record<string, string>>({});
+  const [aiReviewLoading, setAiReviewLoading] = useState<Record<string, boolean>>({});
+
+  async function handleAIReview(deal: Deal, e: React.MouseEvent) {
+    e.stopPropagation();
+    if (aiReviewDealId === deal.id) { setAiReviewDealId(null); return; }
+    setAiReviewDealId(deal.id);
+    if (aiReviewResults[deal.id]) return;
+    setAiReviewLoading(prev => ({ ...prev, [deal.id]: true }));
+    const prompt = `Review this influencer brand deal:\nBrand: ${deal.brand_name}\nDeliverables: ${deal.deliverables}\nPayment status: ${deal.payment_status ?? deal.stage}\nDeadline: ${deal.deadline ?? 'Not specified'}\nNotes: ${deal.notes ?? 'None'}\n\nIdentify any red flags, risky terms, or concerns. System: You are a UK influencer contract expert. Analyse this deal and identify any red flags, risky terms, or concerns. Be concise — bullet points. Flag: payment terms, exclusivity, usage rights, unrealistic deadlines, missing kill fee clauses. Keep under 150 words.`;
+    try {
+      const result = await generateWithBrain(prompt, user);
+      setAiReviewResults(prev => ({ ...prev, [deal.id]: result.text }));
+    } catch {
+      setAiReviewResults(prev => ({ ...prev, [deal.id]: 'Unable to analyse this deal right now.' }));
+    } finally {
+      setAiReviewLoading(prev => ({ ...prev, [deal.id]: false }));
+    }
+  }
+
   function showRealtimeToast(msg: string) {
     setRealtimeToast(msg);
     setTimeout(() => setRealtimeToast(null), 4000);
@@ -1042,6 +1065,46 @@ export default function MyDeals({ user }: MyDealsProps) {
                       isMobile={isMobile}
                       index={i}
                     />
+                    {/* AI Contract Review */}
+                    <div className="flex px-1 pb-1 -mt-1">
+                      <button
+                        onClick={(e) => handleAIReview(deal, e)}
+                        disabled={aiReviewLoading[deal.id]}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
+                        style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+                      >
+                        <span>✦</span> {aiReviewLoading[deal.id] ? 'Thinking…' : aiReviewDealId === deal.id ? 'Close' : 'AI Review'}
+                      </button>
+                    </div>
+                    <AnimatePresence>
+                      {aiReviewDealId === deal.id && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                          style={{ overflow: 'hidden' }}
+                        >
+                          <div className="mx-1 mb-2 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+                              {aiReviewLoading[deal.id] && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
+                            </div>
+                            {aiReviewLoading[deal.id] && !aiReviewResults[deal.id] && (
+                              <div className="space-y-2">
+                                {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
+                              </div>
+                            )}
+                            {aiReviewResults[deal.id] && (
+                              <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+                                {aiReviewResults[deal.id]}
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </React.Fragment>
                 );
               })}
