@@ -475,7 +475,7 @@ function BrandDetail({ brand }: BrandDetailProps) {
       {/* Stats row */}
       <div style={{ padding: '0 16px 16px' }}>
         <p className="ios-section-header">Overview</p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+        <div className="grid grid-cols-3 gap-2.5">
           {[
             { label: 'Deals', value: String(brandDeals.length) },
             { label: 'Total Value', value: fmt(totalValue) },

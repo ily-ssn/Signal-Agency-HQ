@@ -171,7 +171,7 @@ function PitchDocument({ data }: { data: PitchData }) {
         style={{
           background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.12))',
           borderBottom: '1px solid var(--border-hi)',
-          padding: '28px 32px',
+          padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 32px)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
@@ -195,7 +195,7 @@ function PitchDocument({ data }: { data: PitchData }) {
         </div>
       </div>
 
-      <div style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <div style={{ padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 32px)', display: 'flex', flexDirection: 'column', gap: 28 }}>
 
         {/* Section 1: Creator profile */}
         <section>
@@ -426,6 +426,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
   const [pdfLoading, setPdfLoading]               = useState(false);
   const [pdfReady, setPdfReady]                   = useState(false);
   const [copied, setCopied]                       = useState(false);
+  const [mobilePane, setMobilePane]               = useState<'config' | 'preview'>('config');
 
   const creator = DEMO_CREATORS.find((c) => c.id === selectedCreatorId) ?? null;
   const brand   = DEMO_BRANDS.find((b) => b.id === selectedBrandId) ?? null;
@@ -456,6 +457,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
         budgetMax,
         aiText,
       });
+      setMobilePane('preview');
     } catch {
       setPitchData({
         creator,
@@ -466,6 +468,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
         budgetMax,
         aiText: `${creator.full_name} brings an authentic, highly-engaged audience in the ${creator.niche ?? 'lifestyle'} space — a natural fit for ${brand.name}'s ${brand.industry} positioning.\n\nWith a ${creator.engagement_rate ?? 5}% engagement rate and a content style built on genuine storytelling, this collaboration offers ${brand.name} the kind of credibility that paid media cannot replicate. Signal Agency HQ will manage the brief, timelines, and deliverables end-to-end.`,
       });
+      setMobilePane('preview');
     } finally {
       setLoading(false);
     }
@@ -489,26 +492,48 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 20,
-        height: '100%',
-        minHeight: 0,
-        padding: 0,
-      }}
-    >
+    <div className="flex flex-col lg:flex-row" style={{ gap: 20, height: '100%', minHeight: 0, padding: 0 }}>
+
+      {/* ── MOBILE TAB BAR ──────────────────────────────────────────────────── */}
+      <div className="flex lg:hidden shrink-0" style={{ gap: 8, padding: '0 0 4px' }}>
+        <button
+          onClick={() => setMobilePane('config')}
+          style={{
+            flex: 1,
+            padding: '9px 12px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            border: mobilePane === 'config' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            background: mobilePane === 'config' ? 'var(--accent-dim)' : 'transparent',
+            color: mobilePane === 'config' ? 'var(--accent)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          Configure
+        </button>
+        <button
+          onClick={() => setMobilePane('preview')}
+          style={{
+            flex: 1,
+            padding: '9px 12px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            border: mobilePane === 'preview' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            background: mobilePane === 'preview' ? 'var(--accent-dim)' : 'transparent',
+            color: mobilePane === 'preview' ? 'var(--accent)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          Preview {(pitchData || loading) ? '✦' : ''}
+        </button>
+      </div>
+
       {/* ── LEFT PANEL ──────────────────────────────────────────────────────── */}
       <div
-        style={{
-          width: '33%',
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          overflowY: 'auto',
-          paddingRight: 4,
-        }}
+        className={`${mobilePane === 'preview' ? 'hidden' : 'flex'} lg:flex flex-col w-full lg:w-[33%] lg:shrink-0`}
+        style={{ gap: 16, overflowY: 'auto', paddingRight: 4 }}
       >
         {/* Header */}
         <div>
@@ -791,14 +816,8 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
 
       {/* ── RIGHT PANEL ─────────────────────────────────────────────────────── */}
       <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          overflowY: 'auto',
-        }}
+        className={`${mobilePane === 'config' ? 'hidden' : 'flex'} lg:flex flex-col`}
+        style={{ flex: 1, minWidth: 0, gap: 16, overflowY: 'auto' }}
       >
         <AnimatePresence mode="wait">
           {loading ? (

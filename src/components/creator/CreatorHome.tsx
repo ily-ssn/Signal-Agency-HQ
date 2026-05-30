@@ -3,14 +3,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   TrendingUp, TrendingDown, Bot, ArrowRight,
   Calendar, Zap, Target, BarChart2, BookOpen,
-  RefreshCw, ChevronRight, Activity,
+  RefreshCw, ChevronRight, Activity, MessageCircle, User,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 import type { Profile } from '../../types';
 import { XP_LEVELS } from '../../types';
-import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR } from '../../data/demoSeed';
+import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR, DEMO_STAFF } from '../../data/demoSeed';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface CreatorHomeProps {
@@ -172,6 +172,10 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   const totalFollowers = igFollowers + ttFollowers + ytSubs;
   const engagementRate = user.engagement_rate ?? 5.3;
   const monthlyEarnings = activeDeals.reduce((s, d) => s + (d.creator_payout ?? 0), 0);
+
+  // Manager
+  const manager = DEMO_STAFF.find(s => s.id === user.manager_id) ?? null;
+  const managerInitials = manager ? manager.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() : 'AG';
 
   // Upcoming deadlines
   const upcomingDeadlines = myDeals
@@ -573,6 +577,68 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
 
         {/* ══ RIGHT COLUMN ════════════════════════════════════ */}
         <div className="flex flex-col gap-4">
+
+          {/* ── Your Manager card ─────────────────────────────── */}
+          {manager && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.07 }}
+              className="rounded-xl overflow-hidden"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+            >
+              <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
+                <User size={11} strokeWidth={2.5} style={{ color: 'var(--text-faint)' }} />
+                <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+                  Your Manager
+                </span>
+              </div>
+              <div className="flex items-center gap-3 px-4 py-3">
+                <div
+                  className="rounded-xl flex items-center justify-center syne font-black text-sm shrink-0"
+                  style={{
+                    width: 40, height: 40,
+                    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                    color: '#fff',
+                  }}
+                >
+                  {managerInitials}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {manager.full_name}
+                  </div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                    {manager.location ?? 'Signal Agency HQ'}
+                  </div>
+                </div>
+                <button
+                  onClick={() => onNavigate('comms')}
+                  className="flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
+                  style={{
+                    background: 'var(--accent-dim)',
+                    color: 'var(--accent)',
+                    border: '1px solid rgba(99,102,241,0.25)',
+                  }}
+                >
+                  <MessageCircle size={10} strokeWidth={2.5} />
+                  Message
+                </button>
+              </div>
+              <div className="px-4 pb-3 flex gap-2">
+                {[
+                  { label: 'Active Deals', val: String(activeDeals.length) },
+                  { label: 'Total Earned', val: `£${myDeals.filter(d => d.stage === 'closed').reduce((s, d) => s + d.creator_payout, 0).toLocaleString()}` },
+                  { label: 'Health Score', val: String(healthScore) },
+                ].map(stat => (
+                  <div key={stat.label} className="flex-1 text-center rounded-lg py-1.5 px-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    <div className="text-[9px] font-black uppercase tracking-wide mb-0.5" style={{ color: 'var(--text-faint)' }}>{stat.label}</div>
+                    <div className="syne font-black text-sm" style={{ color: 'var(--text-primary)' }}>{stat.val}</div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
 
           {/* ── XP & level ───────────────────────────────────── */}
           <motion.div

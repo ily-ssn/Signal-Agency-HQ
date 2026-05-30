@@ -11,6 +11,7 @@ import {
   DEMO_DEALS,
   DEMO_HEALTH_FLAGS,
   DEMO_FINANCIALS,
+  DEMO_STAFF,
 } from '../../data/demoSeed';
 
 // ── Props ─────────────────────────────────────────────────────
@@ -173,11 +174,27 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
   const [aiLoading, setAiLoading]   = useState(false);
   const [aiError, setAiError]       = useState<string | null>(null);
 
+  const activeDeals = DEMO_DEALS.filter(d =>
+    ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage)
+  );
+  const urgentDeals = DEMO_DEALS.filter(d => {
+    if (!d.deadline) return false;
+    const days = Math.ceil((new Date(d.deadline).getTime() - Date.now()) / 86400000);
+    return days >= 0 && days <= 7;
+  });
+  const creatorSummary = DEMO_CREATORS.map(c =>
+    `${c.full_name} (${c.niche ?? 'lifestyle'}, health:${c.health_score ?? 70}, ER:${c.engagement_rate ?? 4}%)`
+  ).join('; ');
+  const dealSummary = activeDeals.slice(0, 4).map(d =>
+    `${d.brand_name} with ${d.creator_names[0]} – ${d.stage}${d.deadline ? ` (deadline ${d.deadline})` : ''}`
+  ).join('; ');
+
   const AI_PROMPT =
-    "Generate a concise list of 4 today's priority actions for a talent agency managing 4 creators. " +
-    "Active deals: Florée Beauty (deadline June 10), Veloura Active (deadline June 12), Luma Skin (deadline June 5). " +
-    "Pending: Maya Thompson analytics assignment review, Jordan Blake assignment needs revision. " +
-    "Format as a numbered list, each item one sentence, direct and professional.";
+    `Generate a concise list of 4 today's priority actions for Signal Agency HQ. ` +
+    `Roster: ${creatorSummary}. ` +
+    `Active deals: ${dealSummary}. ` +
+    `${urgentDeals.length > 0 ? `URGENT — ${urgentDeals.length} deal(s) due within 7 days. ` : ''}` +
+    `Format as a numbered list, each item one sentence, direct and professional.`;
 
   const AI_SYSTEM =
     "You are the AI assistant for Signal Agency HQ, a UK talent management firm.";
@@ -203,6 +220,11 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
 
   const recentDeals = [...DEMO_DEALS].slice(0, 5);
   const greeting = getGreeting();
+
+  function getManagerName(creatorManagerId?: string): string | null {
+    if (!creatorManagerId) return null;
+    return DEMO_STAFF.find(s => s.id === creatorManagerId)?.full_name ?? null;
+  }
 
   return (
     <div className="page-pad space-y-6 md:space-y-8">
@@ -599,6 +621,12 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
                     </div>
                   )}
                 </div>
+                {/* Manager tag */}
+                {getManagerName(creator.manager_id) && (
+                  <div className="mt-1.5 text-[9px] font-semibold truncate" style={{ color: 'var(--text-faint)' }}>
+                    mgr: {getManagerName(creator.manager_id)}
+                  </div>
+                )}
               </motion.div>
             );
           })}

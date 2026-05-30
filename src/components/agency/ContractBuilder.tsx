@@ -171,7 +171,7 @@ function ContractDocument({ fields }: { fields: ContractFields }) {
         style={{
           background: 'rgba(255,255,255,0.04)',
           borderBottom: '2px solid var(--border-hi)',
-          padding: '28px 36px',
+          padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 36px)',
           textAlign: 'center',
         }}
       >
@@ -217,7 +217,7 @@ function ContractDocument({ fields }: { fields: ContractFields }) {
       </div>
 
       {/* Clauses */}
-      <div style={{ padding: '28px 36px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 36px)', display: 'flex', flexDirection: 'column', gap: 22 }}>
         {clauses.map((clause) => (
           <div key={clause.num}>
             <div
@@ -438,6 +438,7 @@ export default function ContractBuilder({ user: _user }: Props) {
   const [downloadDone, setDownloadDone]       = useState(false);
   const [sendLoading, setSendLoading]         = useState(false);
   const [sendDone, setSendDone]               = useState(false);
+  const [mobilePane, setMobilePane]           = useState<'config' | 'preview'>('config');
 
   const [fields, setFields] = useState<ContractFields>({
     partyA: 'Signal Agency HQ',
@@ -464,6 +465,7 @@ export default function ContractBuilder({ user: _user }: Props) {
     setSelectedDealId(deal.id);
     setSendDone(false);
     setDownloadDone(false);
+    setMobilePane('preview');
     setFields((prev) => ({
       ...prev,
       partyB:        deal.creator_names[0] ?? '',
@@ -524,19 +526,48 @@ export default function ContractBuilder({ user: _user }: Props) {
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ display: 'flex', gap: 20, height: '100%', minHeight: 0, padding: 0 }}>
+    <div className="flex flex-col lg:flex-row" style={{ gap: 20, height: '100%', minHeight: 0, padding: 0 }}>
+
+      {/* ── MOBILE TAB BAR ──────────────────────────────────────────────────── */}
+      <div className="flex lg:hidden shrink-0" style={{ gap: 8, padding: '0 0 4px' }}>
+        <button
+          onClick={() => setMobilePane('config')}
+          style={{
+            flex: 1,
+            padding: '9px 12px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            border: mobilePane === 'config' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            background: mobilePane === 'config' ? 'var(--accent-dim)' : 'transparent',
+            color: mobilePane === 'config' ? 'var(--accent)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          Configure
+        </button>
+        <button
+          onClick={() => setMobilePane('preview')}
+          style={{
+            flex: 1,
+            padding: '9px 12px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            border: mobilePane === 'preview' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            background: mobilePane === 'preview' ? 'var(--accent-dim)' : 'transparent',
+            color: mobilePane === 'preview' ? 'var(--accent)' : 'var(--text-secondary)',
+            cursor: 'pointer',
+          }}
+        >
+          Contract {selectedDealId ? '✦' : ''}
+        </button>
+      </div>
 
       {/* ── LEFT PANEL ────────────────────────────────────────────────────────── */}
       <div
-        style={{
-          width: '36%',
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          overflowY: 'auto',
-          paddingRight: 4,
-        }}
+        className={`${mobilePane === 'preview' ? 'hidden' : 'flex'} lg:flex flex-col w-full lg:w-[36%] lg:shrink-0`}
+        style={{ gap: 16, overflowY: 'auto', paddingRight: 4 }}
       >
         {/* Header */}
         <div>
@@ -781,14 +812,8 @@ export default function ContractBuilder({ user: _user }: Props) {
 
       {/* ── RIGHT PANEL ───────────────────────────────────────────────────────── */}
       <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-          overflowY: 'auto',
-        }}
+        className={`${mobilePane === 'config' ? 'hidden' : 'flex'} lg:flex flex-col`}
+        style={{ flex: 1, minWidth: 0, gap: 14, overflowY: 'auto' }}
       >
         {/* Action bar */}
         <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>

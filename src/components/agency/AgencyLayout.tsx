@@ -326,7 +326,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           {/* Left: Signal. logo taps open nav sheet */}
           <button
             onClick={() => setNavSheetOpen(true)}
-            className="flex items-center gap-1.5 pressable"
+            className="flex items-center gap-1.5 pressable shrink-0"
             aria-label="Open navigation"
           >
             <Menu size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
@@ -338,16 +338,16 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             </span>
           </button>
 
-          {/* Center: current page name */}
+          {/* Center: current page name — flex-1 prevents overlap */}
           <span
-            className="text-sm font-bold absolute left-1/2 -translate-x-1/2"
+            className="flex-1 text-center text-sm font-bold truncate px-2"
             style={{ color: 'var(--text-primary)' }}
           >
             {currentLabel}
           </span>
 
           {/* Right: search + bell + avatar */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={() => setPaletteOpen(true)}
               className="w-9 h-9 flex items-center justify-center rounded-xl pressable"
@@ -365,7 +365,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
               {unreadCount > 0 && (
                 <span
-                  className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                  className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black"
                   style={{ background: 'var(--accent)', color: '#fff' }}
                 >
                   {unreadCount}
