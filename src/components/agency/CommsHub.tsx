@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Send, CheckCheck, Pin, Users, MessageCircle, ChevronLeft, Megaphone, Check } from 'lucide-react';
+import { Send, CheckCheck, Pin, Users, MessageCircle, ChevronLeft, Megaphone, Check, Sparkles, Copy } from 'lucide-react';
 import type { Profile, Message } from '../../types';
 import { DEMO_MESSAGES, DEMO_CREATORS, DEMO_STAFF } from '../../data/demoSeed';
+import { generateWithBrain } from '../../lib/brain';
 
 interface Props {
   user: Profile;
@@ -33,7 +34,42 @@ export default function CommsHub({ user }: Props) {
   const [broadcastText, setBroadcastText] = useState('');
   const [broadcastSent, setBroadcastSent] = useState(false);
   const [mobileThread, setMobileThread] = useState(false);
+  const [aiReplyForId, setAiReplyForId] = useState<string | null>(null);
+  const [aiReplies, setAiReplies] = useState<Record<string, string>>({});
+  const [aiReplyLoading, setAiReplyLoading] = useState<Record<string, boolean>>({});
+  const [copiedReplyId, setCopiedReplyId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  async function handleAIReply(msg: Message) {
+    if (aiReplyForId === msg.id) { setAiReplyForId(null); return; }
+    setAiReplyForId(msg.id);
+    if (aiReplies[msg.id]) return;
+    setAiReplyLoading(prev => ({ ...prev, [msg.id]: true }));
+    try {
+      const senderRole = selected?.role ?? 'creator';
+      const res = await generateWithBrain(
+        `Draft a professional reply to this message from a ${senderRole}: "${msg.body}". Context: you are a talent manager at Signal Agency. Keep it concise (2-3 sentences max), warm but professional.`,
+        user
+      );
+      setAiReplies(prev => ({ ...prev, [msg.id]: res.text }));
+    } catch {
+      setAiReplies(prev => ({ ...prev, [msg.id]: 'Unable to generate reply.' }));
+    } finally {
+      setAiReplyLoading(prev => ({ ...prev, [msg.id]: false }));
+    }
+  }
+
+  function useAIReply(msg: Message) {
+    if (aiReplies[msg.id]) setDraft(aiReplies[msg.id]);
+  }
+
+  function copyAIReply(msgId: string) {
+    const text = aiReplies[msgId];
+    if (!text) return;
+    navigator.clipboard.writeText(text).catch(() => {});
+    setCopiedReplyId(msgId);
+    setTimeout(() => setCopiedReplyId(null), 2000);
+  }
 
   const allContacts: Profile[] = [...DEMO_CREATORS, ...DEMO_STAFF.filter(s => s.id !== user.id)];
 
@@ -285,7 +321,47 @@ export default function CommsHub({ user }: Props) {
                     <div className="flex items-center gap-1 mt-0.5 px-1">
                       <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{timeAgo(m.created_at)}</span>
                       {isMine && <CheckCheck size={10} style={{ color: m.is_read ? 'var(--accent)' : 'var(--text-faint)' }} />}
+                      {!isMine && (
+                        <button
+                          onClick={() => handleAIReply(m)}
+                          className="flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-all"
+                          style={{ color: aiReplyForId === m.id ? '#6366f1' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(99,102,241,0.1)' : 'transparent' }}
+                        >
+                          <Sparkles size={9} />✦ AI Reply
+                        </button>
+                      )}
                     </div>
+                    {!isMine && aiReplyForId === m.id && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-2 ml-1 max-w-[75%] rounded-xl p-2.5"
+                        style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+                      >
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                          <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+                        </div>
+                        {aiReplyLoading[m.id] && (
+                          <div className="space-y-1.5">
+                            {[1,2].map(i => <div key={i} className="h-2.5 rounded animate-pulse" style={{ background: 'rgba(99,102,241,0.2)', width: `${80-i*15}%` }} />)}
+                          </div>
+                        )}
+                        {aiReplies[m.id] && !aiReplyLoading[m.id] && (
+                          <>
+                            <p className="text-xs leading-relaxed mb-2" style={{ color: 'var(--text-primary)' }}>{aiReplies[m.id]}</p>
+                            <div className="flex gap-1.5">
+                              <button onClick={() => useAIReply(m)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold" style={{ background: 'var(--accent)', color: '#fff' }}>
+                                Use
+                              </button>
+                              <button onClick={() => copyAIReply(m.id)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold" style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}>
+                                <Copy size={9} />{copiedReplyId === m.id ? 'Copied!' : 'Copy'}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </motion.div>
+                    )}
                   </motion.div>
                 );
               })}

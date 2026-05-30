@@ -6,7 +6,9 @@ import {
   Clock,
   ChevronRight,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
+import { generateWithBrain } from '../../lib/brain';
 import BottomSheet from '../shared/BottomSheet';
 import PlatformLogo from '../shared/PlatformLogo';
 import type { Profile } from '../../types';
@@ -406,6 +408,26 @@ function DetailView({
   onRequestRevision,
   onMarkResubmitted,
 }: DetailViewProps) {
+  const [checkText, setCheckText] = useState('');
+  const [checkLoading, setCheckLoading] = useState(false);
+
+  async function handlePreCheck() {
+    setCheckLoading(true);
+    setCheckText('');
+    const dummyUser = { id: 'agency', full_name: 'Agency', role: 'admin' as const, username: 'agency', email: '', access_level: 'admin' as const };
+    try {
+      const res = await generateWithBrain(
+        `Content approval pre-check for: Creator "${sub.creator}", brand "${sub.brand}", campaign "${sub.campaign}", platform ${sub.platform}. Caption: "${sub.caption ?? 'N/A'}". Creator notes: "${sub.notes ?? 'None'}". Check: (1) ASA disclosure compliance (#ad visibility), (2) brand safety flags, (3) any caption issues. Return a 3-item checklist with ✅ or ⚠️ per item.`,
+        dummyUser
+      );
+      setCheckText(res.text);
+    } catch {
+      setCheckText('Unable to run pre-check.');
+    } finally {
+      setCheckLoading(false);
+    }
+  }
+
   const stageSteps: Stage[] = [
     'creator_submitted',
     'agency_review',
@@ -565,6 +587,48 @@ function DetailView({
           </div>
         </div>
       )}
+
+      {/* AI Pre-check */}
+      <div style={{ padding: '0 16px 12px' }}>
+        <div style={{ borderRadius: 14, padding: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+              <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-faint)' }}>AI Pre-check</span>
+            </div>
+            <button
+              onClick={handlePreCheck}
+              disabled={checkLoading}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 5,
+                padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
+                background: 'rgba(99,102,241,0.15)', color: '#6366f1',
+                border: '1px solid rgba(99,102,241,0.25)',
+                cursor: 'pointer', opacity: checkLoading ? 0.6 : 1,
+                fontFamily: 'inherit',
+              }}
+            >
+              <span>✦</span> {checkLoading ? 'Checking…' : checkText ? 'Re-check' : 'Run Check'}
+            </button>
+          </div>
+          {checkLoading && !checkText && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {[1,2,3].map(i => <div key={i} className="animate-pulse" style={{ height: 11, borderRadius: 5, background: 'var(--bg-elevated)', width: `${75-i*10}%` }} />)}
+            </div>
+          )}
+          {checkText ? (
+            <div style={{ borderRadius: 10, padding: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
+                <div style={{ width: 16, height: 16, borderRadius: 4, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, fontWeight: 700, color: '#fff' }}>S</div>
+                <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)' }}>Signal AI</span>
+              </div>
+              <p style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', margin: 0 }}>{checkText}</p>
+            </div>
+          ) : !checkLoading ? (
+            <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: 0 }}>Run an ASA compliance and brand safety check before approving.</p>
+          ) : null}
+        </div>
+      </div>
 
       {/* Actions — sticky bottom */}
       <div

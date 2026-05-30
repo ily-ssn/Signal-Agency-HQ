@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Users, TrendingUp, Percent, DollarSign, ChevronUp, ChevronDown,
-  RefreshCw, Minus,
+  RefreshCw, Minus, Sparkles,
 } from 'lucide-react';
+import { generateWithBrainStream } from '../../lib/brain';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -96,6 +97,8 @@ function KPICard({ label, value, sub, icon: Icon, accent, delay }: {
 export default function AgencyAnalytics({ user }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('health_score');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [summaryText, setSummaryText] = useState('');
+  const [summaryLoading, setSummaryLoading] = useState(false);
 
   const totalFollowers = DEMO_CREATORS.reduce(
     (s, c) => s + (c.instagram_followers ?? 0) + (c.tiktok_followers ?? 0),
@@ -109,6 +112,17 @@ export default function AgencyAnalytics({ user }: Props) {
   const avgDealValue = Math.round(
     DEMO_DEALS.reduce((s, d) => s + d.deal_value, 0) / DEMO_DEALS.length,
   );
+
+  async function handleSummary() {
+    setSummaryLoading(true);
+    setSummaryText('');
+    const query = `Agency executive summary request. Roster: ${DEMO_CREATORS.length} creators, ${fmt(totalFollowers)} combined followers, ${avgEngagement.toFixed(1)}% avg engagement. Deals: ${DEMO_DEALS.length} total, ${dealCloseRate}% close rate, avg deal £${avgDealValue.toLocaleString()}. Top performer: ${DEMO_CREATORS[0]?.full_name ?? 'N/A'}. Write a concise 3-paragraph executive summary covering: (1) overall roster health, (2) deal pipeline status, (3) one priority action for this week.`;
+    await generateWithBrainStream(query, user, [], (accumulated) => {
+      setSummaryText(accumulated);
+    }, () => {
+      setSummaryLoading(false);
+    });
+  }
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -174,6 +188,46 @@ export default function AgencyAnalytics({ user }: Props) {
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
           Roster performance, deal velocity and industry signals
         </p>
+      </div>
+
+      {/* Executive Summary */}
+      <div className="card-border p-5 mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+            <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+              Executive Summary
+            </span>
+          </div>
+          <button
+            onClick={handleSummary}
+            disabled={summaryLoading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+          >
+            <span>✦</span> {summaryLoading ? 'Generating…' : summaryText ? 'Refresh' : 'Generate'}
+          </button>
+        </div>
+        {summaryLoading && !summaryText && (
+          <div className="space-y-2">
+            {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90-i*10}%` }} />)}
+          </div>
+        )}
+        {summaryText ? (
+          <div className="rounded-xl p-4" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+              {summaryLoading && <span className="ml-auto text-[10px]" style={{ color: 'var(--text-faint)' }}>writing…</span>}
+            </div>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+              {summaryText}
+              {summaryLoading && <span className="inline-block w-0.5 h-4 ml-0.5 animate-pulse" style={{ background: 'var(--accent)', verticalAlign: 'text-bottom' }} />}
+            </p>
+          </div>
+        ) : !summaryLoading ? (
+          <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Generate an AI-written executive summary of your agency's current performance.</p>
+        ) : null}
       </div>
 
       {/* KPI row */}

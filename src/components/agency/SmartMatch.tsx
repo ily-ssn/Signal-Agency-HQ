@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Zap, ChevronDown, ChevronUp, Send, CheckCircle, XCircle, Users, Activity, TrendingUp } from 'lucide-react';
+import { Zap, ChevronDown, ChevronUp, Send, CheckCircle, XCircle, Users, Activity, TrendingUp, Sparkles } from 'lucide-react';
+import { generateWithBrain } from '../../lib/brain';
 import BottomSheet from '../shared/BottomSheet';
 import PlatformLogo, { PlatformBadge } from '../shared/PlatformLogo';
 import { DEMO_CREATORS, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
@@ -70,12 +71,34 @@ function ScorePill({ score }: { score: number }) {
   );
 }
 
-export default function SmartMatch({ user: _user }: Props) {
+export default function SmartMatch({ user }: Props) {
   const [ran, setRan] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lastRun, setLastRun] = useState<Date | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [detail, setDetail] = useState<DetailState>({ open: false, creator: null, opp: null, match: null });
+  const [aiFitKey, setAiFitKey] = useState<string | null>(null);
+  const [aiFitTexts, setAiFitTexts] = useState<Record<string, string>>({});
+  const [aiFitLoading, setAiFitLoading] = useState<Record<string, boolean>>({});
+
+  async function handleAIFit(creator: Profile, opp: Opportunity, mr: MatchResult) {
+    const key = `${creator.id}-${opp.id}`;
+    if (aiFitKey === key) { setAiFitKey(null); return; }
+    setAiFitKey(key);
+    if (aiFitTexts[key]) return;
+    setAiFitLoading(prev => ({ ...prev, [key]: true }));
+    try {
+      const res = await generateWithBrain(
+        `Evaluate fit: Creator ${creator.full_name}, ${creator.niche} niche, ${formatFollowers(creator.instagram_followers)} IG followers, ${(creator.engagement_rate ?? 3).toFixed(1)}% ER, tier: ${creator.tier ?? 'micro'}. Brand opportunity: ${opp.brand_name} — ${opp.title}, £${opp.pay_min.toLocaleString()}–£${opp.pay_max.toLocaleString()}, platform: ${opp.platform}. Score: ${mr.score}%. Write 2 sentences: one on why this is a good or bad fit, one negotiation angle.`,
+        user
+      );
+      setAiFitTexts(prev => ({ ...prev, [key]: res.text }));
+    } catch {
+      setAiFitTexts(prev => ({ ...prev, [key]: 'Unable to assess fit right now.' }));
+    } finally {
+      setAiFitLoading(prev => ({ ...prev, [key]: false }));
+    }
+  }
 
   const openOpps = DEMO_OPPORTUNITIES.filter(o => o.spots_available > o.spots_taken);
 
@@ -288,8 +311,8 @@ export default function SmartMatch({ user: _user }: Props) {
                             }}
                           >
                             {results.map((mr, idx) => (
+                              <React.Fragment key={mr.creator.id}>
                               <motion.div
-                                key={mr.creator.id}
                                 className="ios-row pressable"
                                 whileTap={{ scale: 0.98 }}
                                 onClick={() => openDetail(mr.creator, opp, mr)}
@@ -339,6 +362,26 @@ export default function SmartMatch({ user: _user }: Props) {
                                   <ScorePill score={mr.score} />
                                   <motion.button
                                     whileTap={{ scale: 0.92 }}
+                                    onClick={e => { e.stopPropagation(); handleAIFit(mr.creator, opp, mr); }}
+                                    style={{
+                                      height: 28,
+                                      paddingInline: 8,
+                                      background: aiFitKey === `${mr.creator.id}-${opp.id}` ? 'rgba(99,102,241,0.15)' : 'transparent',
+                                      border: '1px solid rgba(99,102,241,0.4)',
+                                      borderRadius: 8,
+                                      color: '#6366f1',
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 3,
+                                    }}
+                                  >
+                                    <Sparkles size={9} />✦ Fit
+                                  </motion.button>
+                                  <motion.button
+                                    whileTap={{ scale: 0.92 }}
                                     onClick={e => { e.stopPropagation(); openDetail(mr.creator, opp, mr); }}
                                     style={{
                                       height: 28,
@@ -360,6 +403,30 @@ export default function SmartMatch({ user: _user }: Props) {
                                   </motion.button>
                                 </div>
                               </motion.div>
+                              {/* AI Fit panel */}
+                              {aiFitKey === `${mr.creator.id}-${opp.id}` && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: 'auto' }}
+                                  style={{ padding: '0 16px 12px', overflow: 'hidden' }}
+                                >
+                                  <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.18)' }}>
+                                    <div className="flex items-center gap-2 mb-1.5">
+                                      <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                                      <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>AI Fit Analysis</span>
+                                    </div>
+                                    {aiFitLoading[`${mr.creator.id}-${opp.id}`] && (
+                                      <div className="space-y-1.5">
+                                        {[1,2].map(i => <div key={i} className="animate-pulse" style={{ height: 11, borderRadius: 5, background: 'rgba(99,102,241,0.15)', width: `${80-i*15}%` }} />)}
+                                      </div>
+                                    )}
+                                    {aiFitTexts[`${mr.creator.id}-${opp.id}`] && (
+                                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)', margin: 0 }}>{aiFitTexts[`${mr.creator.id}-${opp.id}`]}</p>
+                                    )}
+                                  </div>
+                                </motion.div>
+                              )}
+                              </React.Fragment>
                             ))}
                           </div>
                         </motion.div>

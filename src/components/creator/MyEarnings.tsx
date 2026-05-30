@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  DollarSign, TrendingUp, Clock, BarChart2, Filter,
+  DollarSign, TrendingUp, Clock, BarChart2, Filter, Sparkles,
 } from 'lucide-react';
+import { generateWithBrain } from '../../lib/brain';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
@@ -195,6 +196,24 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
 // ── Main component ────────────────────────────────────────────
 export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
+  const [forecastText, setForecastText] = useState('');
+  const [forecastLoading, setForecastLoading] = useState(false);
+
+  async function handleForecast(earned: number, pending: number, pipeline: number, avg: number, closed: number, total: number) {
+    setForecastLoading(true);
+    setForecastText('');
+    try {
+      const res = await generateWithBrain(
+        `Creator earnings summary: Total earned £${earned.toLocaleString()}, pending £${pending.toLocaleString()}, pipeline £${pipeline.toLocaleString()}, avg deal £${avg.toLocaleString()}, ${closed} closed deals, ${total} total deals. Niche: ${user.niche ?? 'lifestyle'}. Forecast earnings for the next 3 months and give 2 specific actions to increase deal value.`,
+        user
+      );
+      setForecastText(res.text);
+    } catch {
+      setForecastText('Unable to load forecast right now.');
+    } finally {
+      setForecastLoading(false);
+    }
+  }
 
   // For demo, show all deals
   const allDeals = DEMO_DEALS;
@@ -463,6 +482,43 @@ export default function MyEarnings({ user }: Props) {
           {creatorPct}%
         </span>{' '}
         of deal value
+      </div>
+
+      {/* AI Earnings Forecast */}
+      <div className="card-border p-4 rounded-2xl">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+            <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
+              Earnings Forecast
+            </span>
+          </div>
+          <button
+            onClick={() => handleForecast(totalEarned, totalPending, totalPipeline, avgDealValue, closedDeals.length, allDeals.length)}
+            disabled={forecastLoading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
+            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+          >
+            <span>✦</span> {forecastLoading ? 'Thinking…' : forecastText ? 'Refresh' : 'Forecast'}
+          </button>
+        </div>
+        {forecastLoading && !forecastText && (
+          <div className="space-y-2">
+            {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90-i*10}%` }} />)}
+          </div>
+        )}
+        {forecastText && (
+          <div className="rounded-xl p-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+            </div>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{forecastText}</p>
+          </div>
+        )}
+        {!forecastLoading && !forecastText && (
+          <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Get a 3-month earnings forecast based on your pipeline data.</p>
+        )}
       </div>
 
       <div className="mobile-nav-pad" />

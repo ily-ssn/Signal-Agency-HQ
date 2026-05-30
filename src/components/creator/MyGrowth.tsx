@@ -189,9 +189,11 @@ export default function MyGrowth({ user, runAI }: Props) {
     setAiLoading(true);
     setAiInsights('');
     try {
+      const igGrowth = igDelta > 0 ? `+${fmt(igDelta)}` : fmt(igDelta);
+      const ttGrowth = ttDelta > 0 ? `+${fmt(ttDelta)}` : fmt(ttDelta);
       const result = await runAI(
-        `Creator profile: ${user.niche ?? 'lifestyle'} niche, ${fmt(user.instagram_followers ?? 0)} IG followers, ${(user.engagement_rate ?? 3).toFixed(1)}% engagement, tier: ${user.tier ?? 'micro'}. Give 3 specific, actionable tips to grow faster.`,
-        'You are an elite social media growth strategist. Be direct, specific, and avoid generic advice. Each tip should be one sentence.'
+        `Creator: ${user.niche ?? 'lifestyle'} niche, ${fmt(user.instagram_followers ?? 0)} IG followers (${igGrowth} in ${range}), ${fmt(user.tiktok_followers ?? 0)} TikTok (${ttGrowth} in ${range}), ${(user.engagement_rate ?? 3).toFixed(1)}% ER, tier: ${user.tier ?? 'micro'}. Current ER vs 2.5% industry avg. ${(user.engagement_rate ?? 3) < 2.5 ? 'ER is BELOW average — this is the primary bottleneck.' : 'ER is above average.'}. Identify the top growth bottleneck and give 3 specific, numbered actions to fix it. Reference the actual data.`,
+        'You are an elite social media growth strategist. Be direct, specific, and avoid generic advice. Diagnose the specific stagnation issue, then prescribe exact fixes.'
       );
       setAiInsights(result);
     } catch {

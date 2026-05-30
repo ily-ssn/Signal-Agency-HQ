@@ -2,8 +2,9 @@ import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, X, AlertCircle, ChevronDown, Zap, Calendar,
-  DollarSign, Users, FileText, BarChart2, CheckCircle2,
+  DollarSign, Users, FileText, BarChart2, CheckCircle2, Sparkles,
 } from 'lucide-react';
+import { generateWithBrain } from '../../lib/brain';
 import {
   TIER_CONFIG, XP_LEVELS, DEAL_STAGES, PLATFORM_CONFIG,
 } from '../../types';
@@ -941,6 +942,24 @@ export default function DealPipeline({
   const [deals, setDeals] = useState<Deal[]>(DEMO_DEALS);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [showNewDeal, setShowNewDeal] = useState(false);
+  const [bottleneckText, setBottleneckText] = useState('');
+  const [bottleneckDismissed, setBottleneckDismissed] = useState(false);
+
+  useEffect(() => {
+    const negotiating = DEMO_DEALS.filter(d => d.stage === 'negotiating').length;
+    const overdueCount = DEMO_DEALS.filter(d => {
+      if (!d.deadline) return false;
+      return new Date(d.deadline).getTime() < Date.now() && d.stage !== 'closed';
+    }).length;
+    const stageBreakdown = ['prospecting','pitched','negotiating','contracted','brief_delivered','content_live','payment_pending']
+      .map(s => `${s}: ${DEMO_DEALS.filter(d => d.stage === s).length}`)
+      .join(', ');
+    const query = `Deal pipeline: ${DEMO_DEALS.length} deals. Stage counts: ${stageBreakdown}. Overdue: ${overdueCount}. Deals stuck in negotiating: ${negotiating}. Identify the top 1 bottleneck in this pipeline and give a 1-sentence action to resolve it. Keep it under 40 words.`;
+    generateWithBrain(query, user)
+      .then(res => setBottleneckText(res.text))
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const totalPipeline = useMemo(
     () => deals.filter((d) => d.stage !== 'closed').reduce((sum, d) => sum + d.deal_value, 0),
@@ -1002,6 +1021,31 @@ export default function DealPipeline({
           New Deal
         </button>
       </div>
+
+      {/* AI Bottleneck Alert */}
+      <AnimatePresence>
+        {bottleneckText && !bottleneckDismissed && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="flex items-start gap-3 px-4 md:px-6 py-3"
+            style={{ background: 'rgba(99,102,241,0.07)', borderBottom: '1px solid rgba(99,102,241,0.2)' }}
+          >
+            <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white shrink-0 mt-0.5" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <Sparkles size={11} style={{ color: 'var(--accent)' }} />
+                <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Pipeline Alert</span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>{bottleneckText}</p>
+            </div>
+            <button onClick={() => setBottleneckDismissed(true)} className="shrink-0 p-1" style={{ color: 'var(--text-faint)' }}>
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Kanban board */}
       <div className="flex-1 overflow-hidden px-3 md:px-6 pt-4 md:pt-5 pb-2">

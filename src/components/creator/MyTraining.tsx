@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft, ChevronRight, Lock, CheckCircle, Award,
   Play, FileText, ClipboardList, Star, Paperclip, Upload,
-  BookOpen,
+  BookOpen, Sparkles,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
 import { DEMO_PROGRAMS, DEMO_MODULES, DEMO_LESSONS } from '../../data/demoSeed';
 import BottomSheet from '../shared/BottomSheet';
+import { generateWithBrain } from '../../lib/brain';
 
 interface MyTrainingProps {
   user: Profile;
@@ -169,6 +170,22 @@ export default function MyTraining({ user }: MyTrainingProps) {
   const [sheetProgram, setSheetProgram]           = useState<Program | null>(null);
   // Filter chip
   const [categoryFilter, setCategoryFilter]       = useState<CategoryFilter>('all');
+  // Training gap advisor
+  const [gapText, setGapText]                     = useState('');
+  const [gapLoading, setGapLoading]               = useState(false);
+
+  useEffect(() => {
+    const incompleteModules = DEMO_PROGRAMS.filter(p => !p.is_completed).map(p => p.title).join(', ');
+    const completedPrograms = DEMO_PROGRAMS.filter(p => p.is_completed).length;
+    const totalPrograms = DEMO_PROGRAMS.length;
+    const query = `Creator training profile: ${completedPrograms}/${totalPrograms} programs completed. Incomplete: ${incompleteModules}. Creator niche: ${user.niche ?? 'lifestyle'}, tier: ${user.tier ?? 'micro'}. What is their biggest knowledge gap and which 1 program should they prioritise next and why?`;
+    setGapLoading(true);
+    generateWithBrain(query, user)
+      .then(res => setGapText(res.text))
+      .catch(() => setGapText(''))
+      .finally(() => setGapLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sortedPrograms = [...DEMO_PROGRAMS].sort((a, b) => {
     const scoreA = a.is_completed ? 2 : (a.progress_pct && a.progress_pct > 0) ? 0 : 1;
@@ -245,6 +262,25 @@ export default function MyTraining({ user }: MyTrainingProps) {
           <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
         </div>
+
+        {/* AI Training Gap Advisor */}
+        {(gapLoading || gapText) && (
+          <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid rgba(99,102,241,0.3)' }}>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Training Advisor</span>
+              <Sparkles size={12} style={{ color: 'var(--accent)', marginLeft: 'auto' }} />
+            </div>
+            {gapLoading && !gapText && (
+              <div className="space-y-2">
+                {[1,2].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${85-i*15}%` }} />)}
+              </div>
+            )}
+            {gapText && (
+              <p className="text-xs leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{gapText}</p>
+            )}
+          </div>
+        )}
 
         {/* Compact stats — 3-col grid */}
         <div className="grid grid-cols-3 gap-2.5">

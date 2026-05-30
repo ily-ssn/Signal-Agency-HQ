@@ -1,5 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import type { Profile } from '../../types';
+import { generateWithBrain } from '../../lib/brain';
+import { Sparkles } from 'lucide-react';
 
 interface Props {
   user: Profile;
@@ -106,6 +108,25 @@ export default function RateCalculator({ user }: Props) {
   const [niche, setNiche]         = useState<Niche>(getInitialNiche(user));
   const [platform, setPlatform]   = useState<Platform>('Instagram');
   const [copied, setCopied]       = useState(false);
+  const [pulseText, setPulseText] = useState('');
+  const [pulseLoading, setPulseLoading] = useState(false);
+
+  async function handlePulse() {
+    setPulseLoading(true);
+    setPulseText('');
+    try {
+      const baseRate = calcBaseRate(followers, er, niche);
+      const res = await generateWithBrain(
+        `Creator: ${formatFollowers(followers)} followers, ${er.toFixed(1)}% ER, ${niche} niche, ${platform}. Calculated base rate: £${Math.round(baseRate).toLocaleString()} per IG Reel. Is this rate in line with current 2026 UK market benchmarks? What are brands currently paying for this profile? Give a 2-sentence market context and a 1-sentence negotiation tip.`,
+        user
+      );
+      setPulseText(res.text);
+    } catch {
+      setPulseText('Unable to load market data right now.');
+    } finally {
+      setPulseLoading(false);
+    }
+  }
 
   const baseRate = calcBaseRate(followers, er, niche);
 
@@ -372,7 +393,50 @@ export default function RateCalculator({ user }: Props) {
           </div>
         </div>
 
-        {/* Section 4 — Copy Rate Card */}
+        {/* Section 4 — Market Pulse */}
+        <div className="glass-card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+              <h2 className="syne" style={{ margin: 0, fontSize: 13, fontWeight: 800, color: 'var(--text-faint)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                Market Pulse
+              </h2>
+            </div>
+            <button
+              onClick={handlePulse}
+              disabled={pulseLoading}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '6px 12px', borderRadius: 10, fontSize: 12, fontWeight: 700,
+                background: 'rgba(99,102,241,0.15)', color: '#6366f1',
+                border: '1px solid rgba(99,102,241,0.25)',
+                cursor: 'pointer', opacity: pulseLoading ? 0.6 : 1,
+                fontFamily: 'inherit',
+              }}
+            >
+              <span>✦</span> {pulseLoading ? 'Checking…' : 'Check Rates'}
+            </button>
+          </div>
+          {pulseLoading && !pulseText && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[1,2].map(i => <div key={i} className="animate-pulse" style={{ height: 12, borderRadius: 6, background: 'var(--bg-elevated)', width: `${85-i*15}%` }} />)}
+            </div>
+          )}
+          {pulseText && (
+            <div style={{ borderRadius: 12, padding: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <div style={{ width: 18, height: 18, borderRadius: 5, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: '#fff' }}>S</div>
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Signal AI</span>
+              </div>
+              <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', margin: 0 }}>{pulseText}</p>
+            </div>
+          )}
+          {!pulseLoading && !pulseText && (
+            <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: 0 }}>Check if your calculated rate aligns with current UK market benchmarks.</p>
+          )}
+        </div>
+
+        {/* Section 5 — Copy Rate Card */}
         <button
           onClick={copyRateCard}
           className="pressable"

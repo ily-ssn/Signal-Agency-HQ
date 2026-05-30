@@ -7,6 +7,7 @@ import {
 import type { Profile, Platform } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
 import BottomSheet from '../shared/BottomSheet';
+import { generateWithBrainStream } from '../../lib/brain';
 
 interface Props {
   user: Profile;
@@ -189,8 +190,28 @@ function StatusPill({ status }: { status: BriefStatus }) {
 
 // ── Main component ─────────────────────────────────────────────
 
-export default function ContentBriefViewer({ user: _user }: Props) {
+export default function ContentBriefViewer({ user }: Props) {
   const [activeBrief, setActiveBrief] = useState<ContentBrief | null>(null);
+
+  // ── Hooks generator ────────────────────────────────────────
+  const [hooksForBriefId, setHooksForBriefId] = useState<string | null>(null);
+  const [hooksText, setHooksText] = useState<Record<string, string>>({});
+  const [hooksLoading, setHooksLoading] = useState<Record<string, boolean>>({});
+
+  function handleGenerateHooks(brief: ContentBrief) {
+    if (hooksForBriefId === brief.id) { setHooksForBriefId(null); return; }
+    setHooksForBriefId(brief.id);
+    if (hooksText[brief.id]) return;
+    setHooksLoading(prev => ({ ...prev, [brief.id]: true }));
+    const dosStr = brief.dos.length > 0 ? `Dos: ${brief.dos.slice(0,3).join('; ')}` : '';
+    const dontsStr = brief.donts.length > 0 ? `Don'ts: ${brief.donts.slice(0,2).join('; ')}` : '';
+    const prompt = `Generate 3 ready-to-film content hook angles for this brief: "${brief.campaignName}" for ${brief.brandName} on ${brief.platform}. Deliverables: ${brief.deliverables.join(', ')}. ${dosStr}. ${dontsStr}. For each hook: write the exact opening line (what to say/show in the first 3 seconds), the format (talking head/voiceover/POV/etc), and ideal video length. Number them 1, 2, 3. Keep under 150 words total.`;
+    generateWithBrainStream(
+      prompt, user, [],
+      (accumulated) => setHooksText(prev => ({ ...prev, [brief.id]: accumulated })),
+      () => setHooksLoading(prev => ({ ...prev, [brief.id]: false })),
+    );
+  }
 
   return (
     <div className="page-pad mobile-nav-pad">
@@ -463,6 +484,46 @@ export default function ContentBriefViewer({ user: _user }: Props) {
                   </span>
                 ))}
               </div>
+            </section>
+
+            {/* ── Content Hooks Generator ─────────────────────────── */}
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+                  <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
+                    Content Hooks
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleGenerateHooks(activeBrief)}
+                  disabled={hooksLoading[activeBrief.id]}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
+                  style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+                >
+                  <span>✦</span> {hooksLoading[activeBrief.id] ? 'Thinking…' : hooksForBriefId === activeBrief.id ? 'Hide' : 'Generate Hooks'}
+                </button>
+              </div>
+              {hooksForBriefId === activeBrief.id && (
+                <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
+                    {hooksLoading[activeBrief.id] && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
+                  </div>
+                  {hooksLoading[activeBrief.id] && !hooksText[activeBrief.id] && (
+                    <div className="space-y-2">
+                      {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
+                    </div>
+                  )}
+                  {hooksText[activeBrief.id] && (
+                    <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
+                      {hooksText[activeBrief.id]}
+                      {hooksLoading[activeBrief.id] && <span className="inline-block w-0.5 h-4 ml-0.5 animate-pulse" style={{ background: 'var(--accent)', verticalAlign: 'text-bottom' }} />}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* ── Download button ────────────────────────────── */}
