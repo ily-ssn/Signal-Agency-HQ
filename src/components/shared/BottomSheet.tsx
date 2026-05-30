@@ -76,8 +76,8 @@ export default function BottomSheet({ open, onClose, title, children, snapPoints
               </div>
             )}
 
-            {/* Content — fills remaining height, scrolls internally */}
-            <div style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', minHeight: 0, WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
+            {/* Content — let children manage their own scroll (e.g. flex col with sticky footer) */}
+            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
               {children}
             </div>
           </motion.div>

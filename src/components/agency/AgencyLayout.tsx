@@ -115,10 +115,12 @@ const PAGE_SPRING = { type: 'spring' as const, stiffness: 280, damping: 28 };
 
 // ── Main component ────────────────────────────────────────────
 export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
-  const [activePage, setActivePage]   = useState<AgencyPage>('command');
-  const [notifOpen, setNotifOpen]     = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [navSheetOpen, setNavSheetOpen] = useState(false);
+  const [activePage, setActivePage]       = useState<AgencyPage>('command');
+  const [notifOpen, setNotifOpen]         = useState(false);
+  const [mobileNotifOpen, setMobileNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen]     = useState(false);
+  const [paletteOpen, setPaletteOpen]     = useState(false);
+  const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -356,13 +358,13 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               <Search size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
             </button>
 
-            {/* Bell — navigates to command centre on mobile */}
+            {/* Bell — opens notification sheet on mobile */}
             <button
-              onClick={() => setActivePage('command')}
-              className="relative w-9 h-9 flex items-center justify-center rounded-xl pressable"
+              onClick={() => setMobileNotifOpen(true)}
+              className="relative w-10 h-10 flex items-center justify-center rounded-xl pressable"
               aria-label="Notifications"
             >
-              <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+              <Bell size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
               {unreadCount > 0 && (
                 <span
                   className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black"
@@ -373,13 +375,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               )}
             </button>
 
-            {/* Avatar */}
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+            {/* Avatar — opens profile sheet */}
+            <button
+              onClick={() => setProfileOpen(true)}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
+              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}
             >
               {avatarInitial(user.full_name)}
-            </div>
+            </button>
           </div>
         </header>
 
@@ -628,6 +631,79 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           );
         })}
       </nav>
+
+      {/* ── Mobile notifications sheet ───────────────────────── */}
+      <BottomSheet
+        open={mobileNotifOpen}
+        onClose={() => setMobileNotifOpen(false)}
+        title="Notifications"
+      >
+        <div className="flex flex-col" style={{ overflowY: 'auto', flex: 1 }}>
+          {unreadCount > 0 && (
+            <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount} unread</span>
+              <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                Mark all read
+              </button>
+            </div>
+          )}
+          {notifications.length === 0 ? (
+            <div className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-faint)' }}>No notifications</div>
+          ) : (
+            notifications.map(n => (
+              <div key={n.id} className="flex items-start gap-3 px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)' }}>
+                <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
+                  <div className="text-xs mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{n.body}</div>
+                  <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>{n.created_at}</div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </BottomSheet>
+
+      {/* ── Mobile profile sheet ─────────────────────────────── */}
+      <BottomSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+      >
+        <div className="px-5 py-4 flex flex-col gap-4" style={{ flex: 1, overflowY: 'auto' }}>
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
+              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}>
+              {avatarInitial(user.full_name)}
+            </div>
+            <div>
+              <div className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>{user.full_name}</div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>{user.email}</div>
+              <div className="text-[10px] uppercase tracking-wide mt-1 font-bold px-2 py-0.5 rounded-full inline-block" style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}>
+                {getRoleLabel(user.role)}
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+            {[
+              { label: 'Location', val: user.location ?? 'London, UK' },
+              { label: 'Joined', val: user.joined_at ? new Date(user.joined_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—' },
+            ].map((row, i, arr) => (
+              <div key={row.label} className="flex items-center justify-between px-4 py-3" style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : undefined }}>
+                <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{row.label}</span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{row.val}</span>
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={() => { setProfileOpen(false); onLogout(); }}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
+            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--danger)' }}
+          >
+            <LogOut size={14} strokeWidth={1.8} />
+            Sign Out
+          </button>
+        </div>
+      </BottomSheet>
 
       {/* ── Mobile nav drawer (bottom sheet) ─────────────────── */}
       <BottomSheet

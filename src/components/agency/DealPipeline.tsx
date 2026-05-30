@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, X, AlertCircle, ChevronDown, Zap, Calendar,
@@ -12,6 +13,45 @@ import type { Profile, Deal, DealStage } from '../../types';
 import { DEMO_DEALS } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
+
+// ── Simple inline-markdown renderer ──────────────────────────────────────────
+function renderInline(text: string): React.ReactNode {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return parts.map((part, i) =>
+    i % 2 === 1
+      ? <strong key={i} style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{part}</strong>
+      : part
+  );
+}
+
+function AIAlertText({ text }: { text: string }) {
+  const lines = text.split('\n').filter(l => l.trim());
+  const isBullet = (l: string) => /^[🚩▶•\-*]|^\d+\./.test(l.trim());
+  const stripBullet = (l: string) => l.replace(/^[🚩▶•\-*]\s*/, '').replace(/^\d+\.\s*/, '').trim();
+
+  const headerLine = !isBullet(lines[0]) ? lines[0] : null;
+  const bulletLines = lines.filter((l, i) => !(i === 0 && !isBullet(l))).filter(isBullet);
+  const rest = lines.filter((l, i) => !(i === 0 && !isBullet(l))).filter(l => !isBullet(l));
+
+  return (
+    <div className="text-xs leading-relaxed space-y-1.5" style={{ color: 'var(--text-secondary)' }}>
+      {headerLine && (
+        <p className="font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
+          {renderInline(headerLine)}
+        </p>
+      )}
+      {bulletLines.map((line, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <span className="mt-0.5 shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: 'rgba(239,68,68,0.7)', marginTop: 5 }} />
+          <span>{renderInline(stripBullet(line))}</span>
+        </div>
+      ))}
+      {rest.map((line, i) => (
+        <p key={`r${i}`}>{renderInline(line)}</p>
+      ))}
+    </div>
+  );
+}
 import PlatformLogo from '../shared/PlatformLogo';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1038,7 +1078,7 @@ export default function DealPipeline({
                 <Sparkles size={11} style={{ color: 'var(--accent)' }} />
                 <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Pipeline Alert</span>
               </div>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>{bottleneckText}</p>
+              <AIAlertText text={bottleneckText} />
             </div>
             <button onClick={() => setBottleneckDismissed(true)} className="shrink-0 p-1" style={{ color: 'var(--text-faint)' }}>
               <X size={14} />
