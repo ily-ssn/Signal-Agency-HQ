@@ -160,19 +160,50 @@ function KpiCard({ label, numValue, prefix = '', suffix = '', sub, icon: Icon, i
   );
 }
 
-// ── Live activity ticker ──────────────────────────────────────
-const TICKER_ITEMS = [
-  { dot: '#6366f1', text: "Maya's Florée deal moved to Content Live" },
-  { dot: '#10b981', text: 'Veloura paid £3,200 · commission £640' },
-  { dot: '#f59e0b', text: 'Jordan Blake brief delivered — 2 days until deadline' },
-  { dot: '#38bdf8', text: 'New brand match: Glossy Lab × Sophie Chen · £1,800' },
-  { dot: '#6366f1', text: 'Contract signed: Luma Skin × Maya Thompson' },
-  { dot: '#10b981', text: 'Roster health avg up 4pts this week' },
-  { dot: '#ec4899', text: 'Aura Wellness opportunity expires in 3 days' },
-];
+// ── Live activity ticker — built from real deal + flag data ──
+function buildTickerItems(): { dot: string; text: string }[] {
+  const items: { dot: string; text: string }[] = [];
+
+  for (const deal of DEMO_DEALS) {
+    const creator = deal.creator_names[0] ?? 'creator';
+    const value = `£${deal.deal_value.toLocaleString('en-GB')}`;
+    if (deal.stage === 'closed') {
+      items.push({ dot: '#10b981', text: `${deal.brand_name} × ${creator} — closed · ${value} earned` });
+    } else if (deal.stage === 'content_live') {
+      items.push({ dot: '#6366f1', text: `${creator}'s ${deal.brand_name} content is live` });
+    } else if (deal.stage === 'brief_delivered') {
+      items.push({ dot: '#a78bfa', text: `${deal.brand_name} brief delivered to ${creator}` });
+    } else if (deal.stage === 'contracted') {
+      items.push({ dot: '#6366f1', text: `Contract signed: ${deal.brand_name} × ${creator} · ${value}` });
+    } else if (deal.stage === 'negotiating') {
+      items.push({ dot: '#f59e0b', text: `${deal.brand_name} × ${creator} in negotiation · ${value}` });
+    } else if (deal.stage === 'pitched') {
+      items.push({ dot: '#38bdf8', text: `${deal.brand_name} pitched to ${creator}` });
+    }
+    if (deal.deadline) {
+      const days = Math.ceil((new Date(deal.deadline).getTime() - Date.now()) / 86400000);
+      if (days >= 0 && days <= 5) {
+        items.push({ dot: '#f59e0b', text: `${deal.brand_name} deadline ${days === 0 ? 'today' : `in ${days}d`} — ${creator}` });
+      }
+    }
+  }
+
+  for (const flag of DEMO_HEALTH_FLAGS) {
+    items.push({
+      dot: flag.severity === 'critical' ? '#ef4444' : '#f59e0b',
+      text: `${flag.creator_name}: ${flag.flag.split('—')[0].trim()}`,
+    });
+  }
+
+  const avgHealth = Math.round(DEMO_CREATORS.reduce((s, c) => s + (c.health_score ?? 70), 0) / DEMO_CREATORS.length);
+  items.push({ dot: '#10b981', text: `Roster avg health score: ${avgHealth}/100 · ${DEMO_CREATORS.length} active creators` });
+
+  return items;
+}
 
 function ActivityTicker() {
-  const doubled = [...TICKER_ITEMS, ...TICKER_ITEMS];
+  const items = buildTickerItems();
+  const doubled = [...items, ...items];
   return (
     <div
       className="overflow-hidden rounded-xl"
@@ -216,6 +247,15 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
   const activeDeals = DEMO_DEALS.filter(d =>
     ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage)
   );
+
+  // ── KPI values derived from real deal data ────────────────
+  const closedDeals = DEMO_DEALS.filter(d => d.stage === 'closed');
+  const openDeals = DEMO_DEALS.filter(d => !['closed', 'lost'].includes(d.stage));
+  const kpiRevenue = closedDeals.reduce((s, d) => s + d.deal_value, 0);
+  const kpiPipeline = openDeals.reduce((s, d) => s + d.deal_value, 0);
+  const kpiActiveCreators = new Set(activeDeals.flatMap(d => d.creator_ids)).size;
+  const kpiCommission = Math.round(closedDeals.reduce((s, d) => s + d.deal_value * d.agency_commission_pct / 100, 0));
+
   const urgentDeals = DEMO_DEALS.filter(d => {
     if (!d.deadline) return false;
     const days = Math.ceil((new Date(d.deadline).getTime() - Date.now()) / 86400000);
@@ -313,32 +353,32 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
       {/* ── Section 2 — KPI Cards ───────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
         <KpiCard
-          label="Revenue This Month"
-          numValue={7600} prefix="£"
-          sub="+46% vs last month"
+          label="Total Revenue"
+          numValue={kpiRevenue} prefix="£"
+          sub={`${closedDeals.length} deal${closedDeals.length !== 1 ? 's' : ''} closed`}
           icon={TrendingUp}
           iconColor="#10b981" iconBg="rgba(16,185,129,0.12)"
           delay={0.04}
         />
         <KpiCard
           label="Pipeline Value"
-          numValue={8750} prefix="£"
-          sub="4 open deals"
+          numValue={kpiPipeline} prefix="£"
+          sub={`${openDeals.length} open deal${openDeals.length !== 1 ? 's' : ''}`}
           icon={Layers}
           delay={0.08}
         />
         <KpiCard
           label="Active Creators"
-          numValue={4}
-          sub="2 posting this week"
+          numValue={kpiActiveCreators}
+          sub={`${activeDeals.length} deals in flight`}
           icon={Users}
           iconColor="#38bdf8" iconBg="rgba(56,189,248,0.12)"
           delay={0.12}
         />
         <KpiCard
           label="Commission Earned"
-          numValue={1520} prefix="£"
-          sub="This month"
+          numValue={kpiCommission} prefix="£"
+          sub={`20% avg commission`}
           icon={CheckCircle2}
           iconColor="#f59e0b" iconBg="rgba(245,158,11,0.12)"
           delay={0.16}

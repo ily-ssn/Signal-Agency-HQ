@@ -280,6 +280,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
                 <div className="flex items-center gap-2 flex-wrap" onClick={e => e.stopPropagation()}>
                   {deal.brief_url && (
                     <button
+                      onClick={() => window.open(deal.brief_url!, '_blank')}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
                       style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
                     >
@@ -422,6 +423,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
       >
         {deal.brief_url && (
           <button
+            onClick={() => window.open(deal.brief_url!, '_blank')}
             className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
             style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)', height: 52 }}
           >

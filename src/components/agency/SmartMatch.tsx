@@ -73,7 +73,6 @@ function ScorePill({ score }: { score: number }) {
 
 export default function SmartMatch({ user }: Props) {
   const [ran, setRan] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [lastRun, setLastRun] = useState<Date | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [detail, setDetail] = useState<DetailState>({ open: false, creator: null, opp: null, match: null });
@@ -103,12 +102,8 @@ export default function SmartMatch({ user }: Props) {
   const openOpps = DEMO_OPPORTUNITIES.filter(o => o.spots_available > o.spots_taken);
 
   const runMatching = useCallback(() => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setRan(true);
-      setLastRun(new Date());
-    }, 1500);
+    setRan(true);
+    setLastRun(new Date());
   }, []);
 
   const toggleCollapse = (oppId: string) => {
@@ -170,17 +165,16 @@ export default function SmartMatch({ user }: Props) {
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={runMatching}
-          disabled={loading}
           style={{
             width: '100%',
             height: 48,
-            background: loading ? 'rgba(99,102,241,0.5)' : 'var(--accent)',
+            background: 'var(--accent)',
             color: '#fff',
             border: 'none',
             borderRadius: 14,
             fontSize: 15,
             fontWeight: 700,
-            cursor: loading ? 'not-allowed' : 'pointer',
+            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -189,7 +183,7 @@ export default function SmartMatch({ user }: Props) {
           }}
         >
           <Zap size={16} strokeWidth={2.5} />
-          {loading ? 'Running matching...' : ran ? 'Re-run Matching' : 'Run Matching'}
+          {ran ? 'Re-run Matching' : 'Run Matching'}
         </motion.button>
         {lastRun && (
           <p style={{ color: 'var(--text-faint)', fontSize: 12, textAlign: 'center', margin: 0 }}>
@@ -198,38 +192,9 @@ export default function SmartMatch({ user }: Props) {
         )}
       </div>
 
-      {/* Loading skeletons */}
-      <AnimatePresence>
-        {loading && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-          >
-            {[0, 1, 2].map(i => (
-              <div key={i} className="card-border" style={{ borderRadius: 16, overflow: 'hidden', padding: 16 }}>
-                <div className="skeleton" style={{ height: 18, width: '60%', borderRadius: 8, marginBottom: 8 }} />
-                <div className="skeleton" style={{ height: 13, width: '40%', borderRadius: 6, marginBottom: 16 }} />
-                {[0, 1, 2].map(j => (
-                  <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                    <div className="skeleton" style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0 }} />
-                    <div style={{ flex: 1 }}>
-                      <div className="skeleton" style={{ height: 13, width: '50%', borderRadius: 6, marginBottom: 6 }} />
-                      <div className="skeleton" style={{ height: 11, width: '30%', borderRadius: 5 }} />
-                    </div>
-                    <div className="skeleton" style={{ height: 24, width: 80, borderRadius: 20 }} />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Results */}
       <AnimatePresence>
-        {ran && !loading && (
+        {ran && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -441,7 +406,7 @@ export default function SmartMatch({ user }: Props) {
       </AnimatePresence>
 
       {/* No results yet prompt */}
-      {!ran && !loading && (
+      {!ran && (
         <div
           style={{
             textAlign: 'center',

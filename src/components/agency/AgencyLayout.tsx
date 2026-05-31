@@ -188,7 +188,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     const p = { user, runAI };
     switch (activePage) {
       case 'command':    return <CommandCentre {...p} />;
-      case 'roster':     return <S fallback={F}><CreatorRoster {...p} /></S>;
+      case 'roster':     return <S fallback={F}><CreatorRoster {...p} onNavigate={navigate} /></S>;
       case 'pipeline':    return <S fallback={F}><DealPipeline {...p} /></S>;
       case 'deal-kanban': return <S fallback={F}><DealKanban user={user} /></S>;
       case 'brands':     return <S fallback={F}><BrandVault {...p} /></S>;

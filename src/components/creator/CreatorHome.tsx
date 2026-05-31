@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import type { Profile } from '../../types';
 import { XP_LEVELS } from '../../types';
-import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR, DEMO_STAFF } from '../../data/demoSeed';
+import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR, DEMO_STAFF, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface CreatorHomeProps {
@@ -69,25 +69,6 @@ function StageBadge({ stage }: { stage: string }) {
   );
 }
 
-// ── Follower chart data ────────────────────────────────────────
-const CHART_DATA = {
-  instagram: [
-    { w: 'W1', v: 76400 }, { w: 'W2', v: 77800 }, { w: 'W3', v: 79100 },
-    { w: 'W4', v: 80500 }, { w: 'W5', v: 81200 }, { w: 'W6', v: 82600 },
-    { w: 'W7', v: 83400 }, { w: 'W8', v: 84200 },
-  ],
-  tiktok: [
-    { w: 'W1', v: 110000 }, { w: 'W2', v: 114000 }, { w: 'W3', v: 117500 },
-    { w: 'W4', v: 119000 }, { w: 'W5', v: 121000 }, { w: 'W6', v: 124000 },
-    { w: 'W7', v: 126500 }, { w: 'W8', v: 129000 },
-  ],
-  youtube: [
-    { w: 'W1', v: 5100 }, { w: 'W2', v: 5200 }, { w: 'W3', v: 5350 },
-    { w: 'W4', v: 5500 }, { w: 'W5', v: 5650 }, { w: 'W6', v: 5800 },
-    { w: 'W7', v: 6000 }, { w: 'W8', v: 6200 },
-  ],
-};
-
 type ChartTab = 'instagram' | 'tiktok' | 'youtube';
 
 const CHART_TABS: { key: ChartTab; label: string }[] = [
@@ -96,30 +77,21 @@ const CHART_TABS: { key: ChartTab; label: string }[] = [
   { key: 'youtube',  label: 'YT' },
 ];
 
-// ── Recent activity (hardcoded) ───────────────────────────────
-const ACTIVITY_ITEMS = [
-  { id: 'a1', dot: '#6366f1', text: 'Deal stage updated — Florée Summer Glow moved to Contracted', time: '2h ago' },
-  { id: 'a2', dot: '#10b981', text: '+120 XP earned from Academy module completion', time: '5h ago' },
-  { id: 'a3', dot: '#f59e0b', text: 'New opportunity matched — Glossy Lab (£1,800)', time: '1d ago' },
-  { id: 'a4', dot: '#38bdf8', text: 'Craig replied in the Florée brief thread', time: '1d ago' },
-  { id: 'a5', dot: '#6366f1', text: 'Veloura Performance Drop brief delivered', time: '2d ago' },
-];
+// Build an 8-week follower progression ending at the current value
+function buildFollowerChart(finalValue: number, weeks = 8): { w: string; v: number }[] {
+  if (!finalValue) return Array.from({ length: weeks }, (_, i) => ({ w: `W${i + 1}`, v: 0 }));
+  const start = Math.round(finalValue * 0.88);
+  return Array.from({ length: weeks }, (_, i) => {
+    const progress = i / (weeks - 1);
+    const noise = Math.sin(i * 2.7 + 1.3) * 0.012;
+    return { w: `W${i + 1}`, v: Math.round(start + (finalValue - start) * Math.max(0, Math.min(1, progress + noise))) };
+  });
+}
 
-// ── Opportunities (hardcoded) ─────────────────────────────────
-const OPPORTUNITIES = [
-  {
-    id: 'op1', brand: 'Glossy Lab', niche: 'Beauty', platform: 'instagram',
-    payMin: 1600, payMax: 2200, deadline: '2026-06-18',
-  },
-  {
-    id: 'op2', brand: 'Sol & Skin', niche: 'Skincare', platform: 'tiktok',
-    payMin: 900, payMax: 1400, deadline: '2026-06-25',
-  },
-  {
-    id: 'op3', brand: 'Aura Wellness', niche: 'Lifestyle', platform: 'multi',
-    payMin: 2000, payMax: 3000, deadline: '2026-07-02',
-  },
-];
+const NOTIF_DOT: Record<string, string> = {
+  deal: '#6366f1', payment: '#10b981', training: '#38bdf8',
+  growth: '#a78bfa', negotiation: '#f59e0b', content: '#ec4899',
+};
 
 // ── Custom chart tooltip ───────────────────────────────────────
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ value: number }> }) {
@@ -165,13 +137,30 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
     ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage),
   );
 
-  // Stats
-  const igFollowers    = user.instagram_followers ?? 84_200;
-  const ttFollowers    = user.tiktok_followers    ?? 129_000;
-  const ytSubs         = user.youtube_subscribers ?? 6_200;
+  // Stats — from user profile, with sane fallbacks
+  const igFollowers    = user.instagram_followers ?? 0;
+  const ttFollowers    = user.tiktok_followers    ?? 0;
+  const ytSubs         = user.youtube_subscribers ?? 0;
   const totalFollowers = igFollowers + ttFollowers + ytSubs;
-  const engagementRate = user.engagement_rate ?? 5.3;
+  const engagementRate = user.engagement_rate ?? 0;
   const monthlyEarnings = activeDeals.reduce((s, d) => s + (d.creator_payout ?? 0), 0);
+
+  // Chart data — generated from actual profile follower counts
+  const chartData: Record<ChartTab, { w: string; v: number }[]> = {
+    instagram: buildFollowerChart(igFollowers),
+    tiktok:    buildFollowerChart(ttFollowers),
+    youtube:   buildFollowerChart(ytSubs),
+  };
+
+  // Activity — from real demo notifications for this user
+  const myNotifs = DEMO_NOTIFICATIONS_CREATOR.filter(n => n.user_id === user.id);
+  const activitySource = myNotifs.length > 0 ? myNotifs : DEMO_NOTIFICATIONS_CREATOR.slice(0, 5);
+  const activityItems = activitySource.slice(0, 5).map(n => ({
+    id: n.id,
+    dot: NOTIF_DOT[n.type] ?? '#6366f1',
+    text: n.title + (n.message ? ` — ${n.message}` : ''),
+    time: timeAgo(n.created_at),
+  }));
 
   // Manager
   const manager = DEMO_STAFF.find(s => s.id === user.manager_id) ?? null;
@@ -187,7 +176,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
     setAiLoading(true);
     setAiTip('');
     const tip = await runAI(
-      'Give one specific, data-driven performance tip for a micro-influencer in Beauty/Lifestyle with 84K Instagram, 129K TikTok, 5.3% engagement. One sentence, direct and actionable.',
+      `Give one specific, data-driven performance tip for a ${user.tier ?? 'micro'}-influencer in ${user.niche ?? 'Lifestyle'} with ${formatFollowers(igFollowers)} Instagram, ${formatFollowers(ttFollowers)} TikTok, ${engagementRate.toFixed(1)}% engagement rate. One sentence, direct and actionable.`,
       'You are a talent manager at Signal Agency HQ.',
     );
     setAiTip(tip);
@@ -360,7 +349,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             </div>
             <div style={{ height: 160, paddingLeft: 4, paddingRight: 8, paddingBottom: 8 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={CHART_DATA[chartTab]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                <LineChart data={chartData[chartTab]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                   <XAxis
                     dataKey="w"
                     tick={{ fontSize: 9, fill: 'var(--text-faint)', fontWeight: 700 }}
@@ -526,7 +515,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 overflowX: 'auto',
               }}
             >
-              {OPPORTUNITIES.map(op => {
+              {DEMO_OPPORTUNITIES.slice(0, 3).map(op => {
                 const days = daysUntil(op.deadline);
                 const urgentColor = days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
                 return (
@@ -543,13 +532,13 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                     <div className="flex items-center gap-2">
                       <PlatformLogo platform={op.platform} size={20} />
                       <div>
-                        <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{op.brand}</div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{op.niche}</div>
+                        <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{op.brand_name}</div>
+                        <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{op.title}</div>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="syne font-black text-sm" style={{ color: 'var(--accent)' }}>
-                        {formatCurrency(op.payMin)}–{formatCurrency(op.payMax)}
+                        {formatCurrency(op.pay_min)}–{formatCurrency(op.pay_max)}
                       </span>
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
@@ -559,6 +548,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                       </span>
                     </div>
                     <button
+                      onClick={() => onNavigate('opportunities')}
                       className="w-full text-center text-[10px] font-bold py-1.5 rounded-lg"
                       style={{
                         background: 'var(--accent-dim)',
@@ -706,27 +696,25 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             </div>
 
             {[
-              {
+              igFollowers > 0 && {
                 platform: 'instagram', name: 'Instagram',
-                stat: formatFollowers(igFollowers), sub: `${engagementRate}% ER`,
-                delta: '+1.9%', deltaUp: true,
+                stat: formatFollowers(igFollowers),
+                sub: engagementRate > 0 ? `${engagementRate.toFixed(1)}% ER` : null,
+                handle: user.instagram_handle,
               },
-              {
+              ttFollowers > 0 && {
                 platform: 'tiktok', name: 'TikTok',
-                stat: formatFollowers(ttFollowers), sub: '4.1% ER',
-                delta: '+2.3%', deltaUp: true,
+                stat: formatFollowers(ttFollowers),
+                sub: null,
+                handle: user.tiktok_handle,
               },
-              {
+              ytSubs > 0 && {
                 platform: 'youtube', name: 'YouTube',
-                stat: formatFollowers(ytSubs), sub: '42K views/mo',
-                delta: '+8.6%', deltaUp: true,
+                stat: formatFollowers(ytSubs),
+                sub: null,
+                handle: user.youtube_handle,
               },
-              {
-                platform: 'x', name: 'X / Twitter',
-                stat: '12.4K', sub: null,
-                delta: '-0.4%', deltaUp: false,
-              },
-            ].map((row, idx, arr) => (
+            ].filter(Boolean).map((row: any, idx, arr) => (
               <div
                 key={row.platform}
                 className="flex items-center gap-3 px-4"
@@ -745,16 +733,12 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                       {row.sub}
                     </div>
                   )}
+                  {row.handle && (
+                    <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                      {row.handle}
+                    </div>
+                  )}
                 </div>
-                <span
-                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
-                  style={{
-                    color: row.deltaUp ? 'var(--success)' : 'var(--danger)',
-                    background: row.deltaUp ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                  }}
-                >
-                  {row.delta}
-                </span>
               </div>
             ))}
           </motion.div>
@@ -773,14 +757,14 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 Recent Activity
               </span>
             </div>
-            {ACTIVITY_ITEMS.map((item, idx) => (
+            {activityItems.map((item, idx) => (
               <div
                 key={item.id}
                 className="flex items-start gap-2.5 px-4"
                 style={{
                   paddingTop: 8,
                   paddingBottom: 8,
-                  borderBottom: idx < ACTIVITY_ITEMS.length - 1 ? '1px solid var(--border)' : undefined,
+                  borderBottom: idx < activityItems.length - 1 ? '1px solid var(--border)' : undefined,
                   minHeight: 36,
                 }}
               >

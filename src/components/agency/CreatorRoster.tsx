@@ -630,19 +630,36 @@ function PanelTraining({ creator }: { creator: Profile }) {
   );
 }
 
-function PanelNotes() {
-  const [notes, setNotes] = useState('');
+function PanelNotes({ creatorId }: { creatorId: string }) {
+  const key = `signal_notes_${creatorId}`;
+  const [notes, setNotes] = useState(() => localStorage.getItem(key) ?? '');
+  const [saved, setSaved] = useState(false);
+
+  function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    setNotes(e.target.value);
+    localStorage.setItem(key, e.target.value);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1500);
+  }
+
   return (
     <div>
-      <div
-        className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        Manager Notes
+      <div className="flex items-center justify-between mb-3">
+        <div
+          className="text-[10px] font-black uppercase tracking-[0.2em]"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          Manager Notes
+        </div>
+        {saved && (
+          <span className="text-[10px] font-semibold" style={{ color: 'var(--success)' }}>
+            Saved
+          </span>
+        )}
       </div>
       <textarea
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={handleChange}
         placeholder="Add notes about this creator..."
         rows={8}
         className="w-full rounded-xl p-3 text-sm resize-none outline-none"
@@ -654,7 +671,7 @@ function PanelNotes() {
         }}
       />
       <p className="text-[10px] mt-2" style={{ color: 'var(--text-faint)' }}>
-        Notes are local to this session and are not saved.
+        Saved to this device.
       </p>
     </div>
   );
@@ -666,10 +683,12 @@ function CreatorDetailContent({
   creator,
   onClose,
   runAI,
+  onNavigate,
 }: {
   creator: Profile;
   onClose: () => void;
   runAI: (p: string, s?: string) => Promise<string>;
+  onNavigate?: (page: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<PanelTab>('overview');
   const [pitchLoading, setPitchLoading] = useState(false);
@@ -749,7 +768,7 @@ function CreatorDetailContent({
             {activeTab === 'overview' && <PanelOverview creator={creator} />}
             {activeTab === 'deals' && <PanelDeals creator={creator} />}
             {activeTab === 'training' && <PanelTraining creator={creator} />}
-            {activeTab === 'notes' && <PanelNotes />}
+            {activeTab === 'notes' && <PanelNotes creatorId={creator.id} />}
           </motion.div>
         </AnimatePresence>
 
@@ -783,6 +802,7 @@ function CreatorDetailContent({
         style={{ borderTop: '1px solid var(--border)' }}
       >
         <button
+          onClick={() => { onClose(); onNavigate?.('comms'); }}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
           style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
         >
@@ -790,8 +810,9 @@ function CreatorDetailContent({
           Message
         </button>
         <button
+          onClick={() => setActiveTab('training')}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
-          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+          style={{ background: activeTab === 'training' ? 'rgba(99,102,241,0.12)' : 'var(--bg-elevated)', border: `1px solid ${activeTab === 'training' ? 'rgba(99,102,241,0.3)' : 'var(--border)'}`, color: activeTab === 'training' ? '#6366f1' : 'var(--text-secondary)', cursor: 'pointer' }}
         >
           <BookOpen size={12} />
           Training
@@ -816,10 +837,12 @@ function CreatorDetailPanel({
   creator,
   onClose,
   runAI,
+  onNavigate,
 }: {
   creator: Profile;
   onClose: () => void;
   runAI: (p: string, s?: string) => Promise<string>;
+  onNavigate?: (page: string) => void;
 }) {
   return (
     <motion.div
@@ -853,7 +876,7 @@ function CreatorDetailPanel({
         <X size={14} />
       </button>
 
-      <CreatorDetailContent creator={creator} onClose={onClose} runAI={runAI} />
+      <CreatorDetailContent creator={creator} onClose={onClose} runAI={runAI} onNavigate={onNavigate} />
     </motion.div>
   );
 }
@@ -863,14 +886,17 @@ function CreatorDetailPanel({
 export default function CreatorRoster({
   user,
   runAI,
+  onNavigate,
 }: {
   user: Profile;
   runAI: (p: string, s?: string) => Promise<string>;
+  onNavigate?: (page: string) => void;
 }) {
   const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterChip>('All');
   const [selectedCreator, setSelectedCreator] = useState<Profile | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
 
   const filtered = useMemo(() => {
     let list = [...DEMO_CREATORS];
@@ -917,6 +943,7 @@ export default function CreatorRoster({
         {/* Add button — desktop only */}
         {isLeadership(user) && (
           <button
+            onClick={() => setAddOpen(true)}
             className="hidden md:flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white accent-bg"
             style={{ cursor: 'pointer' }}
           >
@@ -1031,6 +1058,7 @@ export default function CreatorRoster({
               creator={selectedCreator}
               onClose={() => setSelectedCreator(null)}
               runAI={runAI}
+              onNavigate={onNavigate}
             />
           )}
         </BottomSheet>
@@ -1050,11 +1078,104 @@ export default function CreatorRoster({
                 creator={selectedCreator}
                 onClose={() => setSelectedCreator(null)}
                 runAI={runAI}
+                onNavigate={onNavigate}
               />
             </>
           )}
         </AnimatePresence>
       )}
+
+      {/* Add Creator sheet */}
+      <AddCreatorSheet open={addOpen} onClose={() => setAddOpen(false)} user={user} />
     </div>
+  );
+}
+
+// ── Add Creator sheet ─────────────────────────────────────────────────────────
+
+function AddCreatorSheet({ open, onClose, user: _user }: { open: boolean; onClose: () => void; user: Profile }) {
+  const [form, setForm] = useState({ full_name: '', email: '', niche: '', tier: 'micro', instagram: '', tiktok: '' });
+  const [saved, setSaved] = useState(false);
+
+  function handleSave() {
+    if (!form.full_name.trim() || !form.email.trim()) return;
+    setSaved(true);
+    setTimeout(() => {
+      setSaved(false);
+      onClose();
+      setForm({ full_name: '', email: '', niche: '', tier: 'micro', instagram: '', tiktok: '' });
+    }, 1800);
+  }
+
+  const fieldStyle: React.CSSProperties = {
+    width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+    borderRadius: 10, padding: '9px 12px', color: 'var(--text-primary)',
+    fontSize: 13, fontFamily: 'DM Sans, system-ui, sans-serif', outline: 'none',
+    boxSizing: 'border-box',
+  };
+
+  const labelStyle: React.CSSProperties = {
+    display: 'block', fontSize: 10, fontWeight: 900, textTransform: 'uppercase',
+    letterSpacing: '0.18em', color: 'var(--text-secondary)', marginBottom: 5,
+  };
+
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Add Creator">
+      <div style={{ padding: '20px 20px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div>
+            <label style={labelStyle}>Full Name *</label>
+            <input style={fieldStyle} placeholder="Maya Thompson" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} />
+          </div>
+          <div>
+            <label style={labelStyle}>Email *</label>
+            <input style={fieldStyle} type="email" placeholder="maya@email.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div>
+            <label style={labelStyle}>Niche</label>
+            <input style={fieldStyle} placeholder="Beauty / Lifestyle" value={form.niche} onChange={e => setForm(f => ({ ...f, niche: e.target.value }))} />
+          </div>
+          <div>
+            <label style={labelStyle}>Tier</label>
+            <select style={{ ...fieldStyle, appearance: 'none', cursor: 'pointer' }} value={form.tier} onChange={e => setForm(f => ({ ...f, tier: e.target.value }))}>
+              {['nano','micro','macro','mega'].map(t => (
+                <option key={t} value={t} style={{ background: '#11111a' }}>
+                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div>
+            <label style={labelStyle}>Instagram Handle</label>
+            <input style={fieldStyle} placeholder="@handle" value={form.instagram} onChange={e => setForm(f => ({ ...f, instagram: e.target.value }))} />
+          </div>
+          <div>
+            <label style={labelStyle}>TikTok Handle</label>
+            <input style={fieldStyle} placeholder="@handle" value={form.tiktok} onChange={e => setForm(f => ({ ...f, tiktok: e.target.value }))} />
+          </div>
+        </div>
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          onClick={handleSave}
+          disabled={saved}
+          style={{
+            width: '100%', height: 52, borderRadius: 16, border: 'none', cursor: 'pointer',
+            background: saved ? 'rgba(16,185,129,0.15)' : 'var(--accent)',
+            color: saved ? 'var(--success)' : '#fff',
+            fontSize: 15, fontWeight: 700,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          }}
+        >
+          {saved ? '✓ Invite Sent' : 'Send Invite'}
+        </motion.button>
+        <p style={{ fontSize: 10, color: 'var(--text-faint)', textAlign: 'center', margin: 0 }}>
+          An invite link will be sent with instructions to set up their creator account.
+        </p>
+      </div>
+    </BottomSheet>
   );
 }

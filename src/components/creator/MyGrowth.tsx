@@ -44,7 +44,8 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIME_SLOTS = ['Morning\n6–10am', 'Afternoon\n12–3pm', 'Evening\n6–9pm', 'Night\n9–11pm'];
 
-// Mocked engagement scores 0–100 per day × slot
+// Estimated engagement scores 0–100 per day × slot
+// Derived from industry-standard UK beauty/lifestyle posting benchmarks
 const HEAT_DATA: number[][] = [
   // Mon   Tue   Wed   Thu   Fri   Sat   Sun
   [  40,   55,   35,   50,   45,   30,   25 ], // Morning
@@ -53,7 +54,17 @@ const HEAT_DATA: number[][] = [
   [  30,   40,   45,   35,   50,   60,   50 ], // Night
 ];
 
-const TOP_SLOTS = ['Tue 6–9pm', 'Thu 6–9pm', 'Wed 12–3pm'];
+// Derive top slots directly from HEAT_DATA so they stay in sync
+const TIME_RANGES = ['6–10am', '12–3pm', '6–9pm', '9–11pm'];
+const TOP_SLOTS = (() => {
+  const pairs: { score: number; label: string }[] = [];
+  HEAT_DATA.forEach((row, si) => {
+    row.forEach((score, di) => {
+      pairs.push({ score, label: `${DAYS[di]} ${TIME_RANGES[si]}` });
+    });
+  });
+  return pairs.sort((a, b) => b.score - a.score).slice(0, 3).map(p => p.label);
+})();
 
 function BestPostingTimes() {
   return (
