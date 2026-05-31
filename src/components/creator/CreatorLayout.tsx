@@ -301,20 +301,37 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
             <div className="flex items-center gap-2">
               {/* Notification bell — navigates to notifications page on mobile */}
-              <button
+              <motion.button
                 onClick={() => navigate('notifications')}
                 className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 24 }}
               >
-                <Bell size={20} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
-                {unreadCount > 0 && (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
-                  >
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
+                <motion.div
+                  animate={unreadCount > 0
+                    ? { rotate: [0, -18, 18, -12, 12, -6, 6, 0] }
+                    : { rotate: 0 }}
+                  transition={{ duration: 0.7, repeat: Infinity, repeatDelay: 6, ease: 'easeInOut' }}
+                >
+                  <Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-secondary)' }} />
+                </motion.div>
+                <AnimatePresence>
+                  {unreadCount > 0 && (
+                    <motion.span
+                      key={unreadCount}
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0, opacity: 0 }}
+                      transition={{ type: 'spring', stiffness: 600, damping: 20 }}
+                      className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                      style={{ background: 'var(--accent)', color: '#fff' }}
+                    >
+                      {unreadCount}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
 
               {/* Avatar */}
               <button
@@ -350,23 +367,40 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
               {/* Notification bell (desktop only — no dropdown on mobile) */}
               <div className="relative" ref={notifRef}>
-                <button
+                <motion.button
                   onClick={() => setNotifOpen(o => !o)}
                   className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                   style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
+                  whileHover={{ scale: 1.1, background: 'var(--bg-elevated)' }}
+                  whileTap={{ scale: 0.9 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                   onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
                   onMouseLeave={e => (e.currentTarget.style.background = notifOpen ? 'var(--bg-elevated)' : 'transparent')}
                 >
-                  <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
-                  {unreadCount > 0 && (
-                    <span
-                      className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
-                    >
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
+                  <motion.div
+                    animate={unreadCount > 0
+                      ? { rotate: [0, -18, 18, -12, 12, -6, 6, 0] }
+                      : { rotate: 0 }}
+                    transition={{ duration: 0.65, repeat: Infinity, repeatDelay: 7, ease: 'easeInOut' }}
+                  >
+                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-secondary)', transition: 'color 0.3s' }} />
+                  </motion.div>
+                  <AnimatePresence>
+                    {unreadCount > 0 && (
+                      <motion.span
+                        key={unreadCount}
+                        initial={{ scale: 0, opacity: 0 }}
+                        animate={{ scale: [0, 1.3, 1], opacity: 1 }}
+                        exit={{ scale: 0, opacity: 0 }}
+                        transition={{ type: 'spring', stiffness: 600, damping: 18 }}
+                        className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                        style={{ background: 'var(--accent)', color: '#fff' }}
+                      >
+                        {unreadCount}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </motion.button>
 
                 {/* Desktop-only dropdown (hidden on mobile via parent hidden md:flex) */}
                 <AnimatePresence>
