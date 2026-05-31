@@ -6,6 +6,7 @@ import type { Profile } from './types';
 import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
 import CreatorLayout from './components/creator/CreatorLayout';
+import WelcomeScreen from './components/WelcomeScreen';
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
 
@@ -48,6 +49,7 @@ async function generateOffline(_prompt: string): Promise<string> {
 function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showWelcome, setShowWelcome] = useState(false);
 
   const runAI = useCallback(async (prompt: string, system?: string): Promise<string> => {
     try {
@@ -90,7 +92,12 @@ function AuthenticatedApp() {
         if (!active) return;
         if (session?.user) {
           const profile = await hydrateProfile(session.user);
-          if (active) { setUser(profile); setLoading(false); }
+          if (active) {
+            const key = `signal_welcome_${profile.id}`;
+            if (!localStorage.getItem(key)) setShowWelcome(true);
+            setUser(profile);
+            setLoading(false);
+          }
         } else {
           if (active) { setUser(null); setLoading(false); }
         }
@@ -125,7 +132,18 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!user) return <Login onDemoLogin={setUser} />;
+  if (!user) return <Login onDemoLogin={(u) => {
+    const key = `signal_welcome_${u.id}`;
+    if (!localStorage.getItem(key)) setShowWelcome(true);
+    setUser(u);
+  }} />;
+
+  if (showWelcome) {
+    return <WelcomeScreen user={user} onDismiss={() => {
+      localStorage.setItem(`signal_welcome_${user.id}`, '1');
+      setShowWelcome(false);
+    }} />;
+  }
 
   if (isCreator(user)) {
     return <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />;

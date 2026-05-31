@@ -728,7 +728,7 @@ function CreatorDetailContent({
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col flex-1 min-h-0">
       {/* Header */}
       <div className="p-5 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-start justify-between mb-4">

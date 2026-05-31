@@ -259,8 +259,10 @@ button, a, [role="button"] {
   border-top: 1px solid rgba(255,255,255,0.1);
   padding-bottom: var(--safe-bottom);
   max-height: 92vh;
-  overflow: hidden; /* inner content div handles scrolling via flex: 1 */
+  overflow: hidden;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
 }
 
 .bottom-sheet-handle {
