@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Plus, X, MapPin, Users, TrendingUp, Star,
@@ -13,6 +14,8 @@ import { DEMO_CREATORS, DEMO_DEALS, DEMO_STAFF } from '../../data/demoSeed';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
 import PlatformLogo from '../shared/PlatformLogo';
+import HealthRing from '../shared/HealthRing';
+import { nameToGradient } from '../../lib/avatarGradient';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -72,7 +75,8 @@ function Avatar({
       style={{
         width: size,
         height: size,
-        background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+        background: nameToGradient(name),
+        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
       }}
     >
       <span
@@ -97,50 +101,6 @@ function TierBadge({ tier }: { tier: NonNullable<Profile['tier']> }) {
   );
 }
 
-// ── Health score ring (SVG) ───────────────────────────────────────────────────
-
-function HealthRing({ score }: { score: number }) {
-  const r = 26;
-  const circ = 2 * Math.PI * r;
-  const dash = (score / 100) * circ;
-  const color = healthColor(score);
-  return (
-    <div className="relative flex-shrink-0" style={{ width: 64, height: 64 }}>
-      <svg width={64} height={64} style={{ transform: 'rotate(-90deg)' }}>
-        <circle
-          cx={32}
-          cy={32}
-          r={r}
-          fill="none"
-          stroke="rgba(255,255,255,0.06)"
-          strokeWidth={4}
-        />
-        <circle
-          cx={32}
-          cy={32}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={4}
-          strokeLinecap="round"
-          strokeDasharray={`${dash} ${circ}`}
-          style={{ transition: 'stroke-dasharray 0.6s ease' }}
-        />
-      </svg>
-      <div
-        className="absolute inset-0 flex flex-col items-center justify-center"
-        style={{ gap: 0 }}
-      >
-        <span className="syne font-black num text-sm" style={{ color, lineHeight: 1 }}>
-          {score}
-        </span>
-        <span className="text-[8px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
-          health
-        </span>
-      </div>
-    </div>
-  );
-}
 
 // ── Creator card ─────────────────────────────────────────────────────────────
 
@@ -211,138 +171,144 @@ function CreatorCard({
     );
   }
 
-  // Desktop layout (original)
+  // Desktop layout — flip card
+  const tierCfg = creator.tier ? TIER_CONFIG[creator.tier] : null;
+  const tierAccentBg = tierCfg
+    ? `${tierCfg.color}10`
+    : 'transparent';
+  const [flipped, setFlipped] = useState(false);
+
   return (
-    <motion.div
-      layout
-      whileHover={{ y: -2 }}
+    <div
+      style={{ perspective: 900, borderRadius: 16, minHeight: 220 }}
+      onMouseEnter={() => setFlipped(true)}
+      onMouseLeave={() => setFlipped(false)}
       onClick={onClick}
-      className="pressable card-border p-5 cursor-pointer"
-      style={{ borderRadius: 16 }}
+      className="pressable cursor-pointer"
     >
-      {/* Top row */}
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Avatar name={creator.full_name} size={48} />
-          <div>
-            <div className="syne font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
-              {creator.full_name}
+      <motion.div
+        animate={{ rotateY: flipped ? 180 : 0 }}
+        transition={{ duration: 0.45, ease: [0.4, 0, 0.2, 1] }}
+        style={{ transformStyle: 'preserve-3d', position: 'relative', borderRadius: 16 }}
+      >
+        {/* ── FRONT ─────────────────────────────────────────── */}
+        <div
+          className="card-border p-5"
+          style={{
+            borderRadius: 16,
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            background: tierCfg ? `linear-gradient(135deg, ${tierAccentBg} 0%, transparent 60%)` : undefined,
+          }}
+        >
+          {/* Top row */}
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3">
+              <Avatar name={creator.full_name} size={48} />
+              <div>
+                <div className="syne font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+                  {creator.full_name}
+                </div>
+                <div
+                  className="text-xs mt-0.5 flex items-center gap-1.5"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {creator.niche && <span>{creator.niche}</span>}
+                  {creator.location && (
+                    <>
+                      <span style={{ color: 'var(--text-faint)' }}>·</span>
+                      <MapPin size={10} style={{ color: 'var(--text-faint)' }} />
+                      <span style={{ color: 'var(--text-faint)' }}>{creator.location}</span>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
-            <div
-              className="text-xs mt-0.5 flex items-center gap-1.5"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {creator.niche && <span>{creator.niche}</span>}
-              {creator.location && (
-                <>
-                  <span style={{ color: 'var(--text-faint)' }}>·</span>
-                  <MapPin size={10} style={{ color: 'var(--text-faint)' }} />
-                  <span style={{ color: 'var(--text-faint)' }}>{creator.location}</span>
-                </>
+            {creator.tier && <TierBadge tier={creator.tier} />}
+          </div>
+
+          {/* Stats row */}
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            <div className="rounded-xl p-2.5 flex flex-col gap-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+              <div className="flex items-center gap-1">
+                <PlatformLogo platform="instagram" size={12} />
+                <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>IG</span>
+              </div>
+              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+                {creator.instagram_followers ? fmt(creator.instagram_followers) : '—'}
+              </span>
+            </div>
+            <div className="rounded-xl p-2.5 flex flex-col gap-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+              <div className="flex items-center gap-1">
+                <PlatformLogo platform="tiktok" size={12} />
+                <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>TT</span>
+              </div>
+              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+                {creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—'}
+              </span>
+            </div>
+            <div className="rounded-xl p-2.5 flex flex-col gap-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+              <div className="flex items-center gap-1">
+                <span className="status-dot accent-bg" />
+                <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>Eng</span>
+              </div>
+              <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
+                {creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Health ring + footer */}
+          <div className="flex items-center justify-between mt-2 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
+            <div>
+              <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                {creator.manager_name ? (
+                  <span><span style={{ color: 'var(--text-secondary)' }}>mgr: </span>{creator.manager_name}</span>
+                ) : <span>Unassigned</span>}
+              </div>
+              {creator.xp != null && creator.level && (
+                <div className="flex items-center gap-1 mt-0.5">
+                  <Star size={9} style={{ color: XP_LEVELS[creator.level].color }} />
+                  <span className="num text-[10px] font-bold" style={{ color: XP_LEVELS[creator.level].color }}>
+                    {creator.xp.toLocaleString('en-GB')} XP
+                  </span>
+                </div>
               )}
             </div>
+            <HealthRing score={hs} size={44} strokeWidth={4} />
           </div>
         </div>
-        {creator.tier && <TierBadge tier={creator.tier} />}
-      </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {/* Instagram */}
+        {/* ── BACK ──────────────────────────────────────────── */}
         <div
-          className="rounded-xl p-2.5 flex flex-col gap-1"
-          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+          className="card-border p-5 absolute inset-0 flex flex-col justify-between"
+          style={{
+            borderRadius: 16,
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
+            background: 'var(--bg-surface)',
+          }}
         >
-          <div className="flex items-center gap-1">
-            <PlatformLogo platform="instagram" size={12} />
-            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
-              IG
-            </span>
+          <div>
+            <div className="syne font-bold text-sm mb-1" style={{ color: 'var(--text-primary)' }}>{creator.full_name}</div>
+            <div className="text-[10px] uppercase tracking-widest mb-3" style={{ color: 'var(--text-faint)' }}>Quick Stats</div>
+            {[
+              { label: 'Instagram', val: creator.instagram_followers ? fmt(creator.instagram_followers) : '—' },
+              { label: 'TikTok', val: creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—' },
+              { label: 'Engagement', val: creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—' },
+              { label: 'Health', val: String(hs) },
+            ].map(row => (
+              <div key={row.label} className="flex items-center justify-between py-1.5" style={{ borderBottom: '1px solid var(--border)' }}>
+                <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{row.label}</span>
+                <span className="text-xs font-bold num" style={{ color: 'var(--text-primary)' }}>{row.val}</span>
+              </div>
+            ))}
           </div>
-          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
-            {creator.instagram_followers ? fmt(creator.instagram_followers) : '—'}
-          </span>
+          <div className="text-[10px] text-center mt-2" style={{ color: 'var(--accent)' }}>Click to open →</div>
         </div>
-
-        {/* TikTok */}
-        <div
-          className="rounded-xl p-2.5 flex flex-col gap-1"
-          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-        >
-          <div className="flex items-center gap-1">
-            <PlatformLogo platform="tiktok" size={12} />
-            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
-              TT
-            </span>
-          </div>
-          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
-            {creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—'}
-          </span>
-        </div>
-
-        {/* Engagement */}
-        <div
-          className="rounded-xl p-2.5 flex flex-col gap-1"
-          style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-        >
-          <div className="flex items-center gap-1">
-            <span className="status-dot accent-bg" />
-            <span className="text-[9px] uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
-              Eng
-            </span>
-          </div>
-          <span className="syne font-bold text-xs num" style={{ color: 'var(--text-primary)' }}>
-            {creator.engagement_rate != null ? creator.engagement_rate.toFixed(1) + '%' : '—'}
-          </span>
-        </div>
-      </div>
-
-      {/* Health score */}
-      <div className="mb-3">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] font-black uppercase tracking-[0.15em]" style={{ color: 'var(--text-faint)' }}>
-            Health Score
-          </span>
-          <span className="num text-xs font-bold" style={{ color: hc }}>
-            {hs}
-          </span>
-        </div>
-        <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${hs}%`, background: hc, transition: 'width 0.6s ease' }}
-          />
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-        <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
-          {creator.manager_name ? (
-            <span>
-              <span style={{ color: 'var(--text-secondary)' }}>Manager: </span>
-              {creator.manager_name}
-            </span>
-          ) : (
-            <span style={{ color: 'var(--text-faint)' }}>Unassigned</span>
-          )}
-        </div>
-        {creator.xp != null && creator.level && (
-          <div className="flex items-center gap-1.5">
-            <Star size={10} style={{ color: XP_LEVELS[creator.level].color }} />
-            <span
-              className="num text-[11px] font-bold"
-              style={{ color: XP_LEVELS[creator.level].color }}
-            >
-              {creator.xp.toLocaleString('en-GB')}
-            </span>
-            <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-              · {XP_LEVELS[creator.level].label}
-            </span>
-          </div>
-        )}
-      </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }
 

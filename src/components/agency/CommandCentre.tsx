@@ -4,6 +4,7 @@ import {
   AlertTriangle, Users, TrendingUp, RefreshCw,
   Layers, CheckCircle2, Instagram, Music2,
 } from 'lucide-react';
+import AnimatedCounter from '../shared/AnimatedCounter';
 import type { Profile } from '../../types';
 import { TIER_CONFIG, DEAL_STAGES } from '../../types';
 import {
@@ -110,13 +111,17 @@ function avatarInitial(name: string): string {
 // ── KPI card ──────────────────────────────────────────────────
 interface KpiCardProps {
   label: string;
-  value: string;
+  numValue: number;
+  prefix?: string;
+  suffix?: string;
   sub: string;
   icon: React.ElementType;
+  iconColor?: string;
+  iconBg?: string;
   delay: number;
 }
 
-function KpiCard({ label, value, sub, icon: Icon, delay }: KpiCardProps) {
+function KpiCard({ label, numValue, prefix = '', suffix = '', sub, icon: Icon, iconColor, iconBg, delay }: KpiCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -133,17 +138,18 @@ function KpiCard({ label, value, sub, icon: Icon, delay }: KpiCardProps) {
         </div>
         <div
           className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: 'var(--accent-dim)' }}
+          style={{ background: iconBg ?? 'var(--accent-dim)' }}
         >
-          <Icon size={14} style={{ color: 'var(--accent)' }} strokeWidth={2} />
+          <Icon size={14} style={{ color: iconColor ?? 'var(--accent)' }} strokeWidth={2} />
         </div>
       </div>
-      <div
-        className="syne text-2xl md:text-3xl font-black mt-2 num"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        {value}
-      </div>
+      <AnimatedCounter
+        value={numValue}
+        prefix={prefix}
+        suffix={suffix}
+        className="syne text-2xl md:text-3xl font-black mt-2 num block"
+        style={{ color: 'var(--text-primary)' } as React.CSSProperties}
+      />
       <div
         className="text-[11px] mt-1"
         style={{ color: 'var(--text-faint)' }}
@@ -151,6 +157,39 @@ function KpiCard({ label, value, sub, icon: Icon, delay }: KpiCardProps) {
         {sub}
       </div>
     </motion.div>
+  );
+}
+
+// ── Live activity ticker ──────────────────────────────────────
+const TICKER_ITEMS = [
+  { dot: '#6366f1', text: "Maya's Florée deal moved to Content Live" },
+  { dot: '#10b981', text: 'Veloura paid £3,200 · commission £640' },
+  { dot: '#f59e0b', text: 'Jordan Blake brief delivered — 2 days until deadline' },
+  { dot: '#38bdf8', text: 'New brand match: Glossy Lab × Sophie Chen · £1,800' },
+  { dot: '#6366f1', text: 'Contract signed: Luma Skin × Maya Thompson' },
+  { dot: '#10b981', text: 'Roster health avg up 4pts this week' },
+  { dot: '#ec4899', text: 'Aura Wellness opportunity expires in 3 days' },
+];
+
+function ActivityTicker() {
+  const doubled = [...TICKER_ITEMS, ...TICKER_ITEMS];
+  return (
+    <div
+      className="overflow-hidden rounded-xl"
+      style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', height: 36 }}
+    >
+      <div className="ticker-track h-full items-center flex">
+        {doubled.map((item, i) => (
+          <div key={i} className="flex items-center gap-2 px-5 shrink-0 h-full">
+            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: item.dot }} />
+            <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+              {item.text}
+            </span>
+            <span className="ml-3 text-[11px]" style={{ color: 'var(--border-hi)' }}>·</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -268,34 +307,40 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
         </div>
       </motion.div>
 
+      {/* ── Activity ticker ─────────────────────────────────── */}
+      <ActivityTicker />
+
       {/* ── Section 2 — KPI Cards ───────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
         <KpiCard
           label="Revenue This Month"
-          value="£7,600"
+          numValue={7600} prefix="£"
           sub="+46% vs last month"
           icon={TrendingUp}
+          iconColor="#10b981" iconBg="rgba(16,185,129,0.12)"
           delay={0.04}
         />
         <KpiCard
           label="Pipeline Value"
-          value="£8,750"
+          numValue={8750} prefix="£"
           sub="4 open deals"
           icon={Layers}
           delay={0.08}
         />
         <KpiCard
           label="Active Creators"
-          value="4"
+          numValue={4}
           sub="2 posting this week"
           icon={Users}
+          iconColor="#38bdf8" iconBg="rgba(56,189,248,0.12)"
           delay={0.12}
         />
         <KpiCard
           label="Commission Earned"
-          value="£1,520"
+          numValue={1520} prefix="£"
           sub="This month"
           icon={CheckCircle2}
+          iconColor="#f59e0b" iconBg="rgba(245,158,11,0.12)"
           delay={0.16}
         />
       </div>

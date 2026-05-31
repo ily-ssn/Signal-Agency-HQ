@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Layers, Building2, BookOpen,
   BarChart2, DollarSign, MessageCircle, Bell, LogOut,
   X, Calendar, Presentation, FileText, Search, Menu,
-  Bot, Newspaper, Database, Kanban,
+  Bot, Newspaper, Database, Kanban, Sun, Moon,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -122,7 +122,15 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [paletteOpen, setPaletteOpen]     = useState(false);
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
+  const [darkMode, setDarkMode]           = useState(() => {
+    return localStorage.getItem('signal_theme') !== 'light';
+  });
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+    localStorage.setItem('signal_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
@@ -430,11 +438,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               >
                 <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
                 {unreadCount > 0 && (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
-                  >
-                    {unreadCount}
+                  <span className="absolute top-1.5 right-1.5">
+                    <span className="badge-ping" style={{ position: 'absolute', inset: 0, borderRadius: '9999px' }} />
+                    <span
+                      className="relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
+                      style={{ background: 'var(--accent)', color: '#fff' }}
+                    >
+                      {unreadCount}
+                    </span>
                   </span>
                 )}
               </button>
@@ -538,10 +549,20 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               </AnimatePresence>
             </div>
 
+            {/* Theme toggle */}
+            <button
+              onClick={() => setDarkMode(d => !d)}
+              className="w-8 h-8 rounded-xl flex items-center justify-center transition-colors"
+              style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {darkMode ? <Sun size={14} strokeWidth={2} /> : <Moon size={14} strokeWidth={2} />}
+            </button>
+
             {/* User avatar */}
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}
             >
               {avatarInitial(user.full_name)}
             </div>
@@ -551,14 +572,18 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
         {/* Page content */}
         <main
           className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
-          style={{ background: 'var(--bg-base)' }}
+          style={{
+            background: 'var(--bg-base)',
+            transition: 'filter 0.2s ease',
+            filter: paletteOpen ? 'blur(3px) brightness(0.7)' : 'none',
+          }}
         >
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
               transition={PAGE_SPRING}
             >
               {renderPage()}

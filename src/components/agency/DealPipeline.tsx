@@ -103,6 +103,25 @@ const STAGE_COLOR: Record<DealStage, { text: string; bg: string; border: string;
   closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.1)',  border: 'rgba(110,231,183,0.2)', topBar: '#10b981' },
 };
 
+// ── Confetti burst ────────────────────────────────────────────────────────────
+function fireConfetti() {
+  const colors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#38bdf8', '#a78bfa'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-particle';
+    el.style.left = `${Math.random() * 100}vw`;
+    el.style.top = '0';
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.width = `${6 + Math.random() * 6}px`;
+    el.style.height = `${6 + Math.random() * 6}px`;
+    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    el.style.animationDuration = `${1.5 + Math.random() * 2}s`;
+    el.style.animationDelay = `${Math.random() * 0.4}s`;
+    document.body.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
 // ── Platform dot ─────────────────────────────────────────────────────────────
 
 function PlatformDot({ platform }: { platform: string }) {
@@ -213,7 +232,7 @@ function DealCard({
       whileHover={{ y: isMobile ? 0 : -2 }}
       onClick={onClick}
       className="pressable card-border rounded-2xl p-4 mb-2 cursor-pointer"
-      style={{ minHeight: 80 }}
+      style={{ minHeight: 80, borderLeft: `3px solid ${sc.topBar}` }}
     >
       {/* Top: brand + platform */}
       <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -1011,6 +1030,7 @@ export default function DealPipeline({
     if (selectedDeal?.id === id) {
       setSelectedDeal((prev) => (prev ? { ...prev, stage } : prev));
     }
+    if (stage === 'closed') fireConfetti();
   }
 
   function handleCreateDeal(deal: Deal) {
