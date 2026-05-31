@@ -1,18 +1,67 @@
 import express from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
+import { rateLimit } from 'express-rate-limit';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
 
-// Dev CORS — allow frontend on any port to call the API
-app.use((_req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
+// ── CORS ──────────────────────────────────────────────────────────────────────
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || 'http://localhost:5173,http://localhost:3000')
+  .split(',')
+  .map(o => o.trim());
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin || '';
+  const isDev = process.env.NODE_ENV !== 'production';
+
+  if (isDev || ALLOWED_ORIGINS.includes(origin)) {
+    res.header('Access-Control-Allow-Origin', origin || ALLOWED_ORIGINS[0]);
+  }
+  res.header('Vary', 'Origin');
   res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (_req.method === 'OPTIONS') return res.sendStatus(200);
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
 });
 
+// ── Security headers ──────────────────────────────────────────────────────────
+app.use((_req, res, next) => {
+  res.header('X-Content-Type-Options', 'nosniff');
+  res.header('X-Frame-Options', 'DENY');
+  res.header('X-XSS-Protection', '1; mode=block');
+  res.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.header(
+    'Content-Security-Policy',
+    [
+      "default-src 'none'",
+      "script-src 'self'",
+      "connect-src 'self' https://*.supabase.co https://generativelanguage.googleapis.com",
+      "frame-ancestors 'none'",
+    ].join('; ')
+  );
+  next();
+});
+
+// ── Rate limiting ─────────────────────────────────────────────────────────────
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,           // 1 minute
+  max: 30,                        // 30 AI requests per minute per IP
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many AI requests — slow down a bit.' },
+});
+
+const generalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+
+app.use(generalLimiter);
+
+// ── Clients ───────────────────────────────────────────────────────────────────
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const supabase = createClient(
@@ -20,6 +69,47 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
 );
 
+// ── Auth middleware ───────────────────────────────────────────────────────────
+// Verifies Supabase JWT when present. Demo requests (no token / demo token) pass through.
+async function verifyAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    // No token → demo mode; allow through
+    return next();
+  }
+
+  const token = authHeader.slice(7);
+
+  // Explicit demo bypass
+  if (token === 'demo-token' || token === 'placeholder') {
+    return next();
+  }
+
+  // Real Supabase JWT verification
+  if (!process.env.SUPABASE_URL || process.env.SUPABASE_URL.includes('placeholder')) {
+    // Supabase not configured — allow through
+    return next();
+  }
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    return res.status(401).json({ error: 'Invalid or expired session.' });
+  }
+
+  // Attach verified user to request for downstream use
+  (req as AuthRequest).verifiedUser = data.user;
+  next();
+}
+
+interface AuthRequest extends express.Request {
+  verifiedUser?: { id: string; email?: string };
+}
+
+// ── Signal personality ────────────────────────────────────────────────────────
 const SIGNAL_PERSONALITY = `You are Signal Agency's AI — the intelligence layer built into the agency's operating system. Signal Agency is a UK-based influencer talent management agency that signs, manages, and grows TikTok, Instagram, and YouTube creators.
 
 Personality: Direct, warm, commercially sharp. Speak like a senior talent manager who has closed real deals and genuinely cares about creator success.
@@ -35,15 +125,14 @@ Tone rules:
 
 interface AIRequest {
   prompt: string;
-  moduleSystemPrompt?: string; // static expert knowledge — gets prompt-cached
-  userContext?: string;        // dynamic user data — not cached
-  system?: string;             // legacy: full system string from runAI()
+  moduleSystemPrompt?: string;
+  userContext?: string;
+  system?: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   userId?: string;
 }
 
 function buildSystemBlocks(req: AIRequest): Anthropic.TextBlockParam[] {
-  // Structured path: separate static (cacheable) from dynamic
   if (req.moduleSystemPrompt) {
     const staticText = `${SIGNAL_PERSONALITY}\n\n${req.moduleSystemPrompt}`;
     const blocks: Anthropic.TextBlockParam[] = [
@@ -54,7 +143,6 @@ function buildSystemBlocks(req: AIRequest): Anthropic.TextBlockParam[] {
     }
     return blocks;
   }
-  // Legacy path: single system string
   const text = req.system || SIGNAL_PERSONALITY;
   return [{ type: 'text', text, cache_control: { type: 'ephemeral' } } as Anthropic.TextBlockParam];
 }
@@ -67,8 +155,8 @@ function buildMessages(req: AIRequest): Anthropic.MessageParam[] {
   return [...history, { role: 'user', content: req.prompt }];
 }
 
-// ── POST /api/ai  (non-streaming) ────────────────────────────────
-app.post('/api/ai', async (req, res) => {
+// ── POST /api/ai  (non-streaming) ────────────────────────────────────────────
+app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) return res.status(400).json({ error: 'prompt required' });
 
@@ -105,7 +193,7 @@ app.post('/api/ai', async (req, res) => {
           }),
         }
       );
-      const data = await response.json() as any;
+      const data = await response.json() as { candidates?: Array<{ content: { parts: Array<{ text: string }> } }> };
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) return res.json({ text });
     }
@@ -116,8 +204,8 @@ app.post('/api/ai', async (req, res) => {
   res.status(503).json({ error: 'No AI provider configured' });
 });
 
-// ── POST /api/ai/stream  (SSE streaming) ─────────────────────────
-app.post('/api/ai/stream', async (req, res) => {
+// ── POST /api/ai/stream  (SSE streaming) ─────────────────────────────────────
+app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) { res.status(400).json({ error: 'prompt required' }); return; }
 
@@ -154,7 +242,7 @@ app.post('/api/ai/stream', async (req, res) => {
   }
 });
 
-// ── GET /api/research  (AI-generated intelligence brief) ─────────
+// ── GET /api/research ─────────────────────────────────────────────────────────
 app.get('/api/research', async (_req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
@@ -181,7 +269,7 @@ app.get('/api/research', async (_req, res) => {
   }
 });
 
-// ── GET /api/deal-tracker ─────────────────────────────────────────
+// ── GET /api/deal-tracker ─────────────────────────────────────────────────────
 app.get('/api/deal-tracker', async (_req, res) => {
   try {
     const { data, error } = await supabase.from('active_campaigns').select('*').order('created_at', { ascending: false });
@@ -192,12 +280,12 @@ app.get('/api/deal-tracker', async (_req, res) => {
   }
 });
 
-// ── GET /api/health ───────────────────────────────────────────────
+// ── GET /api/health ───────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
   service: 'Signal Agency API',
   claude: Boolean(process.env.ANTHROPIC_API_KEY),
-  supabase: Boolean(process.env.SUPABASE_URL),
+  supabase: Boolean(process.env.SUPABASE_URL && !process.env.SUPABASE_URL.includes('placeholder')),
 }));
 
 const PORT = process.env.PORT || 3001;
