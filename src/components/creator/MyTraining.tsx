@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft, ChevronRight, Lock, CheckCircle, Award,
   Play, FileText, ClipboardList, Star, Paperclip, Upload,
-  BookOpen, Sparkles,
+  BookOpen, Sparkles, Youtube, ExternalLink,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
 import { DEMO_PROGRAMS, DEMO_MODULES, DEMO_LESSONS } from '../../data/demoSeed';
 import BottomSheet from '../shared/BottomSheet';
 import { generateWithBrain } from '../../lib/brain';
+import { youtubeSearch, type YouTubeVideo } from '../../lib/apiClient';
 
 interface MyTrainingProps {
   user: Profile;
@@ -173,6 +174,24 @@ export default function MyTraining({ user }: MyTrainingProps) {
   // Training gap advisor
   const [gapText, setGapText]                     = useState('');
   const [gapLoading, setGapLoading]               = useState(false);
+  // YouTube related videos
+  const [ytVideos, setYtVideos]                   = useState<YouTubeVideo[]>([]);
+  const [ytLoading, setYtLoading]                 = useState(false);
+
+  useEffect(() => {
+    if (view === 'lesson' && selectedLesson?.type === 'video' && selectedLesson && selectedProgram) {
+      const q = `${selectedLesson.title} ${selectedProgram.title} creator tutorial`;
+      setYtLoading(true);
+      setYtVideos([]);
+      youtubeSearch(q)
+        .then(vids => setYtVideos(vids))
+        .catch(() => setYtVideos([]))
+        .finally(() => setYtLoading(false));
+    } else {
+      setYtVideos([]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, selectedLesson?.id]);
 
   useEffect(() => {
     const incompleteModules = DEMO_PROGRAMS.filter(p => !p.is_completed).map(p => p.title).join(', ');
@@ -662,27 +681,97 @@ export default function MyTraining({ user }: MyTrainingProps) {
         </div>
 
         {/* Video content — 16:9 aspect ratio */}
-        {selectedLesson.type === 'video' && selectedLesson.video_url && (
-          <div className="card-border overflow-hidden">
-            <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, width: '100%' }}>
-              <iframe
-                src={selectedLesson.video_url}
-                title={selectedLesson.title}
-                allowFullScreen
-                style={{
-                  position: 'absolute', top: 0, left: 0,
-                  width: '100%', height: '100%', border: 'none',
-                }}
-              />
-            </div>
-            {selectedLesson.content && (
-              <div className="p-4">
-                <p style={{ color: 'var(--text-secondary)', fontSize: 15, lineHeight: 1.6 }}>
-                  {selectedLesson.content}
-                </p>
+        {selectedLesson.type === 'video' && (
+          <>
+            {selectedLesson.video_url && (
+              <div className="card-border overflow-hidden">
+                <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, width: '100%' }}>
+                  <iframe
+                    src={selectedLesson.video_url}
+                    title={selectedLesson.title}
+                    allowFullScreen
+                    style={{
+                      position: 'absolute', top: 0, left: 0,
+                      width: '100%', height: '100%', border: 'none',
+                    }}
+                  />
+                </div>
+                {selectedLesson.content && (
+                  <div className="p-4">
+                    <p style={{ color: 'var(--text-secondary)', fontSize: 15, lineHeight: 1.6 }}>
+                      {selectedLesson.content}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
-          </div>
+
+            {/* YouTube related videos */}
+            {(ytLoading || ytVideos.length > 0) && (
+              <div className="card-border p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Youtube size={15} style={{ color: '#ff0000' }} />
+                  <span className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-faint)' }}>
+                    Related Videos
+                  </span>
+                  {ytLoading && (
+                    <motion.div className="ml-1" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
+                      <div style={{ width: 12, height: 12, border: '2px solid var(--border)', borderTopColor: 'var(--accent)', borderRadius: '50%' }} />
+                    </motion.div>
+                  )}
+                </div>
+
+                {ytLoading && (
+                  <div className="space-y-3">
+                    {[1, 2].map(i => (
+                      <div key={i} className="flex gap-3 animate-pulse">
+                        <div style={{ width: 100, height: 56, background: 'var(--bg-elevated)', borderRadius: 8, flexShrink: 0 }} />
+                        <div className="flex-1 space-y-2 pt-1">
+                          <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 4, width: '80%' }} />
+                          <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 4, width: '60%' }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {ytVideos.map(vid => (
+                    <motion.a
+                      key={vid.videoId}
+                      href={`https://www.youtube.com/watch?v=${vid.videoId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex gap-3 group"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <div style={{ position: 'relative', flexShrink: 0, width: 100, height: 56, borderRadius: 8, overflow: 'hidden' }}>
+                        <img src={vid.thumbnail} alt={vid.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.3)' }}>
+                          <Play size={16} fill="white" style={{ color: 'white' }} />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p style={{
+                          fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
+                          margin: '0 0 2px', lineHeight: 1.4,
+                          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                        }}>
+                          {vid.title}
+                        </p>
+                        <div className="flex items-center gap-1">
+                          <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: 0 }}>{vid.channelTitle}</p>
+                          <ExternalLink size={10} style={{ color: 'var(--text-faint)' }} />
+                        </div>
+                      </div>
+                    </motion.a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {/* Written content — comfortable reading size */}

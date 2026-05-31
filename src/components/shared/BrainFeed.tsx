@@ -11,9 +11,13 @@ import {
   Search,
   Plus,
   Sparkles,
+  Globe,
+  ExternalLink,
+  Loader,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { generateWithBrain } from '../../lib/brain';
+import { tavilySearch, type TavilyResult } from '../../lib/apiClient';
 import BottomSheet from './BottomSheet';
 
 interface Props {
@@ -299,6 +303,9 @@ export default function BrainFeed({ user }: Props) {
   const [entries, setEntries] = useState<BrainEntry[]>(DEMO_ENTRIES);
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [search, setSearch] = useState('');
+  const [webResults, setWebResults] = useState<TavilyResult[]>([]);
+  const [webLoading, setWebLoading] = useState(false);
+  const [lastWebQuery, setLastWebQuery] = useState('');
   const [logOpen, setLogOpen] = useState(false);
   const [detailEntry, setDetailEntry] = useState<BrainEntry | null>(null);
 
@@ -318,6 +325,17 @@ export default function BrainFeed({ user }: Props) {
       return matchesFilter && matchesSearch;
     });
   }, [entries, activeFilter, search]);
+
+  async function handleWebSearch(q: string) {
+    const trimmed = q.trim();
+    if (!trimmed || trimmed === lastWebQuery) return;
+    setLastWebQuery(trimmed);
+    setWebLoading(true);
+    setWebResults([]);
+    const results = await tavilySearch(trimmed);
+    setWebResults(results);
+    setWebLoading(false);
+  }
 
   async function handleLog() {
     if (!formTitle.trim() || !formContent.trim() || isSubmitting) return;
@@ -414,8 +432,12 @@ export default function BrainFeed({ user }: Props) {
         <Search size={15} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
         <input
           value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search intelligence..."
+          onChange={e => {
+            setSearch(e.target.value);
+            if (!e.target.value.trim()) { setWebResults([]); setLastWebQuery(''); }
+          }}
+          onKeyDown={e => { if (e.key === 'Enter') handleWebSearch(search); }}
+          placeholder="Search intelligence or the web..."
           style={{
             flex: 1,
             background: 'none',
@@ -426,6 +448,29 @@ export default function BrainFeed({ user }: Props) {
             fontFamily: 'inherit',
           }}
         />
+        {search.trim() && (
+          <button
+            onClick={() => handleWebSearch(search)}
+            style={{
+              flexShrink: 0,
+              background: 'var(--accent)',
+              border: 'none',
+              borderRadius: 8,
+              padding: '4px 10px',
+              fontSize: 11,
+              fontWeight: 700,
+              color: '#fff',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <Globe size={11} />
+            Web
+          </button>
+        )}
       </div>
 
       {/* ── Filters ── */}
@@ -495,6 +540,83 @@ export default function BrainFeed({ user }: Props) {
           ))}
         </AnimatePresence>
       </div>
+
+      {/* ── Web results ── */}
+      {(webLoading || webResults.length > 0) && (
+        <div style={{ marginTop: 24 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+            <Globe size={14} style={{ color: 'var(--accent)' }} />
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              From the web
+            </span>
+            {webLoading && (
+              <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
+                <Loader size={12} style={{ color: 'var(--accent)' }} />
+              </motion.div>
+            )}
+          </div>
+
+          {webLoading && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[1, 2, 3].map(i => (
+                <div key={i} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px', opacity: 0.6 }}>
+                  <div style={{ height: 12, background: 'var(--bg-elevated)', borderRadius: 6, width: '60%', marginBottom: 8 }} />
+                  <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '90%', marginBottom: 4 }} />
+                  <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '75%' }} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <AnimatePresence>
+            {webResults.map((r, i) => (
+              <motion.a
+                key={r.url}
+                href={r.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                style={{
+                  display: 'block',
+                  textDecoration: 'none',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 12,
+                  padding: '12px 14px',
+                  marginBottom: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>
+                    {r.title}
+                  </p>
+                  <ExternalLink size={12} style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
+                </div>
+                <p style={{
+                  fontSize: 12,
+                  color: 'var(--text-secondary)',
+                  margin: 0,
+                  lineHeight: 1.5,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}>
+                  {r.content}
+                </p>
+                {r.published_date && (
+                  <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '6px 0 0' }}>
+                    {new Date(r.published_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </p>
+                )}
+              </motion.a>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
 
       <div className="mobile-nav-pad" />
 

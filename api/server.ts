@@ -36,7 +36,7 @@ app.use((_req, res, next) => {
     [
       "default-src 'none'",
       "script-src 'self'",
-      "connect-src 'self' https://*.supabase.co https://generativelanguage.googleapis.com",
+      "connect-src 'self' https://*.supabase.co https://api.tavily.com https://www.googleapis.com",
       "frame-ancestors 'none'",
     ].join('; ')
   );
@@ -175,32 +175,6 @@ app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
     console.error('[Signal AI] Claude error:', err);
   }
 
-  // Gemini fallback
-  try {
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey) {
-      const systemText = body.moduleSystemPrompt
-        ? `${SIGNAL_PERSONALITY}\n\n${body.moduleSystemPrompt}${body.userContext ? '\n\n' + body.userContext : ''}`
-        : body.system || SIGNAL_PERSONALITY;
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemText }] },
-            contents: [{ parts: [{ text: body.prompt }] }],
-          }),
-        }
-      );
-      const data = await response.json() as { candidates?: Array<{ content: { parts: Array<{ text: string }> } }> };
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return res.json({ text });
-    }
-  } catch (err) {
-    console.error('[Signal AI] Gemini fallback error:', err);
-  }
-
   res.status(503).json({ error: 'No AI provider configured' });
 });
 
@@ -248,6 +222,32 @@ app.get('/api/research', async (_req, res) => {
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json({ status: 'demo_mode', items: [] });
     }
+
+    // Fetch live news from Tavily if key is available
+    let tavilyContext = '';
+    if (process.env.TAVILY_API_KEY) {
+      try {
+        const tavilyRes = await fetch('https://api.tavily.com/search', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            api_key: process.env.TAVILY_API_KEY,
+            query: 'UK influencer marketing brand deals TikTok Instagram 2025',
+            search_depth: 'basic',
+            max_results: 5,
+          }),
+        });
+        const tavilyData = await tavilyRes.json() as { results?: Array<{ title: string; content: string; url: string }> };
+        if (tavilyData.results?.length) {
+          tavilyContext = '\n\nLive news context:\n' + tavilyData.results
+            .map(r => `- ${r.title}: ${r.content.slice(0, 200)}`)
+            .join('\n');
+        }
+      } catch (err) {
+        console.error('[Signal AI] Tavily research fetch error:', err);
+      }
+    }
+
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 800,
@@ -258,7 +258,7 @@ app.get('/api/research', async (_req, res) => {
           cache_control: { type: 'ephemeral' },
         } as Anthropic.TextBlockParam,
       ],
-      messages: [{ role: 'user', content: `Generate today's intelligence brief for Signal Agency. Today is ${new Date().toISOString().split('T')[0]}.` }],
+      messages: [{ role: 'user', content: `Generate today's intelligence brief for Signal Agency. Today is ${new Date().toISOString().split('T')[0]}.${tavilyContext}` }],
     });
     const raw = response.content[0].type === 'text' ? response.content[0].text.trim() : '[]';
     const items = JSON.parse(raw.replace(/^```json\n?|```$/g, '').trim());
@@ -266,6 +266,76 @@ app.get('/api/research', async (_req, res) => {
   } catch (err) {
     console.error('[Signal AI] Research error:', err);
     return res.json({ status: 'error', items: [] });
+  }
+});
+
+// ── POST /api/tavily/search ───────────────────────────────────────────────────
+app.post('/api/tavily/search', aiLimiter, verifyAuth, async (req, res) => {
+  const { query } = req.body as { query?: string };
+  if (!query?.trim()) return res.status(400).json({ error: 'query required' });
+
+  if (!process.env.TAVILY_API_KEY) {
+    return res.json({ results: [], status: 'no_key' });
+  }
+
+  try {
+    const response = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        api_key: process.env.TAVILY_API_KEY,
+        query: query.trim(),
+        search_depth: 'basic',
+        max_results: 5,
+      }),
+    });
+    const data = await response.json() as {
+      results?: Array<{ title: string; content: string; url: string; published_date?: string }>;
+    };
+    return res.json({ results: data.results ?? [], status: 'ok' });
+  } catch (err) {
+    console.error('[Signal AI] Tavily search error:', err);
+    return res.status(500).json({ error: 'Search failed', results: [] });
+  }
+});
+
+// ── POST /api/youtube/search ──────────────────────────────────────────────────
+app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
+  const { query } = req.body as { query?: string };
+  if (!query?.trim()) return res.status(400).json({ error: 'query required' });
+
+  if (!process.env.YOUTUBE_API_KEY) {
+    return res.json({ videos: [], status: 'no_key' });
+  }
+
+  try {
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('q', query.trim());
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('maxResults', '5');
+    url.searchParams.set('key', process.env.YOUTUBE_API_KEY);
+
+    const response = await fetch(url.toString());
+    const data = await response.json() as {
+      items?: Array<{
+        id: { videoId: string };
+        snippet: { title: string; description: string; channelTitle: string; thumbnails: { medium: { url: string } } };
+      }>;
+    };
+
+    const videos = (data.items ?? []).map(item => ({
+      videoId: item.id.videoId,
+      title: item.snippet.title,
+      description: item.snippet.description,
+      channelTitle: item.snippet.channelTitle,
+      thumbnail: item.snippet.thumbnails.medium.url,
+    }));
+
+    return res.json({ videos, status: 'ok' });
+  } catch (err) {
+    console.error('[Signal AI] YouTube search error:', err);
+    return res.status(500).json({ error: 'Search failed', videos: [] });
   }
 });
 
