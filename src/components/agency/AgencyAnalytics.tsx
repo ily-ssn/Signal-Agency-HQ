@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Users, TrendingUp, Percent, DollarSign, ChevronUp, ChevronDown,
-  RefreshCw, Minus, Sparkles,
+  RefreshCw, Minus, Sparkles, Globe,
 } from 'lucide-react';
 import { generateWithBrainStream } from '../../lib/brain';
 import {
@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import type { Profile } from '../../types';
 import { DEMO_GROWTH_DATA, DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
+import { tavilySearch, type TavilyResult } from '../../lib/apiClient';
 
 interface Props {
   user: Profile;
@@ -99,6 +100,8 @@ export default function AgencyAnalytics({ user }: Props) {
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [summaryText, setSummaryText] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [intelResults, setIntelResults] = useState<TavilyResult[]>([]);
+  const [intelLoading, setIntelLoading] = useState(false);
 
   const totalFollowers = DEMO_CREATORS.reduce(
     (s, c) => s + (c.instagram_followers ?? 0) + (c.tiktok_followers ?? 0),
@@ -485,59 +488,92 @@ export default function AgencyAnalytics({ user }: Props) {
               Industry Intelligence
             </div>
             <h3 className="syne text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-              Influencer Market Signals — May 2026
+              {intelResults.length > 0 ? 'Live Market Signals' : 'Influencer Market Signals'}
             </h3>
           </div>
           <button
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors"
+            disabled={intelLoading}
+            onClick={async () => {
+              setIntelLoading(true);
+              const results = await tavilySearch('UK influencer marketing brand deals TikTok Instagram 2026');
+              setIntelResults(results);
+              setIntelLoading(false);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50"
             style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-primary)')}
+            onMouseEnter={e => { if (!intelLoading) e.currentTarget.style.color = 'var(--text-primary)'; }}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
           >
-            <RefreshCw size={12} />
-            Refresh
+            {intelLoading
+              ? <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}><RefreshCw size={12} /></motion.div>
+              : <><RefreshCw size={12} /><Globe size={10} /></>
+            }
+            {intelLoading ? 'Fetching…' : intelResults.length > 0 ? 'Refresh' : 'Live Refresh'}
           </button>
         </div>
-        <div className="space-y-3">
-          {[
-            {
-              heading: 'Micro-influencer demand at 3-year high',
-              body: 'Brands continue to shift budget toward micro and nano creators (10K–100K followers), citing 3–5x higher engagement per pound spent versus macro campaigns. Beauty and wellness verticals are leading this shift in Q2 2026.',
-            },
-            {
-              heading: 'TikTok Shop integration accelerating deal structures',
-              body: 'Performance-linked deals — where creators earn a commission on tracked sales — now account for an estimated 28% of brand partnership contracts in the UK. Agencies that negotiate hybrid flat-fee plus performance models are seeing 15–20% higher total deal value.',
-            },
-            {
-              heading: 'Long-form content rebounding on Instagram',
-              body: 'After years of short-form dominance, Instagram Reels over 60 seconds are showing 22% higher save rates in the lifestyle and fashion verticals. Brands are beginning to request "educational-style" Reels that drive saves over raw reach, indicating a shift in campaign KPI priorities.',
-            },
-          ].map((item, i) => (
-            <div
-              key={i}
-              className="rounded-xl p-4"
-              style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-            >
-              <div className="flex items-start gap-2.5">
-                <div
-                  className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
-                  style={{ background: 'var(--accent)' }}
-                />
-                <div>
-                  <div className="text-xs font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-                    {item.heading}
+
+        {/* Live Tavily results */}
+        {intelResults.length > 0 ? (
+          <div className="space-y-3">
+            {intelResults.map((r, i) => (
+              <a
+                key={i}
+                href={r.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block rounded-xl p-4 transition-colors"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', textDecoration: 'none' }}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ background: 'var(--accent)' }} />
+                  <div>
+                    <div className="text-xs font-bold mb-1" style={{ color: 'var(--text-primary)' }}>{r.title}</div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {r.content}
+                    </p>
                   </div>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {item.body}
-                  </p>
+                </div>
+              </a>
+            ))}
+            <div className="text-[10px] flex items-center gap-1.5" style={{ color: 'var(--text-faint)' }}>
+              <Globe size={10} /> Live from the web via Tavily
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {[
+              {
+                heading: 'Micro-influencer demand at 3-year high',
+                body: 'Brands continue to shift budget toward micro and nano creators (10K–100K followers), citing 3–5x higher engagement per pound spent versus macro campaigns. Beauty and wellness verticals are leading this shift in Q2 2026.',
+              },
+              {
+                heading: 'TikTok Shop integration accelerating deal structures',
+                body: 'Performance-linked deals — where creators earn a commission on tracked sales — now account for an estimated 28% of brand partnership contracts in the UK. Agencies that negotiate hybrid flat-fee plus performance models are seeing 15–20% higher total deal value.',
+              },
+              {
+                heading: 'Long-form content rebounding on Instagram',
+                body: 'After years of short-form dominance, Instagram Reels over 60 seconds are showing 22% higher save rates in the lifestyle and fashion verticals. Brands are beginning to request "educational-style" Reels that drive saves over raw reach, indicating a shift in campaign KPI priorities.',
+              },
+            ].map((item, i) => (
+              <div
+                key={i}
+                className="rounded-xl p-4"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ background: 'var(--accent)' }} />
+                  <div>
+                    <div className="text-xs font-bold mb-1" style={{ color: 'var(--text-primary)' }}>{item.heading}</div>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{item.body}</p>
+                  </div>
                 </div>
               </div>
+            ))}
+            <div className="mt-1 text-[10px]" style={{ color: 'var(--text-faint)' }}>
+              Curated signals · Hit Live Refresh to pull real-time data
             </div>
-          ))}
-        </div>
-        <div className="mt-3 text-[10px]" style={{ color: 'var(--text-faint)' }}>
-          Synthesised from industry reports · Updated weekly
-        </div>
+          </div>
+        )}
       </motion.div>
     </div>
   );

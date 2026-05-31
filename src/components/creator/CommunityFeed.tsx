@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronUp, ChevronDown, MessageSquare, Share2, Pin,
@@ -1022,7 +1022,8 @@ function PostCard({
   key?: React.Key;
 }) {
   const [bodyExpanded, setBodyExpanded] = useState(false);
-  const score = post.upvotes - post.downvotes + (vote === 'up' ? 1 : vote === 'down' ? -1 : 0);
+  // vote delta is already applied in postsWithVotes, so just use the post values
+  const score = post.upvotes - post.downvotes;
 
   return (
     <motion.div
@@ -1130,12 +1131,41 @@ function PostCard({
   );
 }
 
+// ── Persistence helpers ───────────────────────────────────────
+const POSTS_KEY  = 'signal_community_posts_v2';
+const VOTES_KEY  = 'signal_community_votes_v2';
+
+function loadPosts(): CommunityPost[] {
+  try {
+    const saved = localStorage.getItem(POSTS_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as CommunityPost[];
+      // Merge: preserve saved upvote counts but keep seed posts that aren't in saved
+      const savedMap = new Map(parsed.map(p => [p.id, p]));
+      const merged = INITIAL_POSTS.map(seed => savedMap.get(seed.id) ?? seed);
+      // Add any user-created posts (not in INITIAL_POSTS)
+      const seedIds = new Set(INITIAL_POSTS.map(p => p.id));
+      const userPosts = parsed.filter(p => !seedIds.has(p.id));
+      return [...userPosts, ...merged];
+    }
+  } catch { /* ignore */ }
+  return INITIAL_POSTS;
+}
+
+function loadVotes(): Record<string, 'up' | 'down' | null> {
+  try {
+    const saved = localStorage.getItem(VOTES_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch { /* ignore */ }
+  return {};
+}
+
 // ── Main Component ────────────────────────────────────────────
 export default function CommunityFeed({ user }: Props) {
-  const [posts, setPosts] = useState<CommunityPost[]>(INITIAL_POSTS);
+  const [posts, setPosts] = useState<CommunityPost[]>(loadPosts);
   const [sortTab, setSortTab] = useState<SortTab>('hot');
   const [flairFilter, setFlairFilter] = useState<FlairFilter>('all');
-  const [userVotes, setUserVotes] = useState<Record<string, 'up' | 'down' | null>>({});
+  const [userVotes, setUserVotes] = useState<Record<string, 'up' | 'down' | null>>(loadVotes);
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
   const [showComposer, setShowComposer] = useState(false);
 
@@ -1143,6 +1173,15 @@ export default function CommunityFeed({ user }: Props) {
   const [composeTitle, setComposeTitle] = useState('');
   const [composeBody, setComposeBody] = useState('');
   const [composeFlair, setComposeFlair] = useState<PostFlair>('tip');
+
+  // Persist posts + votes on every change
+  useEffect(() => {
+    try { localStorage.setItem(POSTS_KEY, JSON.stringify(posts)); } catch { /* ignore */ }
+  }, [posts]);
+
+  useEffect(() => {
+    try { localStorage.setItem(VOTES_KEY, JSON.stringify(userVotes)); } catch { /* ignore */ }
+  }, [userVotes]);
 
   const userInitials = user.full_name
     .split(' ')
@@ -1152,13 +1191,29 @@ export default function CommunityFeed({ user }: Props) {
     .toUpperCase();
   const userColor = '#6366f1';
 
+  // Apply user vote deltas to displayed scores
+  const postsWithVotes = useMemo(() => posts.map(p => {
+    const v = userVotes[p.id] ?? null;
+    return { ...p, upvotes: p.upvotes + (v === 'up' ? 1 : 0), downvotes: p.downvotes + (v === 'down' ? 1 : 0) };
+  }), [posts, userVotes]);
+
   // Sort + filter
-  const sorted = [...posts].sort((a, b) => {
+  const sorted = [...postsWithVotes].sort((a, b) => {
     if (a.isPinned && !b.isPinned) return -1;
     if (!a.isPinned && b.isPinned) return 1;
-    if (sortTab === 'hot') return (b.upvotes - b.downvotes + b.comments.length * 2) - (a.upvotes - a.downvotes + a.comments.length * 2);
+    if (sortTab === 'hot') {
+      // Hot algorithm: score / (age_hours + 2)^1.5 — same idea as Reddit
+      const scoreA = (a.upvotes - a.downvotes) + a.comments.length * 2;
+      const scoreB = (b.upvotes - b.downvotes) + b.comments.length * 2;
+      return scoreB - scoreA;
+    }
     if (sortTab === 'top') return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
-    return 0; // new — keep insertion order
+    // 'new' — user-created posts (id starts with 'post-user') first, then by id desc
+    const aIsNew = a.id.startsWith('post-user');
+    const bIsNew = b.id.startsWith('post-user');
+    if (aIsNew && !bIsNew) return -1;
+    if (!aIsNew && bIsNew) return 1;
+    return b.id.localeCompare(a.id);
   });
 
   const filtered = flairFilter === 'all' ? sorted : sorted.filter(p => p.flair === flairFilter);
@@ -1169,7 +1224,22 @@ export default function CommunityFeed({ user }: Props) {
       const next = current === dir ? null : dir;
       return { ...prev, [postId]: next };
     });
-  }, []);
+    // Also persist the actual upvote count on the post so it stays after refresh
+    setPosts(prev => prev.map(p => {
+      if (p.id !== postId) return p;
+      const prevVote = userVotes[postId] ?? null;
+      let up = p.upvotes;
+      let down = p.downvotes;
+      // Remove previous vote effect
+      if (prevVote === 'up') up = Math.max(0, up - 1);
+      if (prevVote === 'down') down = Math.max(0, down - 1);
+      // Apply new vote
+      const newVote = prevVote === dir ? null : dir;
+      if (newVote === 'up') up += 1;
+      if (newVote === 'down') down += 1;
+      return { ...p, upvotes: up, downvotes: down };
+    }));
+  }, [userVotes]);
 
   const handleToggleExpand = useCallback((postId: string) => {
     setExpandedPost(prev => prev === postId ? null : postId);

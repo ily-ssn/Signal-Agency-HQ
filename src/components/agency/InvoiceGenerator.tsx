@@ -4,6 +4,7 @@ import { FileText, Download, CheckCircle, Plus, Building2, Calendar } from 'luci
 import BottomSheet from '../shared/BottomSheet';
 import { DEMO_DEALS } from '../../data/demoSeed';
 import type { Profile, Deal } from '../../types';
+import { generateInvoicePDF } from '../../lib/pdfGenerator';
 
 interface Props { user: Profile }
 
@@ -566,6 +567,21 @@ export default function InvoiceGenerator({ user: _user }: Props) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <motion.button
                 whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  if (!selectedWithStatus) return;
+                  generateInvoicePDF({
+                    invoiceNumber: selectedWithStatus.number,
+                    brand: selectedWithStatus.brandName,
+                    creator: selectedWithStatus.creatorName,
+                    dealTitle: selectedWithStatus.dealTitle,
+                    dealValue: selectedWithStatus.total,
+                    commissionPct: Math.round((selectedWithStatus.agencyFee / selectedWithStatus.total) * 100),
+                    creatorPayout: selectedWithStatus.creatorPayout,
+                    issueDate: selectedWithStatus.issuedAt,
+                    dueDate: selectedWithStatus.dueDate,
+                    paymentTerms: 'Net-14',
+                  });
+                }}
                 style={{
                   width: '100%',
                   height: 52,

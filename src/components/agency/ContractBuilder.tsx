@@ -7,6 +7,7 @@ import {
 import type { Profile, Deal } from '../../types';
 import { DEAL_STAGES, PLATFORM_CONFIG } from '../../types';
 import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
+import { generateContractPDF } from '../../lib/pdfGenerator';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -493,19 +494,30 @@ export default function ContractBuilder({ user: _user }: Props) {
   async function handleDownload() {
     setDownloadLoading(true);
     setDownloadDone(false);
-    await new Promise<void>((r) => setTimeout(r, 1500));
-    setDownloadLoading(false);
-    setDownloadDone(true);
-    setTimeout(() => setDownloadDone(false), 3000);
+    try {
+      generateContractPDF(fields);
+      setDownloadDone(true);
+      setTimeout(() => setDownloadDone(false), 3000);
+    } catch (err) {
+      console.error('[PDF] Contract generation failed:', err);
+    } finally {
+      setDownloadLoading(false);
+    }
   }
 
   async function handleSend() {
     setSendLoading(true);
     setSendDone(false);
-    await new Promise<void>((r) => setTimeout(r, 1500));
-    setSendLoading(false);
-    setSendDone(true);
-    setTimeout(() => setSendDone(false), 4000);
+    try {
+      generateContractPDF(fields);
+      // In production this would email the PDF; for now it downloads
+      setSendDone(true);
+      setTimeout(() => setSendDone(false), 4000);
+    } catch (err) {
+      console.error('[PDF] Contract send failed:', err);
+    } finally {
+      setSendLoading(false);
+    }
   }
 
   const creatorEmail = useMemo(() => getCreatorEmail(fields.partyB), [fields.partyB]);

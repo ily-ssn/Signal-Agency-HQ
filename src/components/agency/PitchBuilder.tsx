@@ -8,6 +8,7 @@ import {
 import type { Profile } from '../../types';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { DEMO_CREATORS, DEMO_BRANDS } from '../../data/demoSeed';
+import { generatePitchPDF } from '../../lib/pdfGenerator';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -475,12 +476,18 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
   }
 
   async function handlePdf() {
+    if (!pitchData) return;
     setPdfLoading(true);
     setPdfReady(false);
-    await new Promise((r) => setTimeout(r, 1500));
-    setPdfLoading(false);
-    setPdfReady(true);
-    setTimeout(() => setPdfReady(false), 3000);
+    try {
+      generatePitchPDF(pitchData);
+      setPdfReady(true);
+      setTimeout(() => setPdfReady(false), 3000);
+    } catch (err) {
+      console.error('[PDF] Pitch generation failed:', err);
+    } finally {
+      setPdfLoading(false);
+    }
   }
 
   async function handleCopyLink() {

@@ -12,11 +12,31 @@ import type { Opportunity } from '../../types';
 interface Props { user: Profile }
 
 function scoreMatch(creator: Profile, opp: Opportunity): number {
-  let score = 50;
-  if (opp.required_niche?.length && creator.niche && opp.required_niche.some(n => creator.niche!.includes(n))) score += 25;
+  let score = 40;
+  // Niche match (25 pts)
+  if (opp.required_niche?.length && creator.niche && opp.required_niche.some(n => creator.niche!.toLowerCase().includes(n.toLowerCase()))) score += 25;
+  // Tier match (20 pts)
   if (!opp.required_tier?.length || (creator.tier && opp.required_tier.includes(creator.tier))) score += 20;
+  // Engagement rate bonus (up to 10 pts)
+  const er = creator.engagement_rate ?? 0;
+  if (er >= 6) score += 10;
+  else if (er >= 4) score += 6;
+  else if (er >= 2) score += 3;
+  // Health score bonus (up to 10 pts)
+  const hs = creator.health_score ?? 0;
+  if (hs >= 80) score += 10;
+  else if (hs >= 60) score += 6;
+  else if (hs >= 40) score += 3;
+  // Platform match (5 pts)
+  const platHandles: Record<string, boolean> = {
+    instagram: !!creator.instagram_handle,
+    tiktok:    !!creator.tiktok_handle,
+    youtube:   !!creator.youtube_handle,
+  };
+  if (opp.platform && platHandles[opp.platform]) score += 5;
+  // Urgency boost (5 pts)
   const days = Math.ceil((new Date(opp.deadline).getTime() - Date.now()) / 86400000);
-  if (days < 7) score += 5;
+  if (days > 0 && days < 7) score += 5;
   return Math.min(score, 100);
 }
 
@@ -72,8 +92,12 @@ function ScorePill({ score }: { score: number }) {
 }
 
 export default function SmartMatch({ user }: Props) {
-  const [ran, setRan] = useState(false);
-  const [lastRun, setLastRun] = useState<Date | null>(null);
+  const [ran, setRan] = useState(true); // auto-run on mount
+  const [lastRun, setLastRun] = useState<Date | null>(new Date());
+  const [pitchedKeys, setPitchedKeys] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('signal_pitched_matches') ?? '[]')); }
+    catch { return new Set(); }
+  });
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [detail, setDetail] = useState<DetailState>({ open: false, creator: null, opp: null, match: null });
   const [aiFitKey, setAiFitKey] = useState<string | null>(null);
@@ -323,50 +347,62 @@ export default function SmartMatch({ user }: Props) {
                                 </div>
 
                                 {/* Score + pitch */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                                  <ScorePill score={mr.score} />
-                                  <motion.button
-                                    whileTap={{ scale: 0.92 }}
-                                    onClick={e => { e.stopPropagation(); handleAIFit(mr.creator, opp, mr); }}
-                                    style={{
-                                      height: 28,
-                                      paddingInline: 8,
-                                      background: aiFitKey === `${mr.creator.id}-${opp.id}` ? 'rgba(99,102,241,0.15)' : 'transparent',
-                                      border: '1px solid rgba(99,102,241,0.4)',
-                                      borderRadius: 8,
-                                      color: '#6366f1',
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      cursor: 'pointer',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 3,
-                                    }}
-                                  >
-                                    <Sparkles size={9} />✦ Fit
-                                  </motion.button>
-                                  <motion.button
-                                    whileTap={{ scale: 0.92 }}
-                                    onClick={e => { e.stopPropagation(); openDetail(mr.creator, opp, mr); }}
-                                    style={{
-                                      height: 28,
-                                      paddingInline: 10,
-                                      background: 'transparent',
-                                      border: '1px solid var(--accent)',
-                                      borderRadius: 8,
-                                      color: 'var(--accent)',
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      cursor: 'pointer',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 4,
-                                    }}
-                                  >
-                                    <Send size={10} strokeWidth={2.5} />
-                                    Pitch
-                                  </motion.button>
-                                </div>
+                                {(() => {
+                                  const pitchKey = `${mr.creator.id}-${opp.id}`;
+                                  const isPitched = pitchedKeys.has(pitchKey);
+                                  return (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                                      <ScorePill score={mr.score} />
+                                      <motion.button
+                                        whileTap={{ scale: 0.92 }}
+                                        onClick={e => { e.stopPropagation(); handleAIFit(mr.creator, opp, mr); }}
+                                        style={{
+                                          height: 28,
+                                          paddingInline: 8,
+                                          background: aiFitKey === `${mr.creator.id}-${opp.id}` ? 'rgba(99,102,241,0.15)' : 'transparent',
+                                          border: '1px solid rgba(99,102,241,0.4)',
+                                          borderRadius: 8,
+                                          color: '#6366f1',
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          cursor: 'pointer',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          gap: 3,
+                                        }}
+                                      >
+                                        <Sparkles size={9} />✦ Fit
+                                      </motion.button>
+                                      {isPitched ? (
+                                        <span style={{ height: 28, paddingInline: 10, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--success)', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: 8 }}>
+                                          <CheckCircle size={10} strokeWidth={2.5} /> Pitched
+                                        </span>
+                                      ) : (
+                                        <motion.button
+                                          whileTap={{ scale: 0.92 }}
+                                          onClick={e => { e.stopPropagation(); openDetail(mr.creator, opp, mr); }}
+                                          style={{
+                                            height: 28,
+                                            paddingInline: 10,
+                                            background: 'transparent',
+                                            border: '1px solid var(--accent)',
+                                            borderRadius: 8,
+                                            color: 'var(--accent)',
+                                            fontSize: 11,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 4,
+                                          }}
+                                        >
+                                          <Send size={10} strokeWidth={2.5} />
+                                          Pitch
+                                        </motion.button>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </motion.div>
                               {/* AI Fit panel */}
                               {aiFitKey === `${mr.creator.id}-${opp.id}` && (
@@ -597,27 +633,40 @@ export default function SmartMatch({ user }: Props) {
               </div>
 
               {/* Send Pitch */}
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                style={{
-                  width: '100%',
-                  height: 52,
-                  background: 'var(--accent)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 16,
-                  fontSize: 16,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                }}
-              >
-                <Send size={16} strokeWidth={2.5} />
-                Send Pitch
-              </motion.button>
+              {(() => {
+                const pitchKey = `${detail.creator!.id}-${detail.opp!.id}`;
+                const isPitched = pitchedKeys.has(pitchKey);
+                return (
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => {
+                      if (isPitched) return;
+                      const next = new Set(pitchedKeys).add(pitchKey);
+                      setPitchedKeys(next);
+                      localStorage.setItem('signal_pitched_matches', JSON.stringify(Array.from(next)));
+                      closeDetail();
+                    }}
+                    style={{
+                      width: '100%',
+                      height: 52,
+                      background: isPitched ? 'rgba(16,185,129,0.12)' : 'var(--accent)',
+                      color: isPitched ? 'var(--success)' : '#fff',
+                      border: isPitched ? '1px solid rgba(16,185,129,0.3)' : 'none',
+                      borderRadius: 16,
+                      fontSize: 16,
+                      fontWeight: 700,
+                      cursor: isPitched ? 'default' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    {isPitched ? <CheckCircle size={16} strokeWidth={2.5} /> : <Send size={16} strokeWidth={2.5} />}
+                    {isPitched ? 'Pitch Sent' : 'Send Pitch'}
+                  </motion.button>
+                );
+              })()}
             </div>
           );
         })()}

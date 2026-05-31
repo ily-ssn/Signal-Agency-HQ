@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { Profile } from '../../types';
-import { DEMO_FINANCIALS } from '../../data/demoSeed';
+import { DEMO_FINANCIALS, DEMO_DEALS } from '../../data/demoSeed';
 
 interface Props {
   user: Profile;
@@ -17,20 +17,41 @@ interface Props {
 
 type DateRange = 'month' | 'quarter' | 'ytd';
 
-const MONTHLY_DATA = [
-  { month: 'Jan', revenue: 3200 },
-  { month: 'Feb', revenue: 4100 },
-  { month: 'Mar', revenue: 3800 },
-  { month: 'Apr', revenue: 5200 },
-  { month: 'May', revenue: 7600 },
-  { month: 'Jun', revenue: 6500, projected: true },
-];
+// Build monthly revenue chart from real DEMO_DEALS data
+function buildMonthlyRevenue() {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const now = new Date();
+  const buckets: Record<string, number> = {};
+  // Go back 6 months
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    buckets[`${d.getFullYear()}-${d.getMonth()}`] = 0;
+  }
+  for (const deal of DEMO_DEALS) {
+    const d = new Date(deal.created_at);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if (key in buckets) {
+      buckets[key] += deal.deal_value;
+    }
+  }
+  return Object.entries(buckets).map(([key, revenue], i, arr) => {
+    const [year, month] = key.split('-').map(Number);
+    const isLast = i === arr.length - 1;
+    return { month: MONTHS[month], revenue, projected: isLast };
+  });
+}
 
-const OUTSTANDING = [
-  { brand: 'Florée Beauty', creator: 'Maya Thompson', amount: 2560, due: '2026-06-10', status: 'overdue' },
-  { brand: 'Veloura Active', creator: 'Jordan Blake', amount: 960, due: '2026-06-12', status: 'partial' },
-  { brand: 'Luma Skin', creator: 'Maya Thompson', amount: 1440, due: '2026-06-05', status: 'pending' },
-];
+// Outstanding deals = unpaid/partial payment status
+const OUTSTANDING = DEMO_DEALS
+  .filter(d => d.payment_status === 'pending' || d.payment_status === 'partial')
+  .map(d => ({
+    brand: d.brand_name,
+    creator: d.creator_names[0] ?? '—',
+    amount: d.creator_payout,
+    due: d.deadline,
+    status: d.payment_status as string,
+  }))
+  .slice(0, 5);
 
 function fmt(n: number) {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n);
@@ -132,6 +153,7 @@ export default function FinancialHub({ user }: Props) {
   const [rangeOpen, setRangeOpen] = useState(false);
 
   const fin = DEMO_FINANCIALS;
+  const MONTHLY_DATA = buildMonthlyRevenue();
   const changeVsLast = Math.round(
     ((fin.revenue_this_month - fin.revenue_last_month) / fin.revenue_last_month) * 100,
   );
