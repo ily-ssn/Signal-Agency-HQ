@@ -4,13 +4,14 @@ import {
   LayoutDashboard, Users, Layers, Building2, BookOpen,
   BarChart2, DollarSign, MessageCircle, Bell, LogOut,
   X, Calendar, Presentation, FileText, Search, Menu,
-  Bot, Newspaper, Database, Kanban, Sun, Moon,
+  Bot, Newspaper, Database, Kanban, Sun, Moon, UserCheck,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   canViewFinancials, AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
+import { getPendingRegistrations } from '../../lib/db';
 import { DEMO_NOTIFICATIONS_STAFF } from '../../data/demoSeed';
 import BottomSheet from '../shared/BottomSheet';
 
@@ -37,6 +38,7 @@ const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'))
 const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
 const ManagerDailyBrief      = React.lazy(() => import('./ManagerDailyBrief'));
 const DealKanban             = React.lazy(() => import('./DealKanban'));
+const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -58,9 +60,10 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'brand-crm': Building2,
   whitelabel:  Layers,
   onboarding:  LayoutDashboard,
-  'ai-assistant': Bot,
-  'daily-brief':  Newspaper,
-  'brain-feed':   Database,
+  'ai-assistant':  Bot,
+  'daily-brief':   Newspaper,
+  'brain-feed':    Database,
+  'registrations': UserCheck,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
@@ -122,6 +125,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [paletteOpen, setPaletteOpen]     = useState(false);
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
+  const [pendingCount, setPendingCount]   = useState(0);
   const [darkMode, setDarkMode]           = useState(() => {
     return localStorage.getItem('signal_theme') !== 'light';
   });
@@ -155,6 +159,13 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Load pending registrations count for notification dot
+  useEffect(() => {
+    getPendingRegistrations().then(regs => {
+      setPendingCount(regs.filter(r => r.status === 'pending').length);
+    });
   }, []);
 
   function markAllRead() {
@@ -205,9 +216,10 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'brand-crm':    return <S fallback={F}><BrandCRM user={user} /></S>;
       case 'whitelabel':   return <S fallback={F}><WhiteLabelSettings user={user} /></S>;
       case 'onboarding':   return <S fallback={F}><AgencyOnboarding user={user} /></S>;
-      case 'ai-assistant': return <S fallback={F}><AIAssistant user={user} /></S>;
-      case 'daily-brief':  return <S fallback={F}><ManagerDailyBrief user={user} /></S>;
-      case 'brain-feed':   return <S fallback={F}><BrainFeed user={user} /></S>;
+      case 'ai-assistant':  return <S fallback={F}><AIAssistant user={user} /></S>;
+      case 'daily-brief':   return <S fallback={F}><ManagerDailyBrief user={user} /></S>;
+      case 'brain-feed':    return <S fallback={F}><BrainFeed user={user} /></S>;
+      case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
     }
   }
 
@@ -276,7 +288,20 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         }}
                       >
                         <Icon size={15} strokeWidth={1.8} />
-                        <span>{item.label}</span>
+                        <span className="flex-1">{item.label}</span>
+                        {item.id === 'registrations' && pendingCount > 0 && (
+                          <motion.span
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            style={{
+                              background: '#f59e0b', color: '#fff',
+                              borderRadius: 999, fontSize: 9, fontWeight: 800,
+                              padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
+                            }}
+                          >
+                            {pendingCount}
+                          </motion.span>
+                        )}
                       </button>
                     );
                   })}

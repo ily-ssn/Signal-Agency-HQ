@@ -1,5 +1,6 @@
 // ── Roles ──────────────────────────────────────────────────────
 export type UserRole = 'owner' | 'admin' | 'ops' | 'creator';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 export type CreatorTier = 'nano' | 'micro' | 'macro' | 'mega';
 export type XPLevel = 'emerging' | 'rising' | 'established' | 'power' | 'icon';
 export type DealStage =
@@ -37,8 +38,30 @@ export interface Profile {
   location?: string | null;
   joined_at?: string;
   last_active?: string;
+  // approval workflow
+  approval_status?: ApprovalStatus;
+  approved_at?: string | null;
+  approved_by?: string | null;
   // legacy compat
   access_level?: string;
+}
+
+// ── Pending Registration ───────────────────────────────────────
+export interface PendingRegistration {
+  id: string;
+  user_id?: string | null;
+  email: string;
+  full_name: string;
+  instagram_handle?: string | null;
+  tiktok_handle?: string | null;
+  youtube_handle?: string | null;
+  primary_platform?: string | null;
+  oauth_provider: 'google' | 'email';
+  status: ApprovalStatus;
+  review_notes?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
 }
 
 // ── Brand ─────────────────────────────────────────────────────

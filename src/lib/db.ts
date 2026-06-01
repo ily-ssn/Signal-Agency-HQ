@@ -10,7 +10,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import type {
   Profile, Deal, Brand, Program, Module, Lesson,
   AppNotification, Message, GrowthDataPoint, HealthFlag,
-  Opportunity, Resource, Assignment,
+  Opportunity, Resource, Assignment, PendingRegistration,
 } from '../types';
 import {
   DEMO_CREATORS, DEMO_STAFF, DEMO_DEALS, DEMO_BRANDS,
@@ -517,4 +517,125 @@ export async function awardXP(
   });
   // Update cached XP on profile
   await supabase.rpc('increment_xp', { uid: creatorId, amount: xpEarned });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Registration approval workflow
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Demo pending registrations for when Supabase is not configured
+const DEMO_PENDING: PendingRegistration[] = [
+  {
+    id: 'pending-1',
+    user_id: null,
+    email: 'zara.k@gmail.com',
+    full_name: 'Zara Khalid',
+    instagram_handle: 'zarakhalid',
+    tiktok_handle: 'zaraklooks',
+    primary_platform: 'Instagram',
+    oauth_provider: 'google',
+    status: 'pending',
+    created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+  },
+  {
+    id: 'pending-2',
+    user_id: null,
+    email: 'leo.fit@gmail.com',
+    full_name: 'Leo Martins',
+    tiktok_handle: 'leofitlife',
+    primary_platform: 'TikTok',
+    oauth_provider: 'email',
+    status: 'pending',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
+  },
+];
+
+export async function getPendingRegistrations(): Promise<PendingRegistration[]> {
+  if (!isSupabaseConfigured) return DEMO_PENDING;
+  const { data, error } = await supabase
+    .from('pending_registrations')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getPendingRegistrations:', error.message); return []; }
+  return (data ?? []) as PendingRegistration[];
+}
+
+export async function createPendingRegistration(
+  reg: Omit<PendingRegistration, 'id' | 'created_at' | 'status'>,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const { error } = await supabase
+    .from('pending_registrations')
+    .upsert({ ...reg, status: 'pending' }, { onConflict: 'email' });
+  if (error) { console.error('[db] createPendingRegistration:', error.message); return false; }
+  return true;
+}
+
+export async function approveRegistration(
+  registrationId: string,
+  userId: string,
+  reviewedBy: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const { error: regError } = await supabase
+    .from('pending_registrations')
+    .update({ status: 'approved', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy })
+    .eq('id', registrationId);
+  if (regError) { console.error('[db] approveRegistration:', regError.message); return false; }
+
+  const { error: profError } = await supabase
+    .from('profiles')
+    .update({ approval_status: 'approved', approved_at: new Date().toISOString(), approved_by: reviewedBy })
+    .eq('id', userId);
+  if (profError) { console.error('[db] approveRegistration profile:', profError.message); return false; }
+  return true;
+}
+
+export async function rejectRegistration(
+  registrationId: string,
+  userId: string,
+  reviewedBy: string,
+  notes?: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const { error: regError } = await supabase
+    .from('pending_registrations')
+    .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy, review_notes: notes ?? null })
+    .eq('id', registrationId);
+  if (regError) { console.error('[db] rejectRegistration:', regError.message); return false; }
+
+  const { error: profError } = await supabase
+    .from('profiles')
+    .update({ approval_status: 'rejected' })
+    .eq('id', userId);
+  if (profError) { console.error('[db] rejectRegistration profile:', profError.message); return false; }
+  return true;
+}
+
+export async function createPendingProfile(authUserId: string, reg: {
+  full_name: string;
+  email: string;
+  instagram_handle?: string;
+  tiktok_handle?: string;
+  youtube_handle?: string;
+  niche?: string;
+}): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
+  const { error } = await supabase.from('profiles').upsert({
+    id: authUserId,
+    username,
+    full_name: reg.full_name,
+    email: reg.email,
+    role: 'creator',
+    access_level: 'creator',
+    approval_status: 'pending',
+    instagram_handle: reg.instagram_handle ?? null,
+    tiktok_handle: reg.tiktok_handle ?? null,
+    youtube_handle: reg.youtube_handle ?? null,
+    niche: reg.niche ?? null,
+    joined_at: new Date().toISOString(),
+  });
+  if (error) { console.error('[db] createPendingProfile:', error.message); return false; }
+  return true;
 }

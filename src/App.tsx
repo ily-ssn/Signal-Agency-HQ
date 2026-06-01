@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from './lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
 import type { Profile } from './types';
 import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
 import CreatorLayout from './components/creator/CreatorLayout';
 import WelcomeScreen from './components/WelcomeScreen';
+
+const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
+const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
 
@@ -23,18 +26,20 @@ function fallbackProfile(authUser: User): Profile {
   };
 }
 
-async function hydrateProfile(authUser: User): Promise<Profile> {
-  const fallback = fallbackProfile(authUser);
+// Returns null when Supabase is configured but no profile row exists (new user)
+async function hydrateProfile(authUser: User): Promise<Profile | null> {
+  if (!isSupabaseConfigured) return fallbackProfile(authUser);
   try {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', authUser.id)
       .single();
-    if (error || !data) return fallback;
-    return data as Profile;
+    if (data) return data as Profile;
+    if (error?.code === 'PGRST116') return null; // row not found → new user
+    return fallbackProfile(authUser);
   } catch {
-    return fallback;
+    return fallbackProfile(authUser);
   }
 }
 
@@ -50,6 +55,8 @@ function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showWelcome, setShowWelcome] = useState(false);
+  // authUser is set when Supabase session exists but no profile row yet (new user)
+  const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
 
   const runAI = useCallback(async (prompt: string, system?: string): Promise<string> => {
     try {
@@ -92,14 +99,22 @@ function AuthenticatedApp() {
         if (!active) return;
         if (session?.user) {
           const profile = await hydrateProfile(session.user);
-          if (active) {
+          if (!active) return;
+          if (profile === null) {
+            // New user — show registration form
+            setPendingAuthUser(session.user);
+            setUser(null);
+          } else {
+            setPendingAuthUser(null);
             const key = `signal_welcome_${profile.id}`;
-            if (!localStorage.getItem(key)) setShowWelcome(true);
+            if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
+              setShowWelcome(true);
+            }
             setUser(profile);
-            setLoading(false);
           }
+          setLoading(false);
         } else {
-          if (active) { setUser(null); setLoading(false); }
+          if (active) { setUser(null); setPendingAuthUser(null); setLoading(false); }
         }
       }
     );
@@ -111,24 +126,27 @@ function AuthenticatedApp() {
   function handleLogout() {
     supabase.auth.signOut();
     setUser(null);
+    setPendingAuthUser(null);
   }
 
-  if (loading) {
+  if (loading) return <LoadingSpinner />;
+
+  // New user just signed in via Google/email — needs to complete registration
+  if (pendingAuthUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
-        <div className="flex flex-col items-center gap-5">
-          <div className="w-11 h-11 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
-            style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', boxShadow: '0 0 24px rgba(99,102,241,0.3)' }}>
-            S
-          </div>
-          <div className="flex gap-1.5">
-            {[0,1,2].map(i => (
-              <div key={i} className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-bounce"
-                style={{ animationDelay: `${i * 0.12}s`, opacity: 0.7 }} />
-            ))}
-          </div>
-        </div>
-      </div>
+      <React.Suspense fallback={<LoadingSpinner />}>
+        <RegistrationForm
+          authUser={pendingAuthUser}
+          onComplete={(profile) => {
+            setPendingAuthUser(null);
+            setUser(profile);
+          }}
+          onCancel={() => {
+            supabase.auth.signOut();
+            setPendingAuthUser(null);
+          }}
+        />
+      </React.Suspense>
     );
   }
 
@@ -137,6 +155,18 @@ function AuthenticatedApp() {
     if (!localStorage.getItem(key)) setShowWelcome(true);
     setUser(u);
   }} />;
+
+  // User registered but awaiting admin approval
+  if (user.approval_status === 'pending' || user.approval_status === 'rejected') {
+    return (
+      <React.Suspense fallback={<LoadingSpinner />}>
+        <PendingApproval
+          user={user}
+          onLogout={handleLogout}
+        />
+      </React.Suspense>
+    );
+  }
 
   if (showWelcome) {
     return <WelcomeScreen user={user} onDismiss={() => {
@@ -149,6 +179,25 @@ function AuthenticatedApp() {
     return <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />;
   }
   return <AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} />;
+}
+
+function LoadingSpinner() {
+  return (
+    <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
+      <div className="flex flex-col items-center gap-5">
+        <div className="w-11 h-11 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
+          style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', boxShadow: '0 0 24px rgba(99,102,241,0.3)' }}>
+          S
+        </div>
+        <div className="flex gap-1.5">
+          {[0,1,2].map(i => (
+            <div key={i} className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-bounce"
+              style={{ animationDelay: `${i * 0.12}s`, opacity: 0.7 }} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ── App ───────────────────────────────────────────────────────

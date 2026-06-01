@@ -1,10 +1,22 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
-import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap, ChevronRight } from 'lucide-react';
+import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap, ChevronRight, UserPlus } from 'lucide-react';
 import type { Profile } from '../types';
 import { DEMO_STAFF, DEMO_CREATORS } from '../data/demoSeed';
 import { getRoleLabel } from '../lib/permissions';
+
+// Google "G" SVG icon
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
+      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+    </svg>
+  );
+}
 
 interface Props {
   onDemoLogin?: (profile: Profile) => void;
@@ -57,7 +69,7 @@ function LoginContent({
   showPass, setShowPass,
   busy, errorText,
   showDemoPanel, setShowDemoPanel,
-  handleLogin, loginAsDemo,
+  handleLogin, loginAsDemo, handleGoogleLogin,
   dark,
 }: {
   email: string; setEmail: (v: string) => void;
@@ -67,6 +79,7 @@ function LoginContent({
   showDemoPanel: boolean; setShowDemoPanel: (fn: (o: boolean) => boolean) => void;
   handleLogin: (e: React.FormEvent) => void;
   loginAsDemo: (p: Profile) => void;
+  handleGoogleLogin: () => void;
   dark?: boolean;
 }) {
   const labelColor   = dark ? 'rgba(255,255,255,0.45)' : undefined;
@@ -293,6 +306,53 @@ function LoginContent({
           ) : 'Sign in to Signal'}
         </button>
       </form>
+
+      {/* Google OAuth button */}
+      <div className="relative my-4">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t" style={{ borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e2e8f0' }} />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="px-3 text-xs font-medium"
+            style={{ background: dark ? 'transparent' : '#fff', color: dark ? 'rgba(255,255,255,0.35)' : '#94a3b8' }}>
+            or
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleGoogleLogin}
+        className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm"
+        style={{
+          height: 48,
+          background: dark ? 'rgba(255,255,255,0.07)' : '#fff',
+          border: `1px solid ${dark ? 'rgba(255,255,255,0.14)' : '#e2e8f0'}`,
+          color: dark ? '#f1f5f9' : '#0f172a',
+          backdropFilter: dark ? 'blur(8px)' : undefined,
+        }}
+      >
+        <GoogleIcon />
+        Continue with Google
+      </button>
+
+      {/* Register link */}
+      <div className="mt-5 text-center">
+        <span className="text-xs" style={{ color: dark ? 'rgba(255,255,255,0.30)' : '#94a3b8' }}>
+          New to Signal?{' '}
+        </span>
+        <a
+          href="/register"
+          onClick={(e) => {
+            e.preventDefault();
+            handleGoogleLogin(); // Google is primary registration method
+          }}
+          className="text-xs font-bold"
+          style={{ color: '#6366f1' }}
+        >
+          Register now
+        </a>
+      </div>
     </>
   );
 }
@@ -314,6 +374,14 @@ export default function Login({ onDemoLogin }: Props) {
     setBusy(false);
   };
 
+  const handleGoogleLogin = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) setErrorText(error.message);
+  };
+
   function loginAsDemo(profile: Profile) {
     onDemoLogin?.(profile);
   }
@@ -324,7 +392,7 @@ export default function Login({ onDemoLogin }: Props) {
     showPass, setShowPass,
     busy, errorText,
     showDemoPanel, setShowDemoPanel,
-    handleLogin, loginAsDemo,
+    handleLogin, loginAsDemo, handleGoogleLogin,
   };
 
   return (
