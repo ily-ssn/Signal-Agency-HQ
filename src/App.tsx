@@ -150,11 +150,7 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!user) return <Login onDemoLogin={(u) => {
-    const key = `signal_welcome_${u.id}`;
-    if (!localStorage.getItem(key)) setShowWelcome(true);
-    setUser(u);
-  }} />;
+  if (!user) return <Login />;
 
   // User registered but awaiting admin approval
   if (user.approval_status === 'pending' || user.approval_status === 'rejected') {
