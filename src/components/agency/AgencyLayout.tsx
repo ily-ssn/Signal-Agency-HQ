@@ -640,39 +640,44 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               onClick={() => navigate(tab)}
               className="tab-bar-item"
             >
-              {/* Active indicator pill above icon */}
-              <div style={{ position: 'relative', width: 28, height: 3, marginBottom: 4 }}>
-                {isActive && (
-                  <motion.div
-                    layoutId="agency-tab"
-                    transition={TAB_SPRING}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      background: 'var(--accent)',
-                      borderRadius: 2,
-                    }}
-                  />
-                )}
-              </div>
+              {/* Floating pill behind active tab */}
+              {isActive && (
+                <motion.div
+                  layoutId="agency-tab-pill"
+                  transition={TAB_SPRING}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 14,
+                    background: 'var(--accent-dim)',
+                    border: '1px solid rgba(99,102,241,0.18)',
+                  }}
+                />
+              )}
 
-              <Icon
-                size={22}
-                strokeWidth={isActive ? 2.2 : 1.5}
-                style={{
-                  color: isActive ? 'var(--accent)' : 'var(--text-faint)',
-                  opacity: isActive ? 1 : 0.6,
-                }}
-              />
+              <motion.div
+                whileTap={{ scale: 0.82 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                style={{ position: 'relative', zIndex: 1 }}
+              >
+                <Icon
+                  size={20}
+                  strokeWidth={isActive ? 2.2 : 1.5}
+                  style={{
+                    color: isActive ? 'var(--accent)' : 'var(--text-faint)',
+                    opacity: isActive ? 1 : 0.65,
+                  }}
+                />
+              </motion.div>
 
               <span
                 style={{
                   fontSize: 10,
-                  fontWeight: 600,
-                  textTransform: 'none',
+                  fontWeight: isActive ? 700 : 500,
                   color: isActive ? 'var(--accent)' : 'var(--text-faint)',
-                  opacity: isActive ? 1 : 0.6,
-                  marginTop: 2,
+                  opacity: isActive ? 1 : 0.65,
+                  position: 'relative',
+                  zIndex: 1,
                 }}
               >
                 {item?.label.split(' ')[0]}

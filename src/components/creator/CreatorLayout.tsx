@@ -541,47 +541,43 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             <button
               key={tab}
               onClick={() => navigate(tab)}
-              className="tab-bar-item pressable"
-              style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)', opacity: isActive ? 1 : 0.7 }}
+              className="tab-bar-item"
             >
-              {/* Active indicator dot above icon */}
-              <div style={{ height: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
-                <AnimatePresence>
-                  {isActive && (
-                    <motion.div
-                      layoutId="tab-indicator"
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0, opacity: 0 }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                      style={{
-                        width: 4,
-                        height: 4,
-                        borderRadius: 999,
-                        background: 'var(--accent)',
-                      }}
-                    />
-                  )}
-                </AnimatePresence>
-              </div>
+              {/* Floating pill behind active tab */}
+              {isActive && (
+                <motion.div
+                  layoutId="creator-tab-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 14,
+                    background: 'var(--accent-dim)',
+                    border: '1px solid rgba(99,102,241,0.18)',
+                  }}
+                />
+              )}
 
               <motion.div
-                whileTap={{ scale: 0.85 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+                whileTap={{ scale: 0.82 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                style={{ position: 'relative', zIndex: 1 }}
               >
                 <Icon
-                  size={isActive ? 22 : 20}
+                  size={20}
                   strokeWidth={isActive ? 2.2 : 1.6}
-                  style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)' }}
+                  style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)', opacity: isActive ? 1 : 0.65 }}
                 />
               </motion.div>
               <span
                 style={{
                   fontSize: 10,
-                  fontWeight: 600,
+                  fontWeight: isActive ? 700 : 500,
                   lineHeight: 1,
-                  marginTop: 3,
+                  position: 'relative',
+                  zIndex: 1,
                   color: isActive ? 'var(--accent)' : 'var(--text-faint)',
+                  opacity: isActive ? 1 : 0.65,
                 }}
               >
                 {MOBILE_TAB_LABELS[tab]}

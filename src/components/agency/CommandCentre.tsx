@@ -122,38 +122,51 @@ interface KpiCardProps {
 }
 
 function KpiCard({ label, numValue, prefix = '', suffix = '', sub, icon: Icon, iconColor, iconBg, delay }: KpiCardProps) {
+  const accentColor = iconColor ?? 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.35 }}
-      className="glass-card pressable rounded-2xl p-4 md:p-5 min-h-[72px]"
+      initial={{ opacity: 0, y: 14, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ delay, type: 'spring', stiffness: 320, damping: 28 }}
+      whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 22 } }}
+      style={{
+        borderRadius: 16,
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderLeft: `3px solid ${accentColor}`,
+        padding: '16px',
+        position: 'relative',
+        overflow: 'hidden',
+        cursor: 'default',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+      }}
     >
-      <div className="flex items-start justify-between">
-        <div
-          className="text-[10px] font-black uppercase tracking-widest leading-tight pr-1"
-          style={{ color: 'var(--text-secondary)' }}
-        >
+      {/* Ambient glow */}
+      <div style={{
+        position: 'absolute', top: -32, right: -24,
+        width: 96, height: 96, borderRadius: '50%',
+        background: accentColor, opacity: 0.07,
+        filter: 'blur(28px)', pointerEvents: 'none',
+      }} />
+
+      <div className="flex items-start justify-between mb-3">
+        <div className="text-[10px] font-black uppercase tracking-[0.14em] leading-tight pr-1" style={{ color: 'var(--text-faint)' }}>
           {label}
         </div>
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: iconBg ?? 'var(--accent-dim)' }}
-        >
-          <Icon size={14} style={{ color: iconColor ?? 'var(--accent)' }} strokeWidth={2} />
+        <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0" style={{ background: iconBg ?? 'var(--accent-dim)' }}>
+          <Icon size={13} style={{ color: accentColor }} strokeWidth={2.2} />
         </div>
       </div>
+
       <AnimatedCounter
         value={numValue}
         prefix={prefix}
         suffix={suffix}
-        className="syne text-2xl md:text-3xl font-black mt-2 num block"
-        style={{ color: 'var(--text-primary)' } as React.CSSProperties}
+        className="syne font-black num block"
+        style={{ color: 'var(--text-primary)', fontSize: 30, lineHeight: 1 } as React.CSSProperties}
       />
-      <div
-        className="text-[11px] mt-1"
-        style={{ color: 'var(--text-faint)' }}
-      >
+
+      <div className="text-[11px] mt-2" style={{ color: 'var(--text-faint)' }}>
         {sub}
       </div>
     </motion.div>
@@ -323,8 +336,8 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
             {greeting}, {user.full_name.split(' ')[0]}
           </div>
           <h1
-            className="syne text-xl font-black mt-0.5"
-            style={{ color: 'var(--text-primary)' }}
+            className="syne text-2xl font-black mt-0.5"
+            style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}
           >
             Command Centre
           </h1>
@@ -600,10 +613,12 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
             return (
               <motion.div
                 key={creator.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.32 + i * 0.06, duration: 0.3 }}
-                className="glass-card rounded-2xl p-4 pressable"
+                initial={{ opacity: 0, y: 14, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ delay: 0.32 + i * 0.06, type: 'spring', stiffness: 300, damping: 28 }}
+                whileHover={{ y: -3, transition: { type: 'spring', stiffness: 420, damping: 22 } }}
+                className="glass-card rounded-2xl p-4"
+                style={{ cursor: 'default' }}
               >
                 {/* Avatar + name */}
                 <div className="flex items-center gap-3 mb-3">
@@ -649,7 +664,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
                       Health
                     </span>
                     <span
-                      className="text-xs font-bold num"
+                      className="syne text-sm font-black num"
                       style={{ color: healthColor(health) }}
                     >
                       {health}

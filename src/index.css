@@ -18,7 +18,7 @@
   --danger:  #ef4444;
 
   /* iOS-style spacing */
-  --tab-bar-height: 56px;
+  --tab-bar-height: 64px;
   --header-height:  52px;
   --safe-bottom:    env(safe-area-inset-bottom, 0px);
   --safe-top:       env(safe-area-inset-top, 0px);
@@ -136,6 +136,18 @@ button, a, [role="button"] {
   border: 1px solid rgba(255,255,255,0.1);
 }
 
+/* ── Elevated card with ambient depth ───────────────────────── */
+.card-elevated {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.2);
+}
+.card-elevated:hover {
+  border-color: var(--border-hi);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 8px 28px rgba(0,0,0,0.25);
+}
+
 [data-theme="light"] .glass {
   background: rgba(255,255,255,0.75);
   backdrop-filter: blur(16px);
@@ -213,6 +225,7 @@ button, a, [role="button"] {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.25), 0 4px 20px rgba(0,0,0,0.15);
 }
 
 /* ── Accent utilities ───────────────────────────────────────── */
@@ -245,12 +258,14 @@ button, a, [role="button"] {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: rgba(10,10,15,0.55) !important;
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  background: rgba(8,8,14,0.82) !important;
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   border-top: 1px solid rgba(255,255,255,0.06);
   padding-bottom: var(--safe-bottom);
   height: calc(var(--tab-bar-height) + var(--safe-bottom));
+  padding-left: 8px;
+  padding-right: 8px;
 }
 @media (min-width: 768px) {
   .tab-bar {
@@ -264,18 +279,17 @@ button, a, [role="button"] {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  min-width: 48px;
-  min-height: 44px;
-  transition: opacity 0.15s ease;
+  padding: 8px 14px;
+  border-radius: 14px;
+  flex: 1;
+  min-height: 48px;
+  position: relative;
   -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.12s ease;
 }
 
 .tab-bar-item:active {
-  opacity: 0.6;
-  transform: scale(0.94);
-  transition: transform 0.1s ease, opacity 0.1s ease;
+  opacity: 0.7;
 }
 
 /* ── iOS Header ─────────────────────────────────────────────── */
@@ -310,7 +324,7 @@ button, a, [role="button"] {
 
 /* ── Page container with safe areas ────────────────────────── */
 .mobile-nav-pad {
-  padding-bottom: calc(var(--tab-bar-height) + var(--safe-bottom) + 16px);
+  padding-bottom: calc(72px + var(--safe-bottom) + 16px);
 }
 @media (min-width: 768px) {
   .mobile-nav-pad {

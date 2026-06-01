@@ -267,7 +267,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
         className="flex items-center justify-between mb-4"
       >
         <div>
-          <div className="syne text-lg font-black" style={{ color: 'var(--text-primary)' }}>
+          <div className="syne text-2xl font-black" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             Hey, {firstName}
           </div>
           <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
@@ -315,43 +315,34 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.05 + i * 0.08 }}
-            whileHover={{ y: -2, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
+            whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
             className="rounded-xl flex flex-col justify-between cursor-default"
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--border)',
-              padding: '12px 14px',
-              minHeight: 76,
+              borderTop: `2.5px solid ${card.accent}`,
+              padding: '14px',
+              minHeight: 84,
               position: 'relative',
               overflow: 'hidden',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
             }}
           >
-            {/* Subtle accent glow behind number */}
-            <div
-              style={{
-                position: 'absolute',
-                bottom: -20,
-                right: -10,
-                width: 60,
-                height: 60,
-                borderRadius: '50%',
-                background: card.accent,
-                opacity: 0.06,
-                filter: 'blur(16px)',
-                pointerEvents: 'none',
-              }}
-            />
-            <div
-              className="text-[9px] font-black uppercase tracking-[0.14em] mb-1.5"
-              style={{ color: 'var(--text-faint)' }}
-            >
+            {/* Ambient accent glow */}
+            <div style={{
+              position: 'absolute', bottom: -24, right: -16,
+              width: 72, height: 72, borderRadius: '50%',
+              background: card.accent, opacity: 0.08,
+              filter: 'blur(20px)', pointerEvents: 'none',
+            }} />
+            <div className="text-[9px] font-black uppercase tracking-[0.12em] mb-2" style={{ color: 'var(--text-faint)' }}>
               {card.label}
             </div>
             <div className="flex items-end justify-between gap-1">
               <motion.div
-                className="syne font-black text-xl leading-none"
-                style={{ color: 'var(--text-primary)' }}
-                animate={{ scale: [1, 1.03, 1] }}
+                className="syne font-black leading-none"
+                style={{ color: 'var(--text-primary)', fontSize: 24 }}
+                animate={{ scale: [1, 1.04, 1] }}
                 transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
               >
                 {card.value}
@@ -368,7 +359,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 </span>
               )}
             </div>
-            {card.sub && <div className="mt-1">{card.sub}</div>}
+            {card.sub && <div className="mt-1.5">{card.sub}</div>}
           </motion.div>
         ))}
       </div>
