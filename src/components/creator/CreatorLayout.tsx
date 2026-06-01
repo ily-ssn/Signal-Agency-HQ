@@ -11,6 +11,7 @@ import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
 import { DEMO_NOTIFICATIONS_CREATOR } from '../../data/demoSeed';
 import ErrorBoundary from '../shared/ErrorBoundary';
+import { updateProfile } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -109,9 +110,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
-    const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
-    if (done) return false;
-    return !user.bio && !user.instagram_handle && !user.tiktok_handle;
+    return !localStorage.getItem(`signal_onboarding_done_${user.id}`);
   });
 
   useEffect(() => {
@@ -521,9 +520,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         <Suspense fallback={null}>
           <CreatorOnboarding
             user={user}
-            onComplete={(_updates) => {
+            onComplete={(updates) => {
               localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
               setShowOnboarding(false);
+              updateProfile(user.id, updates);
             }}
             onSkip={() => {
               localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
