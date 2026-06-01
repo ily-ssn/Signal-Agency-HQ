@@ -10,6 +10,7 @@ import {
 import type { Profile } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
 import { DEMO_NOTIFICATIONS_CREATOR } from '../../data/demoSeed';
+import ErrorBoundary from '../shared/ErrorBoundary';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -498,7 +499,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               transition={{ duration: 0.18, ease: 'easeOut' }}
               style={{ height: '100%' }}
             >
-              {renderPage()}
+              <ErrorBoundary>{renderPage()}</ErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </main>

@@ -15,6 +15,7 @@ import { getPendingRegistrations } from '../../lib/db';
 import { DEMO_NOTIFICATIONS_STAFF } from '../../data/demoSeed';
 import BottomSheet from '../shared/BottomSheet';
 
+import ErrorBoundary from '../shared/ErrorBoundary';
 import CommandCentre from './CommandCentre';
 const CreatorRoster    = React.lazy(() => import('./CreatorRoster'));
 const DealPipeline     = React.lazy(() => import('./DealPipeline'));
@@ -611,7 +612,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               exit={{ opacity: 0, x: -10 }}
               transition={PAGE_SPRING}
             >
-              {renderPage()}
+              <ErrorBoundary>{renderPage()}</ErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </main>
@@ -710,7 +711,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                 <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
-                  <div className="text-xs mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{n.body}</div>
+                  <div className="text-xs mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{n.message}</div>
                   <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>{n.created_at}</div>
                 </div>
               </div>

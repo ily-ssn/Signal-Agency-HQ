@@ -21,7 +21,7 @@ export function buildContext(user: Profile): LiveContext {
     const total = (user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0) + (user.youtube_subscribers ?? 0);
     ctx.followers = total.toLocaleString('en-GB');
     ctx.engagementRate = user.engagement_rate ? `${user.engagement_rate}%` : 'unknown';
-    const myDeals = DEMO_DEALS.filter(d => d.creator_names?.includes(user.full_name));
+    const myDeals = DEMO_DEALS.filter(d => d.creator_ids?.includes(user.id));
     ctx.activeDeals = myDeals.filter(d => d.stage !== 'closed').map(d => `${d.brand_name} (${d.stage}, £${d.creator_payout})`).join(', ') || 'None';
   } else {
     ctx.rosterSummary = `${DEMO_CREATORS.length} creators managed`;

@@ -76,27 +76,16 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     let active = true;
+    // Failsafe: clear loading after 6s in case onAuthStateChange never fires
     const failSafe = setTimeout(() => { if (active) setLoading(false); }, 6000);
 
-    async function bootstrap() {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!active) return;
-        if (session?.user) {
-          const profile = await hydrateProfile(session.user);
-          if (active) setUser(profile);
-        }
-      } catch {
-        // no-op — leave user null → Login
-      } finally {
-        if (active) setLoading(false);
-        clearTimeout(failSafe);
-      }
-    }
-
+    // onAuthStateChange fires immediately with INITIAL_SESSION for an existing
+    // session, so it is the single authoritative state driver — no separate
+    // bootstrap() call needed, which eliminates the double-hydration race.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event: string, session: Session | null) => {
         if (!active) return;
+        clearTimeout(failSafe);
         if (session?.user) {
           const profile = await hydrateProfile(session.user);
           if (!active) return;
@@ -114,12 +103,13 @@ function AuthenticatedApp() {
           }
           setLoading(false);
         } else {
-          if (active) { setUser(null); setPendingAuthUser(null); setLoading(false); }
+          setUser(null);
+          setPendingAuthUser(null);
+          setLoading(false);
         }
       }
     );
 
-    bootstrap();
     return () => { active = false; clearTimeout(failSafe); subscription.unsubscribe(); };
   }, []);
 

@@ -328,7 +328,7 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
     .select(`
       *,
       modules:training_modules(count),
-      progress:creator_training_progress!inner(progress_pct, is_enrolled, is_completed)
+      progress:creator_training_progress(progress_pct, is_enrolled, is_completed)
     `)
     .order('order_index');
 
@@ -343,7 +343,7 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
     tier: p.tier,
     is_mandatory: p.is_mandatory,
     order_index: p.order_index,
-    module_count: (p.modules as Array<unknown>)?.length ?? 0,
+    module_count: (p.modules as Array<{ count: number }>)?.[0]?.count ?? 0,
     progress_pct: (p.progress as Array<{ progress_pct: number }>)?.[0]?.progress_pct ?? 0,
     is_enrolled: (p.progress as Array<{ is_enrolled: boolean }>)?.[0]?.is_enrolled ?? false,
     is_completed: (p.progress as Array<{ is_completed: boolean }>)?.[0]?.is_completed ?? false,
@@ -365,7 +365,7 @@ export async function getProgramModules(programId: string): Promise<Module[]> {
     description: m.description,
     order_index: m.order_index,
     xp_reward: m.xp_reward,
-    lesson_count: (m.lessons as Array<unknown>)?.length ?? 0,
+    lesson_count: (m.lessons as Array<{ count: number }>)?.[0]?.count ?? 0,
   })) as Module[];
 }
 
@@ -573,10 +573,11 @@ export async function createPendingRegistration(
 
 export async function approveRegistration(
   registrationId: string,
-  userId: string,
+  userId: string | null,
   reviewedBy: string,
 ): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
+  if (!userId) { console.error('[db] approveRegistration: no userId'); return false; }
   const { error: regError } = await supabase
     .from('pending_registrations')
     .update({ status: 'approved', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy })
@@ -593,11 +594,12 @@ export async function approveRegistration(
 
 export async function rejectRegistration(
   registrationId: string,
-  userId: string,
+  userId: string | null,
   reviewedBy: string,
   notes?: string,
 ): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
+  if (!userId) { console.error('[db] rejectRegistration: no userId'); return false; }
   const { error: regError } = await supabase
     .from('pending_registrations')
     .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy, review_notes: notes ?? null })

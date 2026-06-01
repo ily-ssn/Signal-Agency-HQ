@@ -50,7 +50,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       tiktok_handle:    primaryPlatform === 'TikTok'    ? handle : undefined,
       youtube_handle:   primaryPlatform === 'YouTube'   ? handle : undefined,
       primary_platform: primaryPlatform,
-      oauth_provider: 'google',
+      oauth_provider: (authUser.app_metadata?.provider as string) === 'google' ? 'google' : 'email',
     });
 
     if (!ok) {

@@ -659,7 +659,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                   </div>
                 </div>
                 <button
-                  onClick={() => onNavigate('comms')}
+                  onClick={() => onNavigate('notifications')}
                   className="flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
                   style={{
                     background: 'var(--accent-dim)',
