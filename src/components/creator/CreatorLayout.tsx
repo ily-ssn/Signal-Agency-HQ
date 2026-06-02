@@ -34,6 +34,7 @@ const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
 const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
 const RateCalculator         = React.lazy(() => import('./RateCalculator'));
+const SpotlightTour          = React.lazy(() => import('./SpotlightTour'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -118,6 +119,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
     if (done) return false;
     return !user.bio && !user.instagram_handle && !user.tiktok_handle;
+  });
+
+  const [showTour, setShowTour] = useState<boolean>(() => {
+    // Show tour only after onboarding is done and tour hasn't been seen
+    const onboardingDone = Boolean(localStorage.getItem(`signal_onboarding_done_${user.id}`));
+    const tourDone = Boolean(localStorage.getItem(`signal_tour_done_${user.id}`));
+    return onboardingDone && !tourDone;
   });
 
   // Load real notifications; seed a welcome notif if the user has none
@@ -229,11 +237,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           onComplete={(updates) => {
             localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
             setShowOnboarding(false);
+            setShowTour(true);
             updateProfile(user.id, updates);
           }}
           onSkip={() => {
             localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
             setShowOnboarding(false);
+            setShowTour(true);
           }}
         />
       </Suspense>
@@ -283,6 +293,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   )}
                   <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
                     <button
+                      data-tour={item.id}
                       onClick={() => navigate(item.id)}
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
                       style={{
@@ -614,6 +625,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           return (
             <button
               key={tab}
+              data-tour={tab}
               onClick={() => navigate(tab)}
               className="tab-bar-item"
             >
@@ -660,6 +672,16 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           );
         })}
       </nav>
+
+      {/* ── Spotlight tour ────────────────────────────────────── */}
+      {showTour && (
+        <Suspense fallback={null}>
+          <SpotlightTour
+            userId={user.id}
+            onDone={() => setShowTour(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
