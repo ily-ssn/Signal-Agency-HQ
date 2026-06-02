@@ -171,6 +171,13 @@ export default function MyTraining({ user }: MyTrainingProps) {
   const [sheetProgram, setSheetProgram]           = useState<Program | null>(null);
   // Filter chip
   const [categoryFilter, setCategoryFilter]       = useState<CategoryFilter>('all');
+  // Top-level tab (academy / lounge)
+  const [mainTab, setMainTab]                     = useState<'academy' | 'lounge'>('academy');
+  // Lounge state
+  const [loungeQuery, setLoungeQuery]             = useState('');
+  const [loungeVideos, setLoungeVideos]           = useState<YouTubeVideo[]>([]);
+  const [loungeLoading, setLoungeLoading]         = useState(false);
+  const [loungeNiche, setLoungeNiche]             = useState('');
   // Training gap advisor
   const [gapText, setGapText]                     = useState('');
   const [gapLoading, setGapLoading]               = useState(false);
@@ -252,6 +259,27 @@ export default function MyTraining({ user }: MyTrainingProps) {
       .finally(() => setGapLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, programs.length]);
+
+  // Load lounge videos when tab activates
+  useEffect(() => {
+    if (mainTab !== 'lounge') return;
+    if (loungeVideos.length > 0) return; // already loaded
+    const niche = user.niche ?? 'lifestyle';
+    setLoungeNiche(niche);
+    setLoungeLoading(true);
+    const defaultQuery = `${niche} influencer vlog creator 2024`;
+    youtubeSearch(defaultQuery).then(vids => {
+      setLoungeVideos(vids);
+    }).catch(() => null).finally(() => setLoungeLoading(false));
+  }, [mainTab]);
+
+  function searchLounge() {
+    if (!loungeQuery.trim()) return;
+    setLoungeLoading(true);
+    youtubeSearch(loungeQuery + ' influencer creator').then(vids => {
+      setLoungeVideos(vids);
+    }).catch(() => null).finally(() => setLoungeLoading(false));
+  }
 
   const sortedPrograms = [...programs].sort((a, b) => {
     const scoreA = a.is_completed ? 2 : (a.progress_pct && a.progress_pct > 0) ? 0 : 1;
@@ -339,10 +367,175 @@ export default function MyTraining({ user }: MyTrainingProps) {
 
     return (
       <div className="page-pad max-w-2xl mx-auto space-y-5">
-        <div>
-          <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+              {mainTab === 'academy' ? 'Your training programs' : 'Watch. Get inspired. Level up.'}
+            </p>
+          </div>
         </div>
+
+        {/* Main tab switcher */}
+        <div
+          className="flex rounded-2xl p-1 gap-1"
+          style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+        >
+          {([
+            { key: 'academy', label: '🎓 Training' },
+            { key: 'lounge',  label: '🎬 Creator Lounge' },
+          ] as const).map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setMainTab(tab.key)}
+              className="flex-1 rounded-xl text-sm font-bold transition-all"
+              style={{
+                height: 38,
+                background: mainTab === tab.key ? 'var(--accent)' : 'transparent',
+                color: mainTab === tab.key ? '#fff' : 'var(--text-faint)',
+                border: 'none', cursor: 'pointer',
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Creator Lounge ── */}
+        {mainTab === 'lounge' && (
+          <div className="space-y-4">
+            {/* Search bar */}
+            <form onSubmit={e => { e.preventDefault(); searchLounge(); }} className="flex gap-2">
+              <input
+                value={loungeQuery}
+                onChange={e => setLoungeQuery(e.target.value)}
+                placeholder={`Search creators, niches, vlogs…`}
+                style={{
+                  flex: 1, height: 44, borderRadius: 14,
+                  background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                  color: 'var(--text-primary)', fontSize: 14, padding: '0 14px',
+                  outline: 'none',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={loungeLoading}
+                style={{
+                  height: 44, borderRadius: 14, paddingInline: 18,
+                  background: 'var(--accent)', color: '#fff',
+                  border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                  opacity: loungeLoading ? 0.6 : 1,
+                }}
+              >
+                {loungeLoading ? '…' : 'Search'}
+              </button>
+            </form>
+
+            {/* Niche chip hint */}
+            {!loungeQuery && loungeNiche && (
+              <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
+                Showing <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{loungeNiche}</span> content — search above to explore any niche
+              </p>
+            )}
+
+            {/* Loading skeletons */}
+            {loungeLoading && (
+              <div className="grid grid-cols-1 gap-3">
+                {[1,2,3].map(i => (
+                  <div key={i} className="rounded-2xl overflow-hidden animate-pulse" style={{ background: 'var(--bg-surface)', height: 110 }} />
+                ))}
+              </div>
+            )}
+
+            {/* Video cards */}
+            {!loungeLoading && loungeVideos.length > 0 && (
+              <div className="space-y-3">
+                {loungeVideos.map((vid, i) => (
+                  <motion.a
+                    key={vid.videoId}
+                    href={`https://www.youtube.com/watch?v=${vid.videoId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.06, duration: 0.22 }}
+                    whileHover={{ scale: 1.015 }}
+                    style={{
+                      display: 'flex', gap: 12, alignItems: 'flex-start',
+                      background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                      borderRadius: 16, padding: 12, textDecoration: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {/* Thumbnail */}
+                    <div style={{
+                      width: 120, height: 68, borderRadius: 10, overflow: 'hidden',
+                      flexShrink: 0, background: 'var(--bg-elevated)', position: 'relative',
+                    }}>
+                      <img
+                        src={vid.thumbnail}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        loading="lazy"
+                      />
+                      {/* Play overlay */}
+                      <div style={{
+                        position: 'absolute', inset: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: 'rgba(0,0,0,0.3)',
+                      }}>
+                        <div style={{
+                          width: 28, height: 28, borderRadius: '50%',
+                          background: 'rgba(255,0,0,0.85)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                          <Play size={12} fill="white" color="white" />
+                        </div>
+                      </div>
+                    </div>
+                    {/* Info */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p
+                        className="text-sm font-semibold"
+                        style={{
+                          color: 'var(--text-primary)',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        } as React.CSSProperties}
+                      >
+                        {vid.title}
+                      </p>
+                      <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>
+                        {vid.channelTitle}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-1.5">
+                        <Youtube size={11} style={{ color: '#ff0000' }} />
+                        <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>YouTube</span>
+                        <ExternalLink size={10} style={{ color: 'var(--text-faint)', marginLeft: 'auto' }} />
+                      </div>
+                    </div>
+                  </motion.a>
+                ))}
+              </div>
+            )}
+
+            {/* Empty state */}
+            {!loungeLoading && loungeVideos.length === 0 && (
+              <div className="flex flex-col items-center gap-3 py-16 text-center">
+                <Youtube size={40} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+                <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
+                  Search for your favourite creators or niches above
+                </p>
+              </div>
+            )}
+            <div className="mobile-nav-pad" />
+          </div>
+        )}
+
+        {/* ── Academy content (hidden when Lounge active) ── */}
+        {mainTab === 'academy' && <>
 
         {/* AI Training Gap Advisor */}
         {(gapLoading || gapText) && (
@@ -599,6 +792,8 @@ export default function MyTraining({ user }: MyTrainingProps) {
             </div>
           )}
         </BottomSheet>
+
+        </> /* end mainTab === 'academy' */}
       </div>
     );
   }
