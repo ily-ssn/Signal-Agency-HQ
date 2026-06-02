@@ -123,6 +123,27 @@ function AuthenticatedApp() {
     return () => { active = false; clearTimeout(failSafe); subscription.unsubscribe(); };
   }, []);
 
+  // Real-time listener: when the pending user's profile gets approved/rejected,
+  // update state immediately so they don't have to refresh
+  useEffect(() => {
+    if (!user?.id || (user.approval_status !== 'pending' && user.approval_status !== 'rejected')) return;
+    const channel = supabase
+      .channel(`approval-watch:${user.id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'profiles',
+        filter: `id=eq.${user.id}`,
+      }, (payload) => {
+        const updated = payload.new as Profile;
+        if (updated.approval_status === 'approved') {
+          setUser(updated);
+        } else if (updated.approval_status === 'rejected') {
+          setUser(updated);
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id, user?.approval_status]);
+
   function handleLogout() {
     supabase.auth.signOut();
     setUser(null);
@@ -159,6 +180,10 @@ function AuthenticatedApp() {
         <PendingApproval
           user={user}
           onLogout={handleLogout}
+          onRefresh={async () => {
+            const fresh = await hydrateProfile({ id: user.id, email: user.email } as any);
+            if (fresh) setUser(fresh);
+          }}
         />
       </React.Suspense>
     );

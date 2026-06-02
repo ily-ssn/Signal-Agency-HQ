@@ -1,14 +1,15 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { LogOut, Clock, CheckCircle, XCircle, Mail } from 'lucide-react';
+import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
 import type { Profile } from '../types';
 
 interface Props {
   user: Profile;
   onLogout: () => void;
+  onRefresh?: () => void;
 }
 
-export default function PendingApproval({ user, onLogout }: Props) {
+export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
   const isRejected = user.approval_status === 'rejected';
   const firstName = user.full_name.split(' ')[0];
 
@@ -174,18 +175,34 @@ export default function PendingApproval({ user, onLogout }: Props) {
           </div>
         </motion.div>
 
-        {/* Sign out */}
-        <button
-          onClick={onLogout}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: 500,
-            padding: '8px 16px',
-          }}
-        >
-          <LogOut size={14} /> Sign out
-        </button>
+        {/* Actions */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+          {onRefresh && !isRejected && (
+            <button
+              onClick={onRefresh}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)',
+                borderRadius: 10, cursor: 'pointer',
+                color: '#818cf8', fontSize: 13, fontWeight: 600,
+                padding: '8px 18px',
+              }}
+            >
+              <RefreshCw size={13} /> Check approval status
+            </button>
+          )}
+          <button
+            onClick={onLogout}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              background: 'none', border: 'none', cursor: 'pointer',
+              color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: 500,
+              padding: '8px 16px',
+            }}
+          >
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
       </motion.div>
     </div>
   );
