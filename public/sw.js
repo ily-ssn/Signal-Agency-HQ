@@ -1,4 +1,4 @@
-const CACHE_NAME = 'signal-v3';
+const CACHE_NAME = 'signal-v4';
 
 self.addEventListener('install', e => {
   // Pre-cache index.html immediately so the fallback always exists
@@ -43,9 +43,11 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(res => {
-        // Update the index.html cache on every successful fetch
+        // Clone synchronously before any async operation — body gets consumed
+        // the moment we hand res back to the browser, so clone must happen now
         if (url.pathname === '/' || url.pathname.endsWith('.html')) {
-          caches.open(CACHE_NAME).then(c => c.put(e.request, res.clone()));
+          const toCache = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(e.request, toCache));
         }
         return res;
       })

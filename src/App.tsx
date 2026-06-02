@@ -181,7 +181,9 @@ function AuthenticatedApp() {
           user={user}
           onLogout={handleLogout}
           onRefresh={async () => {
-            const fresh = await hydrateProfile({ id: user.id, email: user.email } as any);
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.user) return;
+            const fresh = await hydrateProfile(session.user);
             if (fresh) setUser(fresh);
           }}
         />
