@@ -10,7 +10,9 @@ import {
 } from 'recharts';
 import type { Profile } from '../../types';
 import { XP_LEVELS } from '../../types';
-import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR, DEMO_STAFF, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
+import { DEMO_DEALS, DEMO_STAFF, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
+import { getNotifications } from '../../lib/db';
+import type { AppNotification } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface CreatorHomeProps {
@@ -138,9 +140,10 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProps) {
-  const [aiTip, setAiTip]       = useState('');
+  const [aiTip, setAiTip]         = useState('');
   const [aiLoading, setAiLoading] = useState(true);
-  const [chartTab, setChartTab]  = useState<ChartTab>('instagram');
+  const [chartTab, setChartTab]   = useState<ChartTab>('instagram');
+  const [recentNotifs, setRecentNotifs] = useState<AppNotification[]>([]);
 
   const firstName = user.full_name.split(' ')[0];
   const initials  = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -184,10 +187,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
     youtube:   buildFollowerChart(ytSubs),
   };
 
-  // Activity — from real demo notifications for this user
-  const myNotifs = DEMO_NOTIFICATIONS_CREATOR.filter(n => n.user_id === user.id);
-  const activitySource = myNotifs.length > 0 ? myNotifs : DEMO_NOTIFICATIONS_CREATOR.slice(0, 5);
-  const activityItems = activitySource.slice(0, 5).map(n => ({
+  // Activity — real notifications only
+  const activityItems = recentNotifs.slice(0, 5).map(n => ({
     id: n.id,
     dot: NOTIF_DOT[n.type] ?? '#6366f1',
     text: n.title + (n.message ? ` — ${n.message}` : ''),
@@ -216,6 +217,12 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   }
 
   useEffect(() => { fetchTip(); }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 5).then(n => { if (!cancelled) setRecentNotifs(n); });
+    return () => { cancelled = true; };
+  }, [user.id]);
 
   // ── Stat cards ────────────────────────────────────────────────
   const statCards = [

@@ -7,10 +7,10 @@ import {
   Bot, Newspaper, ArrowLeftRight, BarChart2,
   CalendarOff, Wallet, Settings, Calculator,
 } from 'lucide-react';
-import type { Profile } from '../../types';
+import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
-import { DEMO_NOTIFICATIONS_CREATOR } from '../../data/demoSeed';
 import ErrorBoundary from '../shared/ErrorBoundary';
+import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -105,7 +105,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [activePage, setActivePage]     = useState<CreatorPage>('home');
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
-  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_CREATOR);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
@@ -113,6 +113,47 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     if (done) return false;
     return !user.bio && !user.instagram_handle && !user.tiktok_handle;
   });
+
+  // Load real notifications; seed a welcome notif if the user has none
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 30).then(async (notifs) => {
+      if (cancelled) return;
+      if (notifs.length === 0) {
+        // Try to persist a welcome notification; fall back to ephemeral if it fails
+        await createNotification({
+          user_id: user.id,
+          type: 'info',
+          title: 'Welcome to Signal!',
+          message: "You're in. We'll use this space to keep you updated on deals, training, and opportunities.",
+          is_read: false,
+        }).catch(() => null);
+        const fresh = await getNotifications(user.id, 30);
+        if (!cancelled) {
+          // If DB insert failed, show an ephemeral welcome notification
+          if (fresh.length === 0) {
+            setNotifications([{
+              id: 'welcome-local',
+              user_id: user.id,
+              type: 'info',
+              title: 'Welcome to Signal!',
+              message: "You're in. We'll keep you updated on deals, training, and opportunities right here.",
+              is_read: false,
+              created_at: new Date().toISOString(),
+            }]);
+          } else {
+            setNotifications(fresh);
+          }
+        }
+      } else {
+        setNotifications(notifs);
+      }
+    });
+    const unsub = subscribeToNotifications(user.id, (n) => {
+      setNotifications(prev => [n, ...prev]);
+    });
+    return () => { cancelled = true; unsub(); };
+  }, [user.id]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -166,6 +207,31 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'settings':          return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
       case 'rate-calculator':   return <S fallback={F}><RateCalculator user={user} /></S>;
     }
+  }
+
+  // Render onboarding full-screen BEFORE the layout so the dashboard never flashes
+  if (showOnboarding) {
+    return (
+      <Suspense fallback={
+        <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
+          <div className="w-10 h-10 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
+            style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+        </div>
+      }>
+        <CreatorOnboarding
+          user={user}
+          onComplete={(updates) => {
+            localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+            setShowOnboarding(false);
+            updateProfile(user.id, updates);
+          }}
+          onSkip={() => {
+            localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+            setShowOnboarding(false);
+          }}
+        />
+      </Suspense>
+    );
   }
 
   return (
@@ -514,23 +580,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
           />
         </React.Suspense>
-      )}
-
-      {/* ── Creator Onboarding overlay ───────────────────────── */}
-      {showOnboarding && (
-        <Suspense fallback={null}>
-          <CreatorOnboarding
-            user={user}
-            onComplete={(_updates) => {
-              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
-              setShowOnboarding(false);
-            }}
-            onSkip={() => {
-              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
-              setShowOnboarding(false);
-            }}
-          />
-        </Suspense>
       )}
 
       {/* ── Mobile bottom tab bar ─────────────────────────────── */}
