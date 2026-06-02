@@ -2,8 +2,8 @@
  * Signal Agency — Supabase data layer
  *
  * Every exported function first checks `isSupabaseConfigured`.
- * When Supabase is not configured (no env vars), it falls back to the
- * in-memory demo seed data so the dashboard keeps working with demo login.
+ * When Supabase is not configured (no env vars), functions return
+ * empty arrays / null so the UI shows proper empty states.
  */
 
 import { supabase, isSupabaseConfigured } from './supabaseClient';
@@ -13,14 +13,8 @@ import type {
   Opportunity, Resource, Assignment, PendingRegistration,
 } from '../types';
 import {
-  DEMO_CREATORS, DEMO_STAFF, DEMO_DEALS, DEMO_BRANDS,
-  DEMO_NOTIFICATIONS_CREATOR, DEMO_NOTIFICATIONS_STAFF,
-  DEMO_MESSAGES, DEMO_PROGRAMS,
-  DEMO_OPPORTUNITIES, DEMO_RESOURCES, DEMO_HEALTH_FLAGS,
+  DEMO_CREATORS, DEMO_STAFF,
 } from '../data/demoSeed';
-
-// Combined notification list for demo fallback
-const DEMO_NOTIFICATIONS = [...DEMO_NOTIFICATIONS_CREATOR, ...DEMO_NOTIFICATIONS_STAFF];
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
@@ -42,15 +36,11 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function getCreators(managerId?: string): Promise<Profile[]> {
-  if (!isSupabaseConfigured) {
-    return managerId
-      ? DEMO_CREATORS.filter(c => c.manager_id === managerId)
-      : DEMO_CREATORS;
-  }
+  if (!isSupabaseConfigured) return [];
   let query = supabase.from('creator_roster').select('*');
   if (managerId) query = query.eq('manager_id', managerId);
   const { data, error } = await query;
-  if (error) { console.error('[db] getCreators:', error.message); return DEMO_CREATORS; }
+  if (error) { console.error('[db] getCreators:', error.message); return []; }
   return (data ?? []) as Profile[];
 }
 
@@ -76,16 +66,7 @@ export async function getDeals(options?: {
   stage?: Deal['stage'];
   limit?: number;
 }): Promise<Deal[]> {
-  if (!isSupabaseConfigured) {
-    let deals = DEMO_DEALS;
-    if (options?.creatorId) {
-      deals = deals.filter(d => d.creator_ids.includes(options.creatorId!));
-    }
-    if (options?.stage) {
-      deals = deals.filter(d => d.stage === options.stage);
-    }
-    return options?.limit ? deals.slice(0, options.limit) : deals;
-  }
+  if (!isSupabaseConfigured) return [];
 
   let query = supabase
     .from('pipeline_summary')
@@ -103,14 +84,12 @@ export async function getDeals(options?: {
   }
 
   const { data, error } = await query;
-  if (error) { console.error('[db] getDeals:', error.message); return DEMO_DEALS; }
+  if (error) { console.error('[db] getDeals:', error.message); return []; }
   return (data ?? []) as unknown as Deal[];
 }
 
 export async function getDeal(dealId: string): Promise<Deal | null> {
-  if (!isSupabaseConfigured) {
-    return DEMO_DEALS.find(d => d.id === dealId) ?? null;
-  }
+  if (!isSupabaseConfigured) return null;
   const { data, error } = await supabase
     .from('pipeline_summary')
     .select('*')
@@ -173,12 +152,12 @@ export async function updateDealStage(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getBrands(): Promise<Brand[]> {
-  if (!isSupabaseConfigured) return DEMO_BRANDS;
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('brands')
     .select('*')
     .order('name');
-  if (error) { console.error('[db] getBrands:', error.message); return DEMO_BRANDS; }
+  if (error) { console.error('[db] getBrands:', error.message); return []; }
   return (data ?? []) as Brand[];
 }
 
@@ -197,9 +176,7 @@ export async function getNotifications(
   userId: string,
   limit = 30
 ): Promise<AppNotification[]> {
-  if (!isSupabaseConfigured) {
-    return DEMO_NOTIFICATIONS.filter(n => n.user_id === userId).slice(0, limit);
-  }
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('notifications')
     .select('*')
@@ -261,11 +238,7 @@ export function subscribeToNotifications(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getMessages(userId: string, limit = 50): Promise<Message[]> {
-  if (!isSupabaseConfigured) {
-    return DEMO_MESSAGES.filter(
-      m => m.sender_id === userId || m.recipient_id === userId
-    ).slice(0, limit);
-  }
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('comms_messages')
     .select('*, sender:profiles!sender_id(full_name, role)')
@@ -321,7 +294,7 @@ export function subscribeToMessages(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getPrograms(creatorId?: string): Promise<Program[]> {
-  if (!isSupabaseConfigured) return DEMO_PROGRAMS;
+  if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase
     .from('training_programs')
@@ -332,7 +305,7 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
     `)
     .order('order_index');
 
-  if (error) { console.error('[db] getPrograms:', error.message); return DEMO_PROGRAMS; }
+  if (error) { console.error('[db] getPrograms:', error.message); return []; }
 
   return (data ?? []).map(p => ({
     id: p.id,
@@ -417,14 +390,14 @@ export async function getGrowthData(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getHealthFlags(): Promise<HealthFlag[]> {
-  if (!isSupabaseConfigured) return DEMO_HEALTH_FLAGS;
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, health_score')
     .eq('role', 'creator')
     .lt('health_score', 60)
     .order('health_score');
-  if (error) { console.error('[db] getHealthFlags:', error.message); return DEMO_HEALTH_FLAGS; }
+  if (error) { console.error('[db] getHealthFlags:', error.message); return []; }
   return (data ?? []).map(p => ({
     creator_id: p.id,
     creator_name: p.full_name,
@@ -440,12 +413,12 @@ export async function getHealthFlags(): Promise<HealthFlag[]> {
 export async function getOpportunities(
   creatorId?: string
 ): Promise<Opportunity[]> {
-  if (!isSupabaseConfigured) return DEMO_OPPORTUNITIES;
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('opportunities')
     .select('*, interests:opportunity_interests(creator_id)')
     .order('deadline');
-  if (error) { console.error('[db] getOpportunities:', error.message); return DEMO_OPPORTUNITIES; }
+  if (error) { console.error('[db] getOpportunities:', error.message); return []; }
   return (data ?? []).map(o => ({
     ...o,
     has_expressed_interest: creatorId
@@ -471,12 +444,12 @@ export async function expressInterest(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getResources(): Promise<Resource[]> {
-  if (!isSupabaseConfigured) return DEMO_RESOURCES;
+  if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('resources')
     .select('*')
     .order('created_at', { ascending: false });
-  if (error) { console.error('[db] getResources:', error.message); return DEMO_RESOURCES; }
+  if (error) { console.error('[db] getResources:', error.message); return []; }
   return (data ?? []) as Resource[];
 }
 
@@ -523,35 +496,9 @@ export async function awardXP(
 //  Registration approval workflow
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Demo pending registrations for when Supabase is not configured
-const DEMO_PENDING: PendingRegistration[] = [
-  {
-    id: 'pending-1',
-    user_id: null,
-    email: 'zara.k@gmail.com',
-    full_name: 'Zara Khalid',
-    instagram_handle: 'zarakhalid',
-    tiktok_handle: 'zaraklooks',
-    primary_platform: 'Instagram',
-    oauth_provider: 'google',
-    status: 'pending',
-    created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-  },
-  {
-    id: 'pending-2',
-    user_id: null,
-    email: 'leo.fit@gmail.com',
-    full_name: 'Leo Martins',
-    tiktok_handle: 'leofitlife',
-    primary_platform: 'TikTok',
-    oauth_provider: 'email',
-    status: 'pending',
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-  },
-];
 
 export async function getPendingRegistrations(): Promise<PendingRegistration[]> {
-  if (!isSupabaseConfigured) return DEMO_PENDING;
+  if (!isSupabaseConfigured) return [];
 
   // Pull both tables in parallel — pending_registrations is the audit trail,
   // but creators whose row was lost / never created still show in profiles.
