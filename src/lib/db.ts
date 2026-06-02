@@ -630,7 +630,6 @@ export async function createPendingProfile(authUserId: string, reg: {
     full_name: reg.full_name,
     email: reg.email,
     role: 'creator',
-    access_level: 'creator',
     approval_status: 'pending',
     instagram_handle: reg.instagram_handle ?? null,
     tiktok_handle: reg.tiktok_handle ?? null,
