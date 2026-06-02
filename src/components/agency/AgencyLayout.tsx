@@ -11,8 +11,7 @@ import {
   canViewFinancials, AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
-import { getPendingRegistrations } from '../../lib/db';
-import { DEMO_NOTIFICATIONS_STAFF } from '../../data/demoSeed';
+import { getPendingRegistrations, getNotifications, subscribeToNotifications } from '../../lib/db';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -125,7 +124,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [profileOpen, setProfileOpen]     = useState(false);
   const [paletteOpen, setPaletteOpen]     = useState(false);
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
-  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_STAFF);
+  const [notifications, setNotifications] = useState<import('../../types').AppNotification[]>([]);
   const [pendingCount, setPendingCount]   = useState(0);
   const [darkMode, setDarkMode]           = useState(() => {
     return localStorage.getItem('signal_theme') !== 'light';
@@ -136,6 +135,15 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
     localStorage.setItem('signal_theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 50).then(n => { if (!cancelled) setNotifications(n); });
+    const unsub = subscribeToNotifications(user.id, n => {
+      setNotifications(prev => [n, ...prev]);
+    });
+    return () => { cancelled = true; unsub(); };
+  }, [user.id]);
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 

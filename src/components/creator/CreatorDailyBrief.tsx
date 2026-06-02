@@ -4,7 +4,8 @@ import {
   RotateCw, TrendingUp, TrendingDown, Zap,
   Instagram, Music2,
 } from 'lucide-react';
-import type { Profile } from '../../types';
+import type { Profile, Deal } from '../../types';
+import { getDeals } from '../../lib/db';
 
 // ── Props ─────────────────────────────────────────────────────
 interface Props {
@@ -19,69 +20,19 @@ const TODAY_DATE = new Date().toLocaleDateString('en-GB', {
   year: 'numeric',
 });
 
-const CREATOR_BRIEF = {
-  generatedAt: 'Signal AI · Generated today',
-  greeting: 'Your reach is trending up. One campaign due this week.',
-
-  accountHealth: {
-    score: 82,
-    trend: 'up',
-    trendPct: '+12%',
-    instagramFollowers: 84200,
-    instagramTrend: '+1,240 this week',
-    tiktokFollowers: 129000,
-    tiktokTrend: '+3,800 this week',
-    engagementRate: 5.3,
-    engagementTrend: 'up',
-  },
-
-  contentPerformance: {
-    topPost: {
-      platform: 'tiktok',
-      description: 'GRWM morning routine',
-      views: '287K',
-      er: '6.8%',
-      postedDaysAgo: 4,
-    },
-    insight:
-      'Your morning routine format outperformed your average by 3.2x. Post more in this style this week.',
-  },
-
-  campaignStatus: [
-    {
-      brand: 'GlowSkin Beauty',
-      dueIn: 3,
-      stage: 'content_due',
-      deliverable: '1x IG Reel + 3x Stories',
-      action: 'Create and submit for approval',
-    },
-    {
-      brand: 'FitFuel Nutrition',
-      dueIn: 12,
-      stage: 'contracted',
-      deliverable: '2x TikTok videos',
-      action: 'Brief delivered — awaiting your content',
-    },
-  ],
-
-  income: {
-    earnedThisMonth: 2140,
-    pending: 1000,
-    nextPayment: { brand: 'LuxeTravel Co.', amount: 2375, dueDate: '10 Jun 2026' },
-  },
-
-  growthOpportunity: {
-    tip: "You're 3 weeks away from hitting 90K on TikTok. This is the ideal time to renegotiate your FitFuel rate — brands pay 20-30% more in the 85K-100K window.",
-    trendFormat:
-      'Trending this week in beauty: "morning shed routine" format. Your audience is 72% female 18-28 — high match.',
-  },
-};
-
 // ── Helpers ───────────────────────────────────────────────────
 function formatFollowers(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1000) return `${Math.round(n / 100) / 10}K`;
   return String(n);
+}
+
+function daysUntil(deadline: string): number {
+  const d = new Date(deadline);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  d.setHours(0, 0, 0, 0);
+  return Math.ceil((d.getTime() - now.getTime()) / 86_400_000);
 }
 
 // ── Health Score Ring ─────────────────────────────────────────
@@ -134,15 +85,52 @@ function HealthRing({ score }: { score: number }) {
 // ── Component ─────────────────────────────────────────────────
 export default function CreatorDailyBrief({ user }: Props) {
   const [refreshing, setRefreshing] = useState(false);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const firstName = user.full_name.split(' ')[0];
-  const { accountHealth, contentPerformance, campaignStatus, income, growthOpportunity } =
-    CREATOR_BRIEF;
+
+  const healthScore = user.health_score ?? 0;
+  const igFollowers = user.instagram_followers ?? 0;
+  const ttFollowers = user.tiktok_followers ?? 0;
+  const engRate = user.engagement_rate ?? 0;
+
+  useEffect(() => {
+    getDeals({ creatorId: user.id }).then(setDeals).catch(() => null);
+  }, [user.id]);
 
   function handleRefresh() {
     if (refreshing) return;
     setRefreshing(true);
+    getDeals({ creatorId: user.id }).then(setDeals).catch(() => null);
     setTimeout(() => setRefreshing(false), 1500);
   }
+
+  // Campaign status: active deals with upcoming deadlines
+  const activeCampaigns = deals
+    .filter(d => d.deadline && ['contracted', 'content_due', 'in_review', 'live'].includes(d.stage))
+    .map(d => ({
+      brand: d.brand_name,
+      dueIn: daysUntil(d.deadline!),
+      stage: d.stage,
+      deliverable: d.deliverables,
+    }))
+    .sort((a, b) => a.dueIn - b.dueIn)
+    .slice(0, 3);
+
+  // Income computed from deals
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const earnedThisMonth = deals
+    .filter(d => d.payment_status === 'paid' && d.deadline && new Date(d.deadline) >= monthStart)
+    .reduce((s, d) => s + (d.creator_payout ?? 0), 0);
+  const pending = deals
+    .filter(d => d.payment_status === 'pending')
+    .reduce((s, d) => s + (d.creator_payout ?? 0), 0);
+  const nextDeal = deals
+    .filter(d => d.payment_status === 'pending' && d.creator_payout > 0)
+    .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))[0];
+
+  const hasIncome = earnedThisMonth > 0 || pending > 0;
+  const hasCampaigns = activeCampaigns.length > 0;
 
   return (
     <div className="page-pad" style={{ paddingTop: 0 }}>
@@ -173,7 +161,9 @@ export default function CreatorDailyBrief({ user }: Props) {
             Good morning, {firstName}
           </h1>
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '5px 0 0', lineHeight: 1.5 }}>
-            {CREATOR_BRIEF.greeting}
+            {hasCampaigns
+              ? `You have ${activeCampaigns.length} active campaign${activeCampaigns.length > 1 ? 's' : ''} in progress.`
+              : 'Your Signal HQ is ready. Start landing your first campaign.'}
           </p>
           <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '3px 0 0' }}>
             {TODAY_DATE}
@@ -239,7 +229,7 @@ export default function CreatorDailyBrief({ user }: Props) {
             <div className="glass-card" style={{ marginBottom: 28, padding: '18px 20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
                 <div>
-                  <HealthRing score={accountHealth.score} />
+                  <HealthRing score={healthScore} />
                   <p
                     style={{
                       fontSize: 10, color: 'var(--text-faint)',
@@ -257,11 +247,11 @@ export default function CreatorDailyBrief({ user }: Props) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Instagram size={13} color="#e1306c" />
                       <span className="num" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {formatFollowers(accountHealth.instagramFollowers)}
+                        {igFollowers > 0 ? formatFollowers(igFollowers) : '—'}
                       </span>
                     </div>
-                    <span style={{ fontSize: 11, color: 'var(--success)' }}>
-                      {accountHealth.instagramTrend}
+                    <span style={{ fontSize: 11, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Instagram
                     </span>
                   </div>
 
@@ -270,23 +260,20 @@ export default function CreatorDailyBrief({ user }: Props) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Music2 size={13} color="#ff0050" />
                       <span className="num" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {formatFollowers(accountHealth.tiktokFollowers)}
+                        {ttFollowers > 0 ? formatFollowers(ttFollowers) : '—'}
                       </span>
                     </div>
-                    <span style={{ fontSize: 11, color: 'var(--success)' }}>
-                      {accountHealth.tiktokTrend}
+                    <span style={{ fontSize: 11, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      TikTok
                     </span>
                   </div>
 
                   {/* Engagement Rate */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {accountHealth.engagementTrend === 'up'
-                        ? <TrendingUp size={13} color="var(--success)" />
-                        : <TrendingDown size={13} color="var(--danger)" />
-                      }
+                      <TrendingUp size={13} color="var(--success)" />
                       <span className="num" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {accountHealth.engagementRate}%
+                        {engRate > 0 ? `${engRate}%` : '—'}
                       </span>
                     </div>
                     <span style={{ fontSize: 11, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -296,64 +283,45 @@ export default function CreatorDailyBrief({ user }: Props) {
                 </div>
               </div>
 
-              {/* Trend badge */}
+              {/* Score badge */}
               <div
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 4,
                   marginTop: 14,
-                  background: 'rgba(16,185,129,0.1)',
-                  border: '1px solid rgba(16,185,129,0.2)',
+                  background: healthScore >= 75
+                    ? 'rgba(16,185,129,0.1)'
+                    : healthScore >= 50
+                    ? 'rgba(245,158,11,0.1)'
+                    : 'rgba(239,68,68,0.1)',
+                  border: `1px solid ${healthScore >= 75
+                    ? 'rgba(16,185,129,0.2)'
+                    : healthScore >= 50
+                    ? 'rgba(245,158,11,0.2)'
+                    : 'rgba(239,68,68,0.2)'}`,
                   borderRadius: 99, padding: '4px 10px',
                 }}
               >
-                <TrendingUp size={11} color="var(--success)" />
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--success)' }}>
-                  {accountHealth.trendPct} vs last week
+                {healthScore >= 50
+                  ? <TrendingUp size={11} color={healthScore >= 75 ? 'var(--success)' : 'var(--warning)'} />
+                  : <TrendingDown size={11} color="var(--danger)" />
+                }
+                <span style={{
+                  fontSize: 11, fontWeight: 600,
+                  color: healthScore >= 75
+                    ? 'var(--success)'
+                    : healthScore >= 50
+                    ? 'var(--warning)'
+                    : 'var(--danger)',
+                }}>
+                  {healthScore > 0 ? `Score ${healthScore}/100` : 'Complete your profile to get a score'}
                 </span>
-              </div>
-            </div>
-
-            {/* ── Top Content Card ── */}
-            <p className="ios-section-header">Top Content This Week</p>
-            <div className="card-border" style={{ borderRadius: 12, padding: '14px 16px', marginBottom: 28 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span
-                  style={{
-                    fontSize: 10, fontWeight: 700, color: '#ff0050',
-                    background: 'rgba(255,0,80,0.1)',
-                    border: '1px solid rgba(255,0,80,0.2)',
-                    borderRadius: 99, padding: '2px 8px',
-                    textTransform: 'uppercase', letterSpacing: '0.04em',
-                  }}
-                >
-                  TikTok
-                </span>
-                <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                  Top post — {contentPerformance.topPost.postedDaysAgo}d ago
-                </span>
-              </div>
-              <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-                {contentPerformance.topPost.description}
-              </p>
-              <div style={{ display: 'flex', gap: 16, marginBottom: 10 }}>
-                <span className="num" style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  {contentPerformance.topPost.views} views
-                </span>
-                <span className="num" style={{ fontSize: 13, color: 'var(--success)', fontWeight: 600 }}>
-                  {contentPerformance.topPost.er} ER
-                </span>
-              </div>
-              <div style={{ background: 'var(--accent-dim)', borderRadius: 8, padding: '10px 12px' }}>
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0, fontStyle: 'italic', lineHeight: 1.5 }}>
-                  {contentPerformance.insight}
-                </p>
               </div>
             </div>
 
             {/* ── Campaign Status ── */}
             <p className="ios-section-header">Campaign Status</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 28 }}>
-              {campaignStatus.map((campaign, i) => {
+              {hasCampaigns ? activeCampaigns.map((campaign, i) => {
                 const isDanger = campaign.dueIn <= 3;
                 const isWarning = !isDanger && campaign.dueIn <= 7;
                 const dueColor = isDanger
@@ -362,6 +330,11 @@ export default function CreatorDailyBrief({ user }: Props) {
                   ? 'var(--warning)'
                   : 'var(--text-faint)';
                 const ctaLabel = campaign.dueIn <= 7 ? 'Submit Content' : 'View Brief';
+                const dueLabel = campaign.dueIn < 0
+                  ? 'Overdue'
+                  : campaign.dueIn === 0
+                  ? 'Due today'
+                  : `Due in ${campaign.dueIn}d`;
 
                 return (
                   <div
@@ -377,13 +350,10 @@ export default function CreatorDailyBrief({ user }: Props) {
                         <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
                           {campaign.deliverable}
                         </p>
-                        <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-                          {campaign.action}
-                        </p>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0 }}>
                         <span className="num" style={{ fontSize: 12, fontWeight: 700, color: dueColor, whiteSpace: 'nowrap' }}>
-                          Due in {campaign.dueIn}d
+                          {dueLabel}
                         </span>
                         <button
                           className="pressable"
@@ -401,7 +371,19 @@ export default function CreatorDailyBrief({ user }: Props) {
                     </div>
                   </div>
                 );
-              })}
+              }) : (
+                <div
+                  className="card-border"
+                  style={{
+                    borderRadius: 12, padding: '24px 20px',
+                    textAlign: 'center',
+                  }}
+                >
+                  <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0 }}>
+                    No active campaigns yet — browse Opportunities to land your first deal.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* ── Income Tracker ── */}
@@ -421,8 +403,8 @@ export default function CreatorDailyBrief({ user }: Props) {
                 <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '0 0 4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   This Month
                 </p>
-                <p className="num syne" style={{ fontSize: 18, fontWeight: 800, color: 'var(--success)', margin: 0 }}>
-                  £{income.earnedThisMonth.toLocaleString('en-GB')}
+                <p className="num syne" style={{ fontSize: 18, fontWeight: 800, color: hasIncome ? 'var(--success)' : 'var(--text-faint)', margin: 0 }}>
+                  {hasIncome ? `£${earnedThisMonth.toLocaleString('en-GB')}` : '£0'}
                 </p>
               </div>
 
@@ -430,8 +412,8 @@ export default function CreatorDailyBrief({ user }: Props) {
                 <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '0 0 4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   Pending
                 </p>
-                <p className="num syne" style={{ fontSize: 18, fontWeight: 800, color: 'var(--warning)', margin: 0 }}>
-                  £{income.pending.toLocaleString('en-GB')}
+                <p className="num syne" style={{ fontSize: 18, fontWeight: 800, color: pending > 0 ? 'var(--warning)' : 'var(--text-faint)', margin: 0 }}>
+                  £{pending.toLocaleString('en-GB')}
                 </p>
               </div>
 
@@ -439,15 +421,25 @@ export default function CreatorDailyBrief({ user }: Props) {
                 <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '0 0 4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   Next
                 </p>
-                <p className="num syne" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                  £{income.nextPayment.amount.toLocaleString('en-GB')}
-                </p>
-                <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '4px 0 0' }}>
-                  {income.nextPayment.brand}
-                </p>
-                <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-                  {income.nextPayment.dueDate}
-                </p>
+                {nextDeal ? (
+                  <>
+                    <p className="num syne" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                      £{nextDeal.creator_payout.toLocaleString('en-GB')}
+                    </p>
+                    <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '4px 0 0' }}>
+                      {nextDeal.brand_name}
+                    </p>
+                    {nextDeal.deadline && (
+                      <p style={{ fontSize: 10, color: 'var(--text-faint)', margin: '2px 0 0' }}>
+                        {new Date(nextDeal.deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="num syne" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-faint)', margin: 0 }}>
+                    —
+                  </p>
+                )}
               </div>
             </div>
 
@@ -462,7 +454,10 @@ export default function CreatorDailyBrief({ user }: Props) {
                   </span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
-                  {growthOpportunity.tip}
+                  {igFollowers > 0 || ttFollowers > 0
+                    ? `Keep your posting cadence consistent to grow your audience. Brands on Signal look for creators with high engagement — complete your profile with your niche and audience data to unlock better matches.`
+                    : `Connect your social accounts in your profile to unlock personalised growth tips and get matched with brands that fit your audience.`
+                  }
                 </p>
               </div>
 
@@ -470,11 +465,14 @@ export default function CreatorDailyBrief({ user }: Props) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <TrendingUp size={14} color="var(--success)" />
                   <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--success)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Trending Format
+                    Next Step
                   </span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
-                  {growthOpportunity.trendFormat}
+                  {!hasCampaigns
+                    ? `Head to Opportunities to browse live brand briefs. Apply to campaigns that match your niche — your first deal unlocks the full Signal dashboard.`
+                    : `You have active campaigns — keep your content submissions on time to build a strong completion rate. Brands reward reliable creators with repeat partnerships.`
+                  }
                 </p>
               </div>
             </div>

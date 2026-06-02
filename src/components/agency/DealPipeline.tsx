@@ -10,7 +10,7 @@ import {
   TIER_CONFIG, XP_LEVELS, DEAL_STAGES, PLATFORM_CONFIG,
 } from '../../types';
 import type { Profile, Deal, DealStage } from '../../types';
-import { DEMO_DEALS } from '../../data/demoSeed';
+import { getDeals } from '../../lib/db';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
 
@@ -998,27 +998,33 @@ export default function DealPipeline({
   runAI: (p: string, s?: string) => Promise<string>;
 }) {
   const isMobile = useIsMobile();
-  const [deals, setDeals] = useState<Deal[]>(DEMO_DEALS);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [dealsLoading, setDealsLoading] = useState(true);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [showNewDeal, setShowNewDeal] = useState(false);
   const [bottleneckText, setBottleneckText] = useState('');
   const [bottleneckDismissed, setBottleneckDismissed] = useState(false);
 
   useEffect(() => {
-    const negotiating = DEMO_DEALS.filter(d => d.stage === 'negotiating').length;
-    const overdueCount = DEMO_DEALS.filter(d => {
+    getDeals().then(d => { setDeals(d); setDealsLoading(false); }).catch(() => setDealsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (dealsLoading || deals.length === 0) return;
+    const negotiating = deals.filter(d => d.stage === 'negotiating').length;
+    const overdueCount = deals.filter(d => {
       if (!d.deadline) return false;
       return new Date(d.deadline).getTime() < Date.now() && d.stage !== 'closed';
     }).length;
     const stageBreakdown = ['prospecting','pitched','negotiating','contracted','brief_delivered','content_live','payment_pending']
-      .map(s => `${s}: ${DEMO_DEALS.filter(d => d.stage === s).length}`)
+      .map(s => `${s}: ${deals.filter(d => d.stage === s).length}`)
       .join(', ');
-    const query = `Deal pipeline: ${DEMO_DEALS.length} deals. Stage counts: ${stageBreakdown}. Overdue: ${overdueCount}. Deals stuck in negotiating: ${negotiating}. Identify the top 1 bottleneck in this pipeline and give a 1-sentence action to resolve it. Keep it under 40 words.`;
+    const query = `Deal pipeline: ${deals.length} deals. Stage counts: ${stageBreakdown}. Overdue: ${overdueCount}. Deals stuck in negotiating: ${negotiating}. Identify the top 1 bottleneck in this pipeline and give a 1-sentence action to resolve it. Keep it under 40 words.`;
     generateWithBrain(query, user)
       .then(res => setBottleneckText(res.text))
       .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [dealsLoading]);
 
   const totalPipeline = useMemo(
     () => deals.filter((d) => d.stage !== 'closed').reduce((sum, d) => sum + d.deal_value, 0),

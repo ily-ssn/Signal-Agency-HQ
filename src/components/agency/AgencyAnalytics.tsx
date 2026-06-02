@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   Users, TrendingUp, Percent, DollarSign, ChevronUp, ChevronDown,
@@ -9,8 +9,8 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
 } from 'recharts';
-import type { Profile } from '../../types';
-import { DEMO_GROWTH_DATA, DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
+import type { Profile, Deal } from '../../types';
+import { getCreators, getDeals } from '../../lib/db';
 import { tavilySearch, type TavilyResult } from '../../lib/apiClient';
 
 interface Props {
@@ -31,9 +31,9 @@ function fmtGBP(n: number) {
 }
 
 // Pipeline stages for bar chart
-function pipelineData() {
+function pipelineData(deals: Deal[]) {
   const stages: Record<string, number> = {};
-  for (const deal of DEMO_DEALS) {
+  for (const deal of deals) {
     const label = deal.stage.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
     stages[label] = (stages[label] ?? 0) + 1;
   }
@@ -102,24 +102,32 @@ export default function AgencyAnalytics({ user }: Props) {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [intelResults, setIntelResults] = useState<TavilyResult[]>([]);
   const [intelLoading, setIntelLoading] = useState(false);
+  const [creators, setCreators] = useState<Profile[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
 
-  const totalFollowers = DEMO_CREATORS.reduce(
+  useEffect(() => {
+    getCreators().then(setCreators).catch(() => null);
+    getDeals().then(setDeals).catch(() => null);
+  }, []);
+
+  const totalFollowers = creators.reduce(
     (s, c) => s + (c.instagram_followers ?? 0) + (c.tiktok_followers ?? 0),
     0,
   );
-  const avgEngagement =
-    DEMO_CREATORS.reduce((s, c) => s + (c.engagement_rate ?? 0), 0) / DEMO_CREATORS.length;
+  const avgEngagement = creators.length
+    ? creators.reduce((s, c) => s + (c.engagement_rate ?? 0), 0) / creators.length
+    : 0;
 
-  const closedDeals = DEMO_DEALS.filter(d => d.stage === 'closed' || d.payment_status === 'paid').length;
-  const dealCloseRate = Math.round((closedDeals / DEMO_DEALS.length) * 100);
-  const avgDealValue = Math.round(
-    DEMO_DEALS.reduce((s, d) => s + d.deal_value, 0) / DEMO_DEALS.length,
-  );
+  const closedDeals = deals.filter(d => d.stage === 'closed' || d.payment_status === 'paid').length;
+  const dealCloseRate = deals.length ? Math.round((closedDeals / deals.length) * 100) : 0;
+  const avgDealValue = deals.length
+    ? Math.round(deals.reduce((s, d) => s + d.deal_value, 0) / deals.length)
+    : 0;
 
   async function handleSummary() {
     setSummaryLoading(true);
     setSummaryText('');
-    const query = `Agency executive summary request. Roster: ${DEMO_CREATORS.length} creators, ${fmt(totalFollowers)} combined followers, ${avgEngagement.toFixed(1)}% avg engagement. Deals: ${DEMO_DEALS.length} total, ${dealCloseRate}% close rate, avg deal £${avgDealValue.toLocaleString()}. Top performer: ${DEMO_CREATORS[0]?.full_name ?? 'N/A'}. Write a concise 3-paragraph executive summary covering: (1) overall roster health, (2) deal pipeline status, (3) one priority action for this week.`;
+    const query = `Agency executive summary request. Roster: ${creators.length} creators, ${fmt(totalFollowers)} combined followers, ${avgEngagement.toFixed(1)}% avg engagement. Deals: ${deals.length} total, ${dealCloseRate}% close rate, avg deal £${avgDealValue.toLocaleString()}. Top performer: ${creators[0]?.full_name ?? 'N/A'}. Write a concise 3-paragraph executive summary covering: (1) overall roster health, (2) deal pipeline status, (3) one priority action for this week.`;
     await generateWithBrainStream(query, user, [], (accumulated) => {
       setSummaryText(accumulated);
     }, () => {
@@ -137,9 +145,9 @@ export default function AgencyAnalytics({ user }: Props) {
   }
 
   const dealsPerCreator = (creatorId: string) =>
-    DEMO_DEALS.filter(d => d.creator_ids.includes(creatorId)).length;
+    deals.filter(d => d.creator_ids.includes(creatorId)).length;
 
-  const sortedCreators = [...DEMO_CREATORS].sort((a, b) => {
+  const sortedCreators = [...creators].sort((a, b) => {
     let av: number | string = 0;
     let bv: number | string = 0;
     switch (sortKey) {
@@ -179,7 +187,7 @@ export default function AgencyAnalytics({ user }: Props) {
     return '#ef4444';
   }
 
-  const pipeline = pipelineData();
+  const pipeline = pipelineData(deals);
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto">
@@ -258,7 +266,7 @@ export default function AgencyAnalytics({ user }: Props) {
           </div>
 
           <ResponsiveContainer width="100%" height={180}>
-            <AreaChart data={DEMO_GROWTH_DATA}>
+            <AreaChart data={[]}>
               <defs>
                 <linearGradient id="igGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#ec4899" stopOpacity={0.15} />

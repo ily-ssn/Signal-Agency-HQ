@@ -1,4 +1,4 @@
-import React, { useState, useMemo, type ReactNode } from 'react';
+import React, { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bell,
@@ -15,10 +15,7 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
-import {
-  DEMO_NOTIFICATIONS_CREATOR,
-  DEMO_NOTIFICATIONS_STAFF,
-} from '../../data/demoSeed';
+import { getNotifications, subscribeToNotifications } from '../../lib/db';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -494,13 +491,16 @@ function EmptyNotifications() {
 // ── Main component ────────────────────────────────────────────
 
 export default function NotificationCentre({ user, onNavigate }: Props) {
-  const initialNotifications =
-    user.role === 'creator'
-      ? DEMO_NOTIFICATIONS_CREATOR
-      : DEMO_NOTIFICATIONS_STAFF;
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
-  const [notifications, setNotifications] =
-    useState<AppNotification[]>(initialNotifications);
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 100).then(n => { if (!cancelled) setNotifications(n); });
+    const unsub = subscribeToNotifications(user.id, n => {
+      setNotifications(prev => [n, ...prev]);
+    });
+    return () => { cancelled = true; unsub(); };
+  }, [user.id]);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [visibleCount, setVisibleCount] = useState(20);
 

@@ -9,8 +9,8 @@ import {
 import {
   TIER_CONFIG, XP_LEVELS, DEAL_STAGES,
 } from '../../types';
-import type { Profile } from '../../types';
-import { DEMO_CREATORS, DEMO_DEALS, DEMO_STAFF } from '../../data/demoSeed';
+import type { Profile, Deal } from '../../types';
+import { getCreators, getDeals } from '../../lib/db';
 import { isLeadership } from '../../lib/permissions';
 import BottomSheet from '../shared/BottomSheet';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -108,17 +108,19 @@ function CreatorCard({
   creator,
   onClick,
   isMobile,
+  allDeals,
 }: {
   creator: Profile;
   onClick: () => void;
   isMobile: boolean;
+  allDeals: Deal[];
 }) {
   const hs = creator.health_score ?? 0;
   const hc = healthColor(hs);
 
   if (isMobile) {
     // Mobile: ios-row — avatar 44px left, name+handle middle, tier badge + engagement right
-    const creatorDeals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+    const creatorDeals = allDeals.filter((d) => d.creator_ids.includes(creator.id));
     const totalEarnings = creatorDeals.reduce((s, d) => s + d.deal_value, 0);
     const earningsStr = totalEarnings >= 1000
       ? `£${(totalEarnings / 1000).toFixed(1)}k`
@@ -314,11 +316,11 @@ function CreatorCard({
 
 // ── Health breakdown bars ─────────────────────────────────────────────────────
 
-function HealthBreakdown({ creator }: { creator: Profile }) {
+function HealthBreakdown({ creator, allDeals }: { creator: Profile; allDeals: Deal[] }) {
   const eng = creator.engagement_rate ?? 0;
   const engScore = Math.min(100, (eng / 8) * 100);
   const trainingScore = creator.xp != null ? Math.min(100, (creator.xp / 1500) * 100) : 20;
-  const deals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+  const deals = allDeals.filter((d) => d.creator_ids.includes(creator.id));
   const activeDeals = deals.filter((d) => !['closed'].includes(d.stage)).length;
   const dealScore = Math.min(100, activeDeals * 33);
   const postingScore = creator.health_score != null ? Math.min(100, creator.health_score) : 50;
@@ -361,7 +363,7 @@ function HealthBreakdown({ creator }: { creator: Profile }) {
 
 type PanelTab = 'overview' | 'deals' | 'training' | 'notes';
 
-function PanelOverview({ creator }: { creator: Profile }) {
+function PanelOverview({ creator, allDeals }: { creator: Profile; allDeals: Deal[] }) {
   const level = creator.level ? XP_LEVELS[creator.level] : null;
   const xp = creator.xp ?? 0;
   const xpPct = level ? Math.round(((xp - level.min) / (level.max - level.min + 1)) * 100) : 0;
@@ -485,7 +487,7 @@ function PanelOverview({ creator }: { creator: Profile }) {
         >
           Health Breakdown
         </div>
-        <HealthBreakdown creator={creator} />
+        <HealthBreakdown creator={creator} allDeals={allDeals} />
         <p className="text-[10px] mt-2" style={{ color: 'var(--text-faint)' }}>
           health = (engagement 40%) + (training 20%) + (deal activity 10%) + (posting 30%)
         </p>
@@ -494,8 +496,8 @@ function PanelOverview({ creator }: { creator: Profile }) {
   );
 }
 
-function PanelDeals({ creator }: { creator: Profile }) {
-  const deals = DEMO_DEALS.filter((d) => d.creator_ids.includes(creator.id));
+function PanelDeals({ creator, allDeals }: { creator: Profile; allDeals: Deal[] }) {
+  const deals = allDeals.filter((d) => d.creator_ids.includes(creator.id));
   if (deals.length === 0) {
     return (
       <div className="text-center py-12" style={{ color: 'var(--text-faint)' }}>
@@ -684,11 +686,13 @@ function CreatorDetailContent({
   onClose,
   runAI,
   onNavigate,
+  allDeals,
 }: {
   creator: Profile;
   onClose: () => void;
   runAI: (p: string, s?: string) => Promise<string>;
   onNavigate?: (page: string) => void;
+  allDeals: Deal[];
 }) {
   const [activeTab, setActiveTab] = useState<PanelTab>('overview');
   const [pitchLoading, setPitchLoading] = useState(false);
@@ -765,8 +769,8 @@ function CreatorDetailContent({
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
           >
-            {activeTab === 'overview' && <PanelOverview creator={creator} />}
-            {activeTab === 'deals' && <PanelDeals creator={creator} />}
+            {activeTab === 'overview' && <PanelOverview creator={creator} allDeals={allDeals} />}
+            {activeTab === 'deals' && <PanelDeals creator={creator} allDeals={allDeals} />}
             {activeTab === 'training' && <PanelTraining creator={creator} />}
             {activeTab === 'notes' && <PanelNotes creatorId={creator.id} />}
           </motion.div>
@@ -838,11 +842,13 @@ function CreatorDetailPanel({
   onClose,
   runAI,
   onNavigate,
+  allDeals,
 }: {
   creator: Profile;
   onClose: () => void;
   runAI: (p: string, s?: string) => Promise<string>;
   onNavigate?: (page: string) => void;
+  allDeals: Deal[];
 }) {
   return (
     <motion.div
@@ -876,7 +882,7 @@ function CreatorDetailPanel({
         <X size={14} />
       </button>
 
-      <CreatorDetailContent creator={creator} onClose={onClose} runAI={runAI} onNavigate={onNavigate} />
+      <CreatorDetailContent creator={creator} onClose={onClose} runAI={runAI} onNavigate={onNavigate} allDeals={allDeals} />
     </motion.div>
   );
 }
@@ -897,9 +903,20 @@ export default function CreatorRoster({
   const [activeFilter, setActiveFilter] = useState<FilterChip>('All');
   const [selectedCreator, setSelectedCreator] = useState<Profile | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [creators, setCreators] = useState<Profile[]>([]);
+  const [allDeals, setAllDeals] = useState<Deal[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([getCreators(), getDeals()]).then(([c, d]) => {
+      setCreators(c);
+      setAllDeals(d);
+      setRosterLoading(false);
+    }).catch(() => setRosterLoading(false));
+  }, []);
 
   const filtered = useMemo(() => {
-    let list = [...DEMO_CREATORS];
+    let list = [...creators];
 
     if (activeFilter !== 'All') {
       const f = activeFilter.toLowerCase();
@@ -1008,6 +1025,7 @@ export default function CreatorRoster({
                 creator={creator}
                 onClick={() => setSelectedCreator(creator)}
                 isMobile={isMobile}
+                allDeals={allDeals}
               />
             </div>
           ))}
@@ -1029,6 +1047,7 @@ export default function CreatorRoster({
                 creator={creator}
                 onClick={() => setSelectedCreator(creator)}
                 isMobile={isMobile}
+                allDeals={allDeals}
               />
             </div>
           ))}
@@ -1059,6 +1078,7 @@ export default function CreatorRoster({
               onClose={() => setSelectedCreator(null)}
               runAI={runAI}
               onNavigate={onNavigate}
+              allDeals={allDeals}
             />
           )}
         </BottomSheet>
@@ -1079,6 +1099,7 @@ export default function CreatorRoster({
                 onClose={() => setSelectedCreator(null)}
                 runAI={runAI}
                 onNavigate={onNavigate}
+                allDeals={allDeals}
               />
             </>
           )}

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Instagram, Music2, Youtube, MapPin, Link2, Download,
@@ -6,9 +6,9 @@ import {
   DollarSign, ToggleLeft, ToggleRight, User, Sliders,
   Image, ExternalLink, Copy, Check,
 } from 'lucide-react';
-import type { Profile } from '../../types';
+import type { Profile, Deal } from '../../types';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
-import { DEMO_DEALS } from '../../data/demoSeed';
+import { getDeals } from '../../lib/db';
 
 interface Props {
   user: Profile;
@@ -177,7 +177,7 @@ interface PreviewCardProps {
   reelRate: number;
   ytRate: number;
   visibleBrandIds: Set<string>;
-  allDeals: typeof DEMO_DEALS;
+  allDeals: Deal[];
 }
 function PreviewCard({
   displayName,
@@ -450,10 +450,17 @@ export default function MediaKit({ user }: Props) {
   const [reelRate, setReelRate]   = useState(Math.round(tierDefaultRate * 1.5));
   const [ytRate, setYtRate]       = useState(Math.round(tierDefaultRate * 3));
 
-  // Brand visibility — start all checked
-  const [visibleBrandIds, setVisibleBrandIds] = useState<Set<string>>(
-    () => new Set(DEMO_DEALS.map(d => d.id))
-  );
+  const [myDeals, setMyDeals] = useState<Deal[]>([]);
+
+  useEffect(() => {
+    getDeals({ creatorId: user.id }).then(d => {
+      setMyDeals(d);
+      setVisibleBrandIds(new Set(d.map(deal => deal.id)));
+    }).catch(() => null);
+  }, [user.id]);
+
+  // Brand visibility — updated when deals load
+  const [visibleBrandIds, setVisibleBrandIds] = useState<Set<string>>(new Set());
 
   // Share / export UI
   const [toast, setToast]             = useState<string | null>(null);
@@ -555,7 +562,7 @@ export default function MediaKit({ user }: Props) {
             reelRate={reelRate}
             ytRate={ytRate}
             visibleBrandIds={visibleBrandIds}
-            allDeals={DEMO_DEALS}
+            allDeals={myDeals}
           />
 
           {/* Share / export actions */}
@@ -819,7 +826,12 @@ export default function MediaKit({ user }: Props) {
             </p>
 
             <div className="space-y-2">
-              {DEMO_DEALS.map((deal, i) => {
+              {myDeals.length === 0 && (
+                <p className="text-xs py-4 text-center" style={{ color: 'var(--text-faint)' }}>
+                  No brand deals yet — they'll appear here once you land your first campaign.
+                </p>
+              )}
+              {myDeals.map((deal, i) => {
                 const checked = visibleBrandIds.has(deal.id);
                 return (
                   <motion.label
