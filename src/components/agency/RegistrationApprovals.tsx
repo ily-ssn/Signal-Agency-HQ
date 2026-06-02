@@ -45,16 +45,24 @@ export default function RegistrationApprovals({ user }: Props) {
   async function handleApprove(reg: PendingRegistration) {
     if (!reg.user_id) return;
     setActioning(reg.id);
-    await approveRegistration(reg.id, reg.user_id, user.id);
-    setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'approved' } : r));
+    const ok = await approveRegistration(reg.id, reg.user_id, user.id);
+    if (ok) {
+      setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'approved' } : r));
+    } else {
+      alert('Approval failed — check browser console for details. You can manually approve via Supabase SQL Editor:\nUPDATE profiles SET approval_status = \'approved\' WHERE id = \'' + reg.user_id + '\';');
+    }
     setActioning(null);
   }
 
   async function handleReject(reg: PendingRegistration) {
     if (!reg.user_id) return;
     setActioning(reg.id);
-    await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
-    setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'rejected', review_notes: rejectNotes } : r));
+    const ok = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
+    if (ok) {
+      setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'rejected', review_notes: rejectNotes } : r));
+    } else {
+      alert('Rejection failed — check browser console for details.');
+    }
     setRejectId(null);
     setRejectNotes('');
     setActioning(null);
