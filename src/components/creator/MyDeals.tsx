@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
-import { DEMO_DEALS } from '../../data/demoSeed';
+import { getDeals } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
 import BottomSheet from '../shared/BottomSheet';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
@@ -582,11 +582,22 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
 
 // ── Main component ────────────────────────────────────────────
 export default function MyDeals({ user }: MyDealsProps) {
-  const allMyDeals = DEMO_DEALS.filter(d => d.creator_ids.includes(user.id));
-  const [dealStages, setDealStages] = useState<Record<string, DealStage>>(
-    () => Object.fromEntries(allMyDeals.map(d => [d.id, d.stage]))
-  );
+  const [allMyDeals, setAllMyDeals] = useState<Deal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [dealStages, setDealStages] = useState<Record<string, DealStage>>({});
   const isMobile = useIsMobile();
+
+  useEffect(() => {
+    let cancelled = false;
+    getDeals({ creatorId: user.id }).then(data => {
+      if (!cancelled) {
+        setAllMyDeals(data);
+        setDealStages(Object.fromEntries(data.map(d => [d.id, d.stage])));
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
 
   // New filter tabs
   const [newFilter, setNewFilter] = useState<NewFilterKey>('all');
@@ -725,6 +736,23 @@ export default function MyDeals({ user }: MyDealsProps) {
 
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
   const selectedDeal = selectedDealId ? allMyDeals.find(d => d.id === selectedDealId) ?? null : null;
+
+  if (!loading && allMyDeals.length === 0) {
+    return (
+      <div className="page-pad max-w-6xl mx-auto space-y-5">
+        <div>
+          <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>My Deals</h1>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Your campaigns and brand partnerships</p>
+        </div>
+        <div className="flex flex-col items-center gap-3 py-20 text-center">
+          <Briefcase size={40} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+          <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
+            No deals yet — your agency will add deals here once they're in the pipeline.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page-pad max-w-6xl mx-auto space-y-5">

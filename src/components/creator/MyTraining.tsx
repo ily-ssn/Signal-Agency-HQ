@@ -6,7 +6,7 @@ import {
   BookOpen, Sparkles, Youtube, ExternalLink,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
-import { DEMO_PROGRAMS, DEMO_MODULES, DEMO_LESSONS } from '../../data/demoSeed';
+import { getPrograms, getProgramModules, getLessons } from '../../lib/db';
 import BottomSheet from '../shared/BottomSheet';
 import { generateWithBrain } from '../../lib/brain';
 import { youtubeSearch, type YouTubeVideo } from '../../lib/apiClient';
@@ -177,6 +177,51 @@ export default function MyTraining({ user }: MyTrainingProps) {
   // YouTube related videos
   const [ytVideos, setYtVideos]                   = useState<YouTubeVideo[]>([]);
   const [ytLoading, setYtLoading]                 = useState(false);
+  // DB-loaded data
+  const [programs, setPrograms]                   = useState<Program[]>([]);
+  const [loading, setLoading]                     = useState(true);
+  const [modulesForProgram, setModulesForProgram] = useState<Module[]>([]);
+  const [lessonsForModule, setLessonsForModule]   = useState<Lesson[]>([]);
+  const [sheetModules, setSheetModules]           = useState<Module[]>([]);
+
+  // Load programs on mount
+  useEffect(() => {
+    let cancelled = false;
+    getPrograms(user.id).then(p => {
+      if (!cancelled) { setPrograms(p); setLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
+  // Load modules when selectedProgram changes
+  useEffect(() => {
+    if (!selectedProgram) { setModulesForProgram([]); return; }
+    let cancelled = false;
+    getProgramModules(selectedProgram.id).then(m => {
+      if (!cancelled) setModulesForProgram(m.sort((a, b) => a.order_index - b.order_index));
+    });
+    return () => { cancelled = true; };
+  }, [selectedProgram?.id]);
+
+  // Load modules when sheetProgram changes
+  useEffect(() => {
+    if (!sheetProgram) { setSheetModules([]); return; }
+    let cancelled = false;
+    getProgramModules(sheetProgram.id).then(m => {
+      if (!cancelled) setSheetModules(m.sort((a, b) => a.order_index - b.order_index));
+    });
+    return () => { cancelled = true; };
+  }, [sheetProgram?.id]);
+
+  // Load lessons when selectedModule changes
+  useEffect(() => {
+    if (!selectedModule) { setLessonsForModule([]); return; }
+    let cancelled = false;
+    getLessons(selectedModule.id).then(l => {
+      if (!cancelled) setLessonsForModule(l.sort((a, b) => a.order_index - b.order_index));
+    });
+    return () => { cancelled = true; };
+  }, [selectedModule?.id]);
 
   useEffect(() => {
     if (view === 'lesson' && selectedLesson?.type === 'video' && selectedLesson && selectedProgram) {
@@ -193,10 +238,12 @@ export default function MyTraining({ user }: MyTrainingProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selectedLesson?.id]);
 
+  // Gap advisor — runs after programs load
   useEffect(() => {
-    const incompleteModules = DEMO_PROGRAMS.filter(p => !p.is_completed).map(p => p.title).join(', ');
-    const completedPrograms = DEMO_PROGRAMS.filter(p => p.is_completed).length;
-    const totalPrograms = DEMO_PROGRAMS.length;
+    if (loading || programs.length === 0) return;
+    const incompleteModules = programs.filter(p => !p.is_completed).map(p => p.title).join(', ');
+    const completedPrograms = programs.filter(p => p.is_completed).length;
+    const totalPrograms = programs.length;
     const query = `Creator training profile: ${completedPrograms}/${totalPrograms} programs completed. Incomplete: ${incompleteModules}. Creator niche: ${user.niche ?? 'lifestyle'}, tier: ${user.tier ?? 'micro'}. What is their biggest knowledge gap and which 1 program should they prioritise next and why?`;
     setGapLoading(true);
     generateWithBrain(query, user)
@@ -204,26 +251,18 @@ export default function MyTraining({ user }: MyTrainingProps) {
       .catch(() => setGapText(''))
       .finally(() => setGapLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loading, programs.length]);
 
-  const sortedPrograms = [...DEMO_PROGRAMS].sort((a, b) => {
+  const sortedPrograms = [...programs].sort((a, b) => {
     const scoreA = a.is_completed ? 2 : (a.progress_pct && a.progress_pct > 0) ? 0 : 1;
     const scoreB = b.is_completed ? 2 : (b.progress_pct && b.progress_pct > 0) ? 0 : 1;
     return scoreA - scoreB;
   });
 
-  const modulesForProgram = selectedProgram
-    ? DEMO_MODULES.filter(m => m.program_id === selectedProgram.id).sort((a, b) => a.order_index - b.order_index)
-    : [];
-
   const completedModules = modulesForProgram.filter(m => m.is_completed).length;
 
-  const lessonsForModule = selectedModule
-    ? DEMO_LESSONS.filter(l => l.module_id === selectedModule.id).sort((a, b) => a.order_index - b.order_index)
-    : [];
-
   function isLessonComplete(id: string): boolean {
-    return completedLessons.has(id) || (DEMO_LESSONS.find(l => l.id === id)?.is_completed ?? false);
+    return completedLessons.has(id);
   }
 
   function openProgram(program: Program) {
@@ -232,12 +271,13 @@ export default function MyTraining({ user }: MyTrainingProps) {
     setView('modules');
   }
 
-  function openModule(mod: Module) {
+  async function openModule(mod: Module) {
     if (mod.is_locked) return;
     setSelectedModule(mod);
-    const firstLesson = DEMO_LESSONS
-      .filter(l => l.module_id === mod.id)
-      .sort((a, b) => a.order_index - b.order_index)[0];
+    const lessons = await getLessons(mod.id);
+    const sorted = lessons.sort((a, b) => a.order_index - b.order_index);
+    setLessonsForModule(sorted);
+    const firstLesson = sorted[0];
     if (firstLesson) {
       setSelectedLesson(firstLesson);
       setView('lesson');
@@ -252,6 +292,33 @@ export default function MyTraining({ user }: MyTrainingProps) {
     setCompletedLessons(prev => new Set([...prev, selectedLesson.id]));
     setToastXP(selectedLesson.xp_reward);
     setShowToast(true);
+  }
+
+  // ── Loading / empty states ────────────────────────────────
+  if (loading) {
+    return (
+      <div className="page-pad max-w-2xl mx-auto space-y-4">
+        <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
+        <div className="space-y-3">
+          {[1,2,3].map(i => <div key={i} className="h-24 rounded-2xl animate-pulse" style={{ background: 'var(--bg-surface)' }} />)}
+        </div>
+      </div>
+    );
+  }
+
+  if (!loading && programs.length === 0) {
+    return (
+      <div className="page-pad max-w-2xl mx-auto space-y-4">
+        <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
+        <div className="flex flex-col items-center gap-3 py-20 text-center">
+          <BookOpen size={40} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+          <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
+            No training programs yet — check back soon.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   // ── Program list ──────────────────────────────────────────
@@ -269,11 +336,6 @@ export default function MyTraining({ user }: MyTrainingProps) {
       if (categoryFilter === 'mandatory')  return prog.is_mandatory;
       return true;
     });
-
-    // Modules for sheet program
-    const sheetModules = sheetProgram
-      ? DEMO_MODULES.filter(m => m.program_id === sheetProgram.id).sort((a, b) => a.order_index - b.order_index)
-      : [];
 
     return (
       <div className="page-pad max-w-2xl mx-auto space-y-5">

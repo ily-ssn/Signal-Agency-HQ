@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   FileText, Table2, Archive, Download, FolderOpen,
   Check, Search, X, Star,
 } from 'lucide-react';
 import type { Profile, Resource } from '../../types';
-import { DEMO_RESOURCES } from '../../data/demoSeed';
+import { getResources } from '../../lib/db';
 
 interface Props { user: Profile; }
 
@@ -261,11 +261,21 @@ export default function Resources({ user }: Props) {
   const [downloading, setDownloading] = useState<Set<string>>(new Set());
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
   const [previewResource, setPreviewResource] = useState<Resource | null>(null);
+  const [allResources, setAllResources] = useState<Resource[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getResources().then(r => {
+      if (!cancelled) { setAllResources(r); setLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // All visible resources (tier-filtered)
   const visibleResources = useMemo(
-    () => DEMO_RESOURCES.filter(r => r.visible_to === 'all' || r.visible_to === user.tier),
-    [user.tier]
+    () => allResources.filter(r => r.visible_to === 'all' || r.visible_to === user.tier),
+    [allResources, user.tier]
   );
 
   // Category counts

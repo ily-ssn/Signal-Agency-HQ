@@ -8,10 +8,9 @@ import {
 import {
   LineChart, Line, XAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
-import type { Profile } from '../../types';
+import type { Profile, Deal, Opportunity } from '../../types';
 import { XP_LEVELS } from '../../types';
-import { DEMO_DEALS, DEMO_STAFF, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
-import { getNotifications } from '../../lib/db';
+import { getNotifications, getDeals, getOpportunities } from '../../lib/db';
 import type { AppNotification } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 
@@ -144,6 +143,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   const [aiLoading, setAiLoading] = useState(true);
   const [chartTab, setChartTab]   = useState<ChartTab>('instagram');
   const [recentNotifs, setRecentNotifs] = useState<AppNotification[]>([]);
+  const [myDeals, setMyDeals]     = useState<Deal[]>([]);
+  const [recentOpps, setRecentOpps] = useState<Opportunity[]>([]);
 
   const firstName = user.full_name.split(' ')[0];
   const initials  = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -161,7 +162,6 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   const healthScore = user.health_score ?? 82;
 
   // Deals
-  const myDeals     = DEMO_DEALS.filter(d => d.creator_ids.includes(user.id));
   const activeDeals = myDeals.filter(d =>
     ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage),
   );
@@ -195,9 +195,9 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
     time: timeAgo(n.created_at),
   }));
 
-  // Manager
-  const manager = DEMO_STAFF.find(s => s.id === user.manager_id) ?? null;
-  const managerInitials = manager ? manager.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() : 'AG';
+  // Manager — not loaded from db for now
+  const manager = null;
+  const managerInitials = 'AG';
 
   // Upcoming deadlines
   const upcomingDeadlines = myDeals
@@ -221,6 +221,18 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   useEffect(() => {
     let cancelled = false;
     getNotifications(user.id, 5).then(n => { if (!cancelled) setRecentNotifs(n); });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDeals({ creatorId: user.id }).then(d => { if (!cancelled) setMyDeals(d); });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getOpportunities(user.id).then(d => { if (!cancelled) setRecentOpps(d.slice(0, 3)); });
     return () => { cancelled = true; };
   }, [user.id]);
 
@@ -578,7 +590,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 overflowX: 'auto',
               }}
             >
-              {DEMO_OPPORTUNITIES.slice(0, 3).map(op => {
+              {recentOpps.map(op => {
                 const days = daysUntil(op.deadline);
                 const urgentColor = days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
                 return (

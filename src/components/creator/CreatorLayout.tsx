@@ -5,7 +5,7 @@ import {
   TrendingUp, FolderOpen, Bell, LogOut, X, Users,
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
-  CalendarOff, Wallet, Settings, Calculator,
+  CalendarOff, Wallet, Settings, Calculator, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -63,6 +63,11 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   'rate-calculator': Calculator,
 };
 
+// Primary nav items always visible; secondary items behind "More"
+const PRIMARY_NAV_IDS: CreatorPage[] = [
+  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'academy', 'community', 'ai-assistant',
+];
+
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', academy: 'Learn', deals: 'Deals',
@@ -105,6 +110,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [activePage, setActivePage]     = useState<CreatorPage>('home');
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
+  const [navExpanded, setNavExpanded]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -257,40 +263,58 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </div>
         </div>
 
-        {/* Nav — grouped by section */}
+        {/* Nav — grouped by section, with collapsible More section */}
         <nav className="flex-1 px-3 pb-3">
-          {CREATOR_NAV.map(item => {
-            const Icon = PAGE_ICONS[item.id];
-            const isActive = activePage === item.id;
-            return (
-              <React.Fragment key={item.id}>
-                {item.section && (
-                  <div
-                    className="ios-section-header mt-4 mb-1"
-                    style={{ paddingLeft: 12, paddingRight: 12 }}
-                  >
-                    {item.section}
-                  </div>
-                )}
-                <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-                  <button
-                    onClick={() => navigate(item.id)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
-                    style={{
-                      background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
-                      color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                      boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
-                    }}
-                    onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
-                    onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
-                  >
-                    <Icon size={15} strokeWidth={1.8} />
-                    <span>{item.label}</span>
-                  </button>
-                </motion.div>
-              </React.Fragment>
-            );
-          })}
+          {CREATOR_NAV
+            .filter(item => navExpanded || PRIMARY_NAV_IDS.includes(item.id) || activePage === item.id)
+            .map(item => {
+              const Icon = PAGE_ICONS[item.id];
+              const isActive = activePage === item.id;
+              const isPrimary = PRIMARY_NAV_IDS.includes(item.id);
+              return (
+                <React.Fragment key={item.id}>
+                  {item.section && (navExpanded || isPrimary || activePage === item.id) && (
+                    <div
+                      className="ios-section-header mt-4 mb-1"
+                      style={{ paddingLeft: 12, paddingRight: 12 }}
+                    >
+                      {item.section}
+                    </div>
+                  )}
+                  <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                    <button
+                      onClick={() => navigate(item.id)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
+                      style={{
+                        background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
+                        color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
+                        boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
+                      }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
+                    >
+                      <Icon size={15} strokeWidth={1.8} />
+                      <span>{item.label}</span>
+                    </button>
+                  </motion.div>
+                </React.Fragment>
+              );
+            })}
+
+          {/* More / Less toggle button */}
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setNavExpanded(x => !x)}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium mt-1"
+            style={{ color: 'var(--text-faint)', background: 'transparent' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+          >
+            {navExpanded
+              ? <><ChevronUp size={15} strokeWidth={1.8} /><span>Show less</span></>
+              : <><ChevronDown size={15} strokeWidth={1.8} /><span>More</span></>
+            }
+          </motion.button>
         </nav>
 
         {/* User footer */}
