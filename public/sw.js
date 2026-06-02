@@ -1,11 +1,15 @@
-const CACHE_NAME = 'signal-v2';
+const CACHE_NAME = 'signal-v3';
 
 self.addEventListener('install', e => {
-  e.waitUntil(self.skipWaiting());
+  // Pre-cache index.html immediately so the fallback always exists
+  e.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(c => c.add('/index.html'))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
-  // Delete ALL old caches (including signal-v1) so stale index.html is gone
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
@@ -19,15 +23,7 @@ self.addEventListener('fetch', e => {
 
   const url = new URL(e.request.url);
 
-  // index.html and all HTML — always fetch fresh, never serve from cache
-  if (url.pathname === '/' || url.pathname.endsWith('.html') || !url.pathname.includes('.')) {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
-  // Hashed /assets/* — cache-first (content-addressed, safe to cache forever)
+  // Hashed /assets/* — cache-first (content-addressed, safe to keep forever)
   if (url.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(e.request).then(cached => {
@@ -42,8 +38,24 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Everything else — network first, SPA fallback
+  // Everything else (including index.html / SPA routes) — network first,
+  // fall back to cached index.html, last resort a plain error response
   e.respondWith(
-    fetch(e.request).catch(() => caches.match('/index.html'))
+    fetch(e.request)
+      .then(res => {
+        // Update the index.html cache on every successful fetch
+        if (url.pathname === '/' || url.pathname.endsWith('.html')) {
+          caches.open(CACHE_NAME).then(c => c.put(e.request, res.clone()));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match('/index.html').then(
+          fallback => fallback || new Response('Offline — please check your connection.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' },
+          })
+        )
+      )
   );
 });
