@@ -582,14 +582,14 @@ export async function approveRegistration(
   // Update profiles FIRST — this is the critical operation that unlocks access
   const { error: profError } = await supabase
     .from('profiles')
-    .update({ approval_status: 'approved', approved_at: new Date().toISOString(), approved_by: reviewedBy })
+    .update({ approval_status: 'approved', approved_at: new Date().toISOString() })
     .eq('id', userId);
   if (profError) { console.error('[db] approveRegistration profile:', profError.message); return false; }
 
   // Update pending_registrations as audit trail (non-critical, don't block on failure)
   const { error: regError } = await supabase
     .from('pending_registrations')
-    .update({ status: 'approved', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy })
+    .update({ status: 'approved', reviewed_at: new Date().toISOString() })
     .eq('id', registrationId);
   if (regError) console.error('[db] approveRegistration reg record:', regError.message);
 
@@ -604,17 +604,19 @@ export async function rejectRegistration(
 ): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
   if (!userId) { console.error('[db] rejectRegistration: no userId'); return false; }
-  const { error: regError } = await supabase
-    .from('pending_registrations')
-    .update({ status: 'rejected', reviewed_at: new Date().toISOString(), reviewed_by: reviewedBy, review_notes: notes ?? null })
-    .eq('id', registrationId);
-  if (regError) { console.error('[db] rejectRegistration:', regError.message); return false; }
-
+  // Update profiles FIRST
   const { error: profError } = await supabase
     .from('profiles')
     .update({ approval_status: 'rejected' })
     .eq('id', userId);
   if (profError) { console.error('[db] rejectRegistration profile:', profError.message); return false; }
+
+  // Audit trail — non-blocking
+  const { error: regError } = await supabase
+    .from('pending_registrations')
+    .update({ status: 'rejected', reviewed_at: new Date().toISOString(), review_notes: notes ?? null })
+    .eq('id', registrationId);
+  if (regError) console.error('[db] rejectRegistration reg record:', regError.message);
   return true;
 }
 
