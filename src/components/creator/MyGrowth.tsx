@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
   AreaChart, Area, LineChart, Line,
@@ -6,7 +6,8 @@ import {
 } from 'recharts';
 import { TrendingUp, Zap, Target, RefreshCw } from 'lucide-react';
 import type { Profile } from '../../types';
-import { DEMO_GROWTH_DATA } from '../../data/demoSeed';
+import { getGrowthData } from '../../lib/db';
+import type { GrowthDataPoint } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface Props {
@@ -181,12 +182,46 @@ function ContentScorecard() {
   );
 }
 
+// Build a flat baseline chart from current profile counts when no real data exists
+function buildBaselineData(user: import('../../types').Profile, days: number): GrowthDataPoint[] {
+  const ig = user.instagram_followers ?? 0;
+  const tt = user.tiktok_followers ?? 0;
+  const yt = user.youtube_subscribers ?? 0;
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (days - 1 - i));
+    return {
+      date: d.toISOString().split('T')[0],
+      creator_id: user.id,
+      ig_followers: ig,
+      tt_followers: tt,
+      yt_subscribers: yt,
+    } as GrowthDataPoint;
+  });
+}
+
 export default function MyGrowth({ user, runAI }: Props) {
   const [range, setRange] = useState<Range>('30d');
   const [aiInsights, setAiInsights] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [growthData, setGrowthData] = useState<GrowthDataPoint[]>([]);
+  const [hasRealData, setHasRealData] = useState(false);
+
+  useEffect(() => {
+    const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
+    getGrowthData(user.id, days).then(data => {
+      if (data.length > 0) {
+        setGrowthData(data);
+        setHasRealData(true);
+      } else {
+        setGrowthData(buildBaselineData(user, days));
+        setHasRealData(false);
+      }
+    });
+  }, [user.id, range]);
+
   const points = range === '7d' ? 7 : range === '30d' ? 30 : 90;
-  const slice = DEMO_GROWTH_DATA.slice(-points);
+  const slice = growthData.length > 0 ? growthData.slice(-points) : buildBaselineData(user, points);
 
   const first = slice[0];
   const last = slice[slice.length - 1];
@@ -266,6 +301,17 @@ export default function MyGrowth({ user, runAI }: Props) {
           ))}
         </div>
       </div>
+
+      {/* No real growth data notice */}
+      {!hasRealData && (
+        <div style={{
+          padding: '10px 14px', borderRadius: 12,
+          background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.15)',
+          fontSize: 12, color: 'var(--text-faint)',
+        }}>
+          📊 Charts will show real trends once your account has a few days of history. Currently showing your current follower counts as a baseline.
+        </div>
+      )}
 
       {/* Platform stats — 5 cols on desktop, 2 on mobile */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2 lg:gap-3">

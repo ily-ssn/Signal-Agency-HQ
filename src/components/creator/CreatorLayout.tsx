@@ -5,13 +5,12 @@ import {
   TrendingUp, FolderOpen, Bell, LogOut, X, Users,
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
-  CalendarOff, Wallet, Settings, Calculator,
+  CalendarOff, Wallet, Settings, Calculator, ChevronDown, ChevronUp,
 } from 'lucide-react';
-import type { Profile } from '../../types';
+import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
-import { DEMO_NOTIFICATIONS_CREATOR } from '../../data/demoSeed';
 import ErrorBoundary from '../shared/ErrorBoundary';
-import { updateProfile } from '../../lib/db';
+import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -64,6 +63,11 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   'rate-calculator': Calculator,
 };
 
+// Primary nav items always visible; secondary items behind "More"
+const PRIMARY_NAV_IDS: CreatorPage[] = [
+  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'academy', 'community', 'ai-assistant',
+];
+
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', academy: 'Learn', deals: 'Deals',
@@ -106,12 +110,56 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [activePage, setActivePage]     = useState<CreatorPage>('home');
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
-  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS_CREATOR);
+  const [navExpanded, setNavExpanded]   = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
-    return !localStorage.getItem(`signal_onboarding_done_${user.id}`);
+    const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
+    if (done) return false;
+    return !user.bio && !user.instagram_handle && !user.tiktok_handle;
   });
+
+  // Load real notifications; seed a welcome notif if the user has none
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 30).then(async (notifs) => {
+      if (cancelled) return;
+      if (notifs.length === 0) {
+        // Try to persist a welcome notification; fall back to ephemeral if it fails
+        await createNotification({
+          user_id: user.id,
+          type: 'info',
+          title: 'Welcome to Signal!',
+          message: "You're in. We'll use this space to keep you updated on deals, training, and opportunities.",
+          is_read: false,
+        }).catch(() => null);
+        const fresh = await getNotifications(user.id, 30);
+        if (!cancelled) {
+          // If DB insert failed, show an ephemeral welcome notification
+          if (fresh.length === 0) {
+            setNotifications([{
+              id: 'welcome-local',
+              user_id: user.id,
+              type: 'info',
+              title: 'Welcome to Signal!',
+              message: "You're in. We'll keep you updated on deals, training, and opportunities right here.",
+              is_read: false,
+              created_at: new Date().toISOString(),
+            }]);
+          } else {
+            setNotifications(fresh);
+          }
+        }
+      } else {
+        setNotifications(notifs);
+      }
+    });
+    const unsub = subscribeToNotifications(user.id, (n) => {
+      setNotifications(prev => [n, ...prev]);
+    });
+    return () => { cancelled = true; unsub(); };
+  }, [user.id]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -167,6 +215,31 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     }
   }
 
+  // Render onboarding full-screen BEFORE the layout so the dashboard never flashes
+  if (showOnboarding) {
+    return (
+      <Suspense fallback={
+        <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
+          <div className="w-10 h-10 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
+            style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+        </div>
+      }>
+        <CreatorOnboarding
+          user={user}
+          onComplete={(updates) => {
+            localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+            setShowOnboarding(false);
+            updateProfile(user.id, updates);
+          }}
+          onSkip={() => {
+            localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
+            setShowOnboarding(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
@@ -190,40 +263,58 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </div>
         </div>
 
-        {/* Nav — grouped by section */}
+        {/* Nav — grouped by section, with collapsible More section */}
         <nav className="flex-1 px-3 pb-3">
-          {CREATOR_NAV.map(item => {
-            const Icon = PAGE_ICONS[item.id];
-            const isActive = activePage === item.id;
-            return (
-              <React.Fragment key={item.id}>
-                {item.section && (
-                  <div
-                    className="ios-section-header mt-4 mb-1"
-                    style={{ paddingLeft: 12, paddingRight: 12 }}
-                  >
-                    {item.section}
-                  </div>
-                )}
-                <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
-                  <button
-                    onClick={() => navigate(item.id)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
-                    style={{
-                      background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
-                      color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                      boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
-                    }}
-                    onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
-                    onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
-                  >
-                    <Icon size={15} strokeWidth={1.8} />
-                    <span>{item.label}</span>
-                  </button>
-                </motion.div>
-              </React.Fragment>
-            );
-          })}
+          {CREATOR_NAV
+            .filter(item => navExpanded || PRIMARY_NAV_IDS.includes(item.id) || activePage === item.id)
+            .map(item => {
+              const Icon = PAGE_ICONS[item.id];
+              const isActive = activePage === item.id;
+              const isPrimary = PRIMARY_NAV_IDS.includes(item.id);
+              return (
+                <React.Fragment key={item.id}>
+                  {item.section && (navExpanded || isPrimary || activePage === item.id) && (
+                    <div
+                      className="ios-section-header mt-4 mb-1"
+                      style={{ paddingLeft: 12, paddingRight: 12 }}
+                    >
+                      {item.section}
+                    </div>
+                  )}
+                  <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                    <button
+                      onClick={() => navigate(item.id)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
+                      style={{
+                        background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
+                        color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
+                        boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
+                      }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
+                    >
+                      <Icon size={15} strokeWidth={1.8} />
+                      <span>{item.label}</span>
+                    </button>
+                  </motion.div>
+                </React.Fragment>
+              );
+            })}
+
+          {/* More / Less toggle button */}
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setNavExpanded(x => !x)}
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium mt-1"
+            style={{ color: 'var(--text-faint)', background: 'transparent' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+          >
+            {navExpanded
+              ? <><ChevronUp size={15} strokeWidth={1.8} /><span>Show less</span></>
+              : <><ChevronDown size={15} strokeWidth={1.8} /><span>More</span></>
+            }
+          </motion.button>
         </nav>
 
         {/* User footer */}
@@ -513,24 +604,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
           />
         </React.Suspense>
-      )}
-
-      {/* ── Creator Onboarding overlay ───────────────────────── */}
-      {showOnboarding && (
-        <Suspense fallback={null}>
-          <CreatorOnboarding
-            user={user}
-            onComplete={(updates) => {
-              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
-              setShowOnboarding(false);
-              updateProfile(user.id, updates);
-            }}
-            onSkip={() => {
-              localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
-              setShowOnboarding(false);
-            }}
-          />
-        </Suspense>
       )}
 
       {/* ── Mobile bottom tab bar ─────────────────────────────── */}

@@ -552,12 +552,49 @@ const DEMO_PENDING: PendingRegistration[] = [
 
 export async function getPendingRegistrations(): Promise<PendingRegistration[]> {
   if (!isSupabaseConfigured) return DEMO_PENDING;
-  const { data, error } = await supabase
-    .from('pending_registrations')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) { console.error('[db] getPendingRegistrations:', error.message); return []; }
-  return (data ?? []) as PendingRegistration[];
+
+  // Pull both tables in parallel — pending_registrations is the audit trail,
+  // but creators whose row was lost / never created still show in profiles.
+  const [regRes, profRes] = await Promise.all([
+    supabase
+      .from('pending_registrations')
+      .select('*')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, instagram_handle, tiktok_handle, youtube_handle, approval_status, joined_at')
+      .eq('role', 'creator')
+      .in('approval_status', ['pending', 'rejected'])
+      .order('joined_at', { ascending: false }),
+  ]);
+
+  if (regRes.error) console.error('[db] getPendingRegistrations regs:', regRes.error.message);
+  if (profRes.error) console.error('[db] getPendingRegistrations profiles:', profRes.error.message);
+
+  const regs = (regRes.data ?? []) as PendingRegistration[];
+  const knownUserIds = new Set(regs.map(r => r.user_id).filter(Boolean) as string[]);
+
+  // Synthesise PendingRegistration rows for profiles not already in the audit table
+  const synthetic: PendingRegistration[] = ((profRes.data ?? []) as Profile[])
+    .filter(p => !knownUserIds.has(p.id))
+    .map(p => ({
+      id: `profile-${p.id}`,
+      user_id: p.id,
+      email: p.email,
+      full_name: p.full_name,
+      instagram_handle: p.instagram_handle ?? null,
+      tiktok_handle: p.tiktok_handle ?? null,
+      youtube_handle: p.youtube_handle ?? null,
+      primary_platform: null,
+      oauth_provider: 'email' as const,
+      status: (p.approval_status ?? 'pending') as PendingRegistration['status'],
+      review_notes: null,
+      created_at: p.joined_at ?? new Date().toISOString(),
+      reviewed_at: null,
+      reviewed_by: null,
+    }));
+
+  return [...regs, ...synthetic];
 }
 
 export async function createPendingRegistration(

@@ -4,13 +4,15 @@ import {
   TrendingUp, TrendingDown, Bot, ArrowRight,
   Calendar, Zap, Target, BarChart2, BookOpen,
   RefreshCw, ChevronRight, Activity, MessageCircle, User,
+  CheckCircle, Circle, Sparkles,
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
-import type { Profile } from '../../types';
+import type { Profile, Deal, Opportunity } from '../../types';
 import { XP_LEVELS } from '../../types';
-import { DEMO_DEALS, DEMO_NOTIFICATIONS_CREATOR, DEMO_STAFF, DEMO_OPPORTUNITIES } from '../../data/demoSeed';
+import { getNotifications, getDeals, getOpportunities } from '../../lib/db';
+import type { AppNotification } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface CreatorHomeProps {
@@ -66,6 +68,103 @@ function StageBadge({ stage }: { stage: string }) {
     >
       {cfg.label}
     </span>
+  );
+}
+
+// ── Profile completion ────────────────────────────────────────
+interface CompletionItem { label: string; done: boolean; weight: number }
+
+function getProfileCompletion(user: Profile): { pct: number; items: CompletionItem[] } {
+  const items: CompletionItem[] = [
+    { label: 'Add a profile photo',       done: Boolean(user.avatar_url),                                                         weight: 20 },
+    { label: 'Write a bio',               done: Boolean(user.bio && user.bio.trim().length > 10),                                  weight: 20 },
+    { label: 'Connect a social account',  done: Boolean(user.instagram_handle || user.tiktok_handle || user.youtube_handle),       weight: 20 },
+    { label: 'Add your follower counts',  done: Boolean((user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0) + (user.youtube_subscribers ?? 0) > 0), weight: 20 },
+    { label: 'Set your niche',            done: Boolean(user.niche),                                                               weight: 10 },
+    { label: 'Add your location',         done: Boolean(user.location),                                                            weight: 10 },
+  ];
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  const done  = items.filter(i => i.done).reduce((s, i) => s + i.weight, 0);
+  return { pct: Math.round((done / total) * 100), items };
+}
+
+function ProfileCompletionBanner({ user, onNavigate }: { user: Profile; onNavigate: (p: string) => void }) {
+  const { pct, items } = getProfileCompletion(user);
+  const [dismissed, setDismissed] = useState(() =>
+    localStorage.getItem(`signal_profile_banner_${user.id}`) === '1'
+  );
+  if (pct >= 100 || dismissed) return null;
+  const missing = items.filter(i => !i.done);
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.3 }}
+      className="rounded-2xl overflow-hidden mb-4"
+      style={{
+        background: 'linear-gradient(135deg, rgba(99,102,241,0.18) 0%, rgba(139,92,246,0.12) 100%)',
+        border: '1px solid rgba(99,102,241,0.3)',
+      }}
+    >
+      {/* Progress bar */}
+      <div style={{ height: 3, background: 'rgba(255,255,255,0.06)' }}>
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.9, ease: 'easeOut', delay: 0.2 }}
+          style={{ height: '100%', background: 'linear-gradient(90deg, #6366f1, #8b5cf6)' }}
+        />
+      </div>
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div style={{
+              width: 38, height: 38, borderRadius: 12, flexShrink: 0,
+              background: 'rgba(99,102,241,0.2)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Sparkles size={16} style={{ color: '#818cf8' }} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                Your profile is {pct}% complete
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                Complete it to get better brand matches
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => { localStorage.setItem(`signal_profile_banner_${user.id}`, '1'); setDismissed(true); }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-faint)', fontSize: 18, lineHeight: 1, padding: 2, flexShrink: 0 }}
+          >
+            ×
+          </button>
+        </div>
+        {/* Missing items */}
+        <div className="flex flex-wrap gap-2 mt-3">
+          {missing.slice(0, 3).map(item => (
+            <div
+              key={item.label}
+              className="flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1"
+              style={{ background: 'rgba(99,102,241,0.12)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}
+            >
+              <Circle size={10} />
+              {item.label}
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={() => onNavigate('settings')}
+          className="pressable mt-3 w-full flex items-center justify-center gap-2 rounded-xl text-sm font-bold"
+          style={{ height: 38, background: 'rgba(99,102,241,0.2)', color: '#818cf8', border: '1px solid rgba(99,102,241,0.3)' }}
+        >
+          Complete my profile
+          <ArrowRight size={14} />
+        </button>
+      </div>
+    </motion.div>
   );
 }
 
@@ -138,9 +237,12 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProps) {
-  const [aiTip, setAiTip]       = useState('');
+  const [aiTip, setAiTip]         = useState('');
   const [aiLoading, setAiLoading] = useState(true);
-  const [chartTab, setChartTab]  = useState<ChartTab>('instagram');
+  const [chartTab, setChartTab]   = useState<ChartTab>('instagram');
+  const [recentNotifs, setRecentNotifs] = useState<AppNotification[]>([]);
+  const [myDeals, setMyDeals]     = useState<Deal[]>([]);
+  const [recentOpps, setRecentOpps] = useState<Opportunity[]>([]);
 
   const firstName = user.full_name.split(' ')[0];
   const initials  = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -158,7 +260,6 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   const healthScore = user.health_score ?? 82;
 
   // Deals
-  const myDeals     = DEMO_DEALS.filter(d => d.creator_ids.includes(user.id));
   const activeDeals = myDeals.filter(d =>
     ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage),
   );
@@ -184,19 +285,17 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
     youtube:   buildFollowerChart(ytSubs),
   };
 
-  // Activity — from real demo notifications for this user
-  const myNotifs = DEMO_NOTIFICATIONS_CREATOR.filter(n => n.user_id === user.id);
-  const activitySource = myNotifs.length > 0 ? myNotifs : DEMO_NOTIFICATIONS_CREATOR.slice(0, 5);
-  const activityItems = activitySource.slice(0, 5).map(n => ({
+  // Activity — real notifications only
+  const activityItems = recentNotifs.slice(0, 5).map(n => ({
     id: n.id,
     dot: NOTIF_DOT[n.type] ?? '#6366f1',
     text: n.title + (n.message ? ` — ${n.message}` : ''),
     time: timeAgo(n.created_at),
   }));
 
-  // Manager
-  const manager = DEMO_STAFF.find(s => s.id === user.manager_id) ?? null;
-  const managerInitials = manager ? manager.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase() : 'AG';
+  // Manager — not loaded from db for now
+  const manager = null;
+  const managerInitials = 'AG';
 
   // Upcoming deadlines
   const upcomingDeadlines = myDeals
@@ -216,6 +315,24 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   }
 
   useEffect(() => { fetchTip(); }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getNotifications(user.id, 5).then(n => { if (!cancelled) setRecentNotifs(n); });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDeals({ creatorId: user.id }).then(d => { if (!cancelled) setMyDeals(d); });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getOpportunities(user.id).then(d => { if (!cancelled) setRecentOpps(d.slice(0, 3)); });
+    return () => { cancelled = true; };
+  }, [user.id]);
 
   // ── Stat cards ────────────────────────────────────────────────
   const statCards = [
@@ -306,6 +423,9 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
           </motion.div>
         </div>
       </motion.div>
+
+      {/* ── Profile completion banner ─────────────────────────── */}
+      <ProfileCompletionBanner user={user} onNavigate={onNavigate} />
 
       {/* ── 4-col stat bar ────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -571,7 +691,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 overflowX: 'auto',
               }}
             >
-              {DEMO_OPPORTUNITIES.slice(0, 3).map(op => {
+              {recentOpps.map(op => {
                 const days = daysUntil(op.deadline);
                 const urgentColor = days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
                 return (

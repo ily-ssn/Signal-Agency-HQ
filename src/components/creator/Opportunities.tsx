@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle, Zap, Clock, Users, Tag, Copy } from 'lucide-react';
 import type { Profile, Opportunity } from '../../types';
 import { TIER_CONFIG } from '../../types';
-import { DEMO_OPPORTUNITIES } from '../../data/demoSeed';
+import { getOpportunities } from '../../lib/db';
 import { PlatformBadge } from '../shared/PlatformLogo';
 import { generateWithBrainStream } from '../../lib/brain';
 
@@ -327,12 +327,9 @@ function OpportunityCard({ opp, index, hasInterest, onToggle, pitchShown, pitchT
 // ── Main component ────────────────────────────────────────────
 export default function Opportunities({ user }: Props) {
   const [filter, setFilter] = useState<FilterChip>('all');
-  const [interested, setInterested] = useState<Set<string>>(
-    () =>
-      new Set(
-        DEMO_OPPORTUNITIES.filter((o) => o.has_expressed_interest).map((o) => o.id)
-      )
-  );
+  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [interested, setInterested] = useState<Set<string>>(new Set());
 
   // ── Pitch email state ──────────────────────────────────────
   const [pitchDealId, setPitchDealId] = useState<string | null>(null);
@@ -362,18 +359,30 @@ export default function Opportunities({ user }: Props) {
     setTimeout(() => setPitchCopied(prev => ({ ...prev, [id]: false })), 2000);
   }
 
+  useEffect(() => {
+    let cancelled = false;
+    getOpportunities(user.id).then(data => {
+      if (!cancelled) {
+        setOpportunities(data);
+        setInterested(new Set(data.filter(o => o.has_expressed_interest).map(o => o.id)));
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
+
   const userNiche = user.niche ?? null;
   const userTier = user.tier ?? null;
 
   // Summary stats
-  const totalOpps = DEMO_OPPORTUNITIES.length;
-  const eligible = DEMO_OPPORTUNITIES.filter((o) => {
+  const totalOpps = opportunities.length;
+  const eligible = opportunities.filter((o) => {
     const tierOk =
       !o.required_tier?.length ||
       (userTier !== null && o.required_tier.includes(userTier));
     return tierOk;
   }).length;
-  const closingThisWeek = DEMO_OPPORTUNITIES.filter((o) => {
+  const closingThisWeek = opportunities.filter((o) => {
     const d = daysUntil(o.deadline);
     return d >= 0 && d <= 7;
   }).length;
@@ -382,20 +391,20 @@ export default function Opportunities({ user }: Props) {
   const filtered = useMemo<Opportunity[]>(() => {
     switch (filter) {
       case 'niche':
-        return DEMO_OPPORTUNITIES.filter(
+        return opportunities.filter(
           (o) =>
             !o.required_niche?.length ||
             (userNiche !== null && o.required_niche.includes(userNiche))
         );
       case 'closing':
-        return DEMO_OPPORTUNITIES.filter((o) => {
+        return opportunities.filter((o) => {
           const d = daysUntil(o.deadline);
           return d >= 0 && d <= 7;
         });
       default:
-        return DEMO_OPPORTUNITIES;
+        return opportunities;
     }
-  }, [filter, userNiche]);
+  }, [filter, userNiche, opportunities]);
 
   function toggleInterest(id: string) {
     setInterested((prev) => {

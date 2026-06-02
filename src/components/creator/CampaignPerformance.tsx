@@ -33,50 +33,7 @@ interface CampaignResult {
   status: 'submitted' | 'pending';
 }
 
-const DEMO_CAMPAIGNS: CampaignResult[] = [
-  {
-    id: 'camp-1',
-    brand: 'GlowSkin',
-    campaignName: 'GlowSkin Summer',
-    platform: 'instagram',
-    postedDate: '2026-04-15',
-    views: 124000,
-    likes: 8200,
-    comments: 412,
-    saves: 3100,
-    shares: 891,
-    reach: 98000,
-    dealValue: 1000,
-    status: 'submitted',
-  },
-  {
-    id: 'camp-2',
-    brand: 'FitFuel',
-    campaignName: 'FitFuel Morning',
-    platform: 'tiktok',
-    postedDate: '2026-03-22',
-    views: 287000,
-    likes: 19400,
-    comments: 2100,
-    shares: 4300,
-    reach: 241000,
-    dealValue: 600,
-    status: 'submitted',
-  },
-  {
-    id: 'camp-3',
-    brand: 'LuxeTravel',
-    campaignName: 'LuxeTravel Teaser',
-    platform: 'youtube',
-    postedDate: '2026-05-01',
-    views: 43000,
-    likes: 2800,
-    comments: 189,
-    reach: 38000,
-    dealValue: 2500,
-    status: 'pending',
-  },
-];
+const DEMO_CAMPAIGNS: CampaignResult[] = [];
 
 // ── Helpers ───────────────────────────────────────────────────
 

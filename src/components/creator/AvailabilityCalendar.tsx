@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, CalendarDays, XCircle, Repeat } from 'lucide-react';
 import type { Profile } from '../../types';
-import { DEMO_DEALS } from '../../data/demoSeed';
+import { getDeals } from '../../lib/db';
 
 interface Props { user: Profile }
 
@@ -33,16 +33,7 @@ function fmtDayLabel(dateStr: string): string {
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-// ── Initial demo blocked dates ────────────────────────────────
-
 const TODAY = todayStr();
-const INIT_BLOCKED = new Set<string>([
-  addDays(TODAY, 3),
-  addDays(TODAY, 4),
-  addDays(TODAY, 5),
-  addDays(TODAY, 12),
-  addDays(TODAY, 13),
-]);
 
 // ── Calendar grid builder ─────────────────────────────────────
 
@@ -98,11 +89,12 @@ function SummaryStat({ label, value, color }: { label: string; value: string | n
 
 type RecurrenceType = 'weekly' | 'biweekly' | 'monthly';
 
-export default function AvailabilityCalendar({ user: _user }: Props) {
+export default function AvailabilityCalendar({ user }: Props) {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
-  const [blocked, setBlocked] = useState<Set<string>>(INIT_BLOCKED);
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
+  const [dealDeadlineSet, setDealDeadlineSet] = useState<Set<string>>(new Set());
   const [recurringEnabled, setRecurringEnabled] = useState(false);
 
   // Recurring form state
@@ -110,6 +102,15 @@ export default function AvailabilityCalendar({ user: _user }: Props) {
   const [recurType, setRecurType] = useState<RecurrenceType>('weekly');
   const [recurUntil, setRecurUntil] = useState('');
   const [recurSuccess, setRecurSuccess] = useState<string | null>(null);
+
+  // Fetch deal deadlines
+  useEffect(() => {
+    getDeals({ creatorId: user.id }).then(deals => {
+      const set = new Set<string>();
+      deals.forEach(d => { if (d.deadline) set.add(d.deadline); });
+      setDealDeadlineSet(set);
+    }).catch(() => null);
+  }, [user.id]);
 
   // Auto-clear success message
   useEffect(() => {
@@ -151,14 +152,7 @@ export default function AvailabilityCalendar({ user: _user }: Props) {
     setRecurSuccess(`${added} date${added === 1 ? '' : 's'} blocked`);
   }
 
-  // Deal deadlines for this creator (show all as reference)
-  const dealDeadlines = useMemo(() => {
-    const set = new Set<string>();
-    DEMO_DEALS.forEach(d => {
-      if (d.deadline) set.add(d.deadline);
-    });
-    return set;
-  }, []);
+  const dealDeadlines = dealDeadlineSet;
 
   const cells = useMemo(() => buildCalendarDays(viewYear, viewMonth), [viewYear, viewMonth]);
 

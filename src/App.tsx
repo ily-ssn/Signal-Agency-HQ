@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
@@ -7,6 +8,8 @@ import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
 import CreatorLayout from './components/creator/CreatorLayout';
 import WelcomeScreen from './components/WelcomeScreen';
+import LockScreen from './components/LockScreen';
+import { useInactivity } from './hooks/useInactivity';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
@@ -63,12 +66,20 @@ async function generateOffline(_prompt: string): Promise<string> {
 }
 
 // ── Authenticated app shell ────────────────────────────────────
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
 function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [locked, setLocked] = useState(false);
   // authUser is set when Supabase session exists but no profile row yet (new user)
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
+
+  const { resume } = useInactivity(
+    IDLE_TIMEOUT_MS,
+    () => { if (user) setLocked(true); }
+  );
 
   const runAI = useCallback(async (prompt: string, system?: string): Promise<string> => {
     try {
@@ -148,9 +159,29 @@ function AuthenticatedApp() {
     supabase.auth.signOut();
     setUser(null);
     setPendingAuthUser(null);
+    setLocked(false);
+  }
+
+  function handleUnlock() {
+    setLocked(false);
+    resume();
   }
 
   if (loading) return <LoadingSpinner />;
+
+  // Lock screen — shown over any authenticated state after idle
+  if (locked && user) {
+    return (
+      <AnimatePresence>
+        <LockScreen
+          key="lock"
+          user={user}
+          onUnlock={handleUnlock}
+          onSignOut={handleLogout}
+        />
+      </AnimatePresence>
+    );
+  }
 
   // New user just signed in via Google/email — needs to complete registration
   if (pendingAuthUser) {

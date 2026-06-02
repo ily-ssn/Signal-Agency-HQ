@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   DollarSign, TrendingUp, Clock, BarChart2, Filter, Sparkles,
@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import type { Profile, Deal, DealStage } from '../../types';
 import { PLATFORM_CONFIG } from '../../types';
-import { DEMO_DEALS } from '../../data/demoSeed';
+import { getDeals } from '../../lib/db';
 
 interface Props {
   user: Profile;
@@ -198,6 +198,16 @@ export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
   const [forecastText, setForecastText] = useState('');
   const [forecastLoading, setForecastLoading] = useState(false);
+  const [allDeals, setAllDeals] = useState<Deal[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDeals({ creatorId: user.id }).then(d => {
+      if (!cancelled) { setAllDeals(d); setLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, [user.id]);
 
   async function handleForecast(earned: number, pending: number, pipeline: number, avg: number, closed: number, total: number) {
     setForecastLoading(true);
@@ -214,9 +224,6 @@ export default function MyEarnings({ user }: Props) {
       setForecastLoading(false);
     }
   }
-
-  // For demo, show all deals
-  const allDeals = DEMO_DEALS;
 
   // Sort by created_at desc
   const sortedDeals = [...allDeals].sort(
@@ -254,6 +261,19 @@ export default function MyEarnings({ user }: Props) {
   // Agency commission — use first deal's pct as representative (all demo deals are 20%)
   const commissionPct = allDeals[0]?.agency_commission_pct ?? 20;
   const creatorPct = 100 - commissionPct;
+
+  if (loading) {
+    return (
+      <div className="page-pad max-w-2xl mx-auto">
+        <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
+          My Earnings
+        </h1>
+        <div className="space-y-3 mt-6">
+          {[1,2,3].map(i => <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: 'var(--bg-surface)' }} />)}
+        </div>
+      </div>
+    );
+  }
 
   if (allDeals.length === 0) {
     return (
