@@ -91,16 +91,14 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     let active = true;
-    // Failsafe: clear loading after 6s in case onAuthStateChange never fires
-    const failSafe = setTimeout(() => { if (active) setLoading(false); }, 6000);
+    // Hard deadline: if loading is STILL true after 8s, show login.
+    // NOT cleared when onAuthStateChange fires — protects against
+    // hydrateProfile hanging indefinitely after the auth event.
+    const failSafe = setTimeout(() => { if (active) setLoading(false); }, 8000);
 
-    // onAuthStateChange fires immediately with INITIAL_SESSION for an existing
-    // session, so it is the single authoritative state driver — no separate
-    // bootstrap() call needed, which eliminates the double-hydration race.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event: string, session: Session | null) => {
         if (!active) return;
-        clearTimeout(failSafe);
         if (session?.user) {
           const profile = await hydrateProfile(session.user);
           if (!active) return;
