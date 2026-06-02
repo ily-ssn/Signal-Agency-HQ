@@ -26,7 +26,7 @@ function fallbackProfile(authUser: User): Profile {
   };
 }
 
-// Returns null when Supabase is configured but no profile row exists (new user)
+// Returns null when no profile exists or when the profile is incomplete (needs registration)
 async function hydrateProfile(authUser: User): Promise<Profile | null> {
   if (!isSupabaseConfigured) return fallbackProfile(authUser);
   try {
@@ -35,11 +35,26 @@ async function hydrateProfile(authUser: User): Promise<Profile | null> {
       .select('*')
       .eq('id', authUser.id)
       .single();
-    if (data) return data as Profile;
     if (error?.code === 'PGRST116') return null; // row not found → new user
-    return fallbackProfile(authUser);
+    if (error || !data) {
+      // Never fall open on error when Supabase is configured — block access
+      console.error('[auth] hydrateProfile error:', error?.message);
+      return null;
+    }
+    const profile = data as Profile;
+    // Profile auto-created by DB trigger but registration form never completed
+    // (no social handle = user hasn't gone through RegistrationForm yet)
+    if (
+      profile.approval_status === 'pending' &&
+      !profile.instagram_handle &&
+      !profile.tiktok_handle &&
+      !profile.youtube_handle
+    ) {
+      return null;
+    }
+    return profile;
   } catch {
-    return fallbackProfile(authUser);
+    return null;
   }
 }
 
