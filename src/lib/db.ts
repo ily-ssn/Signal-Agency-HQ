@@ -144,6 +144,31 @@ export async function updateDealStage(
     .update({ stage })
     .eq('id', dealId);
   if (error) { console.error('[db] updateDealStage:', error.message); return false; }
+
+  // Notify all creators linked to this deal
+  const { data: links } = await supabase
+    .from('deal_creators')
+    .select('creator_id, deal:deals(brand_name)')
+    .eq('deal_id', dealId);
+
+  if (links?.length) {
+    const brandName = (links[0] as any).deal?.brand_name ?? 'A brand';
+    const stageLabels: Record<string, string> = {
+      contracted: 'Contracted', brief_delivered: 'Brief Delivered',
+      content_due: 'Content Due', in_review: 'In Review',
+      live: 'Live', completed: 'Completed', closed: 'Closed',
+    };
+    const label = stageLabels[stage] ?? stage;
+    await Promise.all(links.map((l: any) =>
+      createNotification({
+        user_id: l.creator_id,
+        type: 'deal_update',
+        title: `Deal Update — ${brandName}`,
+        message: `Your campaign has moved to: ${label}`,
+        is_read: false,
+      })
+    ));
+  }
   return true;
 }
 

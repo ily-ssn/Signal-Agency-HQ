@@ -1,8 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Globe, Eye, EyeOff, Check, X } from 'lucide-react';
+import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff } from 'lucide-react';
 import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
+import { supabase } from '../../lib/supabaseClient';
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorSettingsProps {
@@ -182,6 +183,168 @@ function RowSocialInput({
   );
 }
 
+// ── Profile Strength Widget ───────────────────────────────────
+interface StrengthItem { label: string; hint: string; done: boolean; pts: number }
+
+function getProfileStrength(
+  user: Profile,
+  localState: {
+    displayName: string;
+    bio: string;
+    instagram: string;
+    tiktok: string;
+    youtube: string;
+    avatarUploaded: boolean;
+  }
+): { score: number; items: StrengthItem[] } {
+  const hasSocial = !!(localState.instagram || localState.tiktok || localState.youtube
+    || user.instagram_handle || user.tiktok_handle || user.youtube_handle);
+  const hasFollowers = (user.instagram_followers ?? 0) > 0 || (user.tiktok_followers ?? 0) > 0;
+
+  const items: StrengthItem[] = [
+    {
+      label: 'Full name',
+      hint: 'Add your full name →',
+      done: !!(localState.displayName || user.full_name),
+      pts: 10,
+    },
+    {
+      label: 'Social handle',
+      hint: 'Connect a social account →',
+      done: hasSocial,
+      pts: 20,
+    },
+    {
+      label: 'Niche',
+      hint: 'Set your content niche →',
+      done: !!user.niche,
+      pts: 15,
+    },
+    {
+      label: 'Bio',
+      hint: 'Write a short bio →',
+      done: !!(localState.bio || (user as any).bio),
+      pts: 15,
+    },
+    {
+      label: 'Follower count',
+      hint: 'Add follower count →',
+      done: hasFollowers,
+      pts: 20,
+    },
+    {
+      label: 'Engagement rate',
+      hint: 'Add engagement rate →',
+      done: (user.engagement_rate ?? 0) > 0,
+      pts: 10,
+    },
+    {
+      label: 'Profile photo',
+      hint: 'Upload a profile photo →',
+      done: localState.avatarUploaded || !!user.profile_image_url || !!(user as any).avatar_url,
+      pts: 10,
+    },
+  ];
+
+  const score = items.filter(i => i.done).reduce((s, i) => s + i.pts, 0);
+  return { score, items };
+}
+
+function ProfileStrengthCard({
+  user,
+  localState,
+}: {
+  user: Profile;
+  localState: {
+    displayName: string;
+    bio: string;
+    instagram: string;
+    tiktok: string;
+    youtube: string;
+    avatarUploaded: boolean;
+  };
+}) {
+  const { score, items } = getProfileStrength(user, localState);
+  const incomplete = items.filter(i => !i.done);
+
+  const barColor =
+    score < 40 ? '#ef4444' :
+    score < 70 ? '#f59e0b' :
+    '#10b981';
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="glass-card rounded-2xl overflow-hidden mb-6"
+      style={{ border: `1px solid ${barColor}33` }}
+    >
+      {/* Animated progress bar */}
+      <div style={{ height: 4, background: 'rgba(255,255,255,0.06)' }}>
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${score}%` }}
+          transition={{ duration: 0.9, ease: 'easeOut', delay: 0.2 }}
+          style={{ height: '100%', background: barColor }}
+        />
+      </div>
+
+      <div className="p-4">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+              Profile Strength
+            </div>
+            <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+              Complete your profile to get better brand matches
+            </div>
+          </div>
+          <div
+            className="syne font-black text-2xl"
+            style={{ color: barColor }}
+          >
+            {score}%
+          </div>
+        </div>
+
+        {/* Incomplete items */}
+        {incomplete.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            {incomplete.map(item => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between px-3 py-2 rounded-xl"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+              >
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  {item.label}
+                </span>
+                <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                  {item.hint}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {incomplete.length === 0 && (
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-xl"
+            style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}
+          >
+            <Check size={14} style={{ color: '#10b981' }} />
+            <span className="text-xs font-semibold" style={{ color: '#10b981' }}>
+              Profile complete — great job!
+            </span>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────
 export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -215,7 +378,15 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [twoFA, setTwoFA] = useState(false);
+
+  // 2FA / MFA
+  const [mfaFactors, setMfaFactors] = useState<any[]>([]);
+  const [enrolling, setEnrolling] = useState(false);
+  const [qrCode, setQrCode] = useState('');
+  const [totpSecret, setTotpSecret] = useState('');
+  const [verifyCode, setVerifyCode] = useState('');
+  const [factorId, setFactorId] = useState('');
+  const [mfaError, setMfaError] = useState('');
 
   // Notifications
   const [notifDeals, setNotifDeals] = useState(true);
@@ -226,6 +397,40 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   // Save / toast
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // On mount, check existing MFA factors
+  useEffect(() => {
+    supabase.auth.mfa.listFactors().then(({ data }) => {
+      setMfaFactors(data?.totp ?? []);
+    });
+  }, []);
+
+  async function startEnroll() {
+    setEnrolling(true);
+    setMfaError('');
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Signal HQ' });
+    if (error || !data) { setMfaError(error?.message ?? 'Failed to start enrollment'); setEnrolling(false); return; }
+    setQrCode(data.totp.qr_code);
+    setTotpSecret(data.totp.secret);
+    setFactorId(data.id);
+  }
+
+  async function verifyEnroll() {
+    setMfaError('');
+    const challengeRes = await supabase.auth.mfa.challenge({ factorId });
+    if (challengeRes.error) { setMfaError(challengeRes.error.message); return; }
+    const verifyRes = await supabase.auth.mfa.verify({ factorId, challengeId: challengeRes.data.id, code: verifyCode });
+    if (verifyRes.error) { setMfaError('Invalid code — try again'); return; }
+    setQrCode(''); setTotpSecret(''); setVerifyCode(''); setEnrolling(false);
+    setMfaFactors(prev => [...prev, { id: factorId, status: 'verified' }]);
+    showToast('2FA enabled successfully');
+  }
+
+  async function unenroll(id: string) {
+    await supabase.auth.mfa.unenroll({ factorId: id });
+    setMfaFactors(prev => prev.filter(f => f.id !== id));
+    showToast('2FA removed');
+  }
 
   const initials = displayName
     ? displayName.trim().split(' ').filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 2)
@@ -282,6 +487,19 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           Manage your profile and preferences
         </p>
       </div>
+
+      {/* ── PROFILE STRENGTH ─────────────────────────────────── */}
+      <ProfileStrengthCard
+        user={user}
+        localState={{
+          displayName,
+          bio,
+          instagram,
+          tiktok,
+          youtube,
+          avatarUploaded,
+        }}
+      />
 
       {/* ── PROFILE ──────────────────────────────────────────── */}
       <SectionHeader label="Profile" />
@@ -551,13 +769,129 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           )}
         </AnimatePresence>
 
-        {/* 2FA toggle */}
-        <Row last>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-            Two-factor authentication
-          </span>
-          <Toggle on={twoFA} onChange={setTwoFA} />
-        </Row>
+        {/* 2FA card */}
+        <div
+          className="px-4 py-4"
+          style={{ background: 'var(--bg-surface)' }}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Two-Factor Authentication
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+                Secure your account with TOTP
+              </div>
+            </div>
+            {mfaFactors.length > 0 && (
+              <span
+                className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
+                style={{ background: 'rgba(16,185,129,0.12)', color: '#10b981', border: '1px solid rgba(16,185,129,0.25)' }}
+              >
+                <ShieldCheck size={11} strokeWidth={2.5} />
+                2FA Enabled
+              </span>
+            )}
+          </div>
+
+          {/* Already enrolled */}
+          {mfaFactors.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {mfaFactors.map(factor => (
+                <div key={factor.id} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck size={14} style={{ color: '#10b981' }} />
+                    <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                      Authenticator App
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => unenroll(factor.id)}
+                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-opacity hover:opacity-80"
+                    style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
+                  >
+                    <ShieldOff size={11} strokeWidth={2.5} />
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Enroll flow */}
+          {mfaFactors.length === 0 && !enrolling && (
+            <button
+              onClick={startEnroll}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid rgba(99,102,241,0.3)' }}
+            >
+              <ShieldCheck size={14} strokeWidth={2} />
+              Enable 2FA
+            </button>
+          )}
+
+          {enrolling && (
+            <div className="flex flex-col gap-3">
+              {qrCode && (
+                <>
+                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    Scan this QR code with your authenticator app (e.g. Google Authenticator):
+                  </div>
+                  <div className="flex justify-center">
+                    <img src={qrCode} alt="2FA QR Code" className="rounded-xl" style={{ width: 160, height: 160, background: '#fff', padding: 8 }} />
+                  </div>
+                  {totpSecret && (
+                    <div className="px-3 py-2 rounded-xl text-center" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                      <div className="text-[10px] font-black uppercase tracking-wide mb-1" style={{ color: 'var(--text-faint)' }}>Manual entry key</div>
+                      <code className="text-xs font-mono break-all" style={{ color: 'var(--text-secondary)' }}>{totpSecret}</code>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
+                    <input
+                      type="text"
+                      value={verifyCode}
+                      onChange={e => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit code"
+                      maxLength={6}
+                      className="flex-1 bg-transparent text-sm outline-none text-center tracking-[0.3em] font-mono"
+                      style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
+                    />
+                  </div>
+                  {mfaError && (
+                    <p className="text-xs text-center" style={{ color: 'var(--danger)' }}>{mfaError}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={verifyEnroll}
+                      disabled={verifyCode.length !== 6}
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-50"
+                      style={{ background: 'var(--accent)', color: '#fff' }}
+                    >
+                      <Check size={14} strokeWidth={2.5} />
+                      Verify &amp; Activate
+                    </button>
+                    <button
+                      onClick={() => { setEnrolling(false); setQrCode(''); setTotpSecret(''); setVerifyCode(''); setMfaError(''); }}
+                      className="px-4 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+                      style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </>
+              )}
+              {!qrCode && (
+                <div className="flex items-center justify-center py-4 gap-2" style={{ color: 'var(--text-faint)' }}>
+                  <svg className="animate-spin" width={16} height={16} viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
+                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                  <span className="text-xs">Setting up 2FA…</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── NOTIFICATIONS ────────────────────────────────────── */}

@@ -15,6 +15,7 @@ import { generateWithBrain } from '../../lib/brain';
 
 interface MyDealsProps {
   user: Profile;
+  onNavigate?: (page: string) => void;
 }
 
 // ── Helpers ───────────────────────────────────────────────
@@ -581,7 +582,7 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
 }
 
 // ── Main component ────────────────────────────────────────────
-export default function MyDeals({ user }: MyDealsProps) {
+export default function MyDeals({ user, onNavigate }: MyDealsProps) {
   const [allMyDeals, setAllMyDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [dealStages, setDealStages] = useState<Record<string, DealStage>>({});
@@ -744,11 +745,35 @@ export default function MyDeals({ user }: MyDealsProps) {
           <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>My Deals</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Your campaigns and brand partnerships</p>
         </div>
-        <div className="flex flex-col items-center gap-3 py-20 text-center">
-          <Briefcase size={40} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
-          <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
-            No deals yet — your agency will add deals here once they're in the pipeline.
-          </p>
+        <div className="flex flex-col items-center gap-4 py-16 text-center">
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center"
+            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
+          >
+            <Briefcase size={28} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+              Your deal board is empty
+            </p>
+            <p className="text-sm max-w-xs mx-auto" style={{ color: 'var(--text-faint)' }}>
+              Apply to opportunities to start landing brand partnerships.
+            </p>
+          </div>
+          {onNavigate && (
+            <button
+              onClick={() => onNavigate('opportunities')}
+              className="flex items-center gap-2 text-sm font-bold px-5 py-3 rounded-2xl transition-all"
+              style={{
+                background: 'var(--accent)',
+                color: '#fff',
+                boxShadow: '0 4px 20px rgba(99,102,241,0.35)',
+              }}
+            >
+              Explore Opportunities
+              <ArrowUpDown size={14} strokeWidth={2.5} style={{ transform: 'rotate(45deg)' }} />
+            </button>
+          )}
         </div>
       </div>
     );
