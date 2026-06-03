@@ -205,7 +205,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     switch (activePage) {
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
       case 'academy':       return <MyTraining user={user} />;
-      case 'deals':         return <MyDeals user={user} />;
+      case 'deals':         return <MyDeals user={user} onNavigate={navigate} />;
       case 'opportunities': return <Opportunities user={user} />;
       case 'growth':        return <MyGrowth user={user} runAI={runAI} />;
       case 'resources':     return <Resources user={user} />;
