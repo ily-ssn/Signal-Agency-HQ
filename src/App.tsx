@@ -112,6 +112,21 @@ function AuthenticatedApp() {
         if (session?.user) {
           const profile = await hydrateProfile(session.user);
           if (!active) return;
+
+          // Agency portal guard — check intent set before OAuth
+          const intent = localStorage.getItem('signal_login_intent');
+          if (intent === 'agency') {
+            localStorage.removeItem('signal_login_intent');
+            const isStaff = profile && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
+            if (!isStaff) {
+              // Not staff (or new user with no profile) — block access
+              await supabase.auth.signOut();
+              setAdminAccessDenied(true);
+              setLoading(false);
+              return;
+            }
+          }
+
           if (profile === null) {
             // New user — show registration form
             setPendingAuthUser(session.user);
@@ -201,6 +216,86 @@ function AuthenticatedApp() {
           }}
         />
       </React.Suspense>
+    );
+  }
+
+  // Access denied screen — shown when non-staff tries agency portal
+  if (adminAccessDenied) {
+    return (
+      <div
+        className="flex min-h-screen items-center justify-center px-6"
+        style={{
+          background: '#0a0a0f',
+          backgroundImage: 'radial-gradient(ellipse at 50% 30%, rgba(239,68,68,0.08) 0%, transparent 60%)',
+        }}
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+          className="w-full max-w-sm text-center"
+        >
+          {/* Logo */}
+          <div className="syne text-2xl font-black tracking-tight mb-8" style={{ color: '#f1f5f9' }}>
+            Signal.
+          </div>
+
+          {/* Red shield */}
+          <div
+            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6"
+            style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)' }}
+          >
+            <ShieldAlert className="w-8 h-8" style={{ color: '#f87171' }} />
+          </div>
+
+          <h1 className="text-2xl font-black tracking-tight mb-3" style={{ color: '#f1f5f9' }}>
+            Access Denied
+          </h1>
+          <p className="text-sm leading-relaxed mb-8" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            This portal is for Signal Agency staff only. Your Google account is not authorised.
+          </p>
+
+          <div className="flex flex-col gap-3">
+            <a
+              href="mailto:hello@signalagency.co.uk"
+              className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm text-white"
+              style={{
+                height: 48,
+                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                boxShadow: '0 4px 20px rgba(99,102,241,0.30)',
+                textDecoration: 'none',
+              }}
+            >
+              Contact Our Team
+            </a>
+            <button
+              type="button"
+              onClick={() => setAdminAccessDenied(false)}
+              className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm"
+              style={{
+                height: 48,
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.10)',
+                color: '#f1f5f9',
+              }}
+            >
+              Creator Login
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              setAdminAccessDenied(false);
+            }}
+            className="mt-5 text-xs"
+            style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.30)', cursor: 'pointer' }}
+          >
+            Try a different account
+          </button>
+        </motion.div>
+      </div>
     );
   }
 

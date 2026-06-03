@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Check, ArrowRight, LogOut } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '../types';
-import { createPendingProfile, createPendingRegistration } from '../lib/db';
+import { createPendingProfile, createPendingRegistration, useInviteCode } from '../lib/db';
 
 interface Props {
   authUser: User;
@@ -69,6 +69,13 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       approval_status: 'pending',
       niche,
     };
+    // Mark invite code as used
+    const savedCode = localStorage.getItem('signal_invite_code');
+    if (savedCode) {
+      useInviteCode(savedCode, authUser.email || '').catch(() => null);
+      localStorage.removeItem('signal_invite_code');
+    }
+
     onComplete(pendingProfile);
   }
 
