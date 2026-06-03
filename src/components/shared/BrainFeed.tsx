@@ -14,11 +14,14 @@ import {
   Globe,
   ExternalLink,
   Loader,
+  Youtube,
+  RefreshCw,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { generateWithBrain } from '../../lib/brain';
 import { tavilySearch, type TavilyResult } from '../../lib/apiClient';
 import BottomSheet from './BottomSheet';
+import { supabase } from '../../lib/supabaseClient';
 
 interface Props {
   user: Profile;
@@ -42,6 +45,26 @@ interface BrainEntry {
   timestamp: Date;
   aiSummary?: string;
 }
+
+// ── YouTube video type from our API ──────────────────────────────
+interface YouTubeVideo {
+  videoId: string;
+  title: string;
+  description: string;
+  channelTitle: string;
+  thumbnail: string;
+}
+
+// ── Tavily result type ────────────────────────────────────────────
+interface TavilyArticle {
+  title: string;
+  url: string;
+  content: string;
+  published_date?: string;
+}
+
+// ── Tab types ─────────────────────────────────────────────────────
+type FeedTab = 'trending' | 'inspiration' | 'news';
 
 // ── Category config ──────────────────────────────────────────────
 const CATEGORY_CONFIG: Record<
@@ -92,72 +115,6 @@ const CATEGORY_CONFIG: Record<
   },
 };
 
-// ── Demo entries ──────────────────────────────────────────────────
-const DEMO_ENTRIES: BrainEntry[] = [
-  {
-    id: '1',
-    category: 'rate_learning',
-    title: 'GlowSkin IG Reel — £1,400 for micro tier',
-    content:
-      'GlowSkin paid £1,400 for a single IG reel — Maya Thompson, micro tier, beauty niche. Strong precedent for future negotiations. Brand has a £15K quarterly influencer budget and is scaling up to macro tier.',
-    author: 'Sarah K.',
-    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000),
-    aiSummary:
-      'GlowSkin paid a strong £1,400 for a single micro-tier IG reel, setting a solid rate anchor for future beauty niche negotiations. This signals a healthy brand budget and suggests room to push rates upward with comparable creators.',
-  },
-  {
-    id: '2',
-    category: 'platform_update',
-    title: 'TikTok reach dropped 40% across roster this week',
-    content:
-      'TikTok reach dropped 40% across our roster this week. Seems algorithmic — posting too frequently may be the trigger. Creators posting 4+ times daily are seeing the worst drops. Recommend throttling to max 2 posts/day until this resolves.',
-    author: 'James R.',
-    timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000),
-    aiSummary:
-      'A significant TikTok reach drop affecting the full roster appears linked to over-posting frequency. Immediate action recommended: cap all creators at 2 posts per day until platform behaviour normalises.',
-  },
-  {
-    id: '3',
-    category: 'brand_deal',
-    title: 'FitZone Supplements — deal fell through',
-    content:
-      'Brand ghosted after 3 follow-ups: FitZone Supplements. Budget allocated to paid ads instead. We had quoted £800 for a sponsored post. Update brand record and flag as low-intent for organic outreach. May revisit in Q3.',
-    author: 'Priya M.',
-    timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-  },
-  {
-    id: '4',
-    category: 'content_learning',
-    title: 'Storytime format outperforming tutorials 3:1',
-    content:
-      'Storytime and narrative formats are outperforming tutorials 3:1 this month across fitness and beauty niches. Creators using a tension-first hook ("I almost quit...") are seeing 2x watch-through rates. Recommend rolling this out as a pillar format for all mid-tier creators.',
-    author: 'James R.',
-    timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
-    aiSummary:
-      'Narrative-led content is dramatically outperforming instructional formats, with storytime hooks driving 2x watch-through rates. All creators should adopt tension-first openers as a primary format pillar this month.',
-  },
-  {
-    id: '5',
-    category: 'talent_milestone',
-    title: 'Jordan Blake hit 80K on TikTok — ahead of target',
-    content:
-      'Jordan Blake hit 80K on TikTok — ahead of 6-month target by 3 weeks. Growth driven by a viral storytime series (avg 450K views). Discuss rate renegotiation with FitFuel — current deal was priced at 50K follower tier. Potential uplift: £400 per post.',
-    author: 'Sarah K.',
-    timestamp: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
-    aiSummary:
-      'Jordan Blake has exceeded their 6-month TikTok growth target 3 weeks early, creating a strong basis for rate renegotiation with FitFuel. A viral storytime series is the key driver — an estimated £400/post uplift is justified.',
-  },
-  {
-    id: '6',
-    category: 'platform_update',
-    title: 'Instagram: trending audio boosts Reels distribution 40%',
-    content:
-      'Instagram confirmed Reels with trending audio get 40% more Explore page distribution in first 24 hours. The window is narrow — audio must be tagged within 2 hours of posting. We should add weekly trending audio drops to our creator briefing.',
-    author: 'Priya M.',
-    timestamp: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
-  },
-];
-
 // ── Filters ───────────────────────────────────────────────────────
 type FilterKey = 'all' | EntryCategory;
 const FILTERS: { key: FilterKey; label: string }[] = [
@@ -190,6 +147,196 @@ function timeAgo(date: Date): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   return `${days}d ago`;
+}
+
+function getDomain(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+// ── Loading skeleton ──────────────────────────────────────────────
+function SkeletonCard() {
+  return (
+    <div
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 14,
+        padding: 14,
+        opacity: 0.7,
+      }}
+    >
+      <div style={{ height: 110, background: 'var(--bg-elevated)', borderRadius: 10, marginBottom: 10 }} />
+      <div style={{ height: 12, background: 'var(--bg-elevated)', borderRadius: 6, width: '80%', marginBottom: 7 }} />
+      <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '55%' }} />
+    </div>
+  );
+}
+
+// ── YouTube video card ────────────────────────────────────────────
+function YouTubeCard({ video }: { video: YouTubeVideo }) {
+  return (
+    <motion.div
+      className="card-border"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.2 }}
+      style={{
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 14,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Thumbnail */}
+      <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', overflow: 'hidden' }}>
+        <img
+          src={video.thumbnail}
+          alt={video.title}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.4) 0%, transparent 60%)',
+          }}
+        />
+      </div>
+
+      {/* Content */}
+      <div style={{ padding: '12px 14px 14px' }}>
+        {/* Channel badge */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+          <Youtube size={12} style={{ color: '#ff0000', flexShrink: 0 }} />
+          <span style={{ fontSize: 11, color: 'var(--text-faint)', fontWeight: 500 }}>
+            {video.channelTitle}
+          </span>
+        </div>
+
+        {/* Title */}
+        <p
+          style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+            margin: '0 0 12px',
+            lineHeight: 1.4,
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {video.title}
+        </p>
+
+        {/* Watch button */}
+        <a
+          href={`https://youtube.com/watch?v=${video.videoId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            background: '#ff0000',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 8,
+            padding: '6px 12px',
+            fontSize: 12,
+            fontWeight: 700,
+            textDecoration: 'none',
+            cursor: 'pointer',
+          }}
+        >
+          <Youtube size={12} />
+          Watch on YouTube
+        </a>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Tavily article card ───────────────────────────────────────────
+function ArticleCard({ article, index }: { article: TavilyArticle; index: number }) {
+  const snippet = article.content.length > 120
+    ? article.content.slice(0, 120).trimEnd() + '…'
+    : article.content;
+
+  return (
+    <motion.a
+      href={article.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.2, delay: index * 0.04 }}
+      style={{
+        display: 'block',
+        textDecoration: 'none',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 14,
+        padding: '14px',
+        cursor: 'pointer',
+      }}
+    >
+      {/* Source domain */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+        <Globe size={11} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+        <span style={{ fontSize: 11, color: 'var(--text-faint)', fontWeight: 500 }}>
+          {getDomain(article.url)}
+        </span>
+      </div>
+
+      {/* Title + link icon */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
+        <p
+          style={{
+            flex: 1,
+            fontSize: 14,
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+            margin: 0,
+            lineHeight: 1.4,
+          }}
+        >
+          {article.title}
+        </p>
+        <ExternalLink size={12} style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
+      </div>
+
+      {/* Snippet */}
+      <p
+        style={{
+          fontSize: 13,
+          color: 'var(--text-secondary)',
+          margin: '0 0 10px',
+          lineHeight: 1.55,
+        }}
+      >
+        {snippet}
+      </p>
+
+      {/* Read link */}
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          color: 'var(--accent)',
+        }}
+      >
+        Read Article →
+      </span>
+    </motion.a>
+  );
 }
 
 // ── Entry card ───────────────────────────────────────────────────
@@ -300,7 +447,10 @@ function EntryCard({
 
 // ── Main component ───────────────────────────────────────────────
 export default function BrainFeed({ user }: Props) {
-  const [entries, setEntries] = useState<BrainEntry[]>(DEMO_ENTRIES);
+  const niche = user.niche || 'content creator';
+
+  // ── Agency log state ──────────────────────────────────────────
+  const [entries, setEntries] = useState<BrainEntry[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [search, setSearch] = useState('');
   const [webResults, setWebResults] = useState<TavilyResult[]>([]);
@@ -315,6 +465,106 @@ export default function BrainFeed({ user }: Props) {
   const [formContent, setFormContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // ── Feed tabs state ───────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState<FeedTab>('trending');
+
+  // Cached data per tab
+  const [trendingVideos, setTrendingVideos] = useState<YouTubeVideo[] | null>(null);
+  const [inspirationVideos, setInspirationVideos] = useState<YouTubeVideo[] | null>(null);
+  const [newsArticles, setNewsArticles] = useState<TavilyArticle[] | null>(null);
+
+  // Loading / error state per tab
+  const [tabLoading, setTabLoading] = useState<Record<FeedTab, boolean>>({
+    trending: false,
+    inspiration: false,
+    news: false,
+  });
+  const [tabError, setTabError] = useState<Record<FeedTab, string | null>>({
+    trending: null,
+    inspiration: null,
+    news: null,
+  });
+
+  // ── Fetch helper ──────────────────────────────────────────────
+  async function getToken(): Promise<string | null> {
+    const { data: { session } } = await supabase.auth.getSession();
+    return session?.access_token ?? null;
+  }
+
+  async function fetchYouTube(query: string, maxResults = 8): Promise<YouTubeVideo[]> {
+    const token = await getToken();
+    const res = await fetch('/api/youtube/search', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ query, maxResults, type: 'video' }),
+    });
+    if (!res.ok) throw new Error(`YouTube API error ${res.status}`);
+    const data = await res.json() as { videos?: YouTubeVideo[]; error?: string };
+    if (data.error) throw new Error(data.error);
+    return data.videos ?? [];
+  }
+
+  async function fetchTavily(query: string, maxResults = 6): Promise<TavilyArticle[]> {
+    const token = await getToken();
+    const res = await fetch('/api/tavily/search', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ query, max_results: maxResults, search_depth: 'basic' }),
+    });
+    if (!res.ok) throw new Error(`Tavily API error ${res.status}`);
+    const data = await res.json() as { results?: TavilyArticle[]; error?: string };
+    if (data.error) throw new Error(data.error);
+    return data.results ?? [];
+  }
+
+  async function loadTab(tab: FeedTab, force = false) {
+    // Don't refetch if already cached (unless forced)
+    if (!force) {
+      if (tab === 'trending' && trendingVideos !== null) return;
+      if (tab === 'inspiration' && inspirationVideos !== null) return;
+      if (tab === 'news' && newsArticles !== null) return;
+    }
+
+    setTabLoading(prev => ({ ...prev, [tab]: true }));
+    setTabError(prev => ({ ...prev, [tab]: null }));
+
+    try {
+      if (tab === 'trending') {
+        const videos = await fetchYouTube(`${niche} creator trending 2026`, 8);
+        setTrendingVideos(videos);
+      } else if (tab === 'inspiration') {
+        const videos = await fetchYouTube(`best ${niche} content ideas creator tips`, 8);
+        setInspirationVideos(videos);
+      } else {
+        const articles = await fetchTavily(`influencer marketing ${niche} news 2026`, 6);
+        setNewsArticles(articles);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Something went wrong';
+      setTabError(prev => ({ ...prev, [tab]: msg }));
+    } finally {
+      setTabLoading(prev => ({ ...prev, [tab]: false }));
+    }
+  }
+
+  // Load initial tab on mount
+  React.useEffect(() => {
+    loadTab('trending');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleTabChange(tab: FeedTab) {
+    setActiveTab(tab);
+    loadTab(tab);
+  }
+
+  // ── Agency feed helpers ───────────────────────────────────────
   const filtered = useMemo(() => {
     return entries.filter(e => {
       const matchesFilter = activeFilter === 'all' || e.category === activeFilter;
@@ -369,6 +619,118 @@ export default function BrainFeed({ user }: Props) {
     }
   }
 
+  // ── Tab content renderer ──────────────────────────────────────
+  function renderTabContent() {
+    const loading = tabLoading[activeTab];
+    const error = tabError[activeTab];
+
+    if (loading) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '40px 20px',
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 14,
+          }}
+        >
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 16 }}>
+            {error}
+          </p>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={() => loadTab(activeTab, true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'var(--accent)',
+              border: 'none',
+              borderRadius: 10,
+              padding: '10px 18px',
+              fontSize: 13,
+              fontWeight: 700,
+              color: '#fff',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            <RefreshCw size={13} />
+            Retry
+          </motion.button>
+        </div>
+      );
+    }
+
+    if (activeTab === 'trending') {
+      const videos = trendingVideos ?? [];
+      if (videos.length === 0) {
+        return (
+          <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-faint)', fontSize: 14 }}>
+            No videos found
+          </div>
+        );
+      }
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <AnimatePresence initial={false}>
+            {videos.map(v => <YouTubeCard key={v.videoId} video={v} />)}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    if (activeTab === 'inspiration') {
+      const videos = inspirationVideos ?? [];
+      if (videos.length === 0) {
+        return (
+          <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-faint)', fontSize: 14 }}>
+            No videos found
+          </div>
+        );
+      }
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <AnimatePresence initial={false}>
+            {videos.map(v => <YouTubeCard key={v.videoId} video={v} />)}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    // news tab
+    const articles = newsArticles ?? [];
+    if (articles.length === 0) {
+      return (
+        <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-faint)', fontSize: 14 }}>
+          No articles found
+        </div>
+      );
+    }
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <AnimatePresence initial={false}>
+          {articles.map((a, i) => <ArticleCard key={a.url} article={a} index={i} />)}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  const TABS: { key: FeedTab; label: string; icon: React.ReactNode }[] = [
+    { key: 'trending', label: 'Trending', icon: <TrendingUp size={13} /> },
+    { key: 'inspiration', label: 'Inspiration', icon: <Lightbulb size={13} /> },
+    { key: 'news', label: 'Industry News', icon: <Newspaper size={13} /> },
+  ];
+
   return (
     <div className="page-pad" style={{ background: 'var(--bg-base)', minHeight: '100dvh' }}>
       {/* ── Header ── */}
@@ -383,240 +745,307 @@ export default function BrainFeed({ user }: Props) {
           </h1>
         </div>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
-          Log and search your agency intelligence
+          {niche} content — trends, inspiration & industry news
         </p>
       </div>
 
-      {/* ── Log button ── */}
-      <motion.button
-        whileTap={{ scale: 0.97 }}
-        onClick={() => setLogOpen(true)}
-        className="pressable"
-        style={{
-          width: '100%',
-          background: 'var(--accent)',
-          border: 'none',
-          borderRadius: 14,
-          padding: '15px 20px',
-          fontSize: 15,
-          fontWeight: 700,
-          color: '#fff',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          marginTop: 16,
-          marginBottom: 16,
-          fontFamily: 'inherit',
-        }}
-      >
-        <Plus size={18} />
-        Log Intelligence
-      </motion.button>
-
-      {/* ── Search ── */}
-      <div
-        className="glass-card"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 12,
-          padding: '10px 14px',
-          marginBottom: 14,
-        }}
-      >
-        <Search size={15} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
-        <input
-          value={search}
-          onChange={e => {
-            setSearch(e.target.value);
-            if (!e.target.value.trim()) { setWebResults([]); setLastWebQuery(''); }
-          }}
-          onKeyDown={e => { if (e.key === 'Enter') handleWebSearch(search); }}
-          placeholder="Search intelligence or the web..."
-          style={{
-            flex: 1,
-            background: 'none',
-            border: 'none',
-            outline: 'none',
-            fontSize: 16,
-            color: 'var(--text-primary)',
-            fontFamily: 'inherit',
-          }}
-        />
-        {search.trim() && (
-          <button
-            onClick={() => handleWebSearch(search)}
-            style={{
-              flexShrink: 0,
-              background: 'var(--accent)',
-              border: 'none',
-              borderRadius: 8,
-              padding: '4px 10px',
-              fontSize: 11,
-              fontWeight: 700,
-              color: '#fff',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <Globe size={11} />
-            Web
-          </button>
-        )}
-      </div>
-
-      {/* ── Filters ── */}
+      {/* ── Feed Tabs ── */}
       <div
         style={{
           display: 'flex',
           gap: 7,
-          overflowX: 'auto',
-          paddingBottom: 4,
+          marginTop: 16,
           marginBottom: 16,
+          overflowX: 'auto',
           scrollbarWidth: 'none',
         }}
       >
-        {FILTERS.map(f => (
+        {TABS.map(tab => (
           <button
-            key={f.key}
-            onClick={() => setActiveFilter(f.key)}
+            key={tab.key}
+            onClick={() => handleTabChange(tab.key)}
             className="pressable"
             style={{
               flexShrink: 0,
-              background: activeFilter === f.key ? 'var(--accent)' : 'var(--bg-elevated)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              background: activeTab === tab.key ? 'var(--accent)' : 'var(--bg-elevated)',
               border: '1px solid',
-              borderColor: activeFilter === f.key ? 'var(--accent)' : 'var(--border)',
+              borderColor: activeTab === tab.key ? 'var(--accent)' : 'var(--border)',
               borderRadius: 99,
-              padding: '6px 13px',
+              padding: '7px 14px',
               fontSize: 12,
-              fontWeight: activeFilter === f.key ? 700 : 500,
-              color: activeFilter === f.key ? '#fff' : 'var(--text-secondary)',
+              fontWeight: activeTab === tab.key ? 700 : 500,
+              color: activeTab === tab.key ? '#fff' : 'var(--text-secondary)',
               cursor: 'pointer',
               fontFamily: 'inherit',
               transition: 'all 0.15s ease',
             }}
           >
-            {f.label}
+            {tab.icon}
+            {tab.label}
           </button>
         ))}
       </div>
 
-      {/* ── Feed ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <AnimatePresence initial={false}>
-          {filtered.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+      {/* ── Tab content ── */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18 }}
+        >
+          {renderTabContent()}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* ── Agency Intelligence section ── */}
+      <div style={{ marginTop: 32 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Brain size={15} style={{ color: 'var(--accent)' }} />
+            <span
               style={{
-                textAlign: 'center',
-                padding: '48px 0',
+                fontSize: 11,
+                fontWeight: 700,
                 color: 'var(--text-faint)',
-                fontSize: 14,
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
               }}
             >
-              No entries found
-            </motion.div>
-          )}
-          {filtered.map(entry => (
-            <motion.div
-              key={entry.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.2 }}
-            >
-              <EntryCard entry={entry} onTap={setDetailEntry} />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
-      {/* ── Web results ── */}
-      {(webLoading || webResults.length > 0) && (
-        <div style={{ marginTop: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-            <Globe size={14} style={{ color: 'var(--accent)' }} />
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              From the web
+              Agency Intelligence
             </span>
-            {webLoading && (
-              <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
-                <Loader size={12} style={{ color: 'var(--accent)' }} />
-              </motion.div>
-            )}
           </div>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setLogOpen(true)}
+            className="pressable"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              background: 'var(--accent)',
+              border: 'none',
+              borderRadius: 8,
+              padding: '6px 12px',
+              fontSize: 12,
+              fontWeight: 700,
+              color: '#fff',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            <Plus size={12} />
+            Log
+          </motion.button>
+        </div>
 
-          {webLoading && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[1, 2, 3].map(i => (
-                <div key={i} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px', opacity: 0.6 }}>
-                  <div style={{ height: 12, background: 'var(--bg-elevated)', borderRadius: 6, width: '60%', marginBottom: 8 }} />
-                  <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '90%', marginBottom: 4 }} />
-                  <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '75%' }} />
-                </div>
-              ))}
-            </div>
+        {/* ── Search ── */}
+        <div
+          className="glass-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 12,
+            padding: '10px 14px',
+            marginBottom: 14,
+          }}
+        >
+          <Search size={15} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+          <input
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value);
+              if (!e.target.value.trim()) { setWebResults([]); setLastWebQuery(''); }
+            }}
+            onKeyDown={e => { if (e.key === 'Enter') handleWebSearch(search); }}
+            placeholder="Search intelligence or the web..."
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              outline: 'none',
+              fontSize: 16,
+              color: 'var(--text-primary)',
+              fontFamily: 'inherit',
+            }}
+          />
+          {search.trim() && (
+            <button
+              onClick={() => handleWebSearch(search)}
+              style={{
+                flexShrink: 0,
+                background: 'var(--accent)',
+                border: 'none',
+                borderRadius: 8,
+                padding: '4px 10px',
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#fff',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <Globe size={11} />
+              Web
+            </button>
           )}
+        </div>
 
-          <AnimatePresence>
-            {webResults.map((r, i) => (
-              <motion.a
-                key={r.url}
-                href={r.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
+        {/* ── Filters ── */}
+        <div
+          style={{
+            display: 'flex',
+            gap: 7,
+            overflowX: 'auto',
+            paddingBottom: 4,
+            marginBottom: 16,
+            scrollbarWidth: 'none',
+          }}
+        >
+          {FILTERS.map(f => (
+            <button
+              key={f.key}
+              onClick={() => setActiveFilter(f.key)}
+              className="pressable"
+              style={{
+                flexShrink: 0,
+                background: activeFilter === f.key ? 'var(--accent)' : 'var(--bg-elevated)',
+                border: '1px solid',
+                borderColor: activeFilter === f.key ? 'var(--accent)' : 'var(--border)',
+                borderRadius: 99,
+                padding: '6px 13px',
+                fontSize: 12,
+                fontWeight: activeFilter === f.key ? 700 : 500,
+                color: activeFilter === f.key ? '#fff' : 'var(--text-secondary)',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Entry Feed ── */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <AnimatePresence initial={false}>
+            {filtered.length === 0 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 style={{
-                  display: 'block',
-                  textDecoration: 'none',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 12,
-                  padding: '12px 14px',
-                  marginBottom: 8,
-                  cursor: 'pointer',
+                  textAlign: 'center',
+                  padding: '32px 0',
+                  color: 'var(--text-faint)',
+                  fontSize: 14,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>
-                    {r.title}
-                  </p>
-                  <ExternalLink size={12} style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
-                </div>
-                <p style={{
-                  fontSize: 12,
-                  color: 'var(--text-secondary)',
-                  margin: 0,
-                  lineHeight: 1.5,
-                  display: '-webkit-box',
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }}>
-                  {r.content}
-                </p>
-                {r.published_date && (
-                  <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '6px 0 0' }}>
-                    {new Date(r.published_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </p>
-                )}
-              </motion.a>
+                No entries yet — log your first intelligence above
+              </motion.div>
+            )}
+            {filtered.map(entry => (
+              <motion.div
+                key={entry.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 0.2 }}
+              >
+                <EntryCard entry={entry} onTap={setDetailEntry} />
+              </motion.div>
             ))}
           </AnimatePresence>
         </div>
-      )}
+
+        {/* ── Web results ── */}
+        {(webLoading || webResults.length > 0) && (
+          <div style={{ marginTop: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+              <Globe size={14} style={{ color: 'var(--accent)' }} />
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                From the web
+              </span>
+              {webLoading && (
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
+                  <Loader size={12} style={{ color: 'var(--accent)' }} />
+                </motion.div>
+              )}
+            </div>
+
+            {webLoading && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {[1, 2, 3].map(i => (
+                  <div key={i} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px', opacity: 0.6 }}>
+                    <div style={{ height: 12, background: 'var(--bg-elevated)', borderRadius: 6, width: '60%', marginBottom: 8 }} />
+                    <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '90%', marginBottom: 4 }} />
+                    <div style={{ height: 10, background: 'var(--bg-elevated)', borderRadius: 6, width: '75%' }} />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <AnimatePresence>
+              {webResults.map((r, i) => (
+                <motion.a
+                  key={r.url}
+                  href={r.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                  style={{
+                    display: 'block',
+                    textDecoration: 'none',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 12,
+                    padding: '12px 14px',
+                    marginBottom: 8,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', margin: 0, lineHeight: 1.4 }}>
+                      {r.title}
+                    </p>
+                    <ExternalLink size={12} style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
+                  </div>
+                  <p style={{
+                    fontSize: 12,
+                    color: 'var(--text-secondary)',
+                    margin: 0,
+                    lineHeight: 1.5,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}>
+                    {r.content}
+                  </p>
+                  {r.published_date && (
+                    <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '6px 0 0' }}>
+                      {new Date(r.published_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  )}
+                </motion.a>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
 
       <div className="mobile-nav-pad" />
 
