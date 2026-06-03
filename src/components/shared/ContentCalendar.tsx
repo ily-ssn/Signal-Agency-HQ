@@ -15,7 +15,7 @@ import {
 import type { Profile, Deal, Platform } from '../../types';
 import { PLATFORM_CONFIG, DEAL_STAGES } from '../../types';
 import PlatformLogo from './PlatformLogo';
-import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
+import { getCreators } from '../../lib/db';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -56,18 +56,9 @@ interface Props {
   deals?: Deal[];
 }
 
-// ── Static demo data ──────────────────────────────────────────────────────────
+// ── Initial posts (empty — real data comes from DB / user-added) ──────────────
 
-const DEMO_SCHEDULED_POSTS: ScheduledPost[] = [
-  { id: 'sp-1',  date: '2026-05-05', creator: 'Maya Thompson',  platform: 'instagram', title: 'GRWM Morning Routine',   time: '09:00' },
-  { id: 'sp-2',  date: '2026-05-07', creator: 'Jordan Blake',   platform: 'tiktok',    title: 'Gym Day 30 Challenge',   time: '18:00' },
-  { id: 'sp-3',  date: '2026-05-10', creator: 'Maya Thompson',  platform: 'tiktok',    title: 'Skincare Unboxing',      time: '11:00' },
-  { id: 'sp-4',  date: '2026-05-12', creator: 'Zara Ahmed',     platform: 'instagram', title: 'Outfit of the Week',     time: '14:00' },
-  { id: 'sp-5',  date: '2026-05-14', creator: 'Jordan Blake',   platform: 'youtube',   title: 'Workout Review',         time: '16:00' },
-  { id: 'sp-6',  date: '2026-05-18', creator: 'Liam Carter',    platform: 'youtube',   title: 'Tech Setup Tour',        time: '12:00' },
-  { id: 'sp-7',  date: '2026-05-22', creator: 'Maya Thompson',  platform: 'instagram', title: 'Brand Collab Reveal',    time: '10:00' },
-  { id: 'sp-8',  date: '2026-05-26', creator: 'Zara Ahmed',     platform: 'tiktok',    title: 'Style Transformation',   time: '19:00' },
-];
+const INITIAL_POSTS: ScheduledPost[] = [];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -456,14 +447,16 @@ function ScheduleModal({
   open,
   onClose,
   onSubmit,
+  creators,
 }: {
   open: boolean;
   onClose: () => void;
   onSubmit: (post: Omit<ScheduledPost, 'id'>) => void;
+  creators: Profile[];
 }) {
   const today = todayYMD();
   const [form, setForm] = useState<NewPostForm>({
-    creator: DEMO_CREATORS[0]?.full_name ?? '',
+    creator: creators[0]?.full_name ?? '',
     platform: 'instagram',
     date: today,
     caption: '',
@@ -495,7 +488,7 @@ function ScheduleModal({
       title: form.caption.slice(0, 60),
       time: form.time,
     });
-    setForm({ creator: DEMO_CREATORS[0]?.full_name ?? '', platform: 'instagram', date: today, caption: '', time: '12:00' });
+    setForm({ creator: creators[0]?.full_name ?? '', platform: 'instagram', date: today, caption: '', time: '12:00' });
     onClose();
   }
 
@@ -604,7 +597,7 @@ function ScheduleModal({
                   style={inputStyle}
                   required
                 >
-                  {DEMO_CREATORS.map((c) => (
+                  {creators.map((c) => (
                     <option key={c.id} value={c.full_name}>
                       {c.full_name}
                     </option>
@@ -892,20 +885,44 @@ function CalendarLegend() {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
+const DEMO_POST_IDS = ['sp-1','sp-2','sp-3','sp-4','sp-5','sp-6','sp-7','sp-8'];
+
 export default function ContentCalendar({ user: _user, deals: dealsProp }: Props) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [view, setView] = useState<'month' | 'week'>('month');
   const [weekOffset, setWeekOffset] = useState(0);
-  const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>(DEMO_SCHEDULED_POSTS);
+  const [scheduledPosts, setScheduledPosts] = useState<ScheduledPost[]>(INITIAL_POSTS);
   const [popover, setPopover] = useState<PopoverState>({ visible: false, x: 0, y: 0, event: null });
   const [scheduleModal, setScheduleModal] = useState<ScheduleModalState>({ open: false });
+  const [creators, setCreators] = useState<Profile[]>([]);
 
   const today = todayYMD();
 
-  // Use prop deals if provided (for creator-specific view), otherwise fall back to all deals
-  const activeDeals = dealsProp ?? DEMO_DEALS;
+  // Fetch creators from DB
+  useEffect(() => {
+    getCreators().then(setCreators);
+  }, []);
+
+  // Clear any demo post IDs persisted in localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('scheduledPosts');
+      if (raw) {
+        const parsed: ScheduledPost[] = JSON.parse(raw);
+        const cleaned = parsed.filter(p => !DEMO_POST_IDS.includes(p.id));
+        if (cleaned.length !== parsed.length) {
+          localStorage.setItem('scheduledPosts', JSON.stringify(cleaned));
+        }
+      }
+    } catch {
+      // ignore malformed localStorage
+    }
+  }, []);
+
+  // Use prop deals if provided (for creator-specific view), otherwise fall back to empty
+  const activeDeals = dealsProp ?? [];
 
   // Build lookup maps keyed by date string
   const dealsByDate = activeDeals.reduce<Record<string, Deal[]>>((acc, deal) => {
@@ -1461,6 +1478,7 @@ export default function ContentCalendar({ user: _user, deals: dealsProp }: Props
         open={scheduleModal.open}
         onClose={() => setScheduleModal({ open: false })}
         onSubmit={handleScheduleSubmit}
+        creators={creators}
       />
     </div>
   );

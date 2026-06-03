@@ -4,10 +4,10 @@ import {
   RotateCw, TrendingUp, AlertTriangle, Zap, BookOpen,
   ChevronRight, Circle,
 } from 'lucide-react';
-import type { Profile } from '../../types';
+import type { Profile, Deal } from '../../types';
 import { DEAL_STAGES } from '../../types';
 import { generateWithBrainStream } from '../../lib/brain';
-import { DEMO_DEALS, DEMO_CREATORS } from '../../data/demoSeed';
+import { getDeals, getCreators } from '../../lib/db';
 
 // ── Props ─────────────────────────────────────────────────────
 interface Props {
@@ -95,23 +95,34 @@ export default function ManagerDailyBrief({ user }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const firstName = user.full_name.split(' ')[0];
 
+  // ── DB data ───────────────────────────────────────────────
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [creators, setCreators] = useState<Profile[]>([]);
+
+  useEffect(() => {
+    Promise.all([getDeals(), getCreators()]).then(([d, c]) => {
+      setDeals(d);
+      setCreators(c);
+    });
+  }, []);
+
   // ── AI Brief state ────────────────────────────────────────
   const [briefText, setBriefText] = useState('');
   const [briefLoading, setBriefLoading] = useState(false);
 
   useEffect(() => {
     const today = new Date().toISOString().split('T')[0];
-    const activeDeals = DEMO_DEALS.filter(d => !['closed', 'prospecting'].includes(d.stage));
-    const overdueDeals = DEMO_DEALS.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
+    const activeDeals = deals.filter(d => !['closed', 'prospecting'].includes(d.stage));
+    const overdueDeals = deals.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
     const pipelineValue = activeDeals.reduce((s, d) => s + d.deal_value, 0);
-    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals${overdueDeals.length > 0 ? ` (${overdueDeals.map(d => d.brand_name).join(', ')})` : ''}, ${DEMO_CREATORS.length} creators on roster, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
+    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals${overdueDeals.length > 0 ? ` (${overdueDeals.map(d => d.brand_name).join(', ')})` : ''}, ${creators.length} creators on roster, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
     setBriefLoading(true);
     generateWithBrainStream(
       prompt, user, [],
       (accumulated) => setBriefText(accumulated),
       () => setBriefLoading(false),
     );
-  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [deals, creators]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleRefresh() {
     if (refreshing) return;
@@ -119,10 +130,10 @@ export default function ManagerDailyBrief({ user }: Props) {
     setBriefText('');
     setBriefLoading(true);
     const today = new Date().toISOString().split('T')[0];
-    const activeDeals = DEMO_DEALS.filter(d => !['closed', 'prospecting'].includes(d.stage));
-    const overdueDeals = DEMO_DEALS.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
+    const activeDeals = deals.filter(d => !['closed', 'prospecting'].includes(d.stage));
+    const overdueDeals = deals.filter(d => d.deadline && new Date(d.deadline) < new Date() && d.stage !== 'closed');
     const pipelineValue = activeDeals.reduce((s, d) => s + d.deal_value, 0);
-    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals, ${DEMO_CREATORS.length} creators, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
+    const prompt = `Today is ${today}. Agency stats: ${activeDeals.length} active deals, ${overdueDeals.length} overdue deals, ${creators.length} creators, pipeline value £${pipelineValue.toLocaleString()}. Generate a daily briefing. System: You are Signal Agency's AI assistant. Generate a crisp daily briefing for the agency manager. Include: top 3 priorities for today, any overdue deals, creator milestones to celebrate, and one strategic recommendation. Use bullet points. Max 200 words.`;
     generateWithBrainStream(
       prompt, user, [],
       (accumulated) => setBriefText(accumulated),
