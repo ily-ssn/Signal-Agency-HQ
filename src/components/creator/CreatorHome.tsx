@@ -564,57 +564,87 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
               </button>
             </div>
 
-            {/* Deal rows */}
-            {activeDeals.slice(0, 3).map(deal => (
-              <button
-                key={deal.id}
-                onClick={() => onNavigate('deals')}
-                className="w-full flex items-center gap-3 px-4 text-left transition-colors hover:opacity-80"
-                style={{ height: 48, borderBottom: '1px solid var(--border)' }}
-              >
-                {/* Brand initial */}
+            {/* Deal rows or empty state */}
+            {activeDeals.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 px-4 py-6 text-center">
                 <div
-                  className="rounded-lg flex items-center justify-center syne font-black text-sm shrink-0"
-                  style={{ width: 32, height: 32, background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                  className="w-10 h-10 rounded-full flex items-center justify-center"
+                  style={{ background: 'var(--bg-elevated)' }}
                 >
-                  {deal.brand_name.charAt(0)}
+                  <Target size={18} strokeWidth={1.5} style={{ color: 'var(--text-faint)' }} />
                 </div>
-                {/* Title */}
-                <div className="flex-1 min-w-0">
-                  <div
-                    className="text-sm font-semibold truncate"
-                    style={{ color: 'var(--text-primary)' }}
+                <div>
+                  <p className="text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    No active campaigns yet
+                  </p>
+                </div>
+                <button
+                  onClick={() => onNavigate('opportunities')}
+                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl transition-all"
+                  style={{
+                    background: 'var(--accent-dim)',
+                    color: 'var(--accent)',
+                    border: '1px solid rgba(99,102,241,0.25)',
+                  }}
+                >
+                  Browse Opportunities
+                  <ArrowRight size={12} strokeWidth={2.5} />
+                </button>
+              </div>
+            ) : (
+              <>
+                {activeDeals.slice(0, 3).map(deal => (
+                  <button
+                    key={deal.id}
+                    onClick={() => onNavigate('deals')}
+                    className="w-full flex items-center gap-3 px-4 text-left transition-colors hover:opacity-80"
+                    style={{ height: 48, borderBottom: '1px solid var(--border)' }}
                   >
-                    {deal.title}
-                  </div>
-                  <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>
-                    {deal.brand_name}
-                  </div>
-                </div>
-                {/* Stage + value */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <StageBadge stage={deal.stage} />
-                  <span className="syne font-black text-sm" style={{ color: 'var(--accent)' }}>
-                    {formatCurrency(deal.creator_payout)}
-                  </span>
-                </div>
-              </button>
-            ))}
+                    {/* Brand initial */}
+                    <div
+                      className="rounded-lg flex items-center justify-center syne font-black text-sm shrink-0"
+                      style={{ width: 32, height: 32, background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                    >
+                      {deal.brand_name.charAt(0)}
+                    </div>
+                    {/* Title */}
+                    <div className="flex-1 min-w-0">
+                      <div
+                        className="text-sm font-semibold truncate"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {deal.title}
+                      </div>
+                      <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>
+                        {deal.brand_name}
+                      </div>
+                    </div>
+                    {/* Stage + value */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <StageBadge stage={deal.stage} />
+                      <span className="syne font-black text-sm" style={{ color: 'var(--accent)' }}>
+                        {formatCurrency(deal.creator_payout)}
+                      </span>
+                    </div>
+                  </button>
+                ))}
 
-            {/* CTA */}
-            <div className="px-4 py-2.5">
-              <button
-                onClick={() => onNavigate('opportunities')}
-                className="w-full text-center text-xs font-bold py-2 rounded-lg transition-all"
-                style={{
-                  background: 'var(--accent-dim)',
-                  color: 'var(--accent)',
-                  border: '1px solid rgba(99,102,241,0.2)',
-                }}
-              >
-                New opportunity available — Express Interest
-              </button>
-            </div>
+                {/* CTA */}
+                <div className="px-4 py-2.5">
+                  <button
+                    onClick={() => onNavigate('opportunities')}
+                    className="w-full text-center text-xs font-bold py-2 rounded-lg transition-all"
+                    style={{
+                      background: 'var(--accent-dim)',
+                      color: 'var(--accent)',
+                      border: '1px solid rgba(99,102,241,0.2)',
+                    }}
+                  >
+                    New opportunity available — Express Interest
+                  </button>
+                </div>
+              </>
+            )}
           </motion.div>
 
           {/* ── Upcoming deadlines ────────────────────────────── */}
