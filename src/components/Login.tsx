@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
+import { validateInviteCode } from '../lib/db';
 import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap } from 'lucide-react';
 
 function GoogleIcon() {
@@ -69,6 +70,8 @@ function LoginContent({
   busy, errorText,
   loginType, setLoginType,
   handleLogin, handleGoogleLogin,
+  inviteCode, setInviteCode,
+  inviteError,
   dark,
 }: {
   email: string; setEmail: (v: string) => void;
@@ -78,6 +81,8 @@ function LoginContent({
   loginType: LoginType; setLoginType: (v: LoginType) => void;
   handleLogin: (e: React.FormEvent) => void;
   handleGoogleLogin: () => void;
+  inviteCode: string; setInviteCode: (v: string) => void;
+  inviteError: string;
   dark?: boolean;
 }) {
   const isInfluencer = loginType === 'influencer';
@@ -98,31 +103,119 @@ function LoginContent({
       {/* Heading */}
       <div className="mb-5">
         <h2 className="text-2xl font-black tracking-tight" style={{ color: headingColor }}>
-          Welcome back
+          {isInfluencer ? 'Welcome back' : 'Agency Portal'}
         </h2>
         <p className="mt-1 text-sm" style={{ color: subColor }}>
-          {isInfluencer ? 'Sign in to your creator dashboard' : 'Sign in to your agency dashboard'}
+          {isInfluencer ? 'Sign in to your creator dashboard' : 'Staff access only'}
         </p>
       </div>
 
       {/* Type selector */}
       <TypeSelector value={loginType} onChange={setLoginType} dark={dark} />
 
-      {/* Google OAuth — influencers only */}
+      {/* Agency tab — Google only */}
       <AnimatePresence>
-        {isInfluencer && (
+        {!isInfluencer && (
           <motion.div
-            key="google"
+            key="agency-section"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18 }}
             className="overflow-hidden"
           >
+            {/* Agency note */}
+            <div
+              className="mb-5 px-4 py-3 rounded-xl text-xs font-medium"
+              style={{
+                background: dark ? 'rgba(99,102,241,0.10)' : 'rgba(99,102,241,0.06)',
+                border: '1px solid rgba(99,102,241,0.20)',
+                color: dark ? 'rgba(255,255,255,0.55)' : '#6366f1',
+              }}
+            >
+              This portal is for Signal Agency staff only. Access is restricted — contact your team admin if you need access.
+            </div>
+
+            {/* Agency Google button */}
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm mb-4"
+              disabled={busy}
+              className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm mb-4 disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{
+                height: 48,
+                background: dark ? 'rgba(255,255,255,0.07)' : '#fff',
+                border: `1px solid ${dark ? 'rgba(255,255,255,0.14)' : '#e2e8f0'}`,
+                color: dark ? '#f1f5f9' : '#0f172a',
+                backdropFilter: dark ? 'blur(8px)' : undefined,
+              }}
+            >
+              <GoogleIcon />
+              Continue with Google
+            </button>
+
+            <AnimatePresence>
+              {errorText && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400 mb-4"
+                >
+                  {errorText}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Influencer tab */}
+      <AnimatePresence>
+        {isInfluencer && (
+          <motion.div
+            key="influencer-section"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            {/* Invite code field */}
+            <div className="mb-4">
+              <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
+                Invite Code
+              </label>
+              <input
+                type="text"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                className={inputCls}
+                style={inputStyle}
+                placeholder="e.g. SIGNAL-2026-ALPHA"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <AnimatePresence>
+                {inviteError && (
+                  <motion.p
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mt-1.5 text-xs text-red-400"
+                  >
+                    {inviteError}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Google OAuth */}
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={busy}
+              className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm mb-4 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
                 height: 48,
                 background: dark ? 'rgba(255,255,255,0.07)' : '#fff',
@@ -145,133 +238,102 @@ function LoginContent({
                 </span>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* Agency note */}
-      <AnimatePresence>
-        {!isInfluencer && (
-          <motion.div
-            key="agency-note"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            <div
-              className="mb-4 px-4 py-3 rounded-xl text-xs font-medium"
-              style={{
-                background: dark ? 'rgba(99,102,241,0.10)' : 'rgba(99,102,241,0.06)',
-                border: '1px solid rgba(99,102,241,0.20)',
-                color: dark ? 'rgba(255,255,255,0.55)' : '#6366f1',
-              }}
-            >
-              Agency accounts are invitation-only. Contact your team administrator if you need access.
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            {/* Email / Password form */}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputCls}
+                  style={inputStyle}
+                  placeholder="you@gmail.com"
+                  required
+                />
+              </div>
 
-      {/* Email / Password form */}
-      <form onSubmit={handleLogin} className="space-y-4">
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
-            Email
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputCls}
-            style={inputStyle}
-            placeholder={isInfluencer ? 'you@gmail.com' : 'you@agency.com'}
-            required
-          />
-        </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={inputCls}
+                    style={{ ...inputStyle, paddingRight: 48 }}
+                    placeholder="Your password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="pressable absolute right-4 top-1/2 -translate-y-1/2 transition"
+                    style={{ color: dark ? 'rgba(255,255,255,0.40)' : '#94a3b8' }}
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
 
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
-            Password
-          </label>
-          <div className="relative">
-            <input
-              type={showPass ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputCls}
-              style={{ ...inputStyle, paddingRight: 48 }}
-              placeholder="Your password"
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPass(!showPass)}
-              className="pressable absolute right-4 top-1/2 -translate-y-1/2 transition"
-              style={{ color: dark ? 'rgba(255,255,255,0.40)' : '#94a3b8' }}
-            >
-              {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+              <AnimatePresence>
+                {errorText && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+                  >
+                    {errorText}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-        <AnimatePresence>
-          {errorText && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="pressable w-full rounded-xl text-base font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed"
+                style={{
+                  height: 52,
+                  background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                  boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+                }}
+              >
+                {busy ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Signing in...
+                  </span>
+                ) : 'Sign in as Creator'}
+              </button>
+            </form>
+
+            {/* Register link */}
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="mt-5 text-center"
             >
-              {errorText}
+              <span className="text-xs" style={{ color: dark ? 'rgba(255,255,255,0.30)' : '#94a3b8' }}>
+                New to Signal?{' '}
+              </span>
+              <a
+                href="/register"
+                onClick={(e) => { e.preventDefault(); handleGoogleLogin(); }}
+                className="text-xs font-bold"
+                style={{ color: '#6366f1' }}
+              >
+                Register now
+              </a>
             </motion.div>
-          )}
-        </AnimatePresence>
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="pressable w-full rounded-xl text-base font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed"
-          style={{
-            height: 52,
-            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-            boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
-          }}
-        >
-          {busy ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              Signing in...
-            </span>
-          ) : `Sign in as ${isInfluencer ? 'Creator' : 'Agency'}`}
-        </button>
-      </form>
-
-      {/* Register link — influencers only */}
-      <AnimatePresence>
-        {isInfluencer && (
-          <motion.div
-            key="register"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="mt-5 text-center"
-          >
-            <span className="text-xs" style={{ color: dark ? 'rgba(255,255,255,0.30)' : '#94a3b8' }}>
-              New to Signal?{' '}
-            </span>
-            <a
-              href="/register"
-              onClick={(e) => { e.preventDefault(); handleGoogleLogin(); }}
-              className="text-xs font-bold"
-              style={{ color: '#6366f1' }}
-            >
-              Register now
-            </a>
           </motion.div>
         )}
       </AnimatePresence>
@@ -280,28 +342,75 @@ function LoginContent({
 }
 
 export default function Login() {
-  const [email, setEmail]       = useState('');
-  const [password, setPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
-  const [busy, setBusy]         = useState(false);
-  const [errorText, setErrorText] = useState('');
-  const [loginType, setLoginType] = useState<LoginType>('influencer');
+  const [email, setEmail]           = useState('');
+  const [password, setPassword]     = useState('');
+  const [showPass, setShowPass]     = useState(false);
+  const [busy, setBusy]             = useState(false);
+  const [errorText, setErrorText]   = useState('');
+  const [loginType, setLoginType]   = useState<LoginType>('influencer');
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteError, setInviteError] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setErrorText('');
+    setInviteError('');
+
+    // Validate invite code for influencers before email/password login
+    if (loginType === 'influencer') {
+      if (!inviteCode.trim()) {
+        setInviteError('Please enter your invite code to continue.');
+        return;
+      }
+      setBusy(true);
+      const valid = await validateInviteCode(inviteCode);
+      if (!valid) {
+        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
+        setBusy(false);
+        return;
+      }
+      localStorage.setItem('signal_invite_code', inviteCode.toUpperCase().trim());
+      localStorage.setItem('signal_login_intent', 'influencer');
+    }
+
+    setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setErrorText(error.message);
     setBusy(false);
   };
 
   const handleGoogleLogin = async () => {
+    setErrorText('');
+    setInviteError('');
+
+    if (loginType === 'influencer') {
+      if (!inviteCode.trim()) {
+        setInviteError('Please enter your invite code to continue.');
+        return;
+      }
+      setBusy(true);
+      const valid = await validateInviteCode(inviteCode);
+      if (!valid) {
+        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
+        setBusy(false);
+        return;
+      }
+      localStorage.setItem('signal_invite_code', inviteCode.toUpperCase().trim());
+      localStorage.setItem('signal_login_intent', 'influencer');
+    } else {
+      // Agency path — store intent only
+      localStorage.setItem('signal_login_intent', 'agency');
+    }
+
+    setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
     });
-    if (error) setErrorText(error.message);
+    if (error) {
+      setErrorText(error.message);
+      setBusy(false);
+    }
   };
 
   const sharedProps = {
@@ -311,6 +420,8 @@ export default function Login() {
     busy, errorText,
     loginType, setLoginType,
     handleLogin, handleGoogleLogin,
+    inviteCode, setInviteCode,
+    inviteError,
   };
 
   return (

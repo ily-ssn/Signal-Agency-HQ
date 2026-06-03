@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
@@ -10,6 +10,7 @@ import CreatorLayout from './components/creator/CreatorLayout';
 import WelcomeScreen from './components/WelcomeScreen';
 import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
+import { ShieldAlert } from 'lucide-react';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
@@ -73,6 +74,7 @@ function AuthenticatedApp() {
   const [loading, setLoading] = useState(true);
   const [showWelcome, setShowWelcome] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [adminAccessDenied, setAdminAccessDenied] = useState(false);
   // authUser is set when Supabase session exists but no profile row yet (new user)
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
 

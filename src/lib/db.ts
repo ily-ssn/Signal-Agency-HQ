@@ -604,6 +604,34 @@ export async function rejectRegistration(
   return true;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Invite Codes
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function validateInviteCode(code: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return true; // allow through in dev
+  const { data, error } = await supabase
+    .from('invite_codes')
+    .select('id, is_used')
+    .eq('code', code.toUpperCase().trim())
+    .single();
+  if (error || !data) return false;
+  return !data.is_used;
+}
+
+export async function useInviteCode(code: string, email: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  await supabase
+    .from('invite_codes')
+    .update({ is_used: true, used_by_email: email, used_at: new Date().toISOString() })
+    .eq('code', code.toUpperCase().trim())
+    .eq('is_used', false);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Profile creation
+// ─────────────────────────────────────────────────────────────────────────────
+
 export async function createPendingProfile(authUserId: string, reg: {
   full_name: string;
   email: string;
