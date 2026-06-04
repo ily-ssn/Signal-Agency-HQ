@@ -368,17 +368,99 @@ function AuthenticatedApp() {
 
 function LoadingSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
-      <div className="flex flex-col items-center gap-5">
-        <div className="w-11 h-11 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
-          style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', boxShadow: '0 0 24px rgba(99,102,241,0.3)' }}>
-          S
+    <div
+      className="flex min-h-screen items-center justify-center"
+      style={{ background: '#0a0a0f', position: 'relative', overflow: 'hidden' }}
+    >
+      {/* Deep ambient bloom */}
+      <div style={{
+        position: 'absolute',
+        inset: 0,
+        background: 'radial-gradient(ellipse 60% 50% at 50% 50%, rgba(99,102,241,0.13) 0%, transparent 70%)',
+        pointerEvents: 'none',
+      }} />
+
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32, position: 'relative' }}>
+        {/* Orb stack */}
+        <div style={{ position: 'relative', width: 120, height: 120 }}>
+          {/* Outer pulse ring 1 */}
+          <motion.div
+            animate={{ scale: [1, 1.55, 1], opacity: [0.18, 0, 0.18] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+            style={{
+              position: 'absolute', inset: 0,
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(99,102,241,0.55) 0%, transparent 70%)',
+            }}
+          />
+          {/* Outer pulse ring 2 — offset */}
+          <motion.div
+            animate={{ scale: [1, 1.75, 1], opacity: [0.12, 0, 0.12] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
+            style={{
+              position: 'absolute', inset: 0,
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(139,92,246,0.45) 0%, transparent 70%)',
+            }}
+          />
+          {/* Core orb */}
+          <motion.div
+            animate={{ scale: [1, 1.06, 1] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+            style={{
+              position: 'absolute', inset: 12,
+              borderRadius: '50%',
+              background: 'radial-gradient(circle at 38% 36%, #818cf8 0%, #6366f1 38%, #4f46e5 65%, #3730a3 100%)',
+              boxShadow: '0 0 48px rgba(99,102,241,0.7), 0 0 100px rgba(99,102,241,0.3), inset 0 1px 1px rgba(255,255,255,0.25)',
+            }}
+          />
+          {/* Inner specular highlight */}
+          <div style={{
+            position: 'absolute',
+            top: 22, left: 26, width: 28, height: 16,
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.22)',
+            filter: 'blur(4px)',
+            pointerEvents: 'none',
+          }} />
+          {/* "S" letter */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <span className="syne font-black text-white" style={{ fontSize: 28, letterSpacing: '-0.02em', textShadow: '0 1px 8px rgba(0,0,0,0.4)' }}>S</span>
+          </div>
         </div>
-        <div className="flex gap-1.5">
-          {[0,1,2].map(i => (
-            <div key={i} className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-bounce"
-              style={{ animationDelay: `${i * 0.12}s`, opacity: 0.7 }} />
-          ))}
+
+        {/* Text + shimmer bar */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <motion.p
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+            className="syne font-black"
+            style={{ fontSize: 18, color: '#f1f5f9', letterSpacing: '-0.01em' }}
+          >
+            Signal.
+          </motion.p>
+
+          {/* Shimmer progress bar */}
+          <div style={{
+            width: 120, height: 3, borderRadius: 99,
+            background: 'rgba(255,255,255,0.08)',
+            overflow: 'hidden',
+            position: 'relative',
+          }}>
+            <motion.div
+              animate={{ x: ['-100%', '200%'] }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+              style={{
+                position: 'absolute', top: 0, left: 0,
+                width: '50%', height: '100%',
+                background: 'linear-gradient(90deg, transparent, rgba(99,102,241,0.9), rgba(139,92,246,0.7), transparent)',
+                borderRadius: 99,
+              }}
+            />
+          </div>
         </div>
       </div>
     </div>
