@@ -256,10 +256,15 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
       {/* ── Desktop sidebar ──────────────────────────────────── */}
       <aside
-        className="hidden md:flex flex-col w-60 shrink-0 h-full"
+        className="hidden md:flex flex-col w-60 shrink-0"
         style={{
+          margin: '10px 0 10px 10px',
+          height: 'calc(100vh - 20px)',
+          borderRadius: 20,
           background: '#0d0d12',
-          borderRight: '1px solid rgba(255,255,255,0.06)',
+          border: '1px solid rgba(255,255,255,0.07)',
+          overflow: 'hidden',
+          flexShrink: 0,
         }}
       >
         {/* Logo row */}

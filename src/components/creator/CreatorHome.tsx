@@ -393,51 +393,93 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
   return (
     <div className="page-pad" style={{ paddingBottom: 80 }}>
 
-      {/* ── Page title row ────────────────────────────────────── */}
+      {/* ── Hero greeting ─────────────────────────────────────── */}
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28 }}
-        className="flex items-center justify-between mb-4"
+        transition={{ duration: 0.32 }}
+        className="mb-6"
       >
-        <div>
-          <div className="syne text-2xl font-black" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            Hey, {firstName}
-          </div>
-          <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </div>
+        {/* Date — above, uppercase, small */}
+        <div
+          className="text-[11px] font-bold uppercase mb-2"
+          style={{ color: 'rgba(255,255,255,0.3)', letterSpacing: '0.14em' }}
+        >
+          {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
         </div>
-        {/* Avatar + health pill */}
-        <div className="flex items-center gap-2 shrink-0">
-          <motion.span
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.2 }}
-            className="text-[10px] font-bold px-2.5 py-1 rounded-full"
-            style={{
-              background: healthScore >= 75 ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-              color: healthScore >= 75 ? 'var(--success)' : 'var(--warning)',
-              border: `1px solid ${healthScore >= 75 ? 'rgba(16,185,129,0.25)' : 'rgba(245,158,11,0.25)'}`,
-            }}
-          >
-            Score {healthScore}
-          </motion.span>
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 22, delay: 0.1 }}
-            whileHover={{ scale: 1.1 }}
-            className="rounded-full flex items-center justify-center syne font-black text-sm shrink-0 cursor-default"
-            style={{
-              width: 34, height: 34,
-              background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-              color: '#fff',
-              boxShadow: '0 0 16px rgba(99,102,241,0.4)',
-            }}
-          >
-            {initials}
-          </motion.div>
+
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            {/* Big greeting — name in accent colour */}
+            <h1
+              className="syne font-black"
+              style={{
+                fontSize: 'clamp(34px, 4vw, 52px)',
+                letterSpacing: '-0.03em',
+                lineHeight: 1.05,
+                color: 'var(--text-primary)',
+              }}
+            >
+              Hey, <motion.span
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.15, duration: 0.4 }}
+                style={{ color: 'var(--accent)' }}
+              >{firstName}.</motion.span>
+            </h1>
+
+            {/* Sub-stats dot row */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.25, duration: 0.4 }}
+              className="flex items-center gap-2 mt-2 text-xs"
+              style={{ color: 'rgba(255,255,255,0.35)' }}
+            >
+              <span>{formatFollowers(animTotal)} followers</span>
+              <span style={{ opacity: 0.5 }}>·</span>
+              <span>{animDeals} active deals</span>
+              <span style={{ opacity: 0.5 }}>·</span>
+              <span>{formatCurrency(animEarnings)} earned</span>
+            </motion.div>
+          </div>
+
+          {/* Score + Plan My Day */}
+          <div className="flex items-center gap-2 shrink-0">
+            <motion.span
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.2 }}
+              className="text-[10px] font-bold px-2.5 py-1 rounded-full"
+              style={{
+                background: healthScore >= 75 ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
+                color: healthScore >= 75 ? 'var(--success)' : 'var(--warning)',
+                border: `1px solid ${healthScore >= 75 ? 'rgba(16,185,129,0.25)' : 'rgba(245,158,11,0.25)'}`,
+              }}
+            >
+              Score {healthScore}
+            </motion.span>
+            <motion.button
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.3 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => onNavigate('daily-brief')}
+              className="hidden md:flex items-center gap-2 text-xs font-bold px-4 rounded-xl"
+              style={{
+                height: 38,
+                background: 'var(--text-primary)',
+                color: 'var(--bg-base)',
+                border: 'none',
+                cursor: 'pointer',
+                letterSpacing: '-0.01em',
+              }}
+            >
+              <Calendar size={13} strokeWidth={2.5} />
+              Plan My Day
+            </motion.button>
+          </div>
         </div>
       </motion.div>
 
