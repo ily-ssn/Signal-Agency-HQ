@@ -125,15 +125,16 @@ function NotificationIcon({ type }: { type: AppNotification['type'] }) {
   return (
     <div
       style={{
-        width: 36,
-        height: 36,
-        borderRadius: 10,
+        width: 40,
+        height: 40,
+        borderRadius: '50%',
         background: bg,
         color,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
+        border: `1.5px solid ${color}30`,
       }}
     >
       {icon}
@@ -234,7 +235,7 @@ function NotificationRow({
         alignItems: 'flex-start',
         gap: 12,
         padding: '14px 16px',
-        borderRadius: 12,
+        borderRadius: 16,
         cursor: 'pointer',
         background: is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
         border: '1px solid',
@@ -255,68 +256,39 @@ function NotificationRow({
 
       {/* Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        {/* Title row with priority badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        {/* Title row: urgent badge + title + timestamp inline */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
           {priority === 'urgent' && (
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                color: '#ef4444',
-                background: 'rgba(239,68,68,0.12)',
-                border: '1px solid rgba(239,68,68,0.25)',
-                borderRadius: 4,
-                padding: '1px 6px',
-                flexShrink: 0,
-              }}
-            >
+            <span style={{
+              fontSize: 9, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase',
+              color: '#ef4444', background: 'rgba(239,68,68,0.12)',
+              border: '1px solid rgba(239,68,68,0.22)', borderRadius: 99,
+              padding: '1px 7px', flexShrink: 0,
+            }}>
               URGENT
             </span>
           )}
-          {priority === 'high' && (
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: '#f97316',
-                flexShrink: 0,
-                display: 'inline-block',
-              }}
-            />
-          )}
-          <p
-            style={{
-              margin: 0,
-              fontSize: 14,
-              lineHeight: '20px',
-              color: 'var(--text-primary)',
-              fontWeight: is_read ? 400 : 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
+          <p style={{
+            margin: 0, fontSize: 13, lineHeight: '18px',
+            color: is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
+            fontWeight: is_read ? 400 : 600,
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            flex: 1, minWidth: 0,
+          }}>
             {title}
           </p>
+          <span style={{ fontSize: 11, color: 'var(--text-faint)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+            {timeAgo(created_at)}
+          </span>
         </div>
 
-        <p
-          style={{
-            margin: '2px 0 0',
-            fontSize: 13,
-            lineHeight: '18px',
-            color: 'var(--text-secondary)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
+        {/* Body — capped at 2 lines */}
+        <p style={{
+          margin: '3px 0 0', fontSize: 12, lineHeight: '17px',
+          color: 'var(--text-faint)',
+          display: '-webkit-box', WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical', overflow: 'hidden',
+        }}>
           {message}
         </p>
 
@@ -325,97 +297,40 @@ function NotificationRow({
           <button
             onClick={(e) => { e.stopPropagation(); if (notification.action_page) onNavigate?.(notification.action_page); }}
             style={{
-              marginTop: 8,
-              padding: '4px 12px',
-              borderRadius: 8,
-              fontSize: 12,
-              fontWeight: 600,
-              background: 'var(--accent-dim)',
-              color: 'var(--accent)',
-              border: '1px solid rgba(99,102,241,0.3)',
-              cursor: 'pointer',
-              transition: 'opacity 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.opacity = '0.8';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.opacity = '1';
+              marginTop: 7, padding: '3px 12px', borderRadius: 99,
+              fontSize: 12, fontWeight: 600,
+              background: 'var(--accent-dim)', color: 'var(--accent)',
+              border: '1px solid rgba(99,102,241,0.28)', cursor: 'pointer',
             }}
           >
             {action_label} →
           </button>
         )}
-
-        <p
-          style={{
-            margin: action_label ? '6px 0 0' : '6px 0 0',
-            fontSize: 12,
-            color: 'var(--text-faint)',
-          }}
-        >
-          {timeAgo(created_at)}
-        </p>
       </div>
 
       {/* Right side: unread dot + dismiss */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 8,
-          flexShrink: 0,
-          paddingTop: 2,
-        }}
-      >
-        {/* Unread dot */}
-        <div style={{ height: 8, display: 'flex', alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ width: 10, height: 10 }}>
           {!is_read && (
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: '#3b82f6',
-                flexShrink: 0,
-              }}
-            />
+            <div style={{
+              width: 10, height: 10, borderRadius: '50%',
+              background: 'var(--accent)',
+              boxShadow: '0 0 6px rgba(99,102,241,0.5)',
+            }} />
           )}
         </div>
-
-        {/* Dismiss button */}
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDismiss(id);
-          }}
+          onClick={(e) => { e.stopPropagation(); onDismiss(id); }}
           style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: 4,
-            borderRadius: 6,
-            color: 'var(--text-faint)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'color 0.15s, background 0.15s',
+            background: 'none', border: 'none', cursor: 'pointer',
+            padding: 4, borderRadius: 6, color: 'var(--text-faint)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color =
-              'var(--text-secondary)';
-            (e.currentTarget as HTMLButtonElement).style.background =
-              'var(--bg-elevated)';
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.color =
-              'var(--text-faint)';
-            (e.currentTarget as HTMLButtonElement).style.background = 'none';
-          }}
-          aria-label="Dismiss notification"
+          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; (e.currentTarget as HTMLButtonElement).style.background = 'var(--bg-elevated)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; (e.currentTarget as HTMLButtonElement).style.background = 'none'; }}
+          aria-label="Dismiss"
         >
-          <X size={13} />
+          <X size={12} />
         </button>
       </div>
     </motion.div>
@@ -502,18 +417,21 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(20);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const urgentCount = notifications.filter((n) => n.priority === 'urgent' && !n.is_read).length;
   const thisWeekCount = notifications.filter((n) => isThisWeek(n.created_at)).length;
 
   const filteredNotifications = useMemo(() => {
-    if (activeTab === 'all') return notifications;
-    // 'warning' tab captures both 'warning' type notifications
-    if (activeTab === 'warning') return notifications.filter((n) => n.type === 'warning');
-    return notifications.filter((n) => n.type === activeTab);
-  }, [notifications, activeTab]);
+    let base = notifications;
+    if (unreadOnly) base = base.filter(n => !n.is_read);
+    if (activeTab === 'all') return base;
+    if (activeTab === 'warning') return base.filter(n => n.type === 'warning');
+    return base.filter(n => n.type === activeTab);
+  }, [notifications, activeTab, unreadOnly]);
 
   const paginatedNotifications = filteredNotifications.slice(0, visibleCount);
 
@@ -673,35 +591,32 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
         </div>
       </div>
 
-      {/* ── Stats bar ── */}
-      <div style={{ maxWidth: 800 }}>
-        <StatsBar unread={unreadCount} urgent={urgentCount} thisWeek={thisWeekCount} />
-      </div>
-
       {/* ── Filter tabs ── */}
       <div
         style={{
           display: 'flex',
+          alignItems: 'center',
           gap: 6,
-          padding: '16px 24px',
-          overflowX: 'auto',
+          padding: '14px 24px',
           borderBottom: '1px solid var(--border)',
           maxWidth: 800,
+          flexWrap: 'wrap',
         }}
       >
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
+        {/* Primary tabs: All + Unread always visible */}
+        {[
+          { id: 'all' as const, label: 'All', action: () => { setActiveTab('all'); setUnreadOnly(false); setVisibleCount(20); } },
+          { id: 'unread' as const, label: `Unread${unreadCount > 0 ? ` ${unreadCount}` : ''}`, action: () => { setActiveTab('all'); setUnreadOnly(true); setVisibleCount(20); } },
+        ].map((tab) => {
+          const isActive = tab.id === 'unread' ? unreadOnly : (activeTab === 'all' && !unreadOnly);
           return (
             <button
               key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setVisibleCount(20);
-              }}
+              onClick={tab.action}
               style={{
                 background: isActive ? 'var(--accent-dim)' : 'var(--bg-surface)',
                 border: '1px solid',
-                borderColor: isActive ? 'var(--accent)' : 'var(--border)',
+                borderColor: isActive ? 'rgba(99,102,241,0.5)' : 'var(--border)',
                 borderRadius: 99,
                 padding: '5px 14px',
                 fontSize: 13,
@@ -717,6 +632,61 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
             </button>
           );
         })}
+
+        {/* More ∨ dropdown for type filters */}
+        <div style={{ position: 'relative' }}>
+          <button
+            onClick={() => setShowMoreFilters(x => !x)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 4,
+              background: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent-dim)' : 'var(--bg-surface)',
+              border: '1px solid',
+              borderColor: TABS.slice(1).some(t => t.id === activeTab) ? 'rgba(99,102,241,0.5)' : 'var(--border)',
+              borderRadius: 99, padding: '5px 12px',
+              fontSize: 13, fontWeight: 400,
+              color: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent)' : 'var(--text-secondary)',
+              cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
+            }}
+          >
+            {TABS.slice(1).find(t => t.id === activeTab)?.label ?? 'Filter'}
+            <ChevronDown size={13} strokeWidth={2} />
+          </button>
+          <AnimatePresence>
+            {showMoreFilters && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ duration: 0.13 }}
+                style={{
+                  position: 'absolute', top: '110%', left: 0, zIndex: 50,
+                  background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
+                  borderRadius: 14, padding: '6px', minWidth: 140,
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+                }}
+              >
+                {TABS.slice(1).map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => { setActiveTab(tab.id); setUnreadOnly(false); setVisibleCount(20); setShowMoreFilters(false); }}
+                    style={{
+                      display: 'block', width: '100%', textAlign: 'left',
+                      padding: '7px 12px', borderRadius: 8, fontSize: 13,
+                      fontWeight: activeTab === tab.id ? 600 : 400,
+                      color: activeTab === tab.id ? 'var(--accent)' : 'var(--text-secondary)',
+                      background: activeTab === tab.id ? 'var(--accent-dim)' : 'transparent',
+                      border: 'none', cursor: 'pointer', transition: 'all 0.1s',
+                    }}
+                    onMouseEnter={e => { if (activeTab !== tab.id) (e.currentTarget as HTMLButtonElement).style.background = 'var(--bg-surface)'; }}
+                    onMouseLeave={e => { if (activeTab !== tab.id) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* ── Notification list ── */}

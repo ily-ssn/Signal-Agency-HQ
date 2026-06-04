@@ -598,69 +598,132 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   </AnimatePresence>
                 </motion.button>
 
-                {/* Desktop-only dropdown (hidden on mobile via parent hidden md:flex) */}
+                {/* Desktop-only dropdown */}
                 <AnimatePresence>
                   {notifOpen && (
                     <motion.div
-                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      initial={{ opacity: 0, y: -8, scale: 0.96 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-11 w-80 rounded-2xl overflow-hidden shadow-2xl"
+                      exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                      className="absolute right-0 top-12 rounded-2xl overflow-hidden shadow-2xl"
                       style={{
-                        background: 'rgba(14,14,22,0.98)',
-                        border: '1px solid var(--border-hi)',
-                        backdropFilter: 'blur(20px)',
-                        WebkitBackdropFilter: 'blur(20px)',
+                        width: 360,
+                        background: 'rgba(13,13,18,0.98)',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        backdropFilter: 'blur(24px)',
+                        WebkitBackdropFilter: 'blur(24px)',
                       }}
                     >
-                      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-                        <span className="text-xs font-black uppercase tracking-[0.15em]" style={{ color: 'var(--text-secondary)' }}>
-                          Notifications
-                        </span>
+                      {/* Header */}
+                      <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
                         <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Notifications</span>
                           {unreadCount > 0 && (
-                            <button onClick={markAllRead} className="text-[10px] font-semibold" style={{ color: 'var(--accent)' }}>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: 'var(--accent)', color: '#fff' }}>
+                              {unreadCount}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          {unreadCount > 0 && (
+                            <button onClick={markAllRead} className="text-[11px] font-semibold" style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}>
                               Mark all read
                             </button>
                           )}
-                          <button onClick={() => setNotifOpen(false)}>
+                          <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
                             <X size={14} style={{ color: 'var(--text-faint)' }} />
                           </button>
                         </div>
                       </div>
-                      <div className="max-h-[340px] overflow-y-auto">
-                        {notifications.map(n => (
-                          <div
-                            key={n.id}
-                            className="px-4 py-3 flex gap-3 cursor-pointer transition-colors"
-                            style={{
-                              borderBottom: '1px solid var(--border)',
-                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)')}
-                          >
-                            <div className="pt-1.5 shrink-0">
-                              <div
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ background: n.is_read ? 'var(--text-faint)' : notifAccent(n.type) }}
-                              />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="text-xs font-semibold" style={{ color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)' }}>
-                                {n.title}
-                              </div>
-                              <div className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'var(--text-faint)' }}>
-                                {n.message}
-                              </div>
-                              <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>
-                                {timeAgo(n.created_at)}
-                              </div>
-                            </div>
+
+                      {/* Notification list */}
+                      <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+                        {notifications.length === 0 ? (
+                          <div className="flex flex-col items-center gap-2 py-10" style={{ color: 'var(--text-faint)' }}>
+                            <Bell size={20} strokeWidth={1.5} />
+                            <span className="text-xs">All caught up</span>
                           </div>
-                        ))}
+                        ) : notifications.map(n => {
+                          const accent = notifAccent(n.type);
+                          return (
+                            <div
+                              key={n.id}
+                              className="flex gap-3 cursor-pointer"
+                              style={{
+                                padding: '12px 16px',
+                                borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
+                                transition: 'background 0.12s',
+                              }}
+                              onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.04)')}
+                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)')}
+                            >
+                              {/* Round avatar circle */}
+                              <div style={{
+                                width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
+                                background: accent + '20',
+                                border: `1.5px solid ${accent}35`,
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                color: accent, fontSize: 14, fontWeight: 800,
+                              }}>
+                                {n.title.charAt(0)}
+                              </div>
+
+                              {/* Content */}
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                {/* Title + timestamp inline */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <p style={{
+                                    margin: 0, fontSize: 12,
+                                    fontWeight: n.is_read ? 400 : 600,
+                                    color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
+                                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                                    flex: 1, minWidth: 0,
+                                  }}>
+                                    {n.title}
+                                  </p>
+                                  <span style={{ fontSize: 10, color: 'var(--text-faint)', flexShrink: 0 }}>
+                                    {timeAgo(n.created_at)}
+                                  </span>
+                                </div>
+                                {/* Body — 2 lines max */}
+                                <p style={{
+                                  margin: '2px 0 0', fontSize: 11, lineHeight: '16px',
+                                  color: 'var(--text-faint)',
+                                  display: '-webkit-box', WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                                }}>
+                                  {n.message}
+                                </p>
+                              </div>
+
+                              {/* Unread dot */}
+                              {!n.is_read && (
+                                <div style={{
+                                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
+                                  background: 'var(--accent)',
+                                  boxShadow: '0 0 5px rgba(99,102,241,0.6)',
+                                  alignSelf: 'center', marginLeft: 2,
+                                }} />
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
+
+                      {/* Footer — view all */}
+                      <button
+                        onClick={() => { setNotifOpen(false); navigate('notifications'); }}
+                        className="w-full text-xs font-semibold py-3 transition-colors"
+                        style={{
+                          borderTop: '1px solid rgba(255,255,255,0.07)',
+                          color: 'var(--accent)', background: 'none', border: 'none',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        View all notifications →
+                      </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
