@@ -14,6 +14,11 @@ import type {
 } from '../types';
 import {
   DEMO_CREATORS, DEMO_STAFF, DEMO_BRANDS, DEMO_DEALS,
+  DEMO_PROGRAMS, DEMO_MODULES, DEMO_LESSONS,
+  DEMO_OPPORTUNITIES, DEMO_RESOURCES,
+  DEMO_NOTIFICATIONS_CREATOR, DEMO_NOTIFICATIONS_STAFF,
+  DEMO_GROWTH_DATA, DEMO_HEALTH_FLAGS, DEMO_PENDING_ASSIGNMENTS,
+  DEMO_MESSAGES,
 } from '../data/demoSeed';
 
 export const isDemoMode = () => ['admin', 'creator'].includes(localStorage.getItem('signal_demo') ?? '');
@@ -210,7 +215,12 @@ export async function getNotifications(
   userId: string,
   limit = 30
 ): Promise<AppNotification[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) {
+    const pool = DEMO_STAFF.some(s => s.id === userId)
+      ? DEMO_NOTIFICATIONS_STAFF
+      : DEMO_NOTIFICATIONS_CREATOR;
+    return pool.slice(0, limit);
+  }
   const { data, error } = await supabase
     .from('notifications')
     .select('*')
@@ -272,7 +282,7 @@ export function subscribeToNotifications(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getMessages(userId: string, limit = 50): Promise<Message[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_MESSAGES.slice(0, limit);
   const { data, error } = await supabase
     .from('comms_messages')
     .select('*, sender:profiles!sender_id(full_name, role)')
@@ -328,7 +338,7 @@ export function subscribeToMessages(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getPrograms(creatorId?: string): Promise<Program[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_PROGRAMS as Program[];
 
   const { data, error } = await supabase
     .from('training_programs')
@@ -358,7 +368,7 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
 }
 
 export async function getProgramModules(programId: string): Promise<Module[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_MODULES.filter(m => m.program_id === programId) as Module[];
   const { data, error } = await supabase
     .from('training_modules')
     .select('*, lessons:training_lessons(count)')
@@ -377,7 +387,7 @@ export async function getProgramModules(programId: string): Promise<Module[]> {
 }
 
 export async function getLessons(moduleId: string): Promise<Lesson[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_LESSONS.filter(l => l.module_id === moduleId) as Lesson[];
   const { data, error } = await supabase
     .from('training_lessons')
     .select('*')
@@ -406,7 +416,7 @@ export async function getGrowthData(
   creatorId: string,
   days = 30
 ): Promise<GrowthDataPoint[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_GROWTH_DATA.slice(-days) as GrowthDataPoint[];
   const since = new Date();
   since.setDate(since.getDate() - days);
   const { data, error } = await supabase
@@ -424,7 +434,7 @@ export async function getGrowthData(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getHealthFlags(): Promise<HealthFlag[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_HEALTH_FLAGS as HealthFlag[];
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, health_score')
@@ -447,7 +457,7 @@ export async function getHealthFlags(): Promise<HealthFlag[]> {
 export async function getOpportunities(
   creatorId?: string
 ): Promise<Opportunity[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_OPPORTUNITIES as Opportunity[];
   const { data, error } = await supabase
     .from('opportunities')
     .select('*, interests:opportunity_interests(creator_id)')
@@ -478,7 +488,7 @@ export async function expressInterest(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getResources(): Promise<Resource[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_RESOURCES as Resource[];
   const { data, error } = await supabase
     .from('resources')
     .select('*')
@@ -492,7 +502,7 @@ export async function getResources(): Promise<Resource[]> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getAssignments(creatorId: string): Promise<Assignment[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_PENDING_ASSIGNMENTS.filter(a => a.creator_id === creatorId) as Assignment[];
   const { data, error } = await supabase
     .from('assignments')
     .select('*, lesson:training_lessons(title)')
@@ -532,7 +542,7 @@ export async function awardXP(
 
 
 export async function getPendingRegistrations(): Promise<PendingRegistration[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return [];
 
   // Pull both tables in parallel — pending_registrations is the audit trail,
   // but creators whose row was lost / never created still show in profiles.
