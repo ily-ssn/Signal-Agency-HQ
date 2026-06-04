@@ -347,6 +347,11 @@ export default function Login() {
     }
   };
 
+  const handleDemoLogin = () => {
+    localStorage.setItem('signal_demo', '1');
+    window.location.reload();
+  };
+
   const sharedProps = {
     email, setEmail,
     password, setPassword,
@@ -400,6 +405,16 @@ export default function Login() {
           </div>
 
           <LoginContent {...sharedProps} dark />
+          <div className="mt-5 text-center">
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              className="text-xs"
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}
+            >
+              Try demo
+            </button>
+          </div>
         </motion.div>
       </div>
 
@@ -503,6 +518,16 @@ export default function Login() {
             </div>
 
             <LoginContent {...sharedProps} dark />
+            <div className="mt-5 text-center">
+              <button
+                type="button"
+                onClick={handleDemoLogin}
+                className="text-xs"
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}
+              >
+                Try demo
+              </button>
+            </div>
           </motion.div>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
+import { isDemoMode } from './lib/db';
+import { DEMO_STAFF } from './data/demoSeed';
 import type { Profile } from './types';
 import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
@@ -191,6 +193,18 @@ function AuthenticatedApp() {
   function handleUnlock() {
     setLocked(false);
     resume();
+  }
+
+  // Demo mode — bypass all auth, use demo admin profile
+  if (isDemoMode()) {
+    const demoAdmin = DEMO_STAFF.find(s => s.role === 'admin') ?? DEMO_STAFF[0];
+    return (
+      <AgencyLayout
+        user={demoAdmin}
+        onLogout={() => { localStorage.removeItem('signal_demo'); window.location.reload(); }}
+        runAI={async () => ''}
+      />
+    );
   }
 
   if (loading) return <LoadingSpinner />;

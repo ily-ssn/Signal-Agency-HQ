@@ -13,15 +13,17 @@ import type {
   Opportunity, Resource, Assignment, PendingRegistration,
 } from '../types';
 import {
-  DEMO_CREATORS, DEMO_STAFF,
+  DEMO_CREATORS, DEMO_STAFF, DEMO_BRANDS, DEMO_DEALS,
 } from '../data/demoSeed';
+
+export const isDemoMode = () => localStorage.getItem('signal_demo') === '1';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getProfile(userId: string): Promise<Profile | null> {
-  if (!isSupabaseConfigured) {
+  if (!isSupabaseConfigured || isDemoMode()) {
     return (
       [...DEMO_STAFF, ...DEMO_CREATORS].find(p => p.id === userId) ?? null
     );
@@ -36,7 +38,9 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 }
 
 export async function getCreators(managerId?: string): Promise<Profile[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) {
+    return managerId ? DEMO_CREATORS.filter(c => c.manager_id === managerId) : DEMO_CREATORS;
+  }
   let query = supabase.from('creator_roster').select('*');
   if (managerId) query = query.eq('manager_id', managerId);
   const { data, error } = await query;
@@ -66,7 +70,12 @@ export async function getDeals(options?: {
   stage?: Deal['stage'];
   limit?: number;
 }): Promise<Deal[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) {
+    let results = DEMO_DEALS as Deal[];
+    if (options?.stage) results = results.filter(d => d.stage === options.stage);
+    if (options?.limit) results = results.slice(0, options.limit);
+    return results;
+  }
 
   let query = supabase
     .from('pipeline_summary')
@@ -177,7 +186,7 @@ export async function updateDealStage(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getBrands(): Promise<Brand[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured || isDemoMode()) return DEMO_BRANDS;
   const { data, error } = await supabase
     .from('brands')
     .select('*')
