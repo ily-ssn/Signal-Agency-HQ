@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
-import { validateInviteCode } from '../lib/db';
 import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap } from 'lucide-react';
 
 function GoogleIcon() {
@@ -181,35 +180,6 @@ function LoginContent({
             transition={{ duration: 0.18 }}
             className="overflow-hidden"
           >
-            {/* Invite code field */}
-            <div className="mb-4">
-              <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
-                Invite Code
-              </label>
-              <input
-                type="text"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
-                className={inputCls}
-                style={inputStyle}
-                placeholder="e.g. SIGNAL-2026-ALPHA"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <AnimatePresence>
-                {inviteError && (
-                  <motion.p
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="mt-1.5 text-xs text-red-400"
-                  >
-                    {inviteError}
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </div>
-
             {/* Google OAuth */}
             <button
               type="button"
@@ -348,31 +318,10 @@ export default function Login() {
   const [busy, setBusy]             = useState(false);
   const [errorText, setErrorText]   = useState('');
   const [loginType, setLoginType]   = useState<LoginType>('influencer');
-  const [inviteCode, setInviteCode] = useState('');
-  const [inviteError, setInviteError] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText('');
-    setInviteError('');
-
-    // Validate invite code for influencers before email/password login
-    if (loginType === 'influencer') {
-      if (!inviteCode.trim()) {
-        setInviteError('Please enter your invite code to continue.');
-        return;
-      }
-      setBusy(true);
-      const valid = await validateInviteCode(inviteCode);
-      if (!valid) {
-        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
-        setBusy(false);
-        return;
-      }
-      localStorage.setItem('signal_invite_code', inviteCode.toUpperCase().trim());
-      localStorage.setItem('signal_login_intent', 'influencer');
-    }
-
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setErrorText(error.message);
@@ -381,27 +330,9 @@ export default function Login() {
 
   const handleGoogleLogin = async () => {
     setErrorText('');
-    setInviteError('');
-
-    if (loginType === 'influencer') {
-      if (!inviteCode.trim()) {
-        setInviteError('Please enter your invite code to continue.');
-        return;
-      }
-      setBusy(true);
-      const valid = await validateInviteCode(inviteCode);
-      if (!valid) {
-        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
-        setBusy(false);
-        return;
-      }
-      localStorage.setItem('signal_invite_code', inviteCode.toUpperCase().trim());
-      localStorage.setItem('signal_login_intent', 'influencer');
-    } else {
-      // Agency path — store intent only
+    if (loginType === 'agency') {
       localStorage.setItem('signal_login_intent', 'agency');
     }
-
     setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -420,8 +351,8 @@ export default function Login() {
     busy, errorText,
     loginType, setLoginType,
     handleLogin, handleGoogleLogin,
-    inviteCode, setInviteCode,
-    inviteError,
+    inviteCode: '', setInviteCode: (_: string) => {},
+    inviteError: '',
   };
 
   return (

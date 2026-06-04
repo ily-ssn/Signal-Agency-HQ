@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Check, ArrowRight, LogOut } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '../types';
-import { createPendingProfile, createPendingRegistration, useInviteCode } from '../lib/db';
+import { createPendingProfile, createPendingRegistration, useInviteCode, validateInviteCode } from '../lib/db';
 
 interface Props {
   authUser: User;
@@ -25,6 +25,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
   const [niche, setNiche]                   = useState('');
   const [primaryPlatform, setPrimaryPlatform] = useState<typeof PLATFORMS[number]>('Instagram');
   const [handle, setHandle]                 = useState('');
+  const [inviteCode, setInviteCode]         = useState(localStorage.getItem('signal_invite_code') ?? '');
+  const [inviteError, setInviteError]       = useState('');
   const [busy, setBusy]                     = useState(false);
   const [error, setError]                   = useState('');
 
@@ -32,6 +34,25 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     if (!fullName.trim() || !handle.trim()) return;
     setBusy(true);
     setError('');
+    setInviteError('');
+
+    // Validate invite code if not already stored
+    const storedCode = localStorage.getItem('signal_invite_code');
+    const codeToUse = storedCode || inviteCode.trim().toUpperCase();
+    if (!codeToUse) {
+      setInviteError('Please enter your invite code to continue.');
+      setBusy(false);
+      return;
+    }
+    if (!storedCode) {
+      const valid = await validateInviteCode(codeToUse);
+      if (!valid) {
+        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
+        setBusy(false);
+        return;
+      }
+      localStorage.setItem('signal_invite_code', codeToUse);
+    }
 
     const ok = await createPendingProfile(authUser.id, {
       full_name: fullName.trim(),
@@ -146,6 +167,27 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Invite code — only shown if not already stored from OAuth flow */}
+          {!localStorage.getItem('signal_invite_code') && (
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                Invite Code
+              </label>
+              <input
+                className="input"
+                value={inviteCode}
+                onChange={e => { setInviteCode(e.target.value); setInviteError(''); }}
+                placeholder="e.g. SIGNAL-2026-ALPHA"
+                autoComplete="off"
+                spellCheck={false}
+                style={{ fontSize: 16, background: 'rgba(255,255,255,0.06)', border: `1px solid ${inviteError ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.12)'}`, color: '#f1f5f9', textTransform: 'uppercase' }}
+              />
+              {inviteError && (
+                <p style={{ marginTop: 6, fontSize: 12, color: '#f87171' }}>{inviteError}</p>
+              )}
+            </div>
+          )}
+
           {/* Full name */}
           <div>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
