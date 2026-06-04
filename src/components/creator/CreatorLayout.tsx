@@ -6,6 +6,7 @@ import {
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
   CalendarOff, Wallet, Settings, Calculator, ChevronDown, ChevronUp,
+  Sparkles,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -255,23 +256,62 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
       {/* ── Desktop sidebar ──────────────────────────────────── */}
       <aside
-        className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
+        className="hidden md:flex flex-col w-60 shrink-0 h-full"
         style={{
-          background: 'rgba(10,10,15,0.85)',
-          borderColor: 'var(--border)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
+          background: '#0d0d12',
+          borderRight: '1px solid rgba(255,255,255,0.06)',
         }}
       >
-        {/* Logo */}
-        <div className="px-5 pt-6 pb-5">
-          <div className="syne text-xl font-black tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Signal.
+        {/* Logo row */}
+        <div className="flex items-center justify-between px-4 pt-5 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div style={{
+              width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              boxShadow: '0 0 12px rgba(99,102,241,0.4)',
+            }}>
+              <span className="syne font-black text-white" style={{ fontSize: 13 }}>S</span>
+            </div>
+            <span className="syne font-black" style={{ fontSize: 17, color: '#f1f5f9', letterSpacing: '-0.01em' }}>Signal.</span>
           </div>
+          <button
+            onClick={() => setPaletteOpen(true)}
+            title="Command palette"
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 28, height: 28, borderRadius: 7, flexShrink: 0,
+              background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)',
+              color: 'rgba(255,255,255,0.3)', fontSize: 10, fontFamily: 'monospace', cursor: 'pointer',
+            }}
+          >
+            ⌘K
+          </button>
         </div>
 
-        {/* Nav — grouped by section, with collapsible More section */}
-        <nav className="flex-1 px-3 pb-3">
+        {/* Search bar */}
+        <div style={{ padding: '0 12px 16px' }}>
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className="w-full flex items-center gap-2"
+            style={{
+              height: 36, borderRadius: 10, padding: '0 12px',
+              background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.07)',
+              color: 'rgba(255,255,255,0.3)', fontSize: 13, cursor: 'text',
+            }}
+          >
+            <Search size={13} strokeWidth={2} style={{ flexShrink: 0 }} />
+            <span style={{ flex: 1, textAlign: 'left' }}>Search...</span>
+            <span style={{
+              fontSize: 10, fontFamily: 'monospace', letterSpacing: '0.02em',
+              background: 'rgba(255,255,255,0.07)', borderRadius: 5,
+              padding: '2px 5px', color: 'rgba(255,255,255,0.25)',
+            }}>⌘K</span>
+          </button>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px' }}>
           {CREATOR_NAV
             .filter(item => navExpanded || PRIMARY_NAV_IDS.includes(item.id) || activePage === item.id)
             .map(item => {
@@ -281,27 +321,37 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               return (
                 <React.Fragment key={item.id}>
                   {item.section && (navExpanded || isPrimary || activePage === item.id) && (
-                    <div
-                      className="ios-section-header mt-4 mb-1"
-                      style={{ paddingLeft: 12, paddingRight: 12 }}
-                    >
+                    <div style={{
+                      padding: '14px 12px 5px',
+                      fontSize: 10, fontWeight: 700,
+                      letterSpacing: '0.1em', textTransform: 'uppercase',
+                      color: 'rgba(255,255,255,0.28)',
+                    }}>
                       {item.section}
                     </div>
                   )}
-                  <motion.div whileTap={{ scale: 0.98 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                  <motion.div whileTap={{ scale: 0.97 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
                     <button
                       data-tour={item.id}
                       onClick={() => navigate(item.id)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150"
+                      className="w-full flex items-center gap-2.5 rounded-xl text-sm transition-all duration-150"
                       style={{
-                        background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
-                        color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                        boxShadow: isActive ? 'inset 2px 0 0 var(--accent)' : 'none',
+                        height: 40, padding: '0 12px',
+                        background: isActive
+                          ? 'linear-gradient(90deg, rgba(99,102,241,0.28) 0%, rgba(99,102,241,0.08) 100%)'
+                          : 'transparent',
+                        color: isActive ? '#fff' : 'rgba(255,255,255,0.42)',
+                        fontWeight: isActive ? 600 : 500,
+                        border: 'none', cursor: 'pointer',
                       }}
-                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
-                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.72)'; }}
+                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.42)'; }}
                     >
-                      <Icon size={15} strokeWidth={1.8} />
+                      <Icon
+                        size={15}
+                        strokeWidth={isActive ? 2.2 : 1.8}
+                        style={{ color: isActive ? '#818cf8' : 'inherit', flexShrink: 0 }}
+                      />
                       <span>{item.label}</span>
                     </button>
                   </motion.div>
@@ -309,53 +359,95 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               );
             })}
 
-          {/* More / Less toggle button */}
+          {/* More / Less toggle */}
           <motion.button
             whileTap={{ scale: 0.97 }}
             onClick={() => setNavExpanded(x => !x)}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium mt-1"
-            style={{ color: 'var(--text-faint)', background: 'transparent' }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+            className="w-full flex items-center gap-2.5 rounded-xl text-sm font-medium"
+            style={{
+              height: 40, padding: '0 12px', marginTop: 2,
+              color: 'rgba(255,255,255,0.28)', background: 'transparent', border: 'none', cursor: 'pointer',
+            }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.55)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.28)')}
           >
             {navExpanded
-              ? <><ChevronUp size={15} strokeWidth={1.8} /><span>Show less</span></>
-              : <><ChevronDown size={15} strokeWidth={1.8} /><span>More</span></>
+              ? <><ChevronUp size={14} strokeWidth={1.8} /><span>Show less</span></>
+              : <><ChevronDown size={14} strokeWidth={1.8} /><span>More</span></>
             }
           </motion.button>
         </nav>
 
+        {/* AI promo card */}
+        <div style={{ padding: '0 10px 10px' }}>
+          <div style={{
+            borderRadius: 14,
+            background: 'rgba(99,102,241,0.09)',
+            border: '1px solid rgba(99,102,241,0.18)',
+            padding: '13px 14px',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
+              <Sparkles size={13} style={{ color: '#818cf8', flexShrink: 0 }} />
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9' }}>
+                Boost with <span style={{ color: '#818cf8' }}>AI</span>
+              </span>
+            </div>
+            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.38)', lineHeight: 1.55, marginBottom: 11 }}>
+              Caption ideas, deal insights, and growth tips — all in seconds.
+            </p>
+            <button
+              onClick={() => navigate('ai-assistant')}
+              style={{
+                width: '100%', height: 34, borderRadius: 9,
+                background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+                color: '#fff', fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer',
+                boxShadow: '0 2px 12px rgba(99,102,241,0.35)',
+              }}
+            >
+              Open AI Assistant
+            </button>
+          </div>
+        </div>
+
         {/* User footer */}
-        <div className="px-3 py-4 border-t" style={{ borderColor: 'var(--border)' }}>
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '8px 10px 10px' }}>
           <button
             onClick={() => navigate('settings')}
-            className="w-full flex items-center gap-2.5 px-2 mb-3 rounded-xl py-1.5 transition-colors text-left"
-            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
+            className="w-full flex items-center gap-2.5 text-left rounded-xl transition-all"
+            style={{ padding: '8px 10px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+            onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
             onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
           >
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
-            >
+            <div style={{
+              width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: '#fff', fontSize: 12, fontWeight: 800,
+              boxShadow: '0 0 10px rgba(99,102,241,0.3)',
+            }}>
               {avatarInitial(user.full_name)}
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.full_name}
               </div>
-              <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
-                Creator
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.email || 'creator'}
               </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
+              <ChevronUp size={11} style={{ color: 'rgba(255,255,255,0.22)' }} />
+              <ChevronDown size={11} style={{ color: 'rgba(255,255,255,0.22)' }} />
             </div>
           </button>
           <button
             onClick={onLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
-            style={{ color: 'var(--text-faint)' }}
+            className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
+            style={{ height: 32, padding: '0 10px', color: 'rgba(255,255,255,0.25)', background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--danger)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.25)')}
           >
-            <LogOut size={14} strokeWidth={1.8} />
+            <LogOut size={13} strokeWidth={1.8} />
             Sign out
           </button>
         </div>
