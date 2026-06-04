@@ -379,7 +379,7 @@ export default function Login() {
       </nav>
 
       {/* ── MOBILE ─────────────────────────────────────────────── */}
-      <div className="md:hidden" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 24px 48px', position: 'relative' }}>
+      <div className="flex flex-col items-center justify-center md:hidden" style={{ minHeight: '100vh', padding: '100px 24px 48px', position: 'relative' }}>
         {/* Mobile orb background */}
         <div style={{
           position: 'absolute', top: '50%', left: '50%',
