@@ -7,7 +7,7 @@ import {
   CheckCircle, Circle, Sparkles,
 } from 'lucide-react';
 import {
-  LineChart, Line, XAxis, ResponsiveContainer, Tooltip,
+  AreaChart, Area, XAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 import type { Profile, Deal, Opportunity } from '../../types';
 import { XP_LEVELS } from '../../types';
@@ -235,6 +235,22 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
   );
 }
 
+// ── Mini spark bars (reference 1 signal-strength style) ───────
+function MiniSparkBars({ color, up = true }: { color: string; up?: boolean }) {
+  const bars = up ? [28, 45, 38, 62, 55, 78, 100] : [100, 82, 90, 65, 72, 50, 38];
+  const maxH = 16;
+  return (
+    <svg width={30} height={maxH} style={{ opacity: 0.7, flexShrink: 0 }}>
+      {bars.map((h, i) => {
+        const barH = Math.max(3, (h / 100) * maxH);
+        return (
+          <rect key={i} x={i * 4.5} y={maxH - barH} width={3.5} height={barH} rx={1.5} fill={color} />
+        );
+      })}
+    </svg>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────
 export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProps) {
   const [aiTip, setAiTip]         = useState('');
@@ -435,48 +451,59 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.05 + i * 0.08 }}
-            whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
-            className="rounded-xl flex flex-col justify-between cursor-default"
+            whileHover={{ y: -3, scale: 1.01, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
+            className="rounded-2xl flex flex-col justify-between cursor-default"
             style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderTop: `2.5px solid ${card.accent}`,
-              padding: '14px',
-              minHeight: 84,
+              background: `radial-gradient(ellipse at 10% 10%, ${card.accent}20 0%, var(--bg-surface) 65%)`,
+              border: `1px solid ${card.accent}38`,
+              padding: '14px 16px',
+              minHeight: 108,
               position: 'relative',
               overflow: 'hidden',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.22)',
+              boxShadow: `0 4px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)`,
             }}
           >
-            {/* Ambient accent glow */}
+            {/* Bottom-right accent bloom */}
             <div style={{
-              position: 'absolute', bottom: -24, right: -16,
-              width: 72, height: 72, borderRadius: '50%',
-              background: card.accent, opacity: 0.08,
-              filter: 'blur(20px)', pointerEvents: 'none',
+              position: 'absolute', bottom: -28, right: -20,
+              width: 90, height: 90, borderRadius: '50%',
+              background: card.accent, opacity: 0.12,
+              filter: 'blur(28px)', pointerEvents: 'none',
             }} />
-            <div className="text-[9px] font-black uppercase tracking-[0.12em] mb-2" style={{ color: 'var(--text-faint)' }}>
-              {card.label}
+
+            {/* Top row: label + mini spark bars */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-[9px] font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>
+                {card.label}
+              </div>
+              <MiniSparkBars color={card.accent} up={card.trend !== 'down'} />
             </div>
-            <div className="flex items-end justify-between gap-1">
+
+            {/* Hero number + delta badge */}
+            <div className="flex items-end justify-between gap-1 mt-2">
               <motion.div
                 className="syne font-black leading-none"
-                style={{ color: 'var(--text-primary)', fontSize: 24 }}
+                style={{ color: 'var(--text-primary)', fontSize: 28, letterSpacing: '-0.02em' }}
                 animate={{ scale: [1, 1.04, 1] }}
                 transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
               >
                 {card.value}
               </motion.div>
               {card.trend && (
-                <span
-                  className="flex items-center gap-0.5 text-[10px] font-bold mb-0.5"
-                  style={{ color: card.trend === 'up' ? 'var(--success)' : 'var(--danger)' }}
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.8 + i * 0.08, type: 'spring', stiffness: 400, damping: 20 }}
+                  className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full mb-0.5"
+                  style={{
+                    background: card.trend === 'up' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
+                    color: card.trend === 'up' ? '#10b981' : '#ef4444',
+                    border: `1px solid ${card.trend === 'up' ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                    flexShrink: 0,
+                  }}
                 >
-                  {card.trend === 'up'
-                    ? <TrendingUp size={10} strokeWidth={2.5} />
-                    : <TrendingDown size={10} strokeWidth={2.5} />}
-                  {card.trendVal}
-                </span>
+                  {card.trend === 'up' ? '↑' : '↓'} {card.trendVal}
+                </motion.span>
               )}
             </div>
             {card.sub && <div className="mt-1.5">{card.sub}</div>}
@@ -523,25 +550,44 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 ))}
               </div>
             </div>
-            <div style={{ height: 160, paddingLeft: 4, paddingRight: 8, paddingBottom: 8 }}>
+            <div style={{ height: 172, paddingLeft: 4, paddingRight: 8, paddingBottom: 8, position: 'relative' }}>
+              {/* Large translucent hero number behind the chart (reference 4 style) */}
+              <div
+                className="syne font-black"
+                style={{
+                  position: 'absolute', bottom: 32, left: 16,
+                  fontSize: 56, letterSpacing: '-0.04em', lineHeight: 1,
+                  color: 'var(--accent)', opacity: 0.07,
+                  pointerEvents: 'none', userSelect: 'none',
+                }}
+              >
+                {formatFollowers(chartData[chartTab]?.[chartData[chartTab].length - 1]?.v ?? 0)}
+              </div>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData[chartTab]} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                <AreaChart data={chartData[chartTab]} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+                  <defs>
+                    <linearGradient id={`cg-${chartTab}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
                   <XAxis
                     dataKey="w"
                     tick={{ fontSize: 9, fill: 'var(--text-faint)', fontWeight: 700 }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<ChartTooltip />} cursor={false} />
-                  <Line
+                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--accent)', strokeWidth: 1, strokeDasharray: '3 3', opacity: 0.4 }} />
+                  <Area
                     type="monotone"
                     dataKey="v"
                     stroke="var(--accent)"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: 'var(--accent)', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: 'var(--accent)', strokeWidth: 0 }}
+                    strokeWidth={2.5}
+                    fill={`url(#cg-${chartTab})`}
+                    dot={{ r: 4, fill: '#0d0d14', stroke: 'var(--accent)', strokeWidth: 2 }}
+                    activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0, filter: 'drop-shadow(0 0 6px var(--accent))' }}
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </motion.div>
