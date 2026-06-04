@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
-import { Eye, EyeOff, Sparkles, TrendingUp, Users, Zap } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 
 function GoogleIcon() {
   return (
@@ -14,38 +14,23 @@ function GoogleIcon() {
   );
 }
 
-const features = [
-  { icon: TrendingUp, label: 'Track your growth',    desc: 'Real-time analytics across every platform' },
-  { icon: Users,     label: 'Manage your roster',    desc: 'Full influencer CRM built for agencies' },
-  { icon: Zap,       label: 'AI-powered coaching',   desc: 'Personalised tasks and content tips daily' },
-  { icon: Sparkles,  label: 'Brand deal ready',      desc: 'Know exactly when you\'re deal-eligible' },
-];
-
 type LoginType = 'influencer' | 'agency';
 
-// ── Login type selector pill ──────────────────────────────────
-function TypeSelector({ value, onChange, dark }: { value: LoginType; onChange: (v: LoginType) => void; dark?: boolean }) {
-  const types: { id: LoginType; label: string; emoji: string }[] = [
-    { id: 'influencer', label: 'Influencer', emoji: '✦' },
-    { id: 'agency',     label: 'Agency',     emoji: '⬡' },
-  ];
+function TypeSelector({ value, onChange }: { value: LoginType; onChange: (v: LoginType) => void }) {
   return (
     <div
       className="flex mb-6 p-1 rounded-2xl"
-      style={{
-        background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
-        border: dark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.08)',
-      }}
+      style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
     >
-      {types.map(t => (
+      {(['influencer', 'agency'] as const).map(t => (
         <button
-          key={t.id}
+          key={t}
           type="button"
-          onClick={() => onChange(t.id)}
+          onClick={() => onChange(t)}
           className="relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-bold rounded-xl transition-colors"
-          style={{ color: value === t.id ? '#fff' : dark ? 'rgba(255,255,255,0.40)' : '#64748b' }}
+          style={{ color: value === t ? '#fff' : 'rgba(255,255,255,0.35)' }}
         >
-          {value === t.id && (
+          {value === t && (
             <motion.div
               layoutId="login-type-pill"
               transition={{ type: 'spring', stiffness: 500, damping: 38 }}
@@ -53,25 +38,19 @@ function TypeSelector({ value, onChange, dark }: { value: LoginType; onChange: (
               style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', boxShadow: '0 2px 12px rgba(99,102,241,0.40)' }}
             />
           )}
-          <span className="relative z-10 text-[11px]">{t.emoji}</span>
-          <span className="relative z-10">{t.label}</span>
+          <span className="relative z-10 text-[10px]">{t === 'influencer' ? '✦' : '⬡'}</span>
+          <span className="relative z-10 capitalize">{t}</span>
         </button>
       ))}
     </div>
   );
 }
 
-// ── Shared form used by both mobile and desktop ───────────────
-function LoginContent({
-  email, setEmail,
-  password, setPassword,
-  showPass, setShowPass,
-  busy, errorText,
+function LoginForm({
+  email, setEmail, password, setPassword,
+  showPass, setShowPass, busy, errorText,
   loginType, setLoginType,
   handleLogin, handleGoogleLogin,
-  inviteCode, setInviteCode,
-  inviteError,
-  dark,
 }: {
   email: string; setEmail: (v: string) => void;
   password: string; setPassword: (v: string) => void;
@@ -80,185 +59,128 @@ function LoginContent({
   loginType: LoginType; setLoginType: (v: LoginType) => void;
   handleLogin: (e: React.FormEvent) => void;
   handleGoogleLogin: () => void;
-  inviteCode: string; setInviteCode: (v: string) => void;
-  inviteError: string;
-  dark?: boolean;
 }) {
   const isInfluencer = loginType === 'influencer';
-  const labelColor   = dark ? 'rgba(255,255,255,0.45)' : undefined;
-  const headingColor = dark ? '#f1f5f9' : '#0f172a';
-  const subColor     = dark ? 'rgba(255,255,255,0.40)' : '#64748b';
 
-  const inputCls = dark
-    ? 'w-full rounded-xl border px-4 text-base text-white placeholder-white/25 outline-none transition'
-    : 'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-900 placeholder-slate-400 outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-50';
-
-  const inputStyle: React.CSSProperties = dark
-    ? { height: 52, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.10)', backdropFilter: 'blur(8px)', color: '#f1f5f9', fontSize: 16 }
-    : { height: 52, fontSize: 16 };
+  const inputStyle: React.CSSProperties = {
+    width: '100%', height: 50,
+    background: 'rgba(255,255,255,0.05)',
+    border: '1px solid rgba(255,255,255,0.10)',
+    borderRadius: 14,
+    padding: '0 16px',
+    color: '#f1f5f9',
+    fontSize: 15,
+    outline: 'none',
+    transition: 'border-color 0.15s',
+  };
 
   return (
     <>
-      {/* Heading */}
-      <div className="mb-5">
-        <h2 className="text-2xl font-black tracking-tight" style={{ color: headingColor }}>
+      <div style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#f1f5f9', letterSpacing: '-0.02em', marginBottom: 4 }}>
           {isInfluencer ? 'Welcome back' : 'Agency Portal'}
         </h2>
-        <p className="mt-1 text-sm" style={{ color: subColor }}>
+        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>
           {isInfluencer ? 'Sign in to your creator dashboard' : 'Staff access only'}
         </p>
       </div>
 
-      {/* Type selector */}
-      <TypeSelector value={loginType} onChange={setLoginType} dark={dark} />
+      <TypeSelector value={loginType} onChange={setLoginType} />
 
-      {/* Agency tab — Google only */}
-      <AnimatePresence>
-        {!isInfluencer && (
-          <motion.div
-            key="agency-section"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            {/* Agency note */}
-            <div
-              className="mb-5 px-4 py-3 rounded-xl text-xs font-medium"
-              style={{
-                background: dark ? 'rgba(99,102,241,0.10)' : 'rgba(99,102,241,0.06)',
-                border: '1px solid rgba(99,102,241,0.20)',
-                color: dark ? 'rgba(255,255,255,0.55)' : '#6366f1',
-              }}
-            >
-              This portal is for Signal Agency staff only. Access is restricted — contact your team admin if you need access.
+      <AnimatePresence mode="wait">
+        {!isInfluencer ? (
+          <motion.div key="agency" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}>
+            <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 12, background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.22)', fontSize: 12, color: 'rgba(255,255,255,0.50)', lineHeight: 1.5 }}>
+              Signal Agency staff only. Contact your team admin for access.
             </div>
-
-            {/* Agency Google button */}
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={busy}
-              className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm mb-4 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
-                height: 48,
-                background: dark ? 'rgba(255,255,255,0.07)' : '#fff',
-                border: `1px solid ${dark ? 'rgba(255,255,255,0.14)' : '#e2e8f0'}`,
-                color: dark ? '#f1f5f9' : '#0f172a',
-                backdropFilter: dark ? 'blur(8px)' : undefined,
+                width: '100%', height: 50, borderRadius: 999,
+                background: 'rgba(255,255,255,0.07)',
+                border: '1px solid rgba(255,255,255,0.14)',
+                color: '#f1f5f9', fontSize: 14, fontWeight: 600,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1,
+                transition: 'all 0.15s',
               }}
             >
               <GoogleIcon />
               Continue with Google
             </button>
-
             <AnimatePresence>
               {errorText && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400 mb-4"
-                >
+                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+                  style={{ marginTop: 12, padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', fontSize: 13, color: '#f87171' }}>
                   {errorText}
                 </motion.div>
               )}
             </AnimatePresence>
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Influencer tab */}
-      <AnimatePresence>
-        {isInfluencer && (
-          <motion.div
-            key="influencer-section"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            {/* Google OAuth */}
+        ) : (
+          <motion.div key="influencer" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}>
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={busy}
-              className="pressable w-full flex items-center justify-center gap-3 rounded-xl font-semibold text-sm mb-4 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{
-                height: 48,
-                background: dark ? 'rgba(255,255,255,0.07)' : '#fff',
-                border: `1px solid ${dark ? 'rgba(255,255,255,0.14)' : '#e2e8f0'}`,
-                color: dark ? '#f1f5f9' : '#0f172a',
-                backdropFilter: dark ? 'blur(8px)' : undefined,
+                width: '100%', height: 50, borderRadius: 999,
+                background: 'rgba(255,255,255,0.07)',
+                border: '1px solid rgba(255,255,255,0.14)',
+                color: '#f1f5f9', fontSize: 14, fontWeight: 600,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1,
+                marginBottom: 16, transition: 'all 0.15s',
               }}
             >
               <GoogleIcon />
               Continue with Google
             </button>
 
-            <div className="relative mb-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t" style={{ borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e2e8f0' }} />
+            <div style={{ position: 'relative', marginBottom: 16 }}>
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center' }}>
+                <div style={{ width: '100%', borderTop: '1px solid rgba(255,255,255,0.08)' }} />
               </div>
-              <div className="relative flex justify-center">
-                <span className="px-3 text-xs font-medium" style={{ background: dark ? 'transparent' : '#fff', color: dark ? 'rgba(255,255,255,0.35)' : '#94a3b8' }}>
+              <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+                <span style={{ padding: '0 12px', fontSize: 11, color: 'rgba(255,255,255,0.30)', background: 'transparent', fontWeight: 500, letterSpacing: '0.05em' }}>
                   or sign in with email
                 </span>
               </div>
             </div>
 
-            {/* Email / Password form */}
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
-                  Email
-                </label>
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="you@gmail.com"
+                required
+                style={inputStyle}
+              />
+              <div style={{ position: 'relative' }}>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={inputCls}
-                  style={inputStyle}
-                  placeholder="you@gmail.com"
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Your password"
                   required
+                  style={{ ...inputStyle, paddingRight: 48 }}
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: labelColor ?? '#64748b' }}>
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={inputCls}
-                    style={{ ...inputStyle, paddingRight: 48 }}
-                    placeholder="Your password"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass(!showPass)}
-                    className="pressable absolute right-4 top-1/2 -translate-y-1/2 transition"
-                    style={{ color: dark ? 'rgba(255,255,255,0.40)' : '#94a3b8' }}
-                  >
-                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPass(!showPass)}
+                  style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: 0 }}
+                >
+                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
 
               <AnimatePresence>
                 {errorText && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400"
-                  >
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+                    style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', fontSize: 13, color: '#f87171' }}>
                     {errorText}
                   </motion.div>
                 )}
@@ -267,43 +189,38 @@ function LoginContent({
               <button
                 type="submit"
                 disabled={busy}
-                className="pressable w-full rounded-xl text-base font-bold text-white disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{
-                  height: 52,
+                  height: 50, borderRadius: 999,
                   background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
                   boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+                  color: '#fff', fontSize: 14, fontWeight: 700, border: 'none',
+                  cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.7 : 1,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  transition: 'all 0.15s',
                 }}
               >
                 {busy ? (
-                  <span className="flex items-center justify-center gap-2">
+                  <>
                     <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
                     Signing in...
-                  </span>
-                ) : 'Sign in as Creator'}
+                  </>
+                ) : 'Sign in'}
               </button>
             </form>
 
-            {/* Register link */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="mt-5 text-center"
-            >
-              <span className="text-xs" style={{ color: dark ? 'rgba(255,255,255,0.30)' : '#94a3b8' }}>
-                New to Signal?{' '}
-              </span>
+            <div style={{ textAlign: 'center', marginTop: 16 }}>
+              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.28)' }}>New to Signal? </span>
               <a
                 href="/register"
-                onClick={(e) => { e.preventDefault(); handleGoogleLogin(); }}
-                className="text-xs font-bold"
-                style={{ color: '#6366f1' }}
+                onClick={e => { e.preventDefault(); handleGoogleLogin(); }}
+                style={{ fontSize: 12, fontWeight: 700, color: '#818cf8', textDecoration: 'none' }}
               >
                 Register now
               </a>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -311,13 +228,102 @@ function LoginContent({
   );
 }
 
+// ── Giant orb with arc slices (Crunchy-inspired) ──────────────
+function SignalOrb() {
+  return (
+    <div style={{ position: 'relative', width: 580, height: 580, flexShrink: 0 }}>
+      {/* Outer glow halo */}
+      <div style={{
+        position: 'absolute', inset: -60,
+        borderRadius: '50%',
+        background: 'radial-gradient(circle, rgba(99,102,241,0.20) 0%, transparent 70%)',
+        filter: 'blur(40px)',
+      }} />
+
+      {/* Main orb body */}
+      <div style={{
+        position: 'absolute', inset: 0,
+        borderRadius: '50%',
+        background: 'radial-gradient(circle at 38% 36%, rgba(167,139,250,0.95) 0%, rgba(99,102,241,0.80) 30%, rgba(67,56,202,0.60) 55%, rgba(37,99,235,0.30) 75%, transparent 90%)',
+        overflow: 'hidden',
+      }}>
+        {/* Arc slice stripes — vertical ellipses like Crunchy */}
+        {[-220, -110, 0, 110, 220].map((x, i) => (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              top: '50%', left: '50%',
+              width: 140,
+              height: '115%',
+              transform: `translate(calc(-50% + ${x}px), -50%)`,
+              borderRadius: '50%',
+              border: '1px solid rgba(255,255,255,0.18)',
+              background: `linear-gradient(to right, transparent, rgba(255,255,255,${0.02 + i * 0.01}), transparent)`,
+              pointerEvents: 'none',
+            }}
+          />
+        ))}
+
+        {/* "Signal." brand inside orb */}
+        <div style={{
+          position: 'absolute', inset: 0,
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          gap: 6,
+        }}>
+          <span className="syne" style={{
+            fontSize: 52, fontWeight: 900, color: 'rgba(255,255,255,0.95)',
+            letterSpacing: '-0.04em', textShadow: '0 2px 40px rgba(0,0,0,0.3)',
+          }}>Signal.</span>
+          <span style={{
+            fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
+            letterSpacing: '0.25em', color: 'rgba(255,255,255,0.50)',
+          }}>Creator Platform</span>
+        </div>
+      </div>
+
+      {/* Floating labels — positioned around the orb like Crunchy */}
+      <motion.div
+        animate={{ y: [0, -6, 0] }}
+        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ position: 'absolute', top: '12%', left: '12%' }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+          Brand partnerships
+        </span>
+      </motion.div>
+
+      <motion.div
+        animate={{ y: [0, 6, 0] }}
+        transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
+        style={{ position: 'absolute', top: '50%', left: '-4%', transform: 'translateY(-50%)' }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+          AI coaching
+        </span>
+      </motion.div>
+
+      <motion.div
+        animate={{ y: [0, -5, 0] }}
+        transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+        style={{ position: 'absolute', bottom: '14%', right: '6%', textAlign: 'right' }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+          Growth analytics
+        </span>
+      </motion.div>
+    </div>
+  );
+}
+
 export default function Login() {
-  const [email, setEmail]           = useState('');
-  const [password, setPassword]     = useState('');
-  const [showPass, setShowPass]     = useState(false);
-  const [busy, setBusy]             = useState(false);
-  const [errorText, setErrorText]   = useState('');
-  const [loginType, setLoginType]   = useState<LoginType>('influencer');
+  const [email, setEmail]         = useState('');
+  const [password, setPassword]   = useState('');
+  const [showPass, setShowPass]   = useState(false);
+  const [busy, setBusy]           = useState(false);
+  const [errorText, setErrorText] = useState('');
+  const [loginType, setLoginType] = useState<LoginType>('influencer');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,10 +347,7 @@ export default function Login() {
       provider: 'google',
       options: { redirectTo: window.location.origin },
     });
-    if (error) {
-      setErrorText(error.message);
-      setBusy(false);
-    }
+    if (error) { setErrorText(error.message); setBusy(false); }
   };
 
   const handleDemoLogin = () => {
@@ -352,178 +355,184 @@ export default function Login() {
     window.location.reload();
   };
 
-  const sharedProps = {
-    email, setEmail,
-    password, setPassword,
-    showPass, setShowPass,
-    busy, errorText,
-    loginType, setLoginType,
-    handleLogin, handleGoogleLogin,
-    inviteCode: '', setInviteCode: (_: string) => {},
-    inviteError: '',
-  };
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin };
 
   return (
-    <div className="flex min-h-screen overflow-hidden" style={{ background: '#0a0a0f' }}>
+    <div style={{ minHeight: '100vh', background: '#08080e', overflow: 'hidden', position: 'relative' }}>
 
-      {/* ── MOBILE ───────────────────────────────────────────── */}
-      <div
-        className="md:hidden flex flex-col items-center justify-center min-h-screen w-full px-6 relative overflow-hidden"
-        style={{
-          background: '#0a0a0f',
-          backgroundImage: [
-            'radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.15) 0%, transparent 60%)',
-            'radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.10) 0%, transparent 60%)',
-          ].join(', '),
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute', top: '50%', left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: 340, height: 340,
-            background: 'radial-gradient(circle, rgba(99,102,241,0.22), transparent 70%)',
-            filter: 'blur(60px)',
-            animation: 'pulse 4s ease-in-out infinite',
-            pointerEvents: 'none', zIndex: 0,
-          }}
-        />
+      {/* ── Top navigation bar ─────────────────────────────────── */}
+      <nav style={{
+        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50,
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '28px 48px',
+      }}>
+        <span className="syne font-black" style={{ fontSize: 22, color: '#f1f5f9', letterSpacing: '-0.03em' }}>Signal.</span>
+        <div style={{ display: 'flex', gap: 36, fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>
+          {['Creators', 'Agency', 'About'].map(label => (
+            <span key={label} style={{ cursor: 'pointer', transition: 'color 0.15s' }}
+              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.75)')}
+              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.35)')}>
+              {label}
+            </span>
+          ))}
+        </div>
+      </nav>
 
+      {/* ── MOBILE ─────────────────────────────────────────────── */}
+      <div className="md:hidden" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '100px 24px 48px', position: 'relative' }}>
+        {/* Mobile orb background */}
+        <div style={{
+          position: 'absolute', top: '50%', left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: 400, height: 400, borderRadius: '50%',
+          background: 'radial-gradient(circle at 40% 40%, rgba(139,92,246,0.40) 0%, rgba(99,102,241,0.25) 40%, transparent 70%)',
+          filter: 'blur(60px)', pointerEvents: 'none',
+        }} />
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-          className="w-full max-w-sm relative z-10"
+          style={{ width: '100%', maxWidth: 360, position: 'relative', zIndex: 10 }}
         >
-          <div className="flex flex-col items-center mb-8 text-center">
-            <div className="syne text-3xl font-black tracking-tight mb-1" style={{ color: '#f1f5f9' }}>
-              Signal.
-            </div>
-            <div className="text-[10px] font-black uppercase tracking-[0.22em]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Creator Portal
-            </div>
+          <div style={{ textAlign: 'center', marginBottom: 36 }}>
+            <div className="syne font-black" style={{ fontSize: 32, color: '#f1f5f9', letterSpacing: '-0.04em', marginBottom: 6 }}>Signal.</div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.22em', color: 'rgba(255,255,255,0.30)' }}>Creator Portal</div>
           </div>
-
-          <LoginContent {...sharedProps} dark />
-          <div className="mt-5 text-center">
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              className="text-xs"
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}
-            >
+          <div style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.10)',
+            borderRadius: 28,
+            padding: '28px 24px',
+            backdropFilter: 'blur(24px)',
+          }}>
+            <LoginForm {...formProps} />
+          </div>
+          <div style={{ textAlign: 'center', marginTop: 20 }}>
+            <button type="button" onClick={handleDemoLogin}
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.22)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.05em' }}>
               Try demo
             </button>
           </div>
         </motion.div>
       </div>
 
-      {/* ── DESKTOP ──────────────────────────────────────────── */}
-      <div
-        className="hidden md:flex w-full"
-        style={{
-          backgroundImage: [
-            'radial-gradient(ellipse at 20% 50%, rgba(99,102,241,0.12) 0%, transparent 60%)',
-            'radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.08) 0%, transparent 60%)',
-          ].join(', '),
-        }}
-      >
-        {/* Left panel */}
-        <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-12 overflow-hidden">
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="absolute -top-40 -left-40 w-96 h-96 bg-violet-600/25 rounded-full blur-3xl" />
-            <div className="absolute top-1/2 -right-20 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl" />
-            <div className="absolute -bottom-20 left-1/3 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl" />
-          </div>
+      {/* ── DESKTOP ────────────────────────────────────────────── */}
+      <div className="hidden md:flex" style={{ minHeight: '100vh' }}>
 
-          <div className="relative z-10">
-            <div className="flex items-center gap-3 mb-16">
-              <div className="syne text-2xl font-black tracking-tight" style={{ color: '#f1f5f9' }}>Signal.</div>
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                Creator Portal
-              </div>
+        {/* LEFT — headline + copy + feature list */}
+        <div style={{
+          flex: '0 0 52%',
+          display: 'flex', flexDirection: 'column', justifyContent: 'center',
+          padding: '120px 72px 80px',
+          position: 'relative',
+        }}>
+          {/* Subtle ambient glow bottom-left */}
+          <div style={{
+            position: 'absolute', bottom: -80, left: -60,
+            width: 420, height: 420, borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)',
+            filter: 'blur(80px)', pointerEvents: 'none',
+          }} />
+
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+            <h1 className="syne" style={{
+              fontSize: 'clamp(52px, 5.5vw, 82px)',
+              fontWeight: 900,
+              lineHeight: 0.95,
+              letterSpacing: '-0.04em',
+              color: '#f1f5f9',
+              marginBottom: 28,
+            }}>
+              Your career,<br />
+              <span style={{
+                background: 'linear-gradient(135deg, #a78bfa 0%, #818cf8 40%, #60a5fa 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+              }}>
+                on signal.
+              </span>
+            </h1>
+
+            <p style={{
+              fontSize: 17, lineHeight: 1.75,
+              color: 'rgba(255,255,255,0.38)',
+              maxWidth: 380, marginBottom: 56,
+            }}>
+              From training to brand deals —<br />everything you need to grow, all in one place.
+            </p>
+
+            {/* Feature labels — floating dots + text like Crunchy labels */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {[
+                { label: 'Brand partnerships, simplified', delay: 0.2 },
+                { label: 'AI-powered daily coaching',      delay: 0.3 },
+                { label: 'Real-time growth analytics',     delay: 0.4 },
+              ].map(({ label, delay }) => (
+                <motion.div
+                  key={label}
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 14 }}
+                >
+                  <div style={{
+                    width: 7, height: 7, borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #6366f1, #818cf8)',
+                    boxShadow: '0 0 8px rgba(99,102,241,0.6)',
+                    flexShrink: 0,
+                  }} />
+                  <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.52)', fontWeight: 500, letterSpacing: '0.01em' }}>
+                    {label}
+                  </span>
+                </motion.div>
+              ))}
             </div>
-
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              <div
-                className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold mb-6"
-                style={{ border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.65)' }}
-              >
-                <Sparkles className="w-3 h-3" style={{ color: '#a78bfa' }} />
-                Built for creators and the people who grow them
-              </div>
-              <h1 className="text-5xl font-black tracking-tight leading-[1.1] mb-6" style={{ color: '#f1f5f9' }}>
-                Your career,<br />
-                <span className="bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent">
-                  on signal.
-                </span>
-              </h1>
-              <p className="text-lg leading-relaxed max-w-md" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                From training to brand deals — everything you need to grow as a creator, all in one place.
-              </p>
-            </motion.div>
-          </div>
-
-          <div className="relative z-10 grid grid-cols-2 gap-4">
-            {features.map((f, i) => (
-              <motion.div
-                key={f.label}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 + i * 0.08 }}
-                className="rounded-2xl p-4"
-                style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(12px)' }}
-              >
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center mb-3" style={{ background: 'rgba(99,102,241,0.20)' }}>
-                  <f.icon className="w-4 h-4" style={{ color: '#a78bfa' }} />
-                </div>
-                <div className="font-semibold text-sm mb-1" style={{ color: '#f1f5f9' }}>{f.label}</div>
-                <div className="text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.40)' }}>{f.desc}</div>
-              </motion.div>
-            ))}
-          </div>
+          </motion.div>
         </div>
 
-        {/* Right panel — login card */}
-        <div className="flex flex-1 flex-col items-center justify-center p-6 lg:p-8 relative">
-          <div
-            style={{
-              position: 'absolute', top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: 300, height: 300,
-              background: 'radial-gradient(circle, rgba(99,102,241,0.25), transparent 70%)',
-              filter: 'blur(60px)',
-              animation: 'pulse 4s ease-in-out infinite',
-              pointerEvents: 'none', zIndex: 0,
-            }}
-          />
-
+        {/* RIGHT — orb + login card floating over it */}
+        <div style={{
+          flex: '0 0 48%',
+          position: 'relative',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          overflow: 'hidden',
+        }}>
+          {/* Orb positioned right-center, slightly overflowing */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            style={{ position: 'absolute', right: -80, top: '50%', transform: 'translateY(-50%)', zIndex: 0 }}
+          >
+            <SignalOrb />
+          </motion.div>
+
+          {/* Login card — floats over the orb */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="w-full max-w-md relative z-10 p-8 rounded-3xl"
+            transition={{ type: 'spring', stiffness: 280, damping: 30, delay: 0.15 }}
             style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.10)',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
+              position: 'relative', zIndex: 20,
+              width: 360,
+              background: 'rgba(8,8,14,0.80)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 28,
+              padding: '32px 28px',
+              backdropFilter: 'blur(32px)',
+              WebkitBackdropFilter: 'blur(32px)',
+              boxShadow: '0 32px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset',
             }}
           >
-            <div className="flex items-center gap-2 mb-7">
-              <span className="syne text-xl font-black tracking-tight" style={{ color: '#f1f5f9' }}>Signal.</span>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                Creator Portal
-              </span>
-            </div>
-
-            <LoginContent {...sharedProps} dark />
-            <div className="mt-5 text-center">
+            <LoginForm {...formProps} />
+            <div style={{ textAlign: 'center', marginTop: 18 }}>
               <button
                 type="button"
                 onClick={handleDemoLogin}
-                className="text-xs"
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.20)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.06em', transition: 'color 0.15s' }}
+                onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.45)')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.20)')}
               >
                 Try demo
               </button>
