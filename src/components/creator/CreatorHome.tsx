@@ -384,8 +384,9 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
       label: 'MONTHLY EARNINGS',
       value: formatCurrency(animEarnings),
       accent: '#38bdf8',
-      sub: <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>pending payout</span>,
-      trend: null,
+      sub: <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>pending payout</span>,
+      trend: 'up' as const,
+      trendVal: '+18%',
     },
   ];
 
@@ -528,8 +529,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             {/* Chart header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2">
               <span
-                className="text-[10px] font-black uppercase tracking-[0.14em]"
-                style={{ color: 'var(--text-faint)' }}
+                className="text-xs font-semibold"
+                style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}
               >
                 Follower Growth — 8 Weeks
               </span>
@@ -602,7 +603,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
           >
             {/* Section header */}
             <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                 Active Deals
               </span>
               <button onClick={() => onNavigate('deals')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
@@ -649,7 +650,12 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                     {/* Brand initial */}
                     <div
                       className="rounded-lg flex items-center justify-center syne font-black text-sm shrink-0"
-                      style={{ width: 32, height: 32, background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                      style={{
+                        width: 32, height: 32,
+                        background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.15))',
+                        border: '1px solid rgba(99,102,241,0.25)',
+                        color: '#a5b4fc',
+                      }}
                     >
                       {deal.brand_name.charAt(0)}
                     </div>
@@ -679,14 +685,16 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 <div className="px-4 py-2.5">
                   <button
                     onClick={() => onNavigate('opportunities')}
-                    className="w-full text-center text-xs font-bold py-2 rounded-lg transition-all"
+                    className="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 rounded-lg transition-all"
                     style={{
-                      background: 'var(--accent-dim)',
+                      background: 'linear-gradient(135deg, rgba(99,102,241,0.18), rgba(139,92,246,0.12))',
                       color: 'var(--accent)',
-                      border: '1px solid rgba(99,102,241,0.2)',
+                      border: '1px solid rgba(99,102,241,0.3)',
                     }}
                   >
-                    New opportunity available — Express Interest
+                    <Zap size={11} strokeWidth={2.5} />
+                    New opportunity — Express Interest
+                    <ArrowRight size={11} strokeWidth={2.5} />
                   </button>
                 </div>
               </>
@@ -702,8 +710,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
           >
             <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <Calendar size={11} strokeWidth={2.5} style={{ color: 'var(--text-faint)' }} />
-              <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+              <Calendar size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                 Upcoming Deadlines
               </span>
             </div>
@@ -753,7 +761,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             transition={{ duration: 0.28, delay: 0.17 }}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                 Matched Opportunities
               </span>
               <button onClick={() => onNavigate('opportunities')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
@@ -769,7 +777,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             >
               {recentOpps.map(op => {
                 const days = daysUntil(op.deadline);
-                const urgentColor = days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
+                const urgentColor = days <= 2 ? 'var(--danger)' : days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
+                const urgentBg = days <= 2 ? 'rgba(239,68,68,0.12)' : days <= 7 ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.05)';
                 return (
                   <div
                     key={op.id}
@@ -794,9 +803,9 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                       </span>
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                        style={{ color: urgentColor, background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border)' }}
+                        style={{ color: urgentColor, background: urgentBg, border: `1px solid ${urgentColor}40` }}
                       >
-                        {days}d left
+                        {days <= 0 ? 'Today' : `${days}d left`}
                       </span>
                     </div>
                     <button
@@ -830,8 +839,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
               style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
             >
               <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-                <User size={11} strokeWidth={2.5} style={{ color: 'var(--text-faint)' }} />
-                <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+                <User size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                   Your Manager
                 </span>
               </div>
@@ -887,48 +896,60 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, delay: 0.09 }}
-            className="rounded-xl"
+            className="rounded-xl overflow-hidden"
             style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              padding: '12px 14px',
+              background: `radial-gradient(ellipse at 100% 0%, ${levelData.color}28 0%, var(--bg-surface) 60%)`,
+              border: `1px solid ${levelData.color}38`,
+              padding: '14px 16px',
+              position: 'relative',
             }}
           >
-            <div className="flex items-center justify-between mb-2">
+            {/* Background glow */}
+            <div style={{
+              position: 'absolute', top: -20, right: -20,
+              width: 80, height: 80, borderRadius: '50%',
+              background: levelData.color, opacity: 0.12,
+              filter: 'blur(28px)', pointerEvents: 'none',
+            }} />
+
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
+                <Sparkles size={13} strokeWidth={2} style={{ color: levelData.color }} />
                 <span
-                  className="text-[10px] font-black px-2 py-0.5 rounded-full"
-                  style={{ background: levelData.color + '22', color: levelData.color }}
+                  className="text-sm font-black"
+                  style={{ color: levelData.color, letterSpacing: '-0.01em' }}
                 >
                   {levelData.label}
                 </span>
-                <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                <span className="text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}>
                   {xp.toLocaleString()} XP
                 </span>
               </div>
               <span
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                 style={{
-                  background: healthScore >= 75 ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)',
+                  background: healthScore >= 75 ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
                   color: healthScore >= 75 ? 'var(--success)' : 'var(--warning)',
+                  border: `1px solid ${healthScore >= 75 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'}`,
                 }}
               >
                 Health {healthScore}
               </span>
             </div>
+
             {/* XP bar */}
-            <div className="w-full rounded-full" style={{ height: 4, background: 'rgba(255,255,255,0.08)' }}>
+            <div className="w-full rounded-full" style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}>
               <motion.div
                 className="h-full rounded-full"
-                style={{ background: levelData.color }}
+                style={{ background: `linear-gradient(90deg, ${levelData.color}cc, ${levelData.color})` }}
                 initial={{ width: 0 }}
                 animate={{ width: `${xpPct}%` }}
-                transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
+                transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
               />
             </div>
             {nextLevel && (
-              <div className="text-[9px] mt-1.5" style={{ color: 'var(--text-faint)' }}>
-                {xpToNext.toLocaleString()} XP to {nextLevel.label}
+              <div className="text-[10px] mt-2 font-medium" style={{ color: 'var(--text-faint)' }}>
+                {xpToNext.toLocaleString()} XP to <span style={{ color: levelData.color }}>{nextLevel.label}</span>
               </div>
             )}
           </motion.div>
@@ -942,7 +963,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
           >
             <div className="px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                 Platform Breakdown
               </span>
             </div>
@@ -1004,8 +1025,8 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
           >
             <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <Activity size={11} strokeWidth={2.5} style={{ color: 'var(--text-faint)' }} />
-              <span className="text-[10px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--text-faint)' }}>
+              <Activity size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
                 Recent Activity
               </span>
             </div>
@@ -1028,7 +1049,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                   style={{ background: item.dot }}
                 />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                  <div className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
                     {item.text}
                   </div>
                 </div>

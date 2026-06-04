@@ -268,9 +268,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           <div className="syne text-xl font-black tracking-tight" style={{ color: 'var(--text-primary)' }}>
             Signal.
           </div>
-          <div className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5" style={{ color: 'var(--text-faint)' }}>
-            Creator Portal
-          </div>
         </div>
 
         {/* Nav — grouped by section, with collapsible More section */}
