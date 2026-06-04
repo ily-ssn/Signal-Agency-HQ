@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabaseClient';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 
 function GoogleIcon() {
   return (
@@ -16,32 +16,29 @@ function GoogleIcon() {
 
 type LoginType = 'influencer' | 'agency';
 
-function TypeSelector({ value, onChange }: { value: LoginType; onChange: (v: LoginType) => void }) {
+// ── Pill input with left icon ──────────────────────────────────
+function PillInput({ icon, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon: React.ReactNode }) {
   return (
-    <div
-      className="flex mb-6 p-1 rounded-2xl"
-      style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-    >
-      {(['influencer', 'agency'] as const).map(t => (
-        <button
-          key={t}
-          type="button"
-          onClick={() => onChange(t)}
-          className="relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-bold rounded-xl transition-colors"
-          style={{ color: value === t ? '#fff' : 'rgba(255,255,255,0.35)' }}
-        >
-          {value === t && (
-            <motion.div
-              layoutId="login-type-pill"
-              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-              className="absolute inset-0 rounded-xl"
-              style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', boxShadow: '0 2px 12px rgba(99,102,241,0.40)' }}
-            />
-          )}
-          <span className="relative z-10 text-[10px]">{t === 'influencer' ? '✦' : '⬡'}</span>
-          <span className="relative z-10 capitalize">{t}</span>
-        </button>
-      ))}
+    <div style={{ position: 'relative' }}>
+      <span style={{
+        position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)',
+        color: '#aaa', pointerEvents: 'none', display: 'flex', alignItems: 'center',
+      }}>
+        {icon}
+      </span>
+      <input
+        {...props}
+        style={{
+          width: '100%', height: 54,
+          background: '#fff',
+          border: '1px solid rgba(0,0,0,0.07)',
+          borderRadius: 999,
+          paddingLeft: 46, paddingRight: 16,
+          fontSize: 15, color: '#111',
+          outline: 'none',
+          ...props.style,
+        }}
+      />
     </div>
   );
 }
@@ -62,140 +59,140 @@ function LoginForm({
 }) {
   const isInfluencer = loginType === 'influencer';
 
-  const inputStyle: React.CSSProperties = {
-    width: '100%', height: 50,
-    background: 'rgba(255,255,255,0.05)',
-    border: '1px solid rgba(255,255,255,0.10)',
-    borderRadius: 14,
-    padding: '0 16px',
-    color: '#f1f5f9',
-    fontSize: 15,
-    outline: 'none',
-    transition: 'border-color 0.15s',
-  };
-
   return (
     <>
-      <div style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 800, color: '#f1f5f9', letterSpacing: '-0.02em', marginBottom: 4 }}>
-          {isInfluencer ? 'Welcome back' : 'Agency Portal'}
-        </h2>
-        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.38)' }}>
-          {isInfluencer ? 'Sign in to your creator dashboard' : 'Staff access only'}
-        </p>
+      {/* ── Card top row: Signal. + tab switcher ── */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
+        <span className="syne" style={{ fontSize: 17, fontWeight: 900, color: '#111', letterSpacing: '-0.03em' }}>Signal.</span>
+        <div style={{ display: 'flex', gap: 4, background: 'rgba(0,0,0,0.06)', borderRadius: 999, padding: 3 }}>
+          {(['influencer', 'agency'] as const).map(t => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setLoginType(t)}
+              style={{
+                position: 'relative', padding: '5px 14px', borderRadius: 999,
+                fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer',
+                background: loginType === t ? '#111' : 'transparent',
+                color: loginType === t ? '#fff' : '#888',
+                transition: 'all 0.15s', textTransform: 'capitalize',
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <TypeSelector value={loginType} onChange={setLoginType} />
+      {/* ── Heading row: "Log in" + Google pill ── */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, gap: 12 }}>
+        <h2 style={{ fontSize: 38, fontWeight: 900, color: '#111', letterSpacing: '-0.04em', lineHeight: 1, margin: 0 }}>
+          {isInfluencer ? 'Log in.' : 'Agency.'}
+        </h2>
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={busy}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 7,
+            padding: '8px 14px', borderRadius: 999, flexShrink: 0, marginTop: 4,
+            background: '#fff', border: '1px solid rgba(0,0,0,0.12)',
+            fontSize: 12, fontWeight: 600, color: '#222',
+            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+            transition: 'all 0.15s',
+          }}
+        >
+          <GoogleIcon />
+          Google
+        </button>
+      </div>
 
       <AnimatePresence mode="wait">
         {!isInfluencer ? (
-          <motion.div key="agency" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}>
-            <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 12, background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.22)', fontSize: 12, color: 'rgba(255,255,255,0.50)', lineHeight: 1.5 }}>
-              Signal Agency staff only. Contact your team admin for access.
-            </div>
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={busy}
-              style={{
-                width: '100%', height: 50, borderRadius: 999,
-                background: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                color: '#f1f5f9', fontSize: 14, fontWeight: 600,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1,
-                transition: 'all 0.15s',
-              }}
-            >
-              <GoogleIcon />
-              Continue with Google
-            </button>
+          <motion.div key="agency" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
+            <p style={{ fontSize: 13, color: '#999', marginBottom: 20, lineHeight: 1.6 }}>
+              Staff access only. Tap Google to continue with your agency account.
+            </p>
             <AnimatePresence>
               {errorText && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                  style={{ marginTop: 12, padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', fontSize: 13, color: '#f87171' }}>
+                  style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 13, color: '#dc2626' }}>
                   {errorText}
                 </motion.div>
               )}
             </AnimatePresence>
           </motion.div>
         ) : (
-          <motion.div key="influencer" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}>
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={busy}
-              style={{
-                width: '100%', height: 50, borderRadius: 999,
-                background: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                color: '#f1f5f9', fontSize: 14, fontWeight: 600,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1,
-                marginBottom: 16, transition: 'all 0.15s',
-              }}
-            >
-              <GoogleIcon />
-              Continue with Google
-            </button>
-
-            <div style={{ position: 'relative', marginBottom: 16 }}>
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center' }}>
-                <div style={{ width: '100%', borderTop: '1px solid rgba(255,255,255,0.08)' }} />
-              </div>
-              <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-                <span style={{ padding: '0 12px', fontSize: 11, color: 'rgba(255,255,255,0.30)', background: 'transparent', fontWeight: 500, letterSpacing: '0.05em' }}>
-                  or sign in with email
-                </span>
-              </div>
+          <motion.div key="influencer" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
+            {/* Divider */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+              <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }} />
+              <span style={{ fontSize: 11, color: '#bbb', fontWeight: 500, letterSpacing: '0.05em' }}>or email</span>
+              <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }} />
             </div>
 
-            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <input
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {/* Email pill */}
+              <PillInput
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="you@gmail.com"
+                placeholder="e-mail address"
                 required
-                style={inputStyle}
+                icon={<span style={{ fontSize: 14 }}>@</span>}
               />
+
+              {/* Password pill + I forgot inline */}
               <div style={{ position: 'relative' }}>
-                <input
+                <PillInput
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Your password"
+                  placeholder="password"
                   required
-                  style={{ ...inputStyle, paddingRight: 48 }}
+                  style={{ paddingRight: 90 }}
+                  icon={
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                  }
                 />
                 <button
                   type="button"
                   onClick={() => setShowPass(!showPass)}
-                  style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: 0 }}
+                  style={{
+                    position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+                    background: 'rgba(0,0,0,0.07)', border: 'none', borderRadius: 999,
+                    padding: '4px 10px', fontSize: 11, fontWeight: 600, color: '#555',
+                    cursor: 'pointer',
+                  }}
                 >
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPass ? 'hide' : 'show'}
                 </button>
               </div>
 
               <AnimatePresence>
                 {errorText && (
                   <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                    style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', fontSize: 13, color: '#f87171' }}>
+                    style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 13, color: '#dc2626' }}>
                     {errorText}
                   </motion.div>
                 )}
               </AnimatePresence>
 
+              {/* Submit — dark pill with arrow */}
               <button
                 type="submit"
                 disabled={busy}
                 style={{
-                  height: 50, borderRadius: 999,
-                  background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                  boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+                  marginTop: 4,
+                  height: 54, borderRadius: 999,
+                  background: '#0a0a0f',
                   color: '#fff', fontSize: 14, fontWeight: 700, border: 'none',
                   cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.7 : 1,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
                   transition: 'all 0.15s',
                 }}
               >
@@ -207,17 +204,16 @@ function LoginForm({
                     </svg>
                     Signing in...
                   </>
-                ) : 'Sign in'}
+                ) : (
+                  <><span>Sign in</span><ArrowRight size={15} /></>
+                )}
               </button>
             </form>
 
-            <div style={{ textAlign: 'center', marginTop: 16 }}>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.28)' }}>New to Signal? </span>
-              <a
-                href="/register"
-                onClick={e => { e.preventDefault(); handleGoogleLogin(); }}
-                style={{ fontSize: 12, fontWeight: 700, color: '#818cf8', textDecoration: 'none' }}
-              >
+            <div style={{ textAlign: 'center', marginTop: 14 }}>
+              <span style={{ fontSize: 12, color: '#aaa' }}>New to Signal? </span>
+              <a href="/register" onClick={e => { e.preventDefault(); handleGoogleLogin(); }}
+                style={{ fontSize: 12, fontWeight: 700, color: '#6366f1', textDecoration: 'none' }}>
                 Register now
               </a>
             </div>
@@ -394,22 +390,20 @@ export default function Login() {
           transition={{ type: 'spring', stiffness: 300, damping: 28 }}
           style={{ width: '100%', maxWidth: 360, position: 'relative', zIndex: 10 }}
         >
-          <div style={{ textAlign: 'center', marginBottom: 36 }}>
-            <div className="syne font-black" style={{ fontSize: 32, color: '#f1f5f9', letterSpacing: '-0.04em', marginBottom: 6 }}>Signal.</div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.22em', color: 'rgba(255,255,255,0.30)' }}>Creator Portal</div>
-          </div>
           <div style={{
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.10)',
+            background: 'rgba(248,247,244,0.94)',
+            border: '1px solid rgba(255,255,255,0.80)',
             borderRadius: 28,
             padding: '28px 24px',
-            backdropFilter: 'blur(24px)',
+            backdropFilter: 'blur(40px)',
+            WebkitBackdropFilter: 'blur(40px)',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.28)',
           }}>
             <LoginForm {...formProps} />
           </div>
-          <div style={{ textAlign: 'center', marginTop: 20 }}>
+          <div style={{ textAlign: 'center', marginTop: 16 }}>
             <button type="button" onClick={handleDemoLogin}
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.22)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.05em' }}>
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.30)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.05em' }}>
               Try demo
             </button>
           </div>
@@ -508,31 +502,31 @@ export default function Login() {
             <SignalOrb />
           </motion.div>
 
-          {/* Login card — floats over the orb */}
+          {/* Login card — light frosted glass floating over orb */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 280, damping: 30, delay: 0.15 }}
-            style={{
-              position: 'relative', zIndex: 20,
-              width: 360,
-              background: 'rgba(8,8,14,0.80)',
-              border: '1px solid rgba(255,255,255,0.12)',
+            style={{ position: 'relative', zIndex: 20, width: 370 }}
+          >
+            <div style={{
+              background: 'rgba(248,247,244,0.94)',
+              border: '1px solid rgba(255,255,255,0.82)',
               borderRadius: 28,
               padding: '32px 28px',
-              backdropFilter: 'blur(32px)',
-              WebkitBackdropFilter: 'blur(32px)',
-              boxShadow: '0 32px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset',
-            }}
-          >
-            <LoginForm {...formProps} />
-            <div style={{ textAlign: 'center', marginTop: 18 }}>
+              backdropFilter: 'blur(48px)',
+              WebkitBackdropFilter: 'blur(48px)',
+              boxShadow: '0 32px 80px rgba(0,0,0,0.30), 0 2px 0 rgba(255,255,255,0.9) inset',
+            }}>
+              <LoginForm {...formProps} />
+            </div>
+            <div style={{ textAlign: 'center', marginTop: 14 }}>
               <button
                 type="button"
                 onClick={handleDemoLogin}
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.20)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.06em', transition: 'color 0.15s' }}
-                onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.45)')}
-                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.20)')}
+                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.32)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.06em', transition: 'color 0.15s' }}
+                onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.60)')}
+                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.32)')}
               >
                 Try demo
               </button>
