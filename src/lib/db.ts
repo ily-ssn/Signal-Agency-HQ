@@ -16,7 +16,7 @@ import {
   DEMO_CREATORS, DEMO_STAFF, DEMO_BRANDS, DEMO_DEALS,
 } from '../data/demoSeed';
 
-export const isDemoMode = () => localStorage.getItem('signal_demo') === '1';
+export const isDemoMode = () => ['admin', 'creator'].includes(localStorage.getItem('signal_demo') ?? '');
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles

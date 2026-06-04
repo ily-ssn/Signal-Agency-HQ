@@ -348,7 +348,7 @@ export default function Login() {
   };
 
   const handleDemoLogin = () => {
-    localStorage.setItem('signal_demo', '1');
+    localStorage.setItem('signal_demo', loginType === 'agency' ? 'admin' : 'creator');
     window.location.reload();
   };
 
