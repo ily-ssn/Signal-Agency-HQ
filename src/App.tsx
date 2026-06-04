@@ -128,9 +128,18 @@ function AuthenticatedApp() {
           }
 
           if (profile === null) {
-            // New user — show registration form
-            setPendingAuthUser(session.user);
-            setUser(null);
+            // Only show registration form for explicitly new creator sign-ups.
+            // If no flag is set, the user has an existing session but no profile
+            // (e.g. an admin account before DB setup) — sign them out cleanly.
+            const isNewCreator = localStorage.getItem('signal_new_creator') === 'true';
+            if (isNewCreator) {
+              setPendingAuthUser(session.user);
+              setUser(null);
+            } else {
+              await supabase.auth.signOut();
+              setUser(null);
+              setPendingAuthUser(null);
+            }
           } else {
             setPendingAuthUser(null);
             const key = `signal_welcome_${profile.id}`;

@@ -332,6 +332,9 @@ export default function Login() {
     setErrorText('');
     if (loginType === 'agency') {
       localStorage.setItem('signal_login_intent', 'agency');
+      localStorage.removeItem('signal_new_creator');
+    } else {
+      localStorage.setItem('signal_new_creator', 'true');
     }
     setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({

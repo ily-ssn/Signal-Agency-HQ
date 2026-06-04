@@ -90,6 +90,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       approval_status: 'pending',
       niche,
     };
+    // Clear new-creator flag now that registration is completing
+    localStorage.removeItem('signal_new_creator');
     // Mark invite code as used
     const savedCode = localStorage.getItem('signal_invite_code');
     if (savedCode) {
