@@ -128,7 +128,7 @@ function LoginForm({
             {/* Divider */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
               <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }} />
-              <span style={{ fontSize: 11, color: '#bbb', fontWeight: 500, letterSpacing: '0.05em' }}>or email</span>
+              <span style={{ fontSize: 11, color: '#bbb', fontWeight: 500, letterSpacing: '0.05em', background: '#f8f7f4', padding: '0 4px', flexShrink: 0 }}>or email</span>
               <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.08)' }} />
             </div>
 
@@ -363,15 +363,13 @@ export default function Login() {
         padding: '28px 48px',
       }}>
         <span className="syne font-black" style={{ fontSize: 22, color: '#f1f5f9', letterSpacing: '-0.03em' }}>Signal.</span>
-        <div style={{ display: 'flex', gap: 36, fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.35)' }}>
-          {['Creators', 'Agency', 'About'].map(label => (
-            <span key={label} style={{ cursor: 'pointer', transition: 'color 0.15s' }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.75)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.35)')}>
-              {label}
-            </span>
-          ))}
-        </div>
+        <span
+          style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.35)', cursor: 'pointer', transition: 'color 0.15s' }}
+          onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.75)')}
+          onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.35)')}
+        >
+          About
+        </span>
       </nav>
 
       {/* ── MOBILE ─────────────────────────────────────────────── */}
