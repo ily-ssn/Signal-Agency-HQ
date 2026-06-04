@@ -209,6 +209,7 @@ interface NotificationRowProps {
   onDismiss: (id: string) => void;
   onNavigate?: (page: string) => void;
   index: number;
+  isLast?: boolean;
   key?: React.Key;
 }
 
@@ -218,6 +219,7 @@ function NotificationRow({
   onDismiss,
   onNavigate,
   index,
+  isLast,
 }: NotificationRowProps) {
   const { id, title, message, type, is_read, created_at, priority, action_label } = notification;
 
@@ -233,23 +235,15 @@ function NotificationRow({
       style={{
         display: 'flex',
         alignItems: 'flex-start',
-        gap: 12,
-        padding: '14px 16px',
-        borderRadius: 16,
+        gap: 14,
+        padding: '14px 18px',
         cursor: 'pointer',
-        background: is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
-        border: '1px solid',
-        borderColor: priority === 'urgent' && !is_read
-          ? 'rgba(239,68,68,0.20)'
-          : is_read ? 'transparent' : 'rgba(99,102,241,0.10)',
-        transition: 'background 0.15s, border-color 0.15s',
+        background: !is_read ? 'rgba(99,102,241,0.03)' : 'transparent',
+        borderBottom: isLast ? 'none' : '1px solid var(--border)',
         position: 'relative',
+        transition: 'background 0.12s',
       }}
-      whileHover={{
-        background: is_read
-          ? 'var(--bg-surface)'
-          : 'rgba(99,102,241,0.07)',
-      }}
+      whileHover={{ background: 'rgba(255,255,255,0.03)' }}
     >
       {/* Icon */}
       <NotificationIcon type={type} />
@@ -595,18 +589,17 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '14px 24px',
+          alignItems: 'flex-end',
+          gap: 20,
+          padding: '8px 24px 0',
           borderBottom: '1px solid var(--border)',
           maxWidth: 800,
-          flexWrap: 'wrap',
         }}
       >
-        {/* Primary tabs: All + Unread always visible */}
+        {/* Primary tabs: All + Unread — underline active style */}
         {[
           { id: 'all' as const, label: 'All', action: () => { setActiveTab('all'); setUnreadOnly(false); setVisibleCount(20); } },
-          { id: 'unread' as const, label: `Unread${unreadCount > 0 ? ` ${unreadCount}` : ''}`, action: () => { setActiveTab('all'); setUnreadOnly(true); setVisibleCount(20); } },
+          { id: 'unread' as const, label: unreadCount > 0 ? `Unread ${unreadCount}` : 'Unread', action: () => { setActiveTab('all'); setUnreadOnly(true); setVisibleCount(20); } },
         ].map((tab) => {
           const isActive = tab.id === 'unread' ? unreadOnly : (activeTab === 'all' && !unreadOnly);
           return (
@@ -614,14 +607,14 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
               key={tab.id}
               onClick={tab.action}
               style={{
-                background: isActive ? 'var(--accent-dim)' : 'var(--bg-surface)',
-                border: '1px solid',
-                borderColor: isActive ? 'rgba(99,102,241,0.5)' : 'var(--border)',
-                borderRadius: 99,
-                padding: '5px 14px',
-                fontSize: 13,
-                fontWeight: isActive ? 600 : 400,
-                color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: `2px solid ${isActive ? 'var(--accent)' : 'transparent'}`,
+                borderRadius: 0,
+                padding: '6px 4px 8px',
+                fontSize: 14,
+                fontWeight: isActive ? 700 : 400,
+                color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 transition: 'all 0.15s',
@@ -639,12 +632,12 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
             onClick={() => setShowMoreFilters(x => !x)}
             style={{
               display: 'flex', alignItems: 'center', gap: 4,
-              background: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent-dim)' : 'var(--bg-surface)',
-              border: '1px solid',
-              borderColor: TABS.slice(1).some(t => t.id === activeTab) ? 'rgba(99,102,241,0.5)' : 'var(--border)',
-              borderRadius: 99, padding: '5px 12px',
-              fontSize: 13, fontWeight: 400,
-              color: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent)' : 'var(--text-secondary)',
+              background: 'transparent',
+              border: 'none',
+              borderBottom: `2px solid ${TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent)' : 'transparent'}`,
+              borderRadius: 0, padding: '6px 4px 8px',
+              fontSize: 14, fontWeight: TABS.slice(1).some(t => t.id === activeTab) ? 700 : 400,
+              color: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--text-primary)' : 'var(--text-faint)',
               cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
             }}
           >
@@ -690,7 +683,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
       </div>
 
       {/* ── Notification list ── */}
-      <div style={{ padding: '16px 24px', maxWidth: 800 }}>
+      <div style={{ padding: '20px 24px', maxWidth: 800 }}>
         {filteredNotifications.length === 0 ? (
           <EmptyNotifications />
         ) : (
@@ -702,10 +695,16 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                style={{ marginBottom: 8 }}
+                style={{ marginBottom: 16 }}
               >
                 <DateGroupHeader label={label} />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {/* Single container — list rows with dividers, not individual cards */}
+                <div style={{
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                }}>
                   <AnimatePresence mode="popLayout">
                     {items.map((notification, index) => (
                       <NotificationRow
@@ -715,6 +714,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
                         onDismiss={dismissNotification}
                         onNavigate={onNavigate}
                         index={index}
+                        isLast={index === items.length - 1}
                       />
                     ))}
                   </AnimatePresence>
