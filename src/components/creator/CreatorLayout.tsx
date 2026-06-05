@@ -280,39 +280,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </div>
             <span className="syne font-black" style={{ fontSize: 17, color: '#f1f5f9', letterSpacing: '-0.01em' }}>Signal.</span>
           </div>
-          <button
-            onClick={() => setPaletteOpen(true)}
-            title="Command palette"
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 28, height: 28, borderRadius: 7, flexShrink: 0,
-              background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)',
-              color: 'rgba(255,255,255,0.3)', fontSize: 10, fontFamily: 'monospace', cursor: 'pointer',
-            }}
-          >
-            ⌘K
-          </button>
-        </div>
-
-        {/* Search bar */}
-        <div style={{ padding: '0 12px 16px' }}>
-          <button
-            onClick={() => setPaletteOpen(true)}
-            className="w-full flex items-center gap-2"
-            style={{
-              height: 36, borderRadius: 10, padding: '0 12px',
-              background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.07)',
-              color: 'rgba(255,255,255,0.3)', fontSize: 13, cursor: 'text',
-            }}
-          >
-            <Search size={13} strokeWidth={2} style={{ flexShrink: 0 }} />
-            <span style={{ flex: 1, textAlign: 'left' }}>Search...</span>
-            <span style={{
-              fontSize: 10, fontFamily: 'monospace', letterSpacing: '0.02em',
-              background: 'rgba(255,255,255,0.07)', borderRadius: 5,
-              padding: '2px 5px', color: 'rgba(255,255,255,0.25)',
-            }}>⌘K</span>
-          </button>
         </div>
 
         {/* Nav */}
