@@ -1,18 +1,10 @@
-import React, { useState, useMemo, useEffect, type ReactNode } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bell,
-  Briefcase,
   CheckCircle,
-  AlertTriangle,
-  Info,
   X,
   ChevronDown,
-  Wallet,
-  Image,
-  BookOpen,
-  TrendingUp,
-  ArrowLeftRight,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { getNotifications, subscribeToNotifications } from '../../lib/db';
@@ -66,137 +58,28 @@ function isThisWeek(isoString: string): boolean {
   return then >= weekStart;
 }
 
-// ── Icon map ──────────────────────────────────────────────────
+// ── Avatar circle ──────────────────────────────────────────────
 
-function NotificationIcon({ type }: { type: AppNotification['type'] }) {
-  const configs: Record<
-    AppNotification['type'],
-    { icon: ReactNode; bg: string; color: string }
-  > = {
-    deal: {
-      icon: <Briefcase size={16} />,
-      bg: 'rgba(99,102,241,0.15)',
-      color: 'var(--accent)',
-    },
-    payment: {
-      icon: <Wallet size={16} />,
-      bg: 'rgba(16,185,129,0.15)',
-      color: 'var(--success)',
-    },
-    content: {
-      icon: <Image size={16} />,
-      bg: 'rgba(168,85,247,0.15)',
-      color: '#a855f7',
-    },
-    training: {
-      icon: <BookOpen size={16} />,
-      bg: 'rgba(245,158,11,0.15)',
-      color: '#f59e0b',
-    },
-    growth: {
-      icon: <TrendingUp size={16} />,
-      bg: 'rgba(20,184,166,0.15)',
-      color: '#14b8a6',
-    },
-    negotiation: {
-      icon: <ArrowLeftRight size={16} />,
-      bg: 'rgba(249,115,22,0.15)',
-      color: '#f97316',
-    },
-    info: {
-      icon: <Info size={16} />,
-      bg: 'rgba(148,163,184,0.12)',
-      color: 'var(--text-secondary)',
-    },
-    warning: {
-      icon: <AlertTriangle size={16} />,
-      bg: 'rgba(245,158,11,0.15)',
-      color: 'var(--warning)',
-    },
-    success: {
-      icon: <CheckCircle size={16} />,
-      bg: 'rgba(16,185,129,0.15)',
-      color: 'var(--success)',
-    },
+function AvatarCircle({ title, type }: { title: string; type: AppNotification['type'] }) {
+  const GRADIENTS: Record<string, string> = {
+    deal:        'linear-gradient(135deg, #6366f1, #8b5cf6)',
+    payment:     'linear-gradient(135deg, #10b981, #059669)',
+    content:     'linear-gradient(135deg, #a855f7, #7c3aed)',
+    training:    'linear-gradient(135deg, #f59e0b, #d97706)',
+    growth:      'linear-gradient(135deg, #14b8a6, #0d9488)',
+    negotiation: 'linear-gradient(135deg, #f97316, #ea580c)',
+    warning:     'linear-gradient(135deg, #ef4444, #dc2626)',
+    success:     'linear-gradient(135deg, #10b981, #047857)',
+    info:        'linear-gradient(135deg, #6366f1, #4f46e5)',
   };
-
-  const { icon, bg, color } = configs[type];
-
   return (
-    <div
-      style={{
-        width: 40,
-        height: 40,
-        borderRadius: '50%',
-        background: bg,
-        color,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        border: `1.5px solid ${color}30`,
-      }}
-    >
-      {icon}
-    </div>
-  );
-}
-
-// ── Filter tabs config ────────────────────────────────────────
-
-const TABS: { id: FilterTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'deal', label: 'Deals' },
-  { id: 'payment', label: 'Payments' },
-  { id: 'content', label: 'Content' },
-  { id: 'training', label: 'Training' },
-  { id: 'growth', label: 'Growth' },
-  { id: 'warning', label: 'Warnings' },
-];
-
-// ── Stats bar ─────────────────────────────────────────────────
-
-interface StatsBarProps {
-  unread: number;
-  urgent: number;
-  thisWeek: number;
-}
-
-function StatsBar({ unread, urgent, thisWeek }: StatsBarProps) {
-  const chips: { label: string; value: number; color: string; bg: string }[] = [
-    { label: 'Unread', value: unread, color: '#3b82f6', bg: 'rgba(59,130,246,0.10)' },
-    { label: 'Urgent', value: urgent, color: '#ef4444', bg: 'rgba(239,68,68,0.10)' },
-    { label: 'This Week', value: thisWeek, color: 'var(--text-secondary)', bg: 'var(--bg-elevated)' },
-  ];
-
-  return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 8,
-        padding: '12px 24px',
-        borderBottom: '1px solid var(--border)',
-      }}
-    >
-      {chips.map((chip) => (
-        <div
-          key={chip.label}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '5px 12px',
-            borderRadius: 99,
-            background: chip.bg,
-            fontSize: 12,
-            fontWeight: 600,
-            color: chip.color,
-          }}
-        >
-          <span style={{ fontVariantNumeric: 'tabular-nums' }}>{chip.value}</span>
-          <span style={{ fontWeight: 400, opacity: 0.8 }}>{chip.label}</span>
-        </div>
-      ))}
+    <div style={{
+      width: 46, height: 46, borderRadius: '50%', flexShrink: 0,
+      background: GRADIENTS[type] ?? GRADIENTS.info,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      color: '#fff', fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em',
+    }}>
+      {title.trim().charAt(0).toUpperCase()}
     </div>
   );
 }
@@ -235,8 +118,8 @@ function NotificationRow({
       style={{
         display: 'flex',
         alignItems: 'flex-start',
-        gap: 14,
-        padding: '14px 18px',
+        gap: 16,
+        padding: '18px 24px',
         cursor: 'pointer',
         background: !is_read ? 'rgba(99,102,241,0.03)' : 'transparent',
         borderBottom: isLast ? 'none' : '1px solid var(--border)',
@@ -246,7 +129,7 @@ function NotificationRow({
       whileHover={{ background: 'rgba(255,255,255,0.03)' }}
     >
       {/* Icon */}
-      <NotificationIcon type={type} />
+      <AvatarCircle title={title} type={type} />
 
       {/* Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -413,11 +296,8 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(20);
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
-  const urgentCount = notifications.filter((n) => n.priority === 'urgent' && !n.is_read).length;
-  const thisWeekCount = notifications.filter((n) => isThisWeek(n.created_at)).length;
 
   const filteredNotifications = useMemo(() => {
     let base = notifications;
@@ -479,211 +359,120 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
-          padding: '32px 24px 20px',
-          borderBottom: '1px solid var(--border)',
+          padding: '36px 28px 20px',
           maxWidth: 800,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 700,
-              color: 'var(--text-primary)',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Notifications
+        <div>
+          <h1 style={{
+            margin: 0, fontSize: 26, fontWeight: 800,
+            color: 'var(--text-primary)', letterSpacing: '-0.03em',
+          }}>
+            Your notifications
           </h1>
-          <AnimatePresence>
-            {unreadCount > 0 && (
-              <motion.div
-                key="badge"
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.5, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                style={{
-                  background: 'var(--accent)',
-                  color: '#fff',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  lineHeight: 1,
-                  padding: '3px 7px',
-                  borderRadius: 99,
-                  minWidth: 20,
-                  textAlign: 'center',
-                }}
-              >
-                {unreadCount}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {unreadCount > 0 && (
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-faint)' }}>
+              {unreadCount} unread
+            </p>
+          )}
         </div>
-
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button
             onClick={markAllRead}
             disabled={unreadCount === 0}
             style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: '7px 14px',
-              fontSize: 13,
-              fontWeight: 500,
-              color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)',
-              cursor: unreadCount === 0 ? 'default' : 'pointer',
-              transition: 'all 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              if (unreadCount > 0) {
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';
-                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
-              (e.currentTarget as HTMLButtonElement).style.color =
-                unreadCount === 0 ? 'var(--text-faint)' : 'var(--text-secondary)';
+              background: 'none', border: 'none', cursor: unreadCount === 0 ? 'default' : 'pointer',
+              display: 'flex', alignItems: 'center', gap: 5,
+              fontSize: 13, fontWeight: 600,
+              color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--accent)',
             }}
           >
-            Mark all read
+            <CheckCircle size={14} strokeWidth={2} />
+            Mark all as read
           </button>
-
           <button
             onClick={clearAllRead}
             disabled={!hasRead}
             style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: '7px 14px',
-              fontSize: 13,
-              fontWeight: 500,
+              background: 'var(--bg-surface)', border: '1px solid var(--border)',
+              borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 500,
               color: !hasRead ? 'var(--text-faint)' : 'var(--text-secondary)',
               cursor: !hasRead ? 'default' : 'pointer',
-              transition: 'all 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              if (hasRead) {
-                (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';
-                (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)';
-              (e.currentTarget as HTMLButtonElement).style.color =
-                !hasRead ? 'var(--text-faint)' : 'var(--text-secondary)';
             }}
           >
-            Clear All
+            Clear read
           </button>
         </div>
       </div>
 
-      {/* ── Filter tabs ── */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 20,
-          padding: '8px 24px 0',
-          borderBottom: '1px solid var(--border)',
-          maxWidth: 800,
-        }}
-      >
-        {/* Primary tabs: All + Unread — underline active style */}
-        {[
-          { id: 'all' as const, label: 'All', action: () => { setActiveTab('all'); setUnreadOnly(false); setVisibleCount(20); } },
-          { id: 'unread' as const, label: unreadCount > 0 ? `Unread ${unreadCount}` : 'Unread', action: () => { setActiveTab('all'); setUnreadOnly(true); setVisibleCount(20); } },
-        ].map((tab) => {
-          const isActive = tab.id === 'unread' ? unreadOnly : (activeTab === 'all' && !unreadOnly);
+      {/* ── Pill tabs with counts ── */}
+      <div style={{ display: 'flex', gap: 6, padding: '0 28px 24px', flexWrap: 'wrap', maxWidth: 800 }}>
+        {([
+          { id: 'all' as FilterTab, label: 'All', count: notifications.length },
+          { id: 'deal' as FilterTab, label: 'Deals', count: notifications.filter(n => n.type === 'deal').length },
+          { id: 'payment' as FilterTab, label: 'Payments', count: notifications.filter(n => n.type === 'payment').length },
+          { id: 'content' as FilterTab, label: 'Content', count: notifications.filter(n => n.type === 'content').length },
+          { id: 'training' as FilterTab, label: 'Training', count: notifications.filter(n => n.type === 'training').length },
+          { id: 'growth' as FilterTab, label: 'Growth', count: notifications.filter(n => n.type === 'growth').length },
+          { id: 'warning' as FilterTab, label: 'Warnings', count: notifications.filter(n => n.type === 'warning').length },
+        ] as { id: FilterTab; label: string; count: number }[]).filter(t => t.id === 'all' || t.count > 0).map(tab => {
+          const isActive = activeTab === tab.id && !unreadOnly;
           return (
             <button
               key={tab.id}
-              onClick={tab.action}
+              onClick={() => { setActiveTab(tab.id); setUnreadOnly(false); setVisibleCount(20); }}
               style={{
-                background: 'transparent',
-                border: 'none',
-                borderBottom: `2px solid ${isActive ? 'var(--accent)' : 'transparent'}`,
-                borderRadius: 0,
-                padding: '6px 4px 8px',
-                fontSize: 14,
-                fontWeight: isActive ? 700 : 400,
-                color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
+                height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
+                background: isActive ? 'var(--accent)' : 'var(--bg-surface)',
+                color: isActive ? '#fff' : 'var(--text-secondary)',
+                border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
+                fontSize: 13, fontWeight: isActive ? 700 : 500,
+                display: 'flex', alignItems: 'center', gap: 6,
                 transition: 'all 0.15s',
-                flexShrink: 0,
               }}
             >
               {tab.label}
+              {tab.count > 0 && (
+                <span style={{
+                  fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
+                  background: isActive ? 'rgba(255,255,255,0.22)' : 'var(--bg-elevated)',
+                  color: isActive ? '#fff' : 'var(--text-faint)',
+                }}>
+                  {tab.count}
+                </span>
+              )}
             </button>
           );
         })}
-
-        {/* More ∨ dropdown for type filters */}
-        <div style={{ position: 'relative' }}>
-          <button
-            onClick={() => setShowMoreFilters(x => !x)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              background: 'transparent',
-              border: 'none',
-              borderBottom: `2px solid ${TABS.slice(1).some(t => t.id === activeTab) ? 'var(--accent)' : 'transparent'}`,
-              borderRadius: 0, padding: '6px 4px 8px',
-              fontSize: 14, fontWeight: TABS.slice(1).some(t => t.id === activeTab) ? 700 : 400,
-              color: TABS.slice(1).some(t => t.id === activeTab) ? 'var(--text-primary)' : 'var(--text-faint)',
-              cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
-            }}
-          >
-            {TABS.slice(1).find(t => t.id === activeTab)?.label ?? 'Filter'}
-            <ChevronDown size={13} strokeWidth={2} />
-          </button>
-          <AnimatePresence>
-            {showMoreFilters && (
-              <motion.div
-                initial={{ opacity: 0, y: -4, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                transition={{ duration: 0.13 }}
-                style={{
-                  position: 'absolute', top: '110%', left: 0, zIndex: 50,
-                  background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
-                  borderRadius: 14, padding: '6px', minWidth: 140,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-                }}
-              >
-                {TABS.slice(1).map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => { setActiveTab(tab.id); setUnreadOnly(false); setVisibleCount(20); setShowMoreFilters(false); }}
-                    style={{
-                      display: 'block', width: '100%', textAlign: 'left',
-                      padding: '7px 12px', borderRadius: 8, fontSize: 13,
-                      fontWeight: activeTab === tab.id ? 600 : 400,
-                      color: activeTab === tab.id ? 'var(--accent)' : 'var(--text-secondary)',
-                      background: activeTab === tab.id ? 'var(--accent-dim)' : 'transparent',
-                      border: 'none', cursor: 'pointer', transition: 'all 0.1s',
-                    }}
-                    onMouseEnter={e => { if (activeTab !== tab.id) (e.currentTarget as HTMLButtonElement).style.background = 'var(--bg-surface)'; }}
-                    onMouseLeave={e => { if (activeTab !== tab.id) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        {/* Unread toggle pill */}
+        <button
+          onClick={() => { setUnreadOnly(!unreadOnly); setActiveTab('all'); setVisibleCount(20); }}
+          style={{
+            height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
+            background: unreadOnly ? 'var(--accent)' : 'var(--bg-surface)',
+            color: unreadOnly ? '#fff' : 'var(--text-secondary)',
+            border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
+            fontSize: 13, fontWeight: unreadOnly ? 700 : 500,
+            display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.15s',
+          }}
+        >
+          Unread
+          {unreadCount > 0 && (
+            <span style={{
+              fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
+              background: unreadOnly ? 'rgba(255,255,255,0.22)' : 'var(--bg-elevated)',
+              color: unreadOnly ? '#fff' : 'var(--text-faint)',
+            }}>
+              {unreadCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* ── Notification list ── */}
-      <div style={{ padding: '20px 24px', maxWidth: 800 }}>
+      <div style={{ padding: '0 28px 40px', maxWidth: 800 }}>
         {filteredNotifications.length === 0 ? (
           <EmptyNotifications />
         ) : (
@@ -695,7 +484,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                style={{ marginBottom: 16 }}
+                style={{ marginBottom: 24 }}
               >
                 <DateGroupHeader label={label} />
                 {/* Single container — list rows with dividers, not individual cards */}
