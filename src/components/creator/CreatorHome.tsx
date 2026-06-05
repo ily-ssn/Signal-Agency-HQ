@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   TrendingUp, TrendingDown, Bot, ArrowRight,
-  Calendar, Zap, Target, BarChart2, BookOpen,
-  RefreshCw, ChevronRight, Activity, MessageCircle, User,
-  CheckCircle, Circle, Sparkles,
+  Calendar, Zap, Target,
+  RefreshCw, Activity, MessageCircle, User,
+  Circle, Sparkles,
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, ResponsiveContainer, Tooltip,
@@ -428,58 +428,37 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
               >{firstName}.</motion.span>
             </h1>
 
-            {/* Sub-stats dot row */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.25, duration: 0.4 }}
-              className="flex items-center gap-2 mt-2 text-xs"
-              style={{ color: 'rgba(255,255,255,0.35)' }}
+              className="mt-1.5 text-sm"
+              style={{ color: 'rgba(255,255,255,0.3)' }}
             >
-              <span>{formatFollowers(animTotal)} followers</span>
-              <span style={{ opacity: 0.5 }}>·</span>
-              <span>{animDeals} active deals</span>
-              <span style={{ opacity: 0.5 }}>·</span>
-              <span>{formatCurrency(animEarnings)} earned</span>
+              Here's your overview for today.
             </motion.div>
           </div>
 
-          {/* Score + Plan My Day */}
-          <div className="flex items-center gap-2 shrink-0">
-            <motion.span
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.2 }}
-              className="text-[10px] font-bold px-2.5 py-1 rounded-full"
-              style={{
-                background: healthScore >= 75 ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-                color: healthScore >= 75 ? 'var(--success)' : 'var(--warning)',
-                border: `1px solid ${healthScore >= 75 ? 'rgba(16,185,129,0.25)' : 'rgba(245,158,11,0.25)'}`,
-              }}
-            >
-              Score {healthScore}
-            </motion.span>
-            <motion.button
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.3 }}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => onNavigate('daily-brief')}
-              className="hidden md:flex items-center gap-2 text-xs font-bold px-4 rounded-xl"
-              style={{
-                height: 38,
-                background: 'var(--text-primary)',
-                color: 'var(--bg-base)',
-                border: 'none',
-                cursor: 'pointer',
-                letterSpacing: '-0.01em',
-              }}
-            >
-              <Calendar size={13} strokeWidth={2.5} />
-              Plan My Day
-            </motion.button>
-          </div>
+          <motion.button
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.3 }}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => onNavigate('daily-brief')}
+            className="hidden md:flex items-center gap-2 text-xs font-bold px-4 rounded-xl shrink-0"
+            style={{
+              height: 38,
+              background: 'var(--text-primary)',
+              color: 'var(--bg-base)',
+              border: 'none',
+              cursor: 'pointer',
+              letterSpacing: '-0.01em',
+            }}
+          >
+            <Calendar size={13} strokeWidth={2.5} />
+            Plan My Day
+          </motion.button>
         </div>
       </motion.div>
 
@@ -491,65 +470,37 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
         {statCards.map((card, i) => (
           <motion.div
             key={card.label}
-            initial={{ opacity: 0, y: 20, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.05 + i * 0.08 }}
-            whileHover={{ y: -3, scale: 1.01, transition: { type: 'spring', stiffness: 400, damping: 20 } }}
-            className="rounded-2xl flex flex-col justify-between cursor-default"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.05 + i * 0.07 }}
+            className="rounded-2xl flex flex-col gap-2 cursor-default"
             style={{
-              background: `radial-gradient(ellipse at 10% 10%, ${card.accent}20 0%, var(--bg-surface) 65%)`,
-              border: `1px solid ${card.accent}38`,
-              padding: '14px 16px',
-              minHeight: 108,
-              position: 'relative',
-              overflow: 'hidden',
-              boxShadow: `0 4px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06)`,
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
+              padding: '16px 18px',
             }}
           >
-            {/* Bottom-right accent bloom */}
-            <div style={{
-              position: 'absolute', bottom: -28, right: -20,
-              width: 90, height: 90, borderRadius: '50%',
-              background: card.accent, opacity: 0.12,
-              filter: 'blur(28px)', pointerEvents: 'none',
-            }} />
-
-            {/* Top row: label + mini spark bars */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="text-[9px] font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-faint)' }}>
-                {card.label}
-              </div>
-              <MiniSparkBars color={card.accent} up={card.trend !== 'down'} />
+            <div className="text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--text-faint)' }}>
+              {card.label}
             </div>
 
-            {/* Hero number + delta badge */}
-            <div className="flex items-end justify-between gap-1 mt-2">
-              <motion.div
+            <div className="flex items-end justify-between gap-2">
+              <div
                 className="syne font-black leading-none"
-                style={{ color: 'var(--text-primary)', fontSize: 28, letterSpacing: '-0.02em' }}
-                animate={{ scale: [1, 1.04, 1] }}
-                transition={{ duration: 0.4, delay: 0.5 + i * 0.08 }}
+                style={{ color: 'var(--text-primary)', fontSize: 26, letterSpacing: '-0.02em' }}
               >
                 {card.value}
-              </motion.div>
+              </div>
               {card.trend && (
-                <motion.span
-                  initial={{ opacity: 0, scale: 0.7 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.8 + i * 0.08, type: 'spring', stiffness: 400, damping: 20 }}
-                  className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full mb-0.5"
-                  style={{
-                    background: card.trend === 'up' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
-                    color: card.trend === 'up' ? '#10b981' : '#ef4444',
-                    border: `1px solid ${card.trend === 'up' ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
-                    flexShrink: 0,
-                  }}
+                <span
+                  className="text-[10px] font-semibold mb-0.5"
+                  style={{ color: card.trend === 'up' ? '#10b981' : '#ef4444' }}
                 >
                   {card.trend === 'up' ? '↑' : '↓'} {card.trendVal}
-                </motion.span>
+                </span>
               )}
             </div>
-            {card.sub && <div className="mt-1.5">{card.sub}</div>}
+            {card.sub && <div>{card.sub}</div>}
           </motion.div>
         ))}
       </div>
@@ -593,19 +544,7 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 ))}
               </div>
             </div>
-            <div style={{ height: 172, paddingLeft: 4, paddingRight: 8, paddingBottom: 8, position: 'relative' }}>
-              {/* Large translucent hero number behind the chart (reference 4 style) */}
-              <div
-                className="syne font-black"
-                style={{
-                  position: 'absolute', bottom: 32, left: 16,
-                  fontSize: 56, letterSpacing: '-0.04em', lineHeight: 1,
-                  color: 'var(--accent)', opacity: 0.07,
-                  pointerEvents: 'none', userSelect: 'none',
-                }}
-              >
-                {formatFollowers(chartData[chartTab]?.[chartData[chartTab].length - 1]?.v ?? 0)}
-              </div>
+            <div style={{ height: 172, paddingLeft: 4, paddingRight: 8, paddingBottom: 8 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData[chartTab]} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
                   <defs>
@@ -740,59 +679,6 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                   </button>
                 </div>
               </>
-            )}
-          </motion.div>
-
-          {/* ── Upcoming deadlines ────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.14 }}
-            className="rounded-xl overflow-hidden"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <Calendar size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                Upcoming Deadlines
-              </span>
-            </div>
-
-            {upcomingDeadlines.length === 0 ? (
-              <div className="px-4 py-3 text-xs" style={{ color: 'var(--text-faint)' }}>
-                No deadlines in the next 14 days.
-              </div>
-            ) : (
-              upcomingDeadlines.map((deal, idx) => {
-                const days = daysUntil(deal.deadline!);
-                const color = days <= 2 ? 'var(--danger)' : days <= 6 ? 'var(--warning)' : 'var(--text-secondary)';
-                return (
-                  <div
-                    key={deal.id}
-                    className="flex items-center gap-3 px-4"
-                    style={{
-                      height: 44,
-                      borderBottom: idx < upcomingDeadlines.length - 1 ? '1px solid var(--border)' : undefined,
-                    }}
-                  >
-                    <div
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ background: color }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                        {deal.brand_name}
-                      </span>
-                      <span className="text-xs ml-1.5" style={{ color: 'var(--text-secondary)' }}>
-                        {deal.deliverables?.split(',').at(0)?.trim() || '—'}
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold shrink-0" style={{ color }}>
-                      {days === 0 ? 'Today' : `${days}d`}
-                    </span>
-                  </div>
-                );
-              })
             )}
           </motion.div>
 
@@ -938,21 +824,13 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, delay: 0.09 }}
-            className="rounded-xl overflow-hidden"
+            className="rounded-xl"
             style={{
-              background: `radial-gradient(ellipse at 100% 0%, ${levelData.color}28 0%, var(--bg-surface) 60%)`,
-              border: `1px solid ${levelData.color}38`,
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
               padding: '14px 16px',
-              position: 'relative',
             }}
           >
-            {/* Background glow */}
-            <div style={{
-              position: 'absolute', top: -20, right: -20,
-              width: 80, height: 80, borderRadius: '50%',
-              background: levelData.color, opacity: 0.12,
-              filter: 'blur(28px)', pointerEvents: 'none',
-            }} />
 
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
@@ -1101,36 +979,6 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
               </motion.div>
             ))}
           </motion.div>
-
-          {/* ── Quick actions ─────────────────────────────────── */}
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { label: 'View Deals',   icon: <Target size={13} strokeWidth={2} />,     color: '#6366f1', page: 'deals' },
-              { label: 'Find Opps',    icon: <TrendingUp size={13} strokeWidth={2} />,  color: '#10b981', page: 'opportunities' },
-              { label: 'My Growth',    icon: <BarChart2 size={13} strokeWidth={2} />,   color: '#f59e0b', page: 'growth' },
-              { label: 'Academy',      icon: <BookOpen size={13} strokeWidth={2} />,    color: '#38bdf8', page: 'academy' },
-            ].map((qa, i) => (
-              <motion.button
-                key={qa.label}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.38 + i * 0.07 }}
-                whileHover={{ scale: 1.04, y: -1 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onNavigate(qa.page)}
-                className="flex items-center gap-2 text-xs font-semibold px-3 py-2.5 rounded-xl"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span style={{ color: qa.color }}>{qa.icon}</span>
-                {qa.label}
-              </motion.button>
-            ))}
-          </div>
 
           {/* ── AI daily tip ──────────────────────────────────── */}
           <motion.div
