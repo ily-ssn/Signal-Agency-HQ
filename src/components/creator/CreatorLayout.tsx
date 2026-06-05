@@ -6,7 +6,7 @@ import {
   DollarSign, ImageIcon, BellRing, Search,
   Bot, Newspaper, ArrowLeftRight, BarChart2,
   CalendarOff, Wallet, Settings, Calculator, ChevronDown, ChevronUp,
-  Sparkles,
+  Sparkles, Sun, Moon,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
@@ -114,6 +114,38 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [navExpanded, setNavExpanded]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
+    (localStorage.getItem('signal_theme') as 'dark' | 'light') ?? 'dark'
+  );
+
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    localStorage.setItem('signal_theme', theme);
+  }, [theme]);
+
+  const isDark = theme === 'dark';
+  const sidebarBg     = isDark ? '#0d0d12' : '#ffffff';
+  const sidebarBorder = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  const navInactive   = isDark ? 'rgba(255,255,255,0.42)' : 'rgba(15,23,42,0.45)';
+  const navActive     = isDark ? '#ffffff' : '#0f172a';
+  const navActiveBg   = isDark ? 'linear-gradient(90deg,rgba(99,102,241,0.28),rgba(99,102,241,0.08))' : 'linear-gradient(90deg,rgba(99,102,241,0.12),rgba(99,102,241,0.04))';
+  const sectionColor  = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)';
+  const logoColor     = isDark ? '#f1f5f9' : '#0f172a';
+  const aiCardBg     = isDark ? 'rgba(99,102,241,0.09)' : 'rgba(99,102,241,0.06)';
+  const aiCardBorder = isDark ? 'rgba(99,102,241,0.18)' : 'rgba(99,102,241,0.14)';
+  const aiTitleColor = isDark ? '#f1f5f9' : '#0f172a';
+  const aiBodyColor  = isDark ? 'rgba(255,255,255,0.38)' : 'rgba(15,23,42,0.5)';
+  const footerBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const userNameColor  = isDark ? '#f1f5f9' : '#0f172a';
+  const userEmailColor = isDark ? 'rgba(255,255,255,0.32)' : 'rgba(15,23,42,0.38)';
+  const chevronColor   = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.25)';
+  const signOutColor   = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(15,23,42,0.35)';
+  const moreNavColor   = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)';
+  const headerBg       = isDark ? 'rgba(10,10,15,0.88)' : 'rgba(248,249,252,0.92)';
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
@@ -261,8 +293,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           margin: '10px 0 10px 10px',
           height: 'calc(100vh - 20px)',
           borderRadius: 20,
-          background: '#0d0d12',
-          border: '1px solid rgba(255,255,255,0.07)',
+          background: sidebarBg,
+          border: `1px solid ${sidebarBorder}`,
           overflow: 'hidden',
           flexShrink: 0,
         }}
@@ -278,7 +310,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             }}>
               <span className="syne font-black text-white" style={{ fontSize: 13 }}>S</span>
             </div>
-            <span className="syne font-black" style={{ fontSize: 17, color: '#f1f5f9', letterSpacing: '-0.01em' }}>Signal.</span>
+            <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.01em' }}>Signal.</span>
           </div>
         </div>
 
@@ -297,7 +329,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       padding: '14px 12px 5px',
                       fontSize: 10, fontWeight: 700,
                       letterSpacing: '0.1em', textTransform: 'uppercase',
-                      color: 'rgba(255,255,255,0.28)',
+                      color: sectionColor,
                     }}>
                       {item.section}
                     </div>
@@ -309,15 +341,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       className="w-full flex items-center gap-2.5 rounded-xl text-sm transition-all duration-150"
                       style={{
                         height: 40, padding: '0 12px',
-                        background: isActive
-                          ? 'linear-gradient(90deg, rgba(99,102,241,0.28) 0%, rgba(99,102,241,0.08) 100%)'
-                          : 'transparent',
-                        color: isActive ? '#fff' : 'rgba(255,255,255,0.42)',
+                        background: isActive ? navActiveBg : 'transparent',
+                        color: isActive ? navActive : navInactive,
                         fontWeight: isActive ? 600 : 500,
                         border: 'none', cursor: 'pointer',
                       }}
-                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.72)'; }}
-                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.42)'; }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = isDark ? 'rgba(255,255,255,0.72)' : 'rgba(15,23,42,0.75)'; }}
+                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = navInactive; }}
                     >
                       <Icon
                         size={15}
@@ -338,10 +368,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             className="w-full flex items-center gap-2.5 rounded-xl text-sm font-medium"
             style={{
               height: 40, padding: '0 12px', marginTop: 2,
-              color: 'rgba(255,255,255,0.28)', background: 'transparent', border: 'none', cursor: 'pointer',
+              color: moreNavColor, background: 'transparent', border: 'none', cursor: 'pointer',
             }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.55)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.28)')}
+            onMouseEnter={e => (e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.65)')}
+            onMouseLeave={e => (e.currentTarget.style.color = moreNavColor)}
           >
             {navExpanded
               ? <><ChevronUp size={14} strokeWidth={1.8} /><span>Show less</span></>
@@ -354,17 +384,17 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         <div style={{ padding: '0 10px 10px' }}>
           <div style={{
             borderRadius: 14,
-            background: 'rgba(99,102,241,0.09)',
-            border: '1px solid rgba(99,102,241,0.18)',
+            background: aiCardBg,
+            border: `1px solid ${aiCardBorder}`,
             padding: '13px 14px',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
               <Sparkles size={13} style={{ color: '#818cf8', flexShrink: 0 }} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9' }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: aiTitleColor }}>
                 Boost with <span style={{ color: '#818cf8' }}>AI</span>
               </span>
             </div>
-            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.38)', lineHeight: 1.55, marginBottom: 11 }}>
+            <p style={{ fontSize: 11, color: aiBodyColor, lineHeight: 1.55, marginBottom: 11 }}>
               Caption ideas, deal insights, and growth tips — all in seconds.
             </p>
             <button
@@ -382,12 +412,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         </div>
 
         {/* User footer */}
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '8px 10px 10px' }}>
+        <div style={{ borderTop: `1px solid ${footerBorder}`, padding: '8px 10px 10px' }}>
           <button
             onClick={() => navigate('settings')}
             className="w-full flex items-center gap-2.5 text-left rounded-xl transition-all"
             style={{ padding: '8px 10px', background: 'transparent', border: 'none', cursor: 'pointer' }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
+            onMouseEnter={e => (e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)')}
             onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
           >
             <div style={{
@@ -400,24 +430,24 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               {avatarInitial(user.full_name)}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: userNameColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.full_name}
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 11, color: userEmailColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.email || 'creator'}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
-              <ChevronUp size={11} style={{ color: 'rgba(255,255,255,0.22)' }} />
-              <ChevronDown size={11} style={{ color: 'rgba(255,255,255,0.22)' }} />
+              <ChevronUp size={11} style={{ color: chevronColor }} />
+              <ChevronDown size={11} style={{ color: chevronColor }} />
             </div>
           </button>
           <button
             onClick={onLogout}
             className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
-            style={{ height: 32, padding: '0 10px', color: 'rgba(255,255,255,0.25)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+            style={{ height: 32, padding: '0 10px', color: signOutColor, background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--danger)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.25)')}
+            onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
           >
             <LogOut size={13} strokeWidth={1.8} />
             Sign out
@@ -434,7 +464,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           style={{
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            background: 'rgba(10,10,15,0.85)',
+            background: headerBg,
           }}
         >
           {/* Mobile: logo left, actions right */}
@@ -527,6 +557,22 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
             <div className="flex items-center gap-2">
+
+              {/* Theme toggle */}
+              <motion.button
+                onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+                className="w-9 h-9 flex items-center justify-center rounded-xl"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                {theme === 'dark'
+                  ? <Sun size={15} strokeWidth={1.8} />
+                  : <Moon size={15} strokeWidth={1.8} />
+                }
+              </motion.button>
 
               {/* Notification bell (desktop only — no dropdown on mobile) */}
               <div className="relative" ref={notifRef}>

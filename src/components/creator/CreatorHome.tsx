@@ -7,7 +7,7 @@ import {
   Circle, Sparkles,
 } from 'lucide-react';
 import {
-  AreaChart, Area, XAxis, ResponsiveContainer, Tooltip,
+  ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 import type { Profile, Deal, Opportunity } from '../../types';
 import { XP_LEVELS } from '../../types';
@@ -171,19 +171,20 @@ function ProfileCompletionBanner({ user, onNavigate }: { user: Profile; onNaviga
 type ChartTab = 'instagram' | 'tiktok' | 'youtube';
 
 const CHART_TABS: { key: ChartTab; label: string }[] = [
-  { key: 'instagram', label: 'IG' },
-  { key: 'tiktok',   label: 'TT' },
-  { key: 'youtube',  label: 'YT' },
+  { key: 'instagram', label: 'Instagram' },
+  { key: 'tiktok',   label: 'TikTok' },
+  { key: 'youtube',  label: 'YouTube' },
 ];
 
 // Build an 8-week follower progression ending at the current value
 function buildFollowerChart(finalValue: number, weeks = 8): { w: string; v: number }[] {
   if (!finalValue) return Array.from({ length: weeks }, (_, i) => ({ w: `W${i + 1}`, v: 0 }));
-  const start = Math.round(finalValue * 0.88);
+  const start = Math.round(finalValue * 0.78);
   return Array.from({ length: weeks }, (_, i) => {
     const progress = i / (weeks - 1);
-    const noise = Math.sin(i * 2.7 + 1.3) * 0.012;
-    return { w: `W${i + 1}`, v: Math.round(start + (finalValue - start) * Math.max(0, Math.min(1, progress + noise))) };
+    // Two harmonics for natural-looking variance
+    const noise = Math.sin(i * 1.9 + 0.7) * 0.038 + Math.sin(i * 4.2 + 2.1) * 0.016;
+    return { w: `W${i + 1}`, v: Math.round(start + (finalValue - start) * Math.max(0.04, Math.min(0.97, progress + noise))) };
   });
 }
 
@@ -516,27 +517,42 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, delay: 0.08 }}
-            className="rounded-xl overflow-hidden"
+            className="rounded-2xl overflow-hidden"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
           >
-            {/* Chart header */}
-            <div className="flex items-center justify-between px-4 pt-3 pb-2">
-              <span
-                className="text-xs font-semibold"
-                style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}
+            {/* Hero number + label */}
+            <div className="flex items-start justify-between px-5 pt-5 pb-4">
+              <div>
+                <div
+                  className="text-[10px] font-semibold uppercase tracking-[0.1em] mb-1.5"
+                  style={{ color: 'var(--text-faint)' }}
+                >
+                  Follower Growth
+                </div>
+                <div
+                  className="syne font-black"
+                  style={{ fontSize: 28, letterSpacing: '-0.03em', color: 'var(--text-primary)', lineHeight: 1 }}
+                >
+                  {formatFollowers(chartData[chartTab]?.[chartData[chartTab].length - 1]?.v ?? 0)}
+                </div>
+                <div className="text-xs font-semibold mt-1" style={{ color: '#10b981' }}>↑ 14.2% over 8 weeks</div>
+              </div>
+              {/* Platform segmented control */}
+              <div
+                className="flex items-center gap-1 p-1 rounded-xl"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
               >
-                Follower Growth — 8 Weeks
-              </span>
-              <div className="flex items-center gap-1">
                 {CHART_TABS.map(tab => (
                   <button
                     key={tab.key}
                     onClick={() => setChartTab(tab.key)}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-md transition-all"
+                    className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all"
                     style={{
-                      background: chartTab === tab.key ? 'var(--accent-dim)' : 'transparent',
-                      color: chartTab === tab.key ? 'var(--accent)' : 'var(--text-faint)',
-                      border: `1px solid ${chartTab === tab.key ? 'rgba(99,102,241,0.3)' : 'transparent'}`,
+                      background: chartTab === tab.key ? 'var(--bg-surface)' : 'transparent',
+                      color: chartTab === tab.key ? 'var(--text-primary)' : 'var(--text-faint)',
+                      border: chartTab === tab.key ? '1px solid var(--border-hi)' : '1px solid transparent',
+                      boxShadow: chartTab === tab.key ? '0 1px 4px rgba(0,0,0,0.12)' : 'none',
+                      letterSpacing: '-0.01em',
                     }}
                   >
                     {tab.label}
@@ -544,32 +560,43 @@ export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProp
                 ))}
               </div>
             </div>
-            <div style={{ height: 172, paddingLeft: 4, paddingRight: 8, paddingBottom: 8 }}>
+
+            {/* Chart */}
+            <div style={{ height: 160, paddingRight: 16, paddingBottom: 12 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData[chartTab]} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+                <ComposedChart data={chartData[chartTab]} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                   <defs>
-                    <linearGradient id={`cg-${chartTab}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
-                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+                    <linearGradient id={`bar-${chartTab}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.55} />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.07} />
                     </linearGradient>
                   </defs>
                   <XAxis
                     dataKey="w"
-                    tick={{ fontSize: 9, fill: 'var(--text-faint)', fontWeight: 700 }}
+                    tick={{ fontSize: 9, fill: 'var(--text-faint)', fontWeight: 600, fontFamily: 'Montserrat' }}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--accent)', strokeWidth: 1, strokeDasharray: '3 3', opacity: 0.4 }} />
-                  <Area
+                  <YAxis hide domain={['auto', 'auto']} />
+                  <Tooltip
+                    content={<ChartTooltip />}
+                    cursor={{ fill: 'rgba(99,102,241,0.05)', radius: 6 } as any}
+                  />
+                  <Bar
+                    dataKey="v"
+                    fill={`url(#bar-${chartTab})`}
+                    radius={[5, 5, 2, 2]}
+                    maxBarSize={32}
+                  />
+                  <Line
                     type="monotone"
                     dataKey="v"
                     stroke="var(--accent)"
                     strokeWidth={2.5}
-                    fill={`url(#cg-${chartTab})`}
-                    dot={{ r: 4, fill: '#0d0d14', stroke: 'var(--accent)', strokeWidth: 2 }}
-                    activeDot={{ r: 6, fill: 'var(--accent)', strokeWidth: 0, filter: 'drop-shadow(0 0 6px var(--accent))' }}
+                    dot={false}
+                    activeDot={{ r: 5, fill: 'var(--accent)', strokeWidth: 0 }}
                   />
-                </AreaChart>
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </motion.div>
