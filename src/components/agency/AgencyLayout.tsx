@@ -488,95 +488,123 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               <AnimatePresence>
                 {notifOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    initial={{ opacity: 0, y: -8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.96 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-12 w-80 rounded-2xl overflow-hidden shadow-lg"
                     style={{
-                      background: 'rgba(14,14,22,0.98)',
+                      position: 'absolute', right: 0, top: 48, width: 380,
+                      borderRadius: 20, overflow: 'hidden',
+                      background: 'var(--bg-elevated)',
                       border: '1px solid var(--border-hi)',
-                      backdropFilter: 'blur(20px)',
+                      backdropFilter: 'blur(24px)',
+                      WebkitBackdropFilter: 'blur(24px)',
+                      boxShadow: '0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2)',
+                      zIndex: 100,
                     }}
                   >
                     {/* Header */}
-                    <div
-                      className="flex items-center justify-between px-4 py-3 border-b"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <span
-                        className="text-xs font-black uppercase tracking-[0.15em]"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        Notifications
-                      </span>
-                      <div className="flex items-center gap-2">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px 12px', borderBottom: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
+                        {unreadCount > 0 && (
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: '#fff' }}>
+                            {unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         {unreadCount > 0 && (
                           <button
                             onClick={markAllRead}
-                            className="text-[10px] font-semibold"
-                            style={{ color: 'var(--accent)' }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}
                           >
-                            Mark all read
+                            Mark all as read
                           </button>
                         )}
-                        <button onClick={() => setNotifOpen(false)}>
-                          <X size={14} style={{ color: 'var(--text-faint)' }} />
+                        <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--text-faint)' }}>
+                          <X size={14} />
                         </button>
                       </div>
                     </div>
 
-                    {/* Items */}
-                    <div className="max-h-80 overflow-y-auto">
+                    {/* Notification list */}
+                    <div style={{ maxHeight: 400, overflowY: 'auto' }}>
                       {notifications.length === 0 ? (
-                        <div
-                          className="px-4 py-6 text-center text-sm"
-                          style={{ color: 'var(--text-faint)' }}
-                        >
-                          No notifications
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '36px 16px', color: 'var(--text-faint)', fontSize: 13 }}>
+                          <Bell size={20} strokeWidth={1.5} />
+                          All caught up
                         </div>
-                      ) : (
-                        notifications.map(n => (
+                      ) : notifications.slice(0, 8).map((n, i) => {
+                        const GRADS: Record<string, string> = {
+                          deal: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                          payment: 'linear-gradient(135deg,#10b981,#059669)',
+                          content: 'linear-gradient(135deg,#a855f7,#7c3aed)',
+                          training: 'linear-gradient(135deg,#f59e0b,#d97706)',
+                          growth: 'linear-gradient(135deg,#14b8a6,#0d9488)',
+                          negotiation: 'linear-gradient(135deg,#f97316,#ea580c)',
+                          warning: 'linear-gradient(135deg,#ef4444,#dc2626)',
+                          success: 'linear-gradient(135deg,#10b981,#047857)',
+                          info: 'linear-gradient(135deg,#6366f1,#4f46e5)',
+                        };
+                        return (
                           <div
                             key={n.id}
-                            className="px-4 py-3 flex gap-3 transition-colors cursor-pointer"
                             style={{
-                              borderBottom: '1px solid var(--border)',
-                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)',
+                              display: 'flex', alignItems: 'flex-start', gap: 12,
+                              padding: '13px 18px',
+                              borderBottom: i < Math.min(notifications.length, 8) - 1 ? '1px solid var(--border)' : 'none',
+                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)',
+                              cursor: 'pointer', transition: 'background 0.12s',
                             }}
-                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)')}
+                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)')}
                           >
-                            {/* Accent dot */}
-                            <div className="pt-1.5 shrink-0">
-                              <div
-                                className="w-1.5 h-1.5 rounded-full"
-                                style={{ background: n.is_read ? 'var(--text-faint)' : notifAccent(n.type) }}
-                              />
+                            <div style={{
+                              width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
+                              background: GRADS[n.type] ?? GRADS.info,
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              color: '#fff', fontSize: 14, fontWeight: 800,
+                            }}>
+                              {n.title.trim().charAt(0).toUpperCase()}
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <div
-                                className="text-xs font-semibold"
-                                style={{ color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)' }}
-                              >
-                                {n.title}
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                                <p style={{
+                                  margin: 0, fontSize: 13, lineHeight: '17px',
+                                  fontWeight: n.is_read ? 500 : 700,
+                                  color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
+                                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0,
+                                }}>
+                                  {n.title}
+                                </p>
+                                <span style={{ fontSize: 11, color: 'var(--text-faint)', flexShrink: 0, paddingTop: 1 }}>
+                                  {timeAgo(n.created_at)}
+                                </span>
                               </div>
-                              <div
-                                className="text-[11px] mt-0.5 leading-relaxed"
-                                style={{ color: 'var(--text-faint)' }}
-                              >
+                              <p style={{
+                                margin: '2px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--text-faint)',
+                                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                              } as React.CSSProperties}>
                                 {n.message}
-                              </div>
-                              <div
-                                className="text-[10px] mt-1"
-                                style={{ color: 'var(--text-faint)' }}
-                              >
-                                {timeAgo(n.created_at)}
-                              </div>
+                              </p>
                             </div>
+                            {!n.is_read && (
+                              <div style={{
+                                width: 8, height: 8, borderRadius: '50%', flexShrink: 0, marginTop: 5,
+                                background: 'var(--accent)', boxShadow: '0 0 5px rgba(99,102,241,0.6)',
+                              }} />
+                            )}
                           </div>
-                        ))
-                      )}
+                        );
+                      })}
+                    </div>
+
+                    {/* Footer */}
+                    <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+                        {notifications.length} total notifications
+                      </span>
                     </div>
                   </motion.div>
                 )}
