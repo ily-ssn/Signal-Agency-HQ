@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
@@ -18,6 +18,13 @@ const PendingApproval  = React.lazy(() => import('./components/PendingApproval')
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
+
+// Google accounts always allowed into the agency portal, even before a
+// staff profile row exists in the DB (or if the row has the wrong role).
+const ADMIN_EMAILS = [
+  'craigh859@gmail.com',
+  'shayne@luxenovastudios.com',
+];
 
 // ── Profile hydration ─────────────────────────────────────────
 function fallbackProfile(authUser: User): Profile {
@@ -121,22 +128,23 @@ function AuthenticatedApp() {
           if (intent === 'agency') {
             localStorage.removeItem('signal_login_intent');
 
-            if (profile === null) {
-              // No DB profile row yet — build one from auth metadata so agency
-              // staff can access the portal on first login (they can complete
-              // their profile from settings afterwards).
-              const seed = fallbackProfile(session.user);
-              seed.role = 'admin';
-              seed.access_level = 'admin';
-              setUser(seed);
+            const email = (session.user.email ?? '').toLowerCase();
+            const isAllowlisted = ADMIN_EMAILS.includes(email);
+            const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
+
+            if (!isStaff && !isAllowlisted) {
+              await supabase.auth.signOut();
+              setAdminAccessDenied(true);
               setLoading(false);
               return;
             }
 
-            const isStaff = ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
             if (!isStaff) {
-              await supabase.auth.signOut();
-              setAdminAccessDenied(true);
+              // Allowlisted email with no staff profile row (or one stuck on
+              // the wrong role) — grant admin from auth metadata so they can
+              // get in; the DB row can be corrected from the portal later.
+              const seed = profile ?? fallbackProfile(session.user);
+              setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
               setLoading(false);
               return;
             }
@@ -236,14 +244,11 @@ function AuthenticatedApp() {
   // Lock screen — shown over any authenticated state after idle
   if (locked && user) {
     return (
-      <AnimatePresence>
-        <LockScreen
-          key="lock"
-          user={user as Profile}
-          onUnlock={handleUnlock}
-          onSignOut={handleLogout}
-        />
-      </AnimatePresence>
+      <LockScreen
+        user={user}
+        onUnlock={handleUnlock}
+        onSignOut={handleLogout}
+      />
     );
   }
 
