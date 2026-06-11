@@ -39,70 +39,7 @@ interface Submission {
   revision_note?: string;
 }
 
-const DEMO_SUBMISSIONS: Submission[] = [
-  {
-    id: 'sub-1',
-    creator: 'Maya Thompson',
-    brand: 'GlowSkin Beauty',
-    campaign: 'Dewy Skin Summer',
-    platform: 'instagram',
-    submitted_at: '2026-05-24T10:00:00Z',
-    stage: 'agency_review',
-    content_url: 'https://example.com/reel1',
-    thumbnail_color: 'linear-gradient(135deg,#833ab4,#fd1d1d)',
-    caption: 'Summer skin done right #GlowSkin #SummerSkin',
-    notes: 'Used soft morning light as briefed.',
-  },
-  {
-    id: 'sub-2',
-    creator: 'Jordan Blake',
-    brand: 'FitFuel Nutrition',
-    campaign: 'Morning Fuel',
-    platform: 'tiktok',
-    submitted_at: '2026-05-23T14:30:00Z',
-    stage: 'brand_review',
-    content_url: 'https://example.com/tiktok1',
-    thumbnail_color: 'linear-gradient(135deg,#1a1a2e,#16213e)',
-    caption: 'Starting the day right with @FitFuel',
-    notes: '',
-  },
-  {
-    id: 'sub-3',
-    creator: 'Priya Sharma',
-    brand: 'LuxeTravel Co.',
-    campaign: 'Hidden Gems',
-    platform: 'youtube',
-    submitted_at: '2026-05-22T09:00:00Z',
-    stage: 'approved',
-    thumbnail_color: 'linear-gradient(135deg,#f7971e,#ffd200)',
-    caption: 'Hidden gems of Porto nobody tells you about',
-    notes: '',
-  },
-  {
-    id: 'sub-4',
-    creator: 'Marcus Cole',
-    brand: 'GlowSkin Beauty',
-    campaign: "Men's Glow",
-    platform: 'instagram',
-    submitted_at: '2026-05-21T16:00:00Z',
-    stage: 'needs_revision',
-    thumbnail_color: 'linear-gradient(135deg,#2193b0,#6dd5ed)',
-    revision_note:
-      'Please re-shoot without the ring light flare on the product.',
-  },
-  {
-    id: 'sub-5',
-    creator: 'Aisha Obi',
-    brand: 'StyleHaus',
-    campaign: 'Spring Drop',
-    platform: 'tiktok',
-    submitted_at: '2026-05-20T11:00:00Z',
-    stage: 'creator_submitted',
-    thumbnail_color: 'linear-gradient(135deg,#ff9966,#ff5e62)',
-    caption: 'Spring wardrobe essentials',
-    notes: 'Shot on iPhone 15 Pro as requested.',
-  },
-];
+const DEMO_SUBMISSIONS: Submission[] = [];
 
 type FilterKey = 'all' | 'pending' | 'approved' | 'needs_revision';
 

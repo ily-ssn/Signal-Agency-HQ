@@ -208,8 +208,10 @@ function buildTickerItems(): { dot: string; text: string }[] {
     });
   }
 
-  const avgHealth = Math.round(DEMO_CREATORS.reduce((s, c) => s + (c.health_score ?? 70), 0) / DEMO_CREATORS.length);
-  items.push({ dot: '#10b981', text: `Roster avg health score: ${avgHealth}/100 · ${DEMO_CREATORS.length} active creators` });
+  if (DEMO_CREATORS.length > 0) {
+    const avgHealth = Math.round(DEMO_CREATORS.reduce((s, c) => s + (c.health_score ?? 70), 0) / DEMO_CREATORS.length);
+    items.push({ dot: '#10b981', text: `Roster avg health score: ${avgHealth}/100 · ${DEMO_CREATORS.length} active creators` });
+  }
 
   return items;
 }

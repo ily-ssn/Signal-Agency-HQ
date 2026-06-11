@@ -346,11 +346,6 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     if (error) { setErrorText(error.message); setBusy(false); }
   };
 
-  const handleDemoLogin = () => {
-    localStorage.setItem('signal_demo', loginType === 'agency' ? 'admin' : 'creator');
-    window.location.reload();
-  };
-
   const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin };
 
   return (
@@ -398,12 +393,6 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
             boxShadow: '0 20px 60px rgba(0,0,0,0.28)',
           }}>
             <LoginForm {...formProps} />
-          </div>
-          <div style={{ textAlign: 'center', marginTop: 16 }}>
-            <button type="button" onClick={handleDemoLogin}
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.30)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.05em' }}>
-              Try demo
-            </button>
           </div>
         </motion.div>
       </div>
@@ -517,17 +506,6 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
               boxShadow: '0 32px 80px rgba(0,0,0,0.50), 0 1px 0 rgba(255,255,255,0.08) inset',
             }}>
               <LoginForm {...formProps} />
-            </div>
-            <div style={{ textAlign: 'center', marginTop: 14 }}>
-              <button
-                type="button"
-                onClick={handleDemoLogin}
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.32)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.06em', transition: 'color 0.15s' }}
-                onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.60)')}
-                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.32)')}
-              >
-                Try demo
-              </button>
             </div>
           </motion.div>
         </div>

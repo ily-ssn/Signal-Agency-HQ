@@ -5,22 +5,19 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 
-// ── Demo fallback ─────────────────────────────────────────────
-const DEMO_PUBLIC_PROFILE = {
-  full_name: 'Maya Johnson',
-  username: 'maya',
-  niche: 'Lifestyle & Beauty',
-  bio: 'UK lifestyle & beauty creator. Making everyday moments feel special. 📸✨',
-  instagram_followers: 84200,
-  tiktok_followers: 127000,
-  youtube_subscribers: 12400,
-  engagement_rate: 4.7,
-  instagram_handle: 'mayajohnson',
-  tiktok_handle: 'mayajohnson',
-  location: 'London, UK',
-};
-
-type PublicProfile = typeof DEMO_PUBLIC_PROFILE;
+interface PublicProfile {
+  full_name: string;
+  username: string;
+  niche: string;
+  bio: string;
+  instagram_followers: number;
+  tiktok_followers: number;
+  youtube_subscribers: number;
+  engagement_rate: number;
+  instagram_handle: string;
+  tiktok_handle: string;
+  location: string;
+}
 
 // ── Helpers ───────────────────────────────────────────────────
 function formatFollowers(n: number): string {
@@ -225,20 +222,10 @@ export default function PublicMediaKit() {
         if (data) {
           setProfile(data as PublicProfile);
         } else {
-          // Demo mode fallback
-          if (username === 'maya' || username === '') {
-            setProfile(DEMO_PUBLIC_PROFILE);
-          } else {
-            setNotFound(true);
-          }
-        }
-      } catch {
-        // Supabase unreachable — use demo if username matches
-        if (username === 'maya' || username === '') {
-          setProfile(DEMO_PUBLIC_PROFILE);
-        } else {
           setNotFound(true);
         }
+      } catch {
+        setNotFound(true);
       } finally {
         setLoading(false);
       }

@@ -3,8 +3,6 @@ import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
-import { isDemoMode } from './lib/db';
-import { DEMO_STAFF, DEMO_CREATORS } from './data/demoSeed';
 import type { Profile } from './types';
 import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
@@ -216,29 +214,6 @@ function AuthenticatedApp() {
   function handleUnlock() {
     setLocked(false);
     resume();
-  }
-
-  // Demo mode — bypass all auth
-  const demoType = localStorage.getItem('signal_demo');
-  if (demoType === 'admin') {
-    const demoAdmin = DEMO_STAFF.find(s => s.role === 'admin') ?? DEMO_STAFF[0];
-    return (
-      <AgencyLayout
-        user={demoAdmin}
-        onLogout={() => { localStorage.removeItem('signal_demo'); window.location.reload(); }}
-        runAI={async () => ''}
-      />
-    );
-  }
-  if (demoType === 'creator') {
-    const demoCreator = DEMO_CREATORS[0];
-    return (
-      <CreatorLayout
-        user={demoCreator}
-        onLogout={() => { localStorage.removeItem('signal_demo'); window.location.reload(); }}
-        runAI={async () => ''}
-      />
-    );
   }
 
   if (loading) return <LoadingSpinner />;

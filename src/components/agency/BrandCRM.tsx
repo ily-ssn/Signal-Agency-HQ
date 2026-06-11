@@ -9,55 +9,7 @@ interface Props {
   user: Profile;
 }
 
-// Fallback brands if DEMO_BRANDS is unavailable (it is available from demoSeed)
-const BRANDS: Brand[] = DEMO_BRANDS.length
-  ? DEMO_BRANDS
-  : [
-      {
-        id: 'brand-glowskin',
-        name: 'GlowSkin Beauty',
-        industry: 'Beauty',
-        niche_tags: ['beauty', 'skincare'],
-        contact_name: 'Sarah Chen',
-        contact_email: 'sarah@glowskin.com',
-        relationship_status: 'active',
-        deals_count: 3,
-        created_at: '2025-01-01T00:00:00Z',
-      },
-      {
-        id: 'brand-fitfuel',
-        name: 'FitFuel Nutrition',
-        industry: 'Health/Fitness',
-        niche_tags: ['fitness', 'health'],
-        contact_name: 'Tom Walsh',
-        contact_email: 'tom@fitfuel.co.uk',
-        relationship_status: 'active',
-        deals_count: 2,
-        created_at: '2025-02-01T00:00:00Z',
-      },
-      {
-        id: 'brand-luxetravel',
-        name: 'LuxeTravel Co.',
-        industry: 'Travel',
-        niche_tags: ['travel', 'lifestyle'],
-        contact_name: 'Emma Russo',
-        contact_email: 'emma@luxetravel.com',
-        relationship_status: 'active',
-        deals_count: 1,
-        created_at: '2025-03-01T00:00:00Z',
-      },
-      {
-        id: 'brand-stylehaus',
-        name: 'StyleHaus',
-        industry: 'Fashion',
-        niche_tags: ['fashion', 'style'],
-        contact_name: 'Zara Ahmed',
-        contact_email: 'zara@stylehaus.co.uk',
-        relationship_status: 'prospect',
-        deals_count: 0,
-        created_at: '2025-04-01T00:00:00Z',
-      },
-    ];
+const BRANDS: Brand[] = DEMO_BRANDS;
 
 type FilterKey = 'all' | 'active' | 'prospect' | 'inactive';
 
@@ -118,24 +70,9 @@ function fmt(n: number) {
   return `£${n.toLocaleString('en-GB')}`;
 }
 
-const DEMO_NOTES: Record<string, string> = {
-  'brand-luma':
-    'Strong relationship — Priya is very responsive. Prefer warm neutral visuals. Budget usually anchored at £1,800 for micro creators.',
-  'brand-veloura':
-    'Tom prefers WhatsApp over email for quick updates. Fast turnaround expected — 7 day briefs. Two active creators on roster.',
-  'brand-floree':
-    'Premium partner. Exclusivity clause 30 days either side. Isabelle reviews all content personally before approving.',
-  'brand-mvmt':
-    'New contact. First outreach went well. Jade is open to a roster pitch in Q3.',
-  'brand-glow':
-    'Paused — Sam went on maternity leave in April 2026. Follow up Q4. Good fit for lifestyle creators.',
-};
+const DEMO_NOTES: Record<string, string> = {};
 
-const ACTIVITY_LOG = [
-  { label: 'Deal contracted', date: '12 May 2026' },
-  { label: 'Brief delivered', date: '5 May 2026' },
-  { label: 'First contact', date: '1 Feb 2026' },
-];
+const ACTIVITY_LOG: { label: string; date: string }[] = [];
 
 export default function BrandCRM({ user: _user }: Props) {
   const [search, setSearch] = useState('');
