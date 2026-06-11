@@ -12,6 +12,7 @@ import type {
   AppNotification, Message, GrowthDataPoint, HealthFlag,
   Opportunity, Resource, Assignment, PendingRegistration,
 } from '../types';
+import { CURRICULUM_PROGRAMS, CURRICULUM_MODULES } from '../data/curriculum';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,7 +312,9 @@ export function subscribeToMessages(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function getPrograms(creatorId?: string): Promise<Program[]> {
-  if (!isSupabaseConfigured) return [];
+  // The built-in Signal Academy curriculum is served whenever the DB has no
+  // training rows (seed SQL not yet run) so the Academy is never empty.
+  if (!isSupabaseConfigured) return CURRICULUM_PROGRAMS;
 
   const { data, error } = await supabase
     .from('training_programs')
@@ -322,9 +325,10 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
     `)
     .order('order_index');
 
-  if (error) { console.error('[db] getPrograms:', error.message); return []; }
+  if (error) { console.error('[db] getPrograms:', error.message); return CURRICULUM_PROGRAMS; }
+  if (!data || data.length === 0) return CURRICULUM_PROGRAMS;
 
-  return (data ?? []).map(p => ({
+  return data.map(p => ({
     id: p.id,
     title: p.title,
     description: p.description,
@@ -341,7 +345,10 @@ export async function getPrograms(creatorId?: string): Promise<Program[]> {
 }
 
 export async function getProgramModules(programId: string): Promise<Module[]> {
-  if (!isSupabaseConfigured) return [];
+  // Built-in curriculum programs (ids prefixed 'cur-') never hit the DB
+  if (programId.startsWith('cur-') || !isSupabaseConfigured) {
+    return CURRICULUM_MODULES.filter(m => m.program_id === programId);
+  }
   const { data, error } = await supabase
     .from('training_modules')
     .select('*, lessons:training_lessons(count)')
@@ -360,7 +367,7 @@ export async function getProgramModules(programId: string): Promise<Module[]> {
 }
 
 export async function getLessons(moduleId: string): Promise<Lesson[]> {
-  if (!isSupabaseConfigured) return [];
+  if (moduleId.startsWith('cur-') || !isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('training_lessons')
     .select('*')

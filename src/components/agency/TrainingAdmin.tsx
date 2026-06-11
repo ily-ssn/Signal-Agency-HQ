@@ -6,9 +6,8 @@ import {
   Star, Layers, Edit3, Eye,
 } from 'lucide-react';
 import type { Profile, Program, Module, Assignment } from '../../types';
-import {
-  DEMO_PROGRAMS, DEMO_MODULES, DEMO_PENDING_ASSIGNMENTS,
-} from '../../data/demoSeed';
+import { DEMO_PENDING_ASSIGNMENTS } from '../../data/demoSeed';
+import { CURRICULUM_PROGRAMS, CURRICULUM_MODULES } from '../../data/curriculum';
 
 interface Props {
   user: Profile;
@@ -40,7 +39,7 @@ function statusBadge(status: string) {
 
 export default function TrainingAdmin({ user }: Props) {
   const [tab, setTab] = useState<Tab>('programs');
-  const [programs] = useState<Program[]>(DEMO_PROGRAMS);
+  const [programs] = useState<Program[]>(CURRICULUM_PROGRAMS);
   const [expandedProgram, setExpandedProgram] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>(DEMO_PENDING_ASSIGNMENTS);
   const [showCreateProgram, setShowCreateProgram] = useState(false);
@@ -56,7 +55,7 @@ export default function TrainingAdmin({ user }: Props) {
   });
 
   const programModules = (programId: string) =>
-    DEMO_MODULES.filter(m => m.program_id === programId);
+    CURRICULUM_MODULES.filter(m => m.program_id === programId);
 
   function toggleExpand(id: string) {
     setExpandedProgram(prev => (prev === id ? null : id));
