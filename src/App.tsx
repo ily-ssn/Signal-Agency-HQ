@@ -123,31 +123,33 @@ function AuthenticatedApp() {
           const profile = await hydrateProfile(session.user);
           if (!active) return;
 
-          // Agency portal guard — check intent set before OAuth
+          const email = (session.user.email ?? '').toLowerCase();
+          const isAllowlisted = ADMIN_EMAILS.includes(email);
+          const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
+
+          // Agency portal guard — check intent set before OAuth.
+          // onAuthStateChange fires multiple times after the redirect, so
+          // everything below the intent check must NOT depend on the one-shot
+          // flag — otherwise the second event signs the user back out.
           const intent = localStorage.getItem('signal_login_intent');
           if (intent === 'agency') {
             localStorage.removeItem('signal_login_intent');
-
-            const email = (session.user.email ?? '').toLowerCase();
-            const isAllowlisted = ADMIN_EMAILS.includes(email);
-            const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
-
             if (!isStaff && !isAllowlisted) {
               await supabase.auth.signOut();
               setAdminAccessDenied(true);
               setLoading(false);
               return;
             }
+          }
 
-            if (!isStaff) {
-              // Allowlisted email with no staff profile row (or one stuck on
-              // the wrong role) — grant admin from auth metadata so they can
-              // get in; the DB row can be corrected from the portal later.
-              const seed = profile ?? fallbackProfile(session.user);
-              setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
-              setLoading(false);
-              return;
-            }
+          if (isAllowlisted && !isStaff) {
+            // Allowlisted email with no staff profile row (or one stuck on
+            // the wrong role) — grant admin from auth metadata so they can
+            // get in; the DB row can be corrected from the portal later.
+            const seed = profile ?? fallbackProfile(session.user);
+            setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
+            setLoading(false);
+            return;
           }
 
           if (profile === null) {
