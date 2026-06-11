@@ -2,13 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ChevronLeft, ChevronRight, Lock, CheckCircle, Award,
-  Play, FileText, ClipboardList, Star, Paperclip, Upload,
-  BookOpen, Sparkles, Youtube, ExternalLink,
+  Play, Star, Paperclip, Upload,
+  BookOpen, Youtube, ExternalLink,
+  Heart, MoreVertical, Plus, UserPlus,
 } from 'lucide-react';
 import type { Profile, Program, Module, Lesson } from '../../types';
 import { getPrograms, getProgramModules, getLessons } from '../../lib/db';
 import BottomSheet from '../shared/BottomSheet';
-import { generateWithBrain } from '../../lib/brain';
 import { youtubeSearch, type YouTubeVideo } from '../../lib/apiClient';
 
 interface MyTrainingProps {
@@ -146,14 +146,14 @@ function BackButton({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
-// ── Filter chip categories ────────────────────────────────────
-const CATEGORY_FILTERS = [
-  { key: 'all',        label: 'All' },
-  { key: 'inProgress', label: 'In Progress' },
-  { key: 'completed',  label: 'Completed' },
-  { key: 'mandatory',  label: 'Mandatory' },
-] as const;
-type CategoryFilter = typeof CATEGORY_FILTERS[number]['key'];
+// ── Four-point sparkle (hero decoration) ──────────────────────
+function SparkleStar({ size, style }: { size: number; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" style={style} fill="white" aria-hidden>
+      <path d="M50 0 C55 35 65 45 100 50 C65 55 55 65 50 100 C45 65 35 55 0 50 C35 45 45 35 50 0Z" />
+    </svg>
+  );
+}
 
 // ── Main component ────────────────────────────────────────────
 export default function MyTraining({ user }: MyTrainingProps) {
@@ -169,8 +169,6 @@ export default function MyTraining({ user }: MyTrainingProps) {
   const [submitted, setSubmitted]                 = useState(false);
   // Course detail bottom sheet
   const [sheetProgram, setSheetProgram]           = useState<Program | null>(null);
-  // Filter chip
-  const [categoryFilter, setCategoryFilter]       = useState<CategoryFilter>('all');
   // Top-level tab (academy / lounge)
   const [mainTab, setMainTab]                     = useState<'academy' | 'lounge'>('academy');
   // Lounge state
@@ -178,9 +176,6 @@ export default function MyTraining({ user }: MyTrainingProps) {
   const [loungeVideos, setLoungeVideos]           = useState<YouTubeVideo[]>([]);
   const [loungeLoading, setLoungeLoading]         = useState(false);
   const [loungeNiche, setLoungeNiche]             = useState('');
-  // Training gap advisor
-  const [gapText, setGapText]                     = useState('');
-  const [gapLoading, setGapLoading]               = useState(false);
   // YouTube related videos
   const [ytVideos, setYtVideos]                   = useState<YouTubeVideo[]>([]);
   const [ytLoading, setYtLoading]                 = useState(false);
@@ -244,21 +239,6 @@ export default function MyTraining({ user }: MyTrainingProps) {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selectedLesson?.id]);
-
-  // Gap advisor — runs after programs load
-  useEffect(() => {
-    if (loading || programs.length === 0) return;
-    const incompleteModules = programs.filter(p => !p.is_completed).map(p => p.title).join(', ');
-    const completedPrograms = programs.filter(p => p.is_completed).length;
-    const totalPrograms = programs.length;
-    const query = `Creator training profile: ${completedPrograms}/${totalPrograms} programs completed. Incomplete: ${incompleteModules}. Creator niche: ${user.niche ?? 'lifestyle'}, tier: ${user.tier ?? 'micro'}. What is their biggest knowledge gap and which 1 program should they prioritise next and why?`;
-    setGapLoading(true);
-    generateWithBrain(query, user)
-      .then(res => setGapText(res.text))
-      .catch(() => setGapText(''))
-      .finally(() => setGapLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, programs.length]);
 
   // Load lounge videos when tab activates
   useEffect(() => {
@@ -334,63 +314,52 @@ export default function MyTraining({ user }: MyTrainingProps) {
     );
   }
 
-  if (!loading && programs.length === 0) {
-    return (
-      <div className="page-pad max-w-2xl mx-auto space-y-4">
-        <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>Your training programs</p>
-        <div className="flex flex-col items-center gap-3 py-20 text-center">
-          <BookOpen size={40} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
-          <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
-            No training programs yet — check back soon.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // ── Program list ──────────────────────────────────────────
   if (view === 'programs') {
-    // Compute quick stats
-    const totalPrograms    = sortedPrograms.length;
-    const completedCount   = sortedPrograms.filter(p => p.is_completed).length;
-    const inProgressCount  = sortedPrograms.filter(p => !p.is_completed && (p.progress_pct ?? 0) > 0).length;
-
-    // Apply filter
-    const filteredPrograms = sortedPrograms.filter(prog => {
-      if (categoryFilter === 'all')        return true;
-      if (categoryFilter === 'completed')  return prog.is_completed;
-      if (categoryFilter === 'inProgress') return !prog.is_completed && (prog.progress_pct ?? 0) > 0;
-      if (categoryFilter === 'mandatory')  return prog.is_mandatory;
-      return true;
-    });
+    const watching = sortedPrograms.filter(p => !p.is_completed && (p.progress_pct ?? 0) > 0);
+    const continueList = watching.length > 0 ? watching : sortedPrograms;
+    const overallPct = programs.length
+      ? Math.round(programs.reduce((s, p) => s + (p.progress_pct ?? 0), 0) / programs.length)
+      : 0;
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+    const firstName = (user.full_name ?? 'Creator').split(' ')[0];
+    const initials = (user.full_name ?? 'C').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    const monthLabel = new Date().toLocaleString('en-GB', { month: 'short' });
+    // Stable decorative bar heights, lifted by real progress
+    const chartBars = [38, 64, 30, 82].map((h, i) => ({
+      h: Math.max(14, Math.min(96, h + (programs[i]?.progress_pct ?? 0) / 5)),
+      lite: i === 3,
+    }));
+    const TAG_STYLES = [
+      { bg: 'rgba(16,185,129,0.12)',  color: '#10b981' },
+      { bg: 'rgba(99,102,241,0.12)',  color: '#6366f1' },
+      { bg: 'rgba(236,72,153,0.12)',  color: '#ec4899' },
+      { bg: 'rgba(245,158,11,0.12)',  color: '#f59e0b' },
+    ];
+    const CAT_ICONS = [
+      { bg: 'rgba(99,102,241,0.12)', color: '#6366f1' },
+      { bg: 'rgba(236,72,153,0.12)', color: '#ec4899' },
+      { bg: 'rgba(56,189,248,0.12)', color: '#0ea5e9' },
+    ];
 
     return (
-      <div className="page-pad max-w-2xl mx-auto space-y-5">
-        <div className="flex items-end justify-between">
-          <div>
-            <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>Academy</h1>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-              {mainTab === 'academy' ? 'Your training programs' : 'Watch. Get inspired. Level up.'}
-            </p>
-          </div>
-        </div>
-
+      <div className="page-pad mx-auto space-y-5" style={{ maxWidth: 1180 }}>
         {/* Main tab switcher */}
         <div
-          className="flex rounded-2xl p-1 gap-1"
+          className="inline-flex rounded-full p-1 gap-1"
           style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
         >
           {([
-            { key: 'academy', label: '🎓 Training' },
-            { key: 'lounge',  label: '🎬 Creator Lounge' },
+            { key: 'academy', label: 'Training' },
+            { key: 'lounge',  label: 'Creator Lounge' },
           ] as const).map(tab => (
             <button
               key={tab.key}
               onClick={() => setMainTab(tab.key)}
-              className="flex-1 rounded-xl text-sm font-bold transition-all"
+              className="rounded-full text-sm font-bold transition-all"
               style={{
-                height: 38,
+                height: 34, padding: '0 18px',
                 background: mainTab === tab.key ? 'var(--accent)' : 'transparent',
                 color: mainTab === tab.key ? '#fff' : 'var(--text-faint)',
                 border: 'none', cursor: 'pointer',
@@ -537,133 +506,391 @@ export default function MyTraining({ user }: MyTrainingProps) {
         {/* ── Academy content (hidden when Lounge active) ── */}
         {mainTab === 'academy' && <>
 
-        {/* AI Training Gap Advisor */}
-        {(gapLoading || gapText) && (
-          <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid rgba(99,102,241,0.3)' }}>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Training Advisor</span>
-              <Sparkles size={12} style={{ color: 'var(--accent)', marginLeft: 'auto' }} />
-            </div>
-            {gapLoading && !gapText && (
-              <div className="space-y-2">
-                {[1,2].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${85-i*15}%` }} />)}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_330px] gap-6 items-start">
+
+          {/* ════ LEFT COLUMN ════ */}
+          <div className="space-y-6 min-w-0">
+
+            {/* Hero banner */}
+            <div style={{
+              position: 'relative', overflow: 'hidden',
+              borderRadius: 20, padding: '36px 36px 32px',
+              background: 'linear-gradient(120deg, #8b7cf6 0%, #6d5ae8 45%, #5b46e0 100%)',
+            }}>
+              <SparkleStar size={64} style={{ position: 'absolute', top: 28, right: 110, opacity: 0.9 }} />
+              <SparkleStar size={26} style={{ position: 'absolute', top: 96, right: 64, opacity: 0.55 }} />
+              <SparkleStar size={16} style={{ position: 'absolute', bottom: 30, right: 210, opacity: 0.4 }} />
+              <div style={{
+                fontSize: 11, fontWeight: 800, letterSpacing: '0.18em',
+                color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', marginBottom: 12,
+              }}>
+                Online Course
               </div>
-            )}
-            {gapText && (
-              <p className="text-xs leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{gapText}</p>
-            )}
-          </div>
-        )}
-
-        {/* Compact stats — 3-col grid */}
-        <div className="grid grid-cols-3 gap-2.5">
-          {[
-            { label: 'Enrolled',    value: totalPrograms },
-            { label: 'In Progress', value: inProgressCount },
-            { label: 'Completed',   value: completedCount },
-          ].map(stat => (
-            <div key={stat.label} className="glass-card rounded-2xl p-3 text-center">
-              <div className="syne num text-xl font-black" style={{ color: 'var(--accent)' }}>{stat.value}</div>
-              <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{stat.label}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Filter chips — horizontal scroll, pill style */}
-        <div
-          className="flex gap-2"
-          style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' } as React.CSSProperties}
-        >
-          {CATEGORY_FILTERS.map(f => {
-            const isActive = categoryFilter === f.key;
-            return (
+              <h2 style={{
+                fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: '#fff',
+                maxWidth: 420, marginBottom: 22,
+              }}>
+                Sharpen Your Skills with Professional Online Courses
+              </h2>
               <button
-                key={f.key}
-                onClick={() => setCategoryFilter(f.key)}
-                className="pill whitespace-nowrap shrink-0 transition-all"
+                onClick={() => { if (sortedPrograms[0]) setSheetProgram(sortedPrograms[0]); }}
+                className="pressable"
                 style={{
-                  background: isActive ? 'var(--accent)' : 'var(--bg-elevated)',
-                  color: isActive ? '#fff' : 'var(--text-faint)',
-                  border: isActive ? '1px solid transparent' : '1px solid var(--border)',
-                  fontWeight: isActive ? 700 : 500,
+                  display: 'inline-flex', alignItems: 'center', gap: 10,
+                  height: 42, padding: '0 8px 0 20px', borderRadius: 999,
+                  background: '#15161a', color: '#fff', border: 'none', cursor: 'pointer',
+                  fontSize: 13, fontWeight: 700,
                 }}
               >
-                {f.label}
+                Join Now
+                <span style={{
+                  width: 28, height: 28, borderRadius: '50%', background: '#fff',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Play size={11} fill="#15161a" color="#15161a" />
+                </span>
               </button>
-            );
-          })}
-        </div>
+            </div>
 
-        {/* 1 col mobile, 2 col sm */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {filteredPrograms.map((prog, i) => (
-            <motion.div
-              key={prog.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.07 }}
-              className="glass-card pressable rounded-2xl overflow-hidden flex flex-col"
-              onClick={() => setSheetProgram(prog)}
-            >
-              {/* Colored header strip — 56px */}
-              <div
-                className="relative flex items-end justify-between px-3 pb-2.5"
-                style={{ height: 56, background: prog.thumbnail_color }}
-              >
-                {prog.is_mandatory && (
-                  <span
-                    className="text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide"
-                    style={{ background: 'rgba(0,0,0,0.45)', color: '#fff' }}
-                  >
-                    Mandatory
-                  </span>
-                )}
-                {prog.is_completed && (
-                  <span
-                    className="ml-auto text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide"
-                    style={{ background: 'rgba(16,185,129,0.85)', color: '#fff' }}
-                  >
-                    Done
-                  </span>
-                )}
+            {/* Category cards */}
+            {sortedPrograms.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {sortedPrograms.slice(0, 3).map((prog, i) => {
+                  const cat = CAT_ICONS[i % CAT_ICONS.length];
+                  const done = Math.round(((prog.progress_pct ?? 0) / 100) * (prog.module_count || 1));
+                  return (
+                    <div key={prog.id} style={{
+                      display: 'flex', alignItems: 'center', gap: 12,
+                      background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                      borderRadius: 14, padding: '14px 14px',
+                    }}>
+                      <div style={{
+                        width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+                        background: cat.bg, color: cat.color,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>
+                        <BookOpen size={18} strokeWidth={2} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 2 }}>
+                          {done}/{prog.module_count || 0} watched
+                        </div>
+                        <div className="truncate" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {prog.title}
+                        </div>
+                      </div>
+                      <MoreVertical size={15} style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Continue Watching */}
+            <div>
+              <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Continue Watching</h3>
+                <div className="flex items-center gap-2">
+                  {[ChevronLeft, ChevronRight].map((Icon, i) => (
+                    <button key={i} style={{
+                      width: 28, height: 28, borderRadius: '50%',
+                      background: i === 1 ? 'var(--accent)' : 'var(--bg-surface)',
+                      border: i === 1 ? 'none' : '1px solid var(--border)',
+                      color: i === 1 ? '#fff' : 'var(--text-secondary)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                    }}>
+                      <Icon size={14} strokeWidth={2.5} />
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Body */}
-              <div className="p-4 flex-1 flex flex-col gap-2">
-                {/* Title — 2-line clamp, Syne bold */}
-                <p
-                  className="syne text-sm font-bold leading-snug"
-                  style={{
-                    color: 'var(--text-primary)',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  } as React.CSSProperties}
-                >
-                  {prog.title}
+              {continueList.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-14 text-center" style={{
+                  background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 16,
+                }}>
+                  <BookOpen size={32} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
+                  <p className="text-sm" style={{ color: 'var(--text-faint)' }}>No training programs yet — check back soon.</p>
+                </div>
+              ) : (
+                <div className="flex gap-4" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', paddingBottom: 4 } as React.CSSProperties}>
+                  {continueList.map((prog, i) => {
+                    const tag = TAG_STYLES[i % TAG_STYLES.length];
+                    return (
+                      <motion.div
+                        key={prog.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.06 }}
+                        className="pressable shrink-0"
+                        onClick={() => setSheetProgram(prog)}
+                        style={{
+                          width: 240, cursor: 'pointer',
+                          background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                          borderRadius: 14, padding: 10,
+                        }}
+                      >
+                        {/* Thumbnail */}
+                        <div style={{
+                          position: 'relative', height: 130, borderRadius: 10,
+                          background: prog.thumbnail_color, overflow: 'hidden', marginBottom: 12,
+                        }}>
+                          <button
+                            onClick={e => e.stopPropagation()}
+                            style={{
+                              position: 'absolute', top: 10, right: 10,
+                              width: 28, height: 28, borderRadius: '50%',
+                              background: 'rgba(255,255,255,0.92)', border: 'none', cursor: 'pointer',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            }}
+                          >
+                            <Heart size={13} style={{ color: '#15161a' }} />
+                          </button>
+                        </div>
+                        {/* Tag pill */}
+                        <span style={{
+                          display: 'inline-block', fontSize: 9.5, fontWeight: 800,
+                          letterSpacing: '0.08em', textTransform: 'uppercase',
+                          background: tag.bg, color: tag.color,
+                          padding: '4px 10px', borderRadius: 999, marginBottom: 8,
+                        }}>
+                          {prog.is_mandatory ? 'Mandatory' : (prog.niche ?? 'Training')}
+                        </span>
+                        {/* Title */}
+                        <p style={{
+                          fontSize: 13.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--text-primary)',
+                          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden', minHeight: 38, marginBottom: 12,
+                        } as React.CSSProperties}>
+                          {prog.title}
+                        </p>
+                        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', alignItems: 'center', gap: 9 }}>
+                          <div style={{
+                            width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+                            background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            color: '#fff', fontSize: 11, fontWeight: 800,
+                          }}>S</div>
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>Signal Academy</div>
+                            <div style={{ fontSize: 10, color: 'var(--text-faint)' }}>Mentor</div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Your Lesson */}
+            <div>
+              <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Your Lesson</h3>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer' }}>See all</span>
+              </div>
+              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
+                {/* Table header */}
+                <div style={{
+                  display: 'grid', gridTemplateColumns: '1.4fr 1fr 1.6fr 64px',
+                  padding: '12px 18px', borderBottom: '1px solid var(--border)',
+                }}>
+                  {['Mentor', 'Type', 'Desc', 'Action'].map(h => (
+                    <span key={h} style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{h}</span>
+                  ))}
+                </div>
+                {sortedPrograms.length === 0 ? (
+                  <div style={{ padding: '22px 18px', fontSize: 12.5, color: 'var(--text-faint)' }}>
+                    No lessons yet — your assigned lessons will appear here.
+                  </div>
+                ) : sortedPrograms.slice(0, 3).map((prog, i, arr) => {
+                  const tag = TAG_STYLES[i % TAG_STYLES.length];
+                  return (
+                    <div key={prog.id} style={{
+                      display: 'grid', gridTemplateColumns: '1.4fr 1fr 1.6fr 64px',
+                      alignItems: 'center', padding: '14px 18px',
+                      borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none',
+                    }}>
+                      <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
+                        <div style={{
+                          width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
+                          background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: '#fff', fontSize: 11, fontWeight: 800,
+                        }}>S</div>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="truncate" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Signal Academy</div>
+                          <div style={{ fontSize: 10.5, color: 'var(--text-faint)' }}>{prog.module_count} modules</div>
+                        </div>
+                      </div>
+                      <div>
+                        <span style={{
+                          display: 'inline-block', fontSize: 9.5, fontWeight: 800,
+                          letterSpacing: '0.08em', textTransform: 'uppercase',
+                          background: tag.bg, color: tag.color,
+                          padding: '4px 10px', borderRadius: 999,
+                        }}>
+                          {prog.niche ?? 'Training'}
+                        </span>
+                      </div>
+                      <div className="truncate" style={{ fontSize: 12.5, color: 'var(--text-secondary)', paddingRight: 12 }}>
+                        {prog.title}
+                      </div>
+                      <button
+                        onClick={() => setSheetProgram(prog)}
+                        style={{
+                          width: 30, height: 30, borderRadius: '50%',
+                          background: 'transparent', border: '1px solid var(--border)',
+                          color: 'var(--text-secondary)', cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}
+                      >
+                        <ChevronRight size={14} strokeWidth={2.2} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ════ RIGHT COLUMN ════ */}
+          <div className="space-y-6">
+
+            {/* Statistic card */}
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 18 }}>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Statistic</h3>
+                <MoreVertical size={15} style={{ color: 'var(--text-faint)' }} />
+              </div>
+
+              {/* Progress ring + avatar */}
+              <div className="flex justify-center" style={{ marginBottom: 14 }}>
+                <div style={{ position: 'relative', width: 116, height: 116 }}>
+                  <svg width={116} height={116} viewBox="0 0 116 116">
+                    <circle cx="58" cy="58" r="52" fill="none" stroke="var(--border)" strokeWidth="5" />
+                    <circle
+                      cx="58" cy="58" r="52" fill="none"
+                      stroke="var(--accent)" strokeWidth="5" strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 52}
+                      strokeDashoffset={2 * Math.PI * 52 * (1 - overallPct / 100)}
+                      transform="rotate(-90 58 58)"
+                      style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1)' }}
+                    />
+                  </svg>
+                  <div style={{
+                    position: 'absolute', inset: 14, borderRadius: '50%',
+                    background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#fff', fontSize: 26, fontWeight: 800,
+                  }}>
+                    {initials}
+                  </div>
+                  <span style={{
+                    position: 'absolute', top: 0, right: -4,
+                    background: 'var(--accent)', color: '#fff',
+                    fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 999,
+                  }}>
+                    {overallPct}%
+                  </span>
+                </div>
+              </div>
+
+              <p style={{ textAlign: 'center', fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+                {greeting} {firstName} 🔥
+              </p>
+              <p style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-faint)', marginBottom: 20 }}>
+                Continue your learning to achieve your target!
+              </p>
+
+              {/* Bar chart */}
+              <div style={{ background: 'var(--bg-elevated)', borderRadius: 12, padding: '16px 14px 10px' }}>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {/* Y axis */}
+                  <div style={{
+                    display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                    height: 96, paddingBottom: 0,
+                  }}>
+                    {[60, 40, 20].map(v => (
+                      <span key={v} style={{ fontSize: 9, color: 'var(--text-faint)' }}>{v}</span>
+                    ))}
+                  </div>
+                  {/* Bars */}
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: 96 }}>
+                    {chartBars.map((bar, i) => (
+                      <div key={i} style={{
+                        width: 22, height: `${bar.h}%`, borderRadius: 7,
+                        background: bar.lite ? 'var(--accent-dim)' : 'var(--accent)',
+                      }} />
+                    ))}
+                  </div>
+                </div>
+                {/* X labels */}
+                <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: 8, paddingLeft: 22 }}>
+                  {[`1-10 ${monthLabel}`, `11-20 ${monthLabel}`, `21-30 ${monthLabel}`].map(l => (
+                    <span key={l} style={{ fontSize: 9, color: 'var(--text-faint)' }}>{l}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Your mentor card */}
+            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Your mentor</h3>
+                <button style={{
+                  width: 26, height: 26, borderRadius: '50%',
+                  background: 'transparent', border: '1px solid var(--border)',
+                  color: 'var(--text-secondary)', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Plus size={13} strokeWidth={2.2} />
+                </button>
+              </div>
+
+              {user.manager_name ? (
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
+                    <div style={{
+                      width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                      background: 'linear-gradient(135deg,#f59e0b,#ec4899)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: '#fff', fontSize: 13, fontWeight: 800,
+                    }}>
+                      {user.manager_name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="truncate" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{user.manager_name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>Mentor</div>
+                    </div>
+                  </div>
+                  <button style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                    height: 28, padding: '0 12px', borderRadius: 999,
+                    background: 'transparent', border: '1px solid var(--border)',
+                    color: 'var(--text-secondary)', cursor: 'pointer',
+                    fontSize: 11, fontWeight: 700,
+                  }}>
+                    <UserPlus size={11} strokeWidth={2.2} />
+                    Follow
+                  </button>
+                </div>
+              ) : (
+                <p style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 16 }}>
+                  No mentor assigned yet.
                 </p>
+              )}
 
-                {/* Progress bar — 3px height */}
-                <div className="xp-bar" style={{ height: 3, borderRadius: 2 }}>
-                  <div
-                    className="xp-bar-fill"
-                    style={{ width: `${prog.progress_pct ?? 0}%`, height: '100%', borderRadius: 2 }}
-                  />
-                </div>
-
-                {/* Duration + lesson count row */}
-                <div className="flex items-center gap-2 mt-auto pt-1" style={{ color: 'var(--text-faint)' }}>
-                  <span className="text-[10px]">
-                    {prog.module_count} module{prog.module_count !== 1 ? 's' : ''}
-                  </span>
-                  <span className="text-[10px]">·</span>
-                  <span className="text-[10px]">{prog.progress_pct ?? 0}% complete</span>
-                </div>
-              </div>
-            </motion.div>
-          ))}
+              <button style={{
+                width: '100%', height: 38, borderRadius: 10,
+                background: 'var(--accent-dim)', border: 'none',
+                color: 'var(--accent)', cursor: 'pointer',
+                fontSize: 12.5, fontWeight: 700,
+              }}>
+                See All
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="mobile-nav-pad" />
