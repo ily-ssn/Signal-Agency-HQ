@@ -51,7 +51,7 @@ async function hydrateProfile(authUser: User): Promise<Profile | null> {
     // Any non-staff account with no social handle = RegistrationForm was never
     // completed. Catch this regardless of approval_status so the check works
     // even if the DB trigger wasn't patched to set 'pending'.
-    const isStaff = ['owner', 'admin', 'ops'].includes(profile.role);
+    const isStaff = ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
     if (!isStaff && !profile.instagram_handle && !profile.tiktok_handle && !profile.youtube_handle) {
       return null;
     }
@@ -77,6 +77,7 @@ function AuthenticatedApp() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [locked, setLocked] = useState(false);
   const [adminAccessDenied, setAdminAccessDenied] = useState(false);
+  const [authError, setAuthError] = useState('');
   // authUser is set when Supabase session exists but no profile row yet (new user)
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
 
@@ -119,9 +120,21 @@ function AuthenticatedApp() {
           const intent = localStorage.getItem('signal_login_intent');
           if (intent === 'agency') {
             localStorage.removeItem('signal_login_intent');
-            const isStaff = profile && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
+
+            if (profile === null) {
+              // No DB profile row yet — build one from auth metadata so agency
+              // staff can access the portal on first login (they can complete
+              // their profile from settings afterwards).
+              const seed = fallbackProfile(session.user);
+              seed.role = 'admin';
+              seed.access_level = 'admin';
+              setUser(seed);
+              setLoading(false);
+              return;
+            }
+
+            const isStaff = ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
             if (!isStaff) {
-              // Not staff (or new user with no profile) — block access
               await supabase.auth.signOut();
               setAdminAccessDenied(true);
               setLoading(false);
@@ -130,17 +143,17 @@ function AuthenticatedApp() {
           }
 
           if (profile === null) {
-            // Only show registration form for explicitly new creator sign-ups.
-            // If no flag is set, the user has an existing session but no profile
-            // (e.g. an admin account before DB setup) — sign them out cleanly.
             const isNewCreator = localStorage.getItem('signal_new_creator') === 'true';
             if (isNewCreator) {
               setPendingAuthUser(session.user);
               setUser(null);
             } else {
+              // Returning user whose profile can't be loaded — sign out and
+              // surface an actionable error rather than silently bouncing them.
               await supabase.auth.signOut();
               setUser(null);
               setPendingAuthUser(null);
+              setAuthError('Account not found. Please register or contact Signal Agency.');
             }
           } else {
             setPendingAuthUser(null);
@@ -226,7 +239,7 @@ function AuthenticatedApp() {
       <AnimatePresence>
         <LockScreen
           key="lock"
-          user={user}
+          user={user as Profile}
           onUnlock={handleUnlock}
           onSignOut={handleLogout}
         />
@@ -333,7 +346,7 @@ function AuthenticatedApp() {
     );
   }
 
-  if (!user) return <Login />;
+  if (!user) return <Login initialError={authError} />;
 
   // User registered but awaiting admin approval
   if (user.approval_status === 'pending' || user.approval_status === 'rejected') {

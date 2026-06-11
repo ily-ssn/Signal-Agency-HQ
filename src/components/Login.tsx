@@ -313,12 +313,12 @@ function SignalOrb() {
   );
 }
 
-export default function Login() {
+export default function Login({ initialError = '' }: { initialError?: string }) {
   const [email, setEmail]         = useState('');
   const [password, setPassword]   = useState('');
   const [showPass, setShowPass]   = useState(false);
   const [busy, setBusy]           = useState(false);
-  const [errorText, setErrorText] = useState('');
+  const [errorText, setErrorText] = useState(initialError);
   const [loginType, setLoginType] = useState<LoginType>('influencer');
 
   const handleLogin = async (e: React.FormEvent) => {
