@@ -1,6 +1,21 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+
+// Map raw Supabase auth errors to messages a creator can act on
+function friendlyAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) {
+    return 'Wrong email or password. If you signed up with Google, use the Google button instead.';
+  }
+  if (m.includes('email not confirmed')) {
+    return 'Please confirm your email first — check your inbox for the verification link.';
+  }
+  if (m.includes('failed to fetch') || m.includes('network')) {
+    return 'Could not reach the login server. Check your connection and try again.';
+  }
+  return message;
+}
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 
 function GoogleIcon() {
@@ -61,6 +76,16 @@ function LoginForm({
 
   return (
     <>
+      {!isSupabaseConfigured && (
+        <div style={{
+          marginBottom: 16, padding: '10px 14px', borderRadius: 12,
+          background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.25)',
+          fontSize: 12, color: '#fbbf24', lineHeight: 1.5,
+        }}>
+          Login is unavailable: this deployment is missing its Supabase configuration
+          (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY environment variables).
+        </div>
+      )}
       {/* ── Card top row: Signal. + tab switcher ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
         <span className="syne" style={{ fontSize: 17, fontWeight: 900, color: '#f1f5f9', letterSpacing: '-0.03em' }}>Signal.</span>
@@ -326,7 +351,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     setErrorText('');
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setErrorText(error.message);
+    if (error) setErrorText(friendlyAuthError(error.message));
     setBusy(false);
   };
 
@@ -343,7 +368,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       provider: 'google',
       options: { redirectTo: window.location.origin },
     });
-    if (error) { setErrorText(error.message); setBusy(false); }
+    if (error) { setErrorText(friendlyAuthError(error.message)); setBusy(false); }
   };
 
   const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin };

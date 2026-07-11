@@ -151,18 +151,13 @@ function AuthenticatedApp() {
           }
 
           if (profile === null) {
-            const isNewCreator = localStorage.getItem('signal_new_creator') === 'true';
-            if (isNewCreator) {
-              setPendingAuthUser(session.user);
-              setUser(null);
-            } else {
-              // Returning user whose profile can't be loaded — sign out and
-              // surface an actionable error rather than silently bouncing them.
-              await supabase.auth.signOut();
-              setUser(null);
-              setPendingAuthUser(null);
-              setAuthError('Account not found. Please register or contact Signal Agency.');
-            }
+            // Authenticated but no completed profile row — send them to the
+            // registration form to finish setup. Never sign out an
+            // authenticated user here: that produced a "logs me in then
+            // kicks me out" loop for creators on new devices or whose
+            // signal_new_creator flag was missing.
+            setPendingAuthUser(session.user);
+            setUser(null);
           } else {
             setPendingAuthUser(null);
             const key = `signal_welcome_${profile.id}`;
