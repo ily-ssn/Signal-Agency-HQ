@@ -250,41 +250,104 @@ function LoginForm({
 }
 
 // ── Giant orb with arc slices (Crunchy-inspired) ──────────────
+// Floating glass chip label — no static transform on the element motion
+// animates (mixing the two makes the transform fight itself every frame)
+function OrbChip({
+  label, style, float, duration, delay,
+}: { label: string; style: React.CSSProperties; float: number; duration: number; delay: number }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, y: [0, float, 0] }}
+      transition={{
+        opacity: { duration: 0.8, delay: delay + 0.4 },
+        y: { duration, repeat: Infinity, ease: 'easeInOut', delay },
+      }}
+      style={{
+        position: 'absolute',
+        display: 'flex', alignItems: 'center', gap: 7,
+        padding: '7px 14px', borderRadius: 999,
+        background: 'rgba(255,255,255,0.08)',
+        border: '1px solid rgba(255,255,255,0.14)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.20)',
+        whiteSpace: 'nowrap',
+        ...style,
+      }}
+    >
+      <span style={{
+        width: 5, height: 5, borderRadius: '50%',
+        background: '#a5b4fc', boxShadow: '0 0 8px rgba(165,180,252,0.9)',
+        flexShrink: 0,
+      }} />
+      <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.80)', letterSpacing: '0.04em' }}>
+        {label}
+      </span>
+    </motion.div>
+  );
+}
+
 function SignalOrb() {
   return (
     <div style={{ position: 'relative', width: 580, height: 580, flexShrink: 0 }}>
-      {/* Outer glow halo */}
-      <div style={{
-        position: 'absolute', inset: -60,
-        borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(99,102,241,0.20) 0%, transparent 70%)',
-        filter: 'blur(40px)',
-      }} />
+      {/* Outer glow halo — slow breathing */}
+      <motion.div
+        animate={{ opacity: [0.7, 1, 0.7], scale: [1, 1.05, 1] }}
+        transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          position: 'absolute', inset: -60,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(99,102,241,0.22) 0%, transparent 70%)',
+          filter: 'blur(40px)',
+        }}
+      />
 
-      {/* Main orb body */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        borderRadius: '50%',
-        background: 'radial-gradient(circle at 38% 36%, rgba(167,139,250,0.95) 0%, rgba(99,102,241,0.80) 30%, rgba(67,56,202,0.60) 55%, rgba(37,99,235,0.30) 75%, transparent 90%)',
-        overflow: 'hidden',
-      }}>
-        {/* Arc slice stripes — vertical ellipses like Crunchy */}
-        {[-220, -110, 0, 110, 220].map((x, i) => (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              top: '50%', left: '50%',
-              width: 140,
-              height: '115%',
-              transform: `translate(calc(-50% + ${x}px), -50%)`,
-              borderRadius: '50%',
-              border: '1px solid rgba(255,255,255,0.18)',
-              background: `linear-gradient(to right, transparent, rgba(255,255,255,${0.02 + i * 0.01}), transparent)`,
-              pointerEvents: 'none',
-            }}
-          />
-        ))}
+      {/* Main orb body — gentle breathing */}
+      <motion.div
+        animate={{ scale: [1, 1.015, 1] }}
+        transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          position: 'absolute', inset: 0,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle at 38% 36%, rgba(167,139,250,0.95) 0%, rgba(99,102,241,0.80) 30%, rgba(67,56,202,0.60) 55%, rgba(37,99,235,0.30) 75%, transparent 90%)',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Arc stripe field — very slow rotation for a living globe feel */}
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 90, repeat: Infinity, ease: 'linear' }}
+          style={{ position: 'absolute', inset: '-20%' }}
+        >
+          {[-220, -110, 0, 110, 220].map((x, i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                top: '50%', left: '50%',
+                width: 140,
+                height: '115%',
+                transform: `translate(calc(-50% + ${x}px), -50%)`,
+                borderRadius: '50%',
+                border: '1px solid rgba(255,255,255,0.16)',
+                background: `linear-gradient(to right, transparent, rgba(255,255,255,${0.02 + i * 0.01}), transparent)`,
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
+        </motion.div>
+
+        {/* Specular sweep — a soft light band drifting across */}
+        <motion.div
+          animate={{ x: ['-30%', '30%', '-30%'] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+          style={{
+            position: 'absolute', inset: 0,
+            background: 'linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.07) 48%, rgba(255,255,255,0.10) 52%, transparent 70%)',
+            pointerEvents: 'none',
+          }}
+        />
 
         {/* "Signal." brand inside orb */}
         <div style={{
@@ -302,38 +365,12 @@ function SignalOrb() {
             letterSpacing: '0.25em', color: 'rgba(255,255,255,0.50)',
           }}>Creator Platform</span>
         </div>
-      </div>
-
-      {/* Floating labels — positioned around the orb like Crunchy */}
-      <motion.div
-        animate={{ y: [0, -6, 0] }}
-        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-        style={{ position: 'absolute', top: '12%', left: '12%' }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-          Brand partnerships
-        </span>
       </motion.div>
 
-      <motion.div
-        animate={{ y: [0, 6, 0] }}
-        transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
-        style={{ position: 'absolute', top: '50%', left: '-4%', transform: 'translateY(-50%)' }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-          AI coaching
-        </span>
-      </motion.div>
-
-      <motion.div
-        animate={{ y: [0, -5, 0] }}
-        transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
-        style={{ position: 'absolute', bottom: '14%', right: '6%', textAlign: 'right' }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-          Growth analytics
-        </span>
-      </motion.div>
+      {/* Floating chips around the orb */}
+      <OrbChip label="Brand partnerships" style={{ top: '11%', left: '8%' }}   float={-7} duration={4.5} delay={0} />
+      <OrbChip label="AI coaching"        style={{ top: '46%', left: '-7%' }}  float={7}  duration={5.2} delay={0.8} />
+      <OrbChip label="Growth analytics"   style={{ bottom: '13%', right: '4%' }} float={-6} duration={4.8} delay={1.5} />
     </div>
   );
 }
@@ -375,6 +412,28 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
 
   return (
     <div style={{ minHeight: '100vh', background: '#08080e', overflow: 'hidden', position: 'relative' }}>
+
+      {/* ── Ambient drifting glow field ────────────────────────── */}
+      <motion.div
+        animate={{ x: [0, 60, 0], y: [0, -40, 0] }}
+        transition={{ duration: 26, repeat: Infinity, ease: 'easeInOut' }}
+        style={{
+          position: 'absolute', top: '-15%', left: '-10%',
+          width: 560, height: 560, borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(99,102,241,0.10) 0%, transparent 70%)',
+          filter: 'blur(70px)', pointerEvents: 'none',
+        }}
+      />
+      <motion.div
+        animate={{ x: [0, -70, 0], y: [0, 50, 0] }}
+        transition={{ duration: 32, repeat: Infinity, ease: 'easeInOut', delay: 4 }}
+        style={{
+          position: 'absolute', bottom: '-20%', left: '30%',
+          width: 640, height: 640, borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(139,92,246,0.08) 0%, transparent 70%)',
+          filter: 'blur(80px)', pointerEvents: 'none',
+        }}
+      />
 
       {/* ── Top navigation bar ─────────────────────────────────── */}
       <nav style={{
@@ -450,14 +509,19 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
               marginBottom: 28,
             }}>
               Your career,<br />
-              <span style={{
-                background: 'linear-gradient(135deg, #a78bfa 0%, #818cf8 40%, #60a5fa 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}>
+              <motion.span
+                animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
+                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                style={{
+                  background: 'linear-gradient(115deg, #a78bfa 0%, #818cf8 30%, #60a5fa 50%, #818cf8 70%, #a78bfa 100%)',
+                  backgroundSize: '220% 100%',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  backgroundClip: 'text',
+                }}
+              >
                 on signal.
-              </span>
+              </motion.span>
             </h1>
 
             <p style={{
@@ -482,12 +546,18 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
                   transition={{ delay }}
                   style={{ display: 'flex', alignItems: 'center', gap: 14 }}
                 >
-                  <div style={{
-                    width: 7, height: 7, borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #6366f1, #818cf8)',
-                    boxShadow: '0 0 8px rgba(99,102,241,0.6)',
-                    flexShrink: 0,
-                  }} />
+                  <motion.div
+                    animate={{ scale: [1, 1.35, 1], boxShadow: [
+                      '0 0 6px rgba(99,102,241,0.5)',
+                      '0 0 14px rgba(99,102,241,0.9)',
+                      '0 0 6px rgba(99,102,241,0.5)',
+                    ] }}
+                    transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', delay: delay * 4 }}
+                    style={{
+                      width: 7, height: 7, borderRadius: '50%',
+                      background: 'linear-gradient(135deg, #6366f1, #818cf8)',
+                      flexShrink: 0,
+                    }} />
                   <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.52)', fontWeight: 500, letterSpacing: '0.01em' }}>
                     {label}
                   </span>
@@ -509,7 +579,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            style={{ position: 'absolute', right: -80, top: '50%', transform: 'translateY(-50%)', zIndex: 0 }}
+            style={{ position: 'absolute', right: -80, top: '50%', y: '-50%', zIndex: 0 }}
           >
             <SignalOrb />
           </motion.div>
