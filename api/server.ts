@@ -2,6 +2,7 @@ import express from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
+import { createAuthMiddleware, requireStaff } from './auth';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
@@ -66,48 +67,25 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const supabase = createClient(
   process.env.SUPABASE_URL || 'https://placeholder.supabase.co',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder'
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder',
+  { auth: { persistSession: false, autoRefreshToken: false } }
 );
 
-// ── Auth middleware ───────────────────────────────────────────────────────────
-// Verifies Supabase JWT when present. Demo requests (no token / demo token) pass through.
-async function verifyAuth(
-  req: express.Request,
-  res: express.Response,
-  next: express.NextFunction
-) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // No token → demo mode; allow through
-    return next();
-  }
+// Verify identity with Supabase Auth, then authorize against the trusted profile.
+const verifyAuth = createAuthMiddleware({
+  configured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY &&
+    !process.env.SUPABASE_URL.includes('placeholder')),
+  getUser: token => supabase.auth.getUser(token),
+  getProfile: async id => supabase.from('profiles')
+    .select('role, approval_status').eq('id', id).maybeSingle(),
+});
 
-  const token = authHeader.slice(7);
-
-  // Explicit demo bypass
-  if (token === 'demo-token' || token === 'placeholder') {
-    return next();
-  }
-
-  // Real Supabase JWT verification
-  if (!process.env.SUPABASE_URL || process.env.SUPABASE_URL.includes('placeholder')) {
-    // Supabase not configured — allow through
-    return next();
-  }
-
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) {
-    return res.status(401).json({ error: 'Invalid or expired session.' });
-  }
-
-  // Attach verified user to request for downstream use
-  (req as AuthRequest).verifiedUser = data.user;
-  next();
-}
-
-interface AuthRequest extends express.Request {
-  verifiedUser?: { id: string; email?: string };
-}
+// Apply authentication once so future protected routes cannot omit it.
+// CORS preflights are handled above; only the health endpoint is public.
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' && req.method === 'GET') return next();
+  return verifyAuth(req, res, next);
+});
 
 // ── Signal personality ────────────────────────────────────────────────────────
 const SIGNAL_PERSONALITY = `You are Signal Agency's AI — the intelligence layer built into the agency's operating system. Signal Agency is a UK-based influencer talent management agency that signs, manages, and grows TikTok, Instagram, and YouTube creators.
@@ -156,7 +134,7 @@ function buildMessages(req: AIRequest): Anthropic.MessageParam[] {
 }
 
 // ── POST /api/ai  (non-streaming) ────────────────────────────────────────────
-app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/ai', aiLimiter, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) return res.status(400).json({ error: 'prompt required' });
 
@@ -179,7 +157,7 @@ app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── POST /api/ai/stream  (SSE streaming) ─────────────────────────────────────
-app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/ai/stream', aiLimiter, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) { res.status(400).json({ error: 'prompt required' }); return; }
 
@@ -217,7 +195,7 @@ app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── GET /api/research ─────────────────────────────────────────────────────────
-app.get('/api/research', async (_req, res) => {
+app.get('/api/research', aiLimiter, requireStaff, async (_req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json({ status: 'demo_mode', items: [] });
@@ -270,7 +248,7 @@ app.get('/api/research', async (_req, res) => {
 });
 
 // ── POST /api/tavily/search ───────────────────────────────────────────────────
-app.post('/api/tavily/search', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/tavily/search', aiLimiter, async (req, res) => {
   const { query } = req.body as { query?: string };
   if (!query?.trim()) return res.status(400).json({ error: 'query required' });
 
@@ -300,7 +278,7 @@ app.post('/api/tavily/search', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── POST /api/youtube/search ──────────────────────────────────────────────────
-app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/youtube/search', aiLimiter, async (req, res) => {
   const { query } = req.body as { query?: string };
   if (!query?.trim()) return res.status(400).json({ error: 'query required' });
 
@@ -340,13 +318,13 @@ app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── GET /api/deal-tracker ─────────────────────────────────────────────────────
-app.get('/api/deal-tracker', async (_req, res) => {
+app.get('/api/deal-tracker', requireStaff, async (_req, res) => {
   try {
     const { data, error } = await supabase.from('active_campaigns').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     res.json({ deals: data || [] });
   } catch {
-    res.json({ deals: [], note: 'Supabase not configured — running in demo mode' });
+    res.status(503).json({ error: 'Deal data is unavailable.' });
   }
 });
 
@@ -358,7 +336,9 @@ app.get('/api/health', (_req, res) => res.json({
   supabase: Boolean(process.env.SUPABASE_URL && !process.env.SUPABASE_URL.includes('placeholder')),
 }));
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => console.log(`Signal API running on port ${PORT}`));
+if (process.env.NODE_ENV !== 'test') {
+  const PORT = process.env.PORT || 3001;
+  app.listen(PORT, () => console.log(`Signal API running on port ${PORT}`));
+}
 
 export default app;

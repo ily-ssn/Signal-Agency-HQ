@@ -196,7 +196,9 @@ function buildBaselineData(user: import('../../types').Profile, days: number): G
       ig_followers: ig,
       tt_followers: tt,
       yt_subscribers: yt,
-    } as GrowthDataPoint;
+      engagement_rate: user.engagement_rate ?? 0,
+      reach: 0,
+    };
   });
 }
 

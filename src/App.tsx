@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import type { Session, User } from '@supabase/supabase-js';
+import type { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
+import { observeSession } from './lib/authSession';
 import type { Profile } from './types';
 import Login from './components/Login';
 import AgencyLayout from './components/agency/AgencyLayout';
@@ -17,53 +18,23 @@ const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
 
-// Google accounts always allowed into the agency portal, even before a
-// staff profile row exists in the DB (or if the row has the wrong role).
-const ADMIN_EMAILS = [
-  'craigh859@gmail.com',
-  'shayne@luxenovastudios.com',
-];
-
-// ── Profile hydration ─────────────────────────────────────────
-function fallbackProfile(authUser: User): Profile {
-  const role = (authUser.user_metadata?.role ?? 'creator') as Profile['role'];
-  return {
-    id: authUser.id,
-    full_name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Signal User',
-    username: authUser.user_metadata?.username || authUser.email?.split('@')[0] || 'signaluser',
-    email: authUser.email || '',
-    role,
-    access_level: role,
-  };
-}
-
-// Returns null when no profile exists or when the profile is incomplete (needs registration)
+// Returns null only for a new creator who has not completed registration.
 async function hydrateProfile(authUser: User): Promise<Profile | null> {
-  if (!isSupabaseConfigured) return fallbackProfile(authUser);
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', authUser.id)
-      .single();
-    if (error?.code === 'PGRST116') return null; // row not found → new user
-    if (error || !data) {
-      // Never fall open on error when Supabase is configured — block access
-      console.error('[auth] hydrateProfile error:', error?.message);
-      return null;
-    }
-    const profile = data as Profile;
-    // Any non-staff account with no social handle = RegistrationForm was never
-    // completed. Catch this regardless of approval_status so the check works
-    // even if the DB trigger wasn't patched to set 'pending'.
-    const isStaff = ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
-    if (!isStaff && !profile.instagram_handle && !profile.tiktok_handle && !profile.youtube_handle) {
-      return null;
-    }
-    return profile;
-  } catch {
+  if (!isSupabaseConfigured) throw new Error('Authentication is not configured');
+  const { data, error } = await supabase
+    .from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const profile = data as Profile;
+  if (!['owner', 'admin', 'ops', 'creator'].includes(profile.role) ||
+      !['pending', 'approved', 'rejected'].includes(profile.approval_status ?? '')) {
+    throw new Error('Invalid account permissions');
+  }
+  if (profile.role === 'creator' && profile.approval_status === 'pending' &&
+      !profile.instagram_handle && !profile.tiktok_handle && !profile.youtube_handle) {
     return null;
   }
+  return profile;
 }
 
 // ── AI runner — all calls route to the backend Claude endpoint ───
@@ -109,73 +80,65 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     let active = true;
+    let sessionUserId: string | null | undefined;
     // Hard deadline: if loading is STILL true after 8s, show login.
     // NOT cleared when onAuthStateChange fires — protects against
     // hydrateProfile hanging indefinitely after the auth event.
     const failSafe = setTimeout(() => { if (active) setLoading(false); }, 8000);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event: string, session: Session | null) => {
-        if (!active) return;
-        if (session?.user) {
-          const profile = await hydrateProfile(session.user);
-          if (!active) return;
+    const stop = observeSession(
+      supabase.auth,
+      async (session, isCurrent) => {
+        if (!session?.user) { setLoading(false); return; }
+        const profile = await hydrateProfile(session.user);
+        if (!isCurrent()) return;
 
-          const email = (session.user.email ?? '').toLowerCase();
-          const isAllowlisted = ADMIN_EMAILS.includes(email);
-          const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
-
-          // Agency portal guard — check intent set before OAuth.
-          // onAuthStateChange fires multiple times after the redirect, so
-          // everything below the intent check must NOT depend on the one-shot
-          // flag — otherwise the second event signs the user back out.
-          const intent = localStorage.getItem('signal_login_intent');
-          if (intent === 'agency') {
-            localStorage.removeItem('signal_login_intent');
-            if (!isStaff && !isAllowlisted) {
-              await supabase.auth.signOut();
-              setAdminAccessDenied(true);
-              setLoading(false);
-              return;
-            }
-          }
-
-          if (isAllowlisted && !isStaff) {
-            // Allowlisted email with no staff profile row (or one stuck on
-            // the wrong role) — grant admin from auth metadata so they can
-            // get in; the DB row can be corrected from the portal later.
-            const seed = profile ?? fallbackProfile(session.user);
-            setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
+        const isStaff = profile?.approval_status === 'approved' &&
+          ['owner', 'admin', 'ops'].includes(profile.role);
+        const intent = localStorage.getItem('signal_login_intent');
+        if (intent === 'agency') {
+          localStorage.removeItem('signal_login_intent');
+          if (!isStaff) {
+            setAdminAccessDenied(true);
             setLoading(false);
+            await supabase.auth.signOut();
             return;
           }
-
-          if (profile === null) {
-            // Authenticated but no completed profile row — send them to the
-            // registration form to finish setup. Never sign out an
-            // authenticated user here: that produced a "logs me in then
-            // kicks me out" loop for creators on new devices or whose
-            // signal_new_creator flag was missing.
-            setPendingAuthUser(session.user);
-            setUser(null);
-          } else {
-            setPendingAuthUser(null);
-            const key = `signal_welcome_${profile.id}`;
-            if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
-              setShowWelcome(true);
-            }
-            setUser(profile);
-          }
-          setLoading(false);
-        } else {
-          setUser(null);
-          setPendingAuthUser(null);
-          setLoading(false);
         }
-      }
+
+        if (profile === null) {
+          setUser(null);
+          setPendingAuthUser(session.user);
+        } else {
+          setPendingAuthUser(null);
+          const key = `signal_welcome_${profile.id}`;
+          setShowWelcome(!localStorage.getItem(key) && profile.approval_status === 'approved');
+          setUser(profile);
+        }
+        setLoading(false);
+      },
+      session => {
+        const nextUserId = session?.user.id ?? null;
+        // Keep same-account token refreshes from discarding an open form.
+        if (sessionUserId === nextUserId) return;
+        sessionUserId = nextUserId;
+        // Never retain another session's profile while loading a new one.
+        setUser(null);
+        setPendingAuthUser(null);
+        setShowWelcome(false);
+        setAuthError('');
+        setLoading(true);
+      },
+      () => {
+        setUser(null);
+        setPendingAuthUser(null);
+        setShowWelcome(false);
+        setAuthError('Could not verify your account. Please try signing in again.');
+        setLoading(false);
+      },
     );
 
-    return () => { active = false; clearTimeout(failSafe); subscription.unsubscribe(); };
+    return () => { active = false; clearTimeout(failSafe); stop(); };
   }, []);
 
   // Real-time listener: when the pending user's profile gets approved/rejected,

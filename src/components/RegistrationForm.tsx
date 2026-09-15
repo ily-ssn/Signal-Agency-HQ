@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, LogOut, Ticket, User as UserIcon, Instagram, Music2, Youtube } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '../types';
-import { createPendingProfile, createPendingRegistration, useInviteCode, validateInviteCode } from '../lib/db';
+import { completeRegistration } from '../lib/db';
 
 interface Props {
   authUser: User;
@@ -89,69 +89,26 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     setBusy(true);
     setError('');
     setInviteError('');
-
-    // Validate invite code if not already stored
-    const storedCode = localStorage.getItem('signal_invite_code');
-    const codeToUse = (storedCode || inviteCode).trim().toUpperCase();
+    const codeToUse = inviteCode.trim().toUpperCase();
     if (!codeToUse) {
       setInviteError('Please enter your invite code to continue.');
       setBusy(false);
       return;
     }
-    if (!storedCode) {
-      const valid = await validateInviteCode(codeToUse);
-      if (!valid) {
-        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
-        setBusy(false);
-        return;
-      }
-      localStorage.setItem('signal_invite_code', codeToUse);
-    }
-
-    const cleanHandle = handle.trim().replace(/^@/, '');
-
-    const ok = await createPendingProfile(authUser.id, {
-      full_name: fullName.trim(),
-      email: authUser.email ?? '',
-      instagram_handle: primaryPlatform === 'Instagram' ? cleanHandle : undefined,
-      tiktok_handle:    primaryPlatform === 'TikTok'    ? cleanHandle : undefined,
-      youtube_handle:   primaryPlatform === 'YouTube'   ? cleanHandle : undefined,
-      niche,
-    });
-
-    if (!ok) {
-      setError('We could not save your registration. Please check your connection and try again.');
+    try {
+      const profile = await completeRegistration({
+        invite_code: codeToUse, full_name: fullName.trim(),
+        primary_platform: primaryPlatform, social_handle: handle.trim().replace(/^@/, ''),
+        niche,
+      });
+      localStorage.removeItem('signal_invite_code');
+      localStorage.removeItem('signal_new_creator');
+      onComplete(profile);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'We could not save your registration. Please try again.');
+    } finally {
       setBusy(false);
-      return;
     }
-
-    // Audit-trail record for the admin approvals queue (non-blocking)
-    await createPendingRegistration({
-      user_id: authUser.id,
-      email: authUser.email ?? '',
-      full_name: fullName.trim(),
-      instagram_handle: primaryPlatform === 'Instagram' ? cleanHandle : undefined,
-      tiktok_handle:    primaryPlatform === 'TikTok'    ? cleanHandle : undefined,
-      youtube_handle:   primaryPlatform === 'YouTube'   ? cleanHandle : undefined,
-      primary_platform: primaryPlatform,
-      oauth_provider: (authUser.app_metadata?.provider as string) === 'google' ? 'google' : 'email',
-    }).catch(() => null);
-
-    // Mark invite code as used
-    useInviteCode(codeToUse, authUser.email || '').catch(() => null);
-    localStorage.removeItem('signal_invite_code');
-    localStorage.removeItem('signal_new_creator');
-
-    // Return a pending profile so App.tsx can show the waiting screen
-    onComplete({
-      id: authUser.id,
-      full_name: fullName.trim(),
-      email: authUser.email ?? '',
-      username: (authUser.email ?? '').split('@')[0],
-      role: 'creator',
-      approval_status: 'pending',
-      niche,
-    });
   }
 
   const canSubmit = fullName.trim().length > 1 && handle.trim().replace(/^@/, '').length > 1;
@@ -237,7 +194,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* Invite code */}
-            {!localStorage.getItem('signal_invite_code') && (
+            {(
               <div>
                 <FieldLabel>Invite code</FieldLabel>
                 <PillField

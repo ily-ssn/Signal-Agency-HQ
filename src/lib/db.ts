@@ -155,7 +155,7 @@ export async function updateDealStage(
     await Promise.all(links.map((l: any) =>
       createNotification({
         user_id: l.creator_id,
-        type: 'deal_update',
+        type: 'deal',
         title: `Deal Update — ${brandName}`,
         message: `Your campaign has moved to: ${label}`,
         is_read: false,
@@ -568,117 +568,39 @@ export async function getPendingRegistrations(): Promise<PendingRegistration[]> 
   return [...regs, ...synthetic];
 }
 
-export async function createPendingRegistration(
-  reg: Omit<PendingRegistration, 'id' | 'created_at' | 'status'>,
-): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  const { error } = await supabase
-    .from('pending_registrations')
-    .upsert({ ...reg, status: 'pending' }, { onConflict: 'email' });
-  if (error) { console.error('[db] createPendingRegistration:', error.message); return false; }
-  return true;
+// Registration and invite redemption must run together on the database.
+export async function completeRegistration(reg: {
+  invite_code: string;
+  full_name: string;
+  primary_platform: 'Instagram' | 'TikTok' | 'YouTube';
+  social_handle: string;
+  niche?: string;
+}): Promise<Profile> {
+  if (!isSupabaseConfigured) throw new Error('Registration is unavailable.');
+  const { data, error } = await supabase.rpc('complete_registration', reg).single();
+  if (error || !data) {
+    if (error?.code === '22023') throw new Error('Invalid registration details or invite code. Please check and try again.');
+    throw new Error('We could not save your registration. Please try again.');
+  }
+  return data as Profile;
 }
 
 export async function approveRegistration(
-  registrationId: string,
-  userId: string | null,
-  reviewedBy: string,
+  _registrationId: string, userId: string | null, _reviewedBy: string,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  if (!userId) { console.error('[db] approveRegistration: no userId'); return false; }
-
-  // Update profiles FIRST — this is the critical operation that unlocks access
-  const { error: profError } = await supabase
-    .from('profiles')
-    .update({ approval_status: 'approved', approved_at: new Date().toISOString() })
-    .eq('id', userId);
-  if (profError) { console.error('[db] approveRegistration profile:', profError.message); return false; }
-
-  // Update pending_registrations as audit trail (non-critical, don't block on failure)
-  const { error: regError } = await supabase
-    .from('pending_registrations')
-    .update({ status: 'approved', reviewed_at: new Date().toISOString() })
-    .eq('id', registrationId);
-  if (regError) console.error('[db] approveRegistration reg record:', regError.message);
-
-  return true;
+  if (!isSupabaseConfigured || !userId) return false;
+  const { data, error } = await supabase.rpc('review_registration', {
+    target_user_id: userId, decision: 'approved',
+  });
+  return !error && data === true;
 }
 
 export async function rejectRegistration(
-  registrationId: string,
-  userId: string | null,
-  reviewedBy: string,
-  notes?: string,
+  _registrationId: string, userId: string | null, _reviewedBy: string, notes?: string,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  if (!userId) { console.error('[db] rejectRegistration: no userId'); return false; }
-  // Update profiles FIRST
-  const { error: profError } = await supabase
-    .from('profiles')
-    .update({ approval_status: 'rejected' })
-    .eq('id', userId);
-  if (profError) { console.error('[db] rejectRegistration profile:', profError.message); return false; }
-
-  // Audit trail — non-blocking
-  const { error: regError } = await supabase
-    .from('pending_registrations')
-    .update({ status: 'rejected', reviewed_at: new Date().toISOString(), review_notes: notes ?? null })
-    .eq('id', registrationId);
-  if (regError) console.error('[db] rejectRegistration reg record:', regError.message);
-  return true;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Invite Codes
-// ─────────────────────────────────────────────────────────────────────────────
-
-export async function validateInviteCode(code: string): Promise<boolean> {
-  if (!isSupabaseConfigured) return true; // allow through in dev
-  const { data, error } = await supabase
-    .from('invite_codes')
-    .select('id, is_used')
-    .eq('code', code.toUpperCase().trim())
-    .single();
-  if (error || !data) return false;
-  return !data.is_used;
-}
-
-export async function useInviteCode(code: string, email: string): Promise<void> {
-  if (!isSupabaseConfigured) return;
-  await supabase
-    .from('invite_codes')
-    .update({ is_used: true, used_by_email: email, used_at: new Date().toISOString() })
-    .eq('code', code.toUpperCase().trim())
-    .eq('is_used', false);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Profile creation
-// ─────────────────────────────────────────────────────────────────────────────
-
-export async function createPendingProfile(authUserId: string, reg: {
-  full_name: string;
-  email: string;
-  instagram_handle?: string;
-  tiktok_handle?: string;
-  youtube_handle?: string;
-  niche?: string;
-}): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
-  const { error } = await supabase.from('profiles').upsert({
-    id: authUserId,
-    username,
-    full_name: reg.full_name,
-    email: reg.email,
-    role: 'creator',
-    approval_status: 'pending',
-    instagram_handle: reg.instagram_handle ?? null,
-    tiktok_handle: reg.tiktok_handle ?? null,
-    youtube_handle: reg.youtube_handle ?? null,
-    niche: reg.niche ?? null,
-    joined_at: new Date().toISOString(),
+  if (!isSupabaseConfigured || !userId) return false;
+  const { data, error } = await supabase.rpc('review_registration', {
+    target_user_id: userId, decision: 'rejected', notes: notes ?? null,
   });
-  if (error) { console.error('[db] createPendingProfile:', error.message); return false; }
-  return true;
+  return !error && data === true;
 }

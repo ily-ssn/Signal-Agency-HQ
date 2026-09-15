@@ -241,7 +241,7 @@ function getProfileStrength(
     {
       label: 'Profile photo',
       hint: 'Upload a profile photo →',
-      done: localState.avatarUploaded || !!user.profile_image_url || !!(user as any).avatar_url,
+      done: localState.avatarUploaded || !!user.avatar_url,
       pts: 10,
     },
   ];
