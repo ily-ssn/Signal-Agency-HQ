@@ -26,7 +26,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
                  WHERE id = auth.uid() AND approval_status = 'approved');
 $$;
 CREATE OR REPLACE FUNCTION public.current_user_role()
-RETURNS public.user_role LANGUAGE sql SECURITY DEFINER STABLE
+RETURNS public.profiles.role%TYPE LANGUAGE sql SECURITY DEFINER STABLE
 SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT role FROM public.profiles
   WHERE id = auth.uid() AND approval_status = 'approved';
@@ -58,8 +58,25 @@ GRANT UPDATE (username, full_name, avatar_url, bio, location, niche,
   instagram_handle, tiktok_handle, youtube_handle,
   instagram_followers, tiktok_followers, youtube_subscribers,
   engagement_rate, last_active) ON public.profiles TO authenticated;
-DROP POLICY IF EXISTS "profiles: self insert" ON public.profiles;
-DROP POLICY IF EXISTS "profiles: admin insert" ON public.profiles;
+-- Normalize legacy policies too: permissive and recursive profile policies
+-- from manually deployed schemas must not bypass caller isolation.
+DO $$
+DECLARE p record;
+BEGIN
+  FOR p IN SELECT policyname FROM pg_policies
+    WHERE schemaname='public' AND tablename='profiles' LOOP
+    EXECUTE format('DROP POLICY %I ON public.profiles', p.policyname);
+  END LOOP;
+END;
+$$;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "profiles: own read" ON public.profiles FOR SELECT TO authenticated USING (id=auth.uid());
+CREATE POLICY "profiles: staff read all" ON public.profiles FOR SELECT TO authenticated USING (public.is_agency_staff());
+CREATE POLICY "profiles: own update" ON public.profiles FOR UPDATE TO authenticated
+  USING (id=auth.uid()) WITH CHECK (id=auth.uid());
+CREATE POLICY "profiles: admin update any" ON public.profiles FOR UPDATE TO authenticated
+  USING (public.current_user_role() IN ('owner','admin'))
+  WITH CHECK (public.current_user_role() IN ('owner','admin'));
 -- Only trusted SQL/service-role administration may assign roles or protected fields.
 
 -- A pending/rejected session must not inherit application access.
@@ -70,8 +87,11 @@ BEGIN
     'brands','deals','deal_creators','briefs','content_approvals','notifications',
     'comms_messages','training_programs','training_modules','training_lessons',
     'creator_training_progress','creator_lesson_completions','assignments',
-    'opportunities','opportunity_interests','xp_events','resources','growth_data'
+    'opportunities','opportunity_interests','xp_events','resources','growth_data',
+    'influencers','files','messages','tasks'
   ] LOOP
+    IF to_regclass(format('public.%I', t)) IS NULL THEN CONTINUE; END IF;
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS "approved session required" ON public.%I', t);
     EXECUTE format('CREATE POLICY "approved session required" ON public.%I AS RESTRICTIVE
       FOR ALL TO authenticated USING (public.is_approved_user())
@@ -80,9 +100,42 @@ BEGIN
 END;
 $$;
 
-ALTER VIEW public.creator_roster SET (security_invoker = true);
-ALTER VIEW public.pipeline_summary SET (security_invoker = true);
-ALTER VIEW public.unread_notification_counts SET (security_invoker = true);
+-- Restore missing tracked views with caller permissions from creation.
+CREATE OR REPLACE VIEW public.creator_roster WITH (security_invoker = true) AS
+SELECT
+  p.id, p.full_name, p.username, p.email, p.niche, p.tier,
+  p.health_score, p.xp, p.level,
+  p.instagram_followers, p.tiktok_followers, p.youtube_subscribers,
+  p.engagement_rate, p.instagram_handle, p.tiktok_handle, p.youtube_handle,
+  p.location, p.bio, p.joined_at, p.last_active, p.manager_id,
+  m.full_name AS manager_name,
+  COUNT(DISTINCT dc.deal_id) FILTER (WHERE d.stage NOT IN ('closed','lost')) AS active_deals,
+  COALESCE(SUM(d.deal_value) FILTER (WHERE d.stage = 'closed'), 0) AS total_earned
+FROM profiles p
+LEFT JOIN profiles m     ON m.id = p.manager_id
+LEFT JOIN deal_creators dc ON dc.creator_id = p.id
+LEFT JOIN deals d          ON d.id = dc.deal_id
+WHERE p.role = 'creator'
+GROUP BY p.id, m.full_name;
+
+CREATE OR REPLACE VIEW public.pipeline_summary WITH (security_invoker = true) AS
+SELECT
+  d.id, d.title, d.brand_name, d.stage, d.deal_value, d.creator_payout,
+  d.platform, d.deadline, d.created_at, d.updated_at,
+  ARRAY_AGG(p.full_name)    AS creator_names,
+  ARRAY_AGG(dc.creator_id)  AS creator_ids
+FROM deals d
+JOIN deal_creators dc ON dc.deal_id = d.id
+JOIN profiles p       ON p.id = dc.creator_id
+GROUP BY d.id;
+
+CREATE OR REPLACE VIEW public.unread_notification_counts WITH (security_invoker = true) AS
+SELECT user_id, COUNT(*) AS unread_count
+FROM notifications
+WHERE is_read = FALSE
+GROUP BY user_id;
+
+
 REVOKE ALL ON public.creator_roster, public.pipeline_summary,
   public.unread_notification_counts FROM PUBLIC, anon;
 GRANT SELECT ON public.creator_roster, public.pipeline_summary,
@@ -109,9 +162,17 @@ WHERE code IN ('SIGNAL-2026-ALPHA','SIGNAL-2026-BETA',
   'SIGNAL-CREATOR-04','SIGNAL-CREATOR-05','SIGNAL-VIP-ACCESS',
   'SIGNAL-LAUNCH-01','SIGNAL-LAUNCH-02') AND NOT is_used;
 REVOKE INSERT, UPDATE, DELETE ON public.pending_registrations FROM PUBLIC, anon, authenticated;
-DROP POLICY IF EXISTS "reg: own insert" ON public.pending_registrations;
-DROP POLICY IF EXISTS "reg: admin update" ON public.pending_registrations;
-DROP POLICY IF EXISTS "reg: admin read" ON public.pending_registrations;
+DO $$
+DECLARE p record;
+BEGIN
+  FOR p IN SELECT tablename,policyname FROM pg_policies
+    WHERE schemaname='public' AND tablename IN ('pending_registrations','invite_codes') LOOP
+    EXECUTE format('DROP POLICY %I ON public.%I', p.policyname,p.tablename);
+  END LOOP;
+END;
+$$;
+CREATE POLICY "reg: own read" ON public.pending_registrations FOR SELECT TO authenticated
+  USING (user_id=auth.uid());
 CREATE POLICY "reg: admin read" ON public.pending_registrations FOR SELECT TO authenticated
   USING (public.is_agency_staff());
 

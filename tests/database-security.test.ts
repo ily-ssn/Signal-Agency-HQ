@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
-test('database authorization and atomic registration', async t => {
+for (const legacy of [false, true]) test('database authorization and atomic registration: ' + (legacy ? 'legacy live schema' : 'tracked schema'), async t => {
   const db = new PGlite();
   try {
     await db.exec(`
@@ -24,9 +24,24 @@ test('database authorization and atomic registration', async t => {
     const dir = new URL('../supabase/migrations/', import.meta.url);
     for (const name of (await readdir(dir)).filter(n => n.endsWith('.sql')).sort()) {
       // Extensions and hosted Realtime publication are outside this in-memory harness.
-      const sql = (await readFile(new URL(name, dir), 'utf8'))
+      let sql = (await readFile(new URL(name, dir), 'utf8'))
         .replace(/^CREATE EXTENSION[^;]+;/gm, '')
         .replace(/^ALTER PUBLICATION[^;]+;/gm, '');
+      if (legacy && name === '001_initial_schema.sql') {
+        sql = sql.replace(/role(\s+)user_role/g, 'role$1text').replace(/RETURNS user_role/g,'RETURNS text');
+      }
+      if (legacy && name === '005_security_hardening.sql') {
+        await db.exec(`
+          DROP VIEW creator_roster,pipeline_summary,unread_notification_counts;
+          CREATE POLICY legacy_open_read ON profiles FOR SELECT TO authenticated USING (true);
+          CREATE POLICY legacy_recursive_staff ON profiles FOR SELECT TO authenticated
+            USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id=auth.uid() AND p.role='admin'));
+          CREATE POLICY legacy_open_registration ON pending_registrations FOR INSERT WITH CHECK (true);
+          CREATE TABLE tasks(id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+          ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY legacy_tasks ON tasks FOR SELECT TO authenticated USING (true);
+        `);
+      }
       await db.exec(sql);
     }
     // Migration must tolerate being applied again.
