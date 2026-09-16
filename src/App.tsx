@@ -87,7 +87,11 @@ async function generateOffline(_prompt: string): Promise<string> {
 }
 
 // ── Authenticated app shell ────────────────────────────────────
-const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+// Idle lock. 30 minutes rather than 5: reading a long brief or drafting a
+// caption routinely idles a tab past a few minutes, and locking a creator
+// out mid-task is friction without a matching security gain — the session
+// itself is still protected by Supabase auth and RLS.
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
