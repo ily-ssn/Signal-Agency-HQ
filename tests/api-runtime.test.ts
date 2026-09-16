@@ -22,6 +22,17 @@ test('compiled API starts as ESM and rejects unauthenticated requests', () => {
         assert.equal(health.status, 200);
         assert.equal((await health.json()).status, 'ok');
         assert.equal((await fetch(url + '/api/deal-tracker')).status, 401);
+        for (let i = 0; i < 120; i++) {
+          assert.equal((await fetch(url + '/api/health', { headers: {
+            'X-Forwarded-For': '192.0.2.10', 'Forwarded': 'for=198.51.100.' + (i + 1)
+          } })).status, 200);
+        }
+        assert.equal((await fetch(url + '/api/health', { headers: {
+          'X-Forwarded-For': '192.0.2.10', 'Forwarded': 'for=203.0.113.5'
+        } })).status, 429);
+        assert.equal((await fetch(url + '/api/health', { headers: {
+          'X-Forwarded-For': '192.0.2.11'
+        } })).status, 200);
       } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     `], { cwd: root, timeout: 30000, env: { ...process.env, NODE_ENV: 'test', VERCEL: '1',
       ANTHROPIC_API_KEY: 'test-placeholder', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' } });

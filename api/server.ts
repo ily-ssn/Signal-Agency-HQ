@@ -5,6 +5,8 @@ import { rateLimit } from 'express-rate-limit';
 import { createAuthMiddleware, requireStaff } from './auth.js';
 
 const app = express();
+// Vercel overwrites X-Forwarded-For at its edge; trust only that final hop.
+if (process.env.VERCEL) app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -46,6 +48,8 @@ app.use((_req, res, next) => {
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 const aiLimiter = rateLimit({
+  // Express uses Vercel's X-Forwarded-For, not the optional Forwarded header.
+  validate: { forwardedHeader: false },
   windowMs: 60 * 1000,           // 1 minute
   max: 30,                        // 30 AI requests per minute per IP
   standardHeaders: 'draft-8',
@@ -54,6 +58,7 @@ const aiLimiter = rateLimit({
 });
 
 const generalLimiter = rateLimit({
+  validate: { forwardedHeader: false },
   windowMs: 60 * 1000,
   max: 120,
   standardHeaders: 'draft-8',
