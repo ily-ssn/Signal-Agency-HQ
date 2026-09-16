@@ -21,7 +21,8 @@ BEGIN
       'Signal User'
     ),
     COALESCE(NEW.raw_user_meta_data->>'email', NEW.email, ''),
-    COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'creator'),
+    -- NEVER from raw_user_meta_data: client-controlled. See 007.
+    'creator',
     'pending'
   )
   ON CONFLICT (id) DO NOTHING;

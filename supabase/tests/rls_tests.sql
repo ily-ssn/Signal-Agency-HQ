@@ -216,4 +216,85 @@ BEGIN
   RAISE NOTICE 'ALL STAGE 2 RLS TESTS PASSED';
 END $$;
 
+-- ═══════════════════════════════════════════════════════════════════════════
+--  Signup role escalation (regression tests for migration 007)
+--
+--  The signup trigger used to read the new profile's role from
+--  raw_user_meta_data, which the client controls — so a signup could
+--  self-assign 'owner'. These tests fail loudly if that ever returns.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DO $$
+DECLARE
+  attacker UUID := '00000000-0000-4000-e000-000000000001';
+  sneaky   UUID := '00000000-0000-4000-e000-000000000002';
+  got_role TEXT;
+  got_status TEXT;
+  n INT;
+BEGIN
+  -- 21. Signing up with role='owner' in the metadata must still produce a
+  --     pending creator.
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+  VALUES (attacker, 'attacker@test.local',
+          '{"role":"owner","full_name":"Mallory"}'::jsonb);
+
+  SELECT role::text, approval_status INTO got_role, got_status
+  FROM profiles WHERE id = attacker;
+
+  IF got_role IS NULL THEN
+    RAISE EXCEPTION 'FAIL 21: signup trigger did not create a profile at all';
+  END IF;
+  IF got_role <> 'creator' THEN
+    RAISE EXCEPTION 'FAIL 21: signup metadata set role to % — escalation is open', got_role;
+  END IF;
+  IF got_status <> 'pending' THEN
+    RAISE EXCEPTION 'FAIL 21: signup bypassed approval (status = %)', got_status;
+  END IF;
+
+  -- 22. Same for the other staff roles.
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+  VALUES (sneaky, 'sneaky@test.local', '{"role":"admin"}'::jsonb);
+  SELECT role::text INTO got_role FROM profiles WHERE id = sneaky;
+  IF got_role <> 'creator' THEN
+    RAISE EXCEPTION 'FAIL 22: signup metadata set role to %', got_role;
+  END IF;
+
+  -- 23. Exactly one non-internal trigger on auth.users, and it must be ours.
+  --     A leftover legacy trigger would keep writing elevated profiles no
+  --     matter how handle_new_user() is defined.
+  SELECT COUNT(*) INTO n
+  FROM pg_trigger t
+  JOIN pg_class c ON c.oid = t.tgrelid
+  JOIN pg_namespace ns ON ns.oid = c.relnamespace
+  WHERE ns.nspname = 'auth' AND c.relname = 'users' AND NOT t.tgisinternal;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL 23: expected exactly 1 trigger on auth.users, found %', n;
+  END IF;
+
+  -- 24. A creator cannot promote themselves by updating their own row.
+  PERFORM test_impersonate(attacker);
+  BEGIN
+    UPDATE profiles SET role = 'admin' WHERE id = attacker;
+    SELECT role::text INTO got_role FROM profiles WHERE id = attacker;
+    IF got_role <> 'creator' THEN
+      RAISE EXCEPTION 'FAIL 24: creator promoted themselves to %', got_role;
+    END IF;
+  EXCEPTION WHEN raise_exception OR insufficient_privilege THEN
+    NULL;  -- blocked, which is the point
+  END;
+
+  -- 25. …nor approve themselves.
+  BEGIN
+    UPDATE profiles SET approval_status = 'approved' WHERE id = attacker;
+    SELECT approval_status INTO got_status FROM profiles WHERE id = attacker;
+    IF got_status <> 'pending' THEN
+      RAISE EXCEPTION 'FAIL 25: creator self-approved';
+    END IF;
+  EXCEPTION WHEN raise_exception OR insufficient_privilege THEN
+    NULL;
+  END;
+
+  RAISE NOTICE 'ALL SIGNUP ESCALATION TESTS PASSED';
+END $$;
+
 ROLLBACK;

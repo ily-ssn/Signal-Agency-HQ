@@ -71,7 +71,9 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1)),
     COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
     NEW.email,
-    COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'creator')
+    -- NEVER from raw_user_meta_data: that payload is client-controlled, so
+    -- reading a role from it lets a signup self-assign 'owner'. See 007.
+    'creator'
   )
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
