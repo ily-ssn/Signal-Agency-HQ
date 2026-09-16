@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
+import { readOpportunityDeepLink } from '../../lib/opportunities';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
@@ -109,7 +110,11 @@ function notifAccent(type: string): string {
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
-  const [activePage, setActivePage]     = useState<CreatorPage>('home');
+  // An opportunity deep link (#opportunity=<id>) must survive a refresh and
+  // open the right page — otherwise a shared/invitation link lands on Home.
+  const [activePage, setActivePage]     = useState<CreatorPage>(
+    () => (readOpportunityDeepLink() ? 'opportunities' : 'home')
+  );
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [navExpanded, setNavExpanded]   = useState(false);
@@ -239,7 +244,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
       case 'academy':       return <MyTraining user={user} />;
       case 'deals':         return <MyDeals user={user} onNavigate={navigate} />;
-      case 'opportunities': return <Opportunities user={user} />;
+      case 'opportunities': return <Opportunities user={user} onNavigate={navigate} />;
       case 'growth':        return <MyGrowth user={user} runAI={runAI} />;
       case 'resources':     return <Resources user={user} />;
       case 'earnings':        return <S fallback={F}><MyEarnings user={user} /></S>;
@@ -599,8 +604,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       <motion.span
                         key={unreadCount}
                         initial={{ scale: 0, opacity: 0 }}
-                        animate={{ scale: [0, 1.3, 1], opacity: 1 }}
+                        animate={{ scale: 1, opacity: 1 }}
                         exit={{ scale: 0, opacity: 0 }}
+                        // A spring cannot interpolate 3 keyframes (motion throws);
+                        // its own overshoot gives the pop [0, 1.3, 1] was after.
                         transition={{ type: 'spring', stiffness: 600, damping: 18 }}
                         className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
                         style={{ background: 'var(--accent)', color: '#fff' }}

@@ -135,4 +135,85 @@ BEGIN
   RAISE NOTICE 'ALL RLS TESTS PASSED';
 END $$;
 
+-- ═══════════════════════════════════════════════════════════════════════════
+--  Stage 2 — opportunity interest / invitation authorization
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DO $$
+DECLARE
+  creator_a UUID := '00000000-0000-4000-a000-000000000001';
+  creator_b UUID := '00000000-0000-4000-a000-000000000002';
+  brand_u   UUID := '00000000-0000-4000-a000-000000000003';
+  staff_u   UUID := '00000000-0000-4000-a000-000000000004';
+  roster_opp UUID := '00000000-0000-4000-c000-000000000001';
+  n INT;
+BEGIN
+  -- 12. A creator may record their own interest on a visible opportunity
+  PERFORM test_impersonate(creator_a);
+  INSERT INTO opportunity_interests (opportunity_id, creator_id, status)
+  VALUES (roster_opp, creator_a, 'interested');
+  SELECT COUNT(*) INTO n FROM opportunity_interests
+    WHERE opportunity_id = roster_opp AND creator_id = creator_a;
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL 12: creator cannot record own interest'; END IF;
+
+  -- 13. Repeating it cannot create a second row (composite PK + upsert)
+  INSERT INTO opportunity_interests (opportunity_id, creator_id, status)
+  VALUES (roster_opp, creator_a, 'interested')
+  ON CONFLICT (opportunity_id, creator_id) DO UPDATE SET status = EXCLUDED.status;
+  SELECT COUNT(*) INTO n FROM opportunity_interests
+    WHERE opportunity_id = roster_opp AND creator_id = creator_a;
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL 13: duplicate interest rows were created'; END IF;
+
+  -- 14. A creator must NOT submit interest on behalf of another creator
+  BEGIN
+    INSERT INTO opportunity_interests (opportunity_id, creator_id, status)
+    VALUES (roster_opp, creator_b, 'interested');
+    RAISE EXCEPTION 'FAIL 14: creator A submitted interest as creator B';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- 15. A creator must NOT award themselves a selection outcome
+  BEGIN
+    UPDATE opportunity_interests SET status = 'selected'
+    WHERE opportunity_id = roster_opp AND creator_id = creator_a;
+    -- RLS WITH CHECK should reject; if it silently matched 0 rows, verify
+    SELECT COUNT(*) INTO n FROM opportunity_interests
+      WHERE opportunity_id = roster_opp AND creator_id = creator_a AND status = 'selected';
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL 15: creator self-selected'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- 16. A creator must NOT read another creator's interest
+  PERFORM test_impersonate(creator_b);
+  SELECT COUNT(*) INTO n FROM opportunity_interests WHERE creator_id = creator_a;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL 16: creator B read creator A''s interest'; END IF;
+
+  -- 17. A creator must NOT invite themselves (invitation = access grant)
+  BEGIN
+    INSERT INTO opportunity_invitations (opportunity_id, creator_id, invited_by)
+    VALUES ('00000000-0000-4000-c000-000000000004', creator_b, creator_b);
+    RAISE EXCEPTION 'FAIL 17: creator self-invited to a private opportunity';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- 18. Staff may record a selection outcome
+  PERFORM test_impersonate(staff_u);
+  UPDATE opportunity_interests SET status = 'selected'
+  WHERE opportunity_id = roster_opp AND creator_id = creator_a;
+  SELECT COUNT(*) INTO n FROM opportunity_interests
+    WHERE opportunity_id = roster_opp AND creator_id = creator_a AND status = 'selected';
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL 18: staff cannot record a selection'; END IF;
+
+  -- 19. A brand member reads interest on their OWN brand's opportunity only
+  PERFORM test_impersonate(brand_u);
+  SELECT COUNT(*) INTO n FROM opportunity_interests WHERE opportunity_id = roster_opp;
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL 19: brand member cannot read own-brand interest'; END IF;
+
+  -- 20. Creators cannot reach a closed opportunity through discovery
+  PERFORM test_impersonate(staff_u);
+  UPDATE opportunities SET status = 'closed' WHERE id = roster_opp;
+  PERFORM test_impersonate(creator_a);
+  SELECT COUNT(*) INTO n FROM opportunities WHERE id = roster_opp;
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL 20: creator can still see a closed opportunity'; END IF;
+
+  RAISE NOTICE 'ALL STAGE 2 RLS TESTS PASSED';
+END $$;
+
 ROLLBACK;

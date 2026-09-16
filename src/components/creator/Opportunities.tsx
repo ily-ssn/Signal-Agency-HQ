@@ -1,541 +1,936 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle, Zap, Clock, Users, Tag, Copy } from 'lucide-react';
-import type { Profile, Opportunity } from '../../types';
-import { TIER_CONFIG } from '../../types';
-import { getOpportunities } from '../../lib/db';
-import { PlatformBadge } from '../shared/PlatformLogo';
-import { generateWithBrainStream } from '../../lib/brain';
+/**
+ * Creator Opportunities — Stage 2 campaign discovery.
+ *
+ * Listing + detail over the ONE canonical opportunity entity. Everything the
+ * creator sees is a row the database already authorised (RLS on
+ * opportunity_feed); nothing here decides access. Presentation rules live in
+ * lib/opportunities so they stay testable and shared with Creator Home.
+ *
+ * Interest and decline persist server-side and are idempotent — the
+ * interests table's composite primary key makes a double click impossible
+ * to turn into two rows.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+  ArrowLeft, Building2, CalendarDays, Check, ChevronRight, Clock, FileText,
+  Inbox, MapPin, Search, Send, Shield, Sparkles, Wallet, X,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import { getOpportunities, getOpportunityById, setOpportunityInterest } from '../../lib/db';
+import {
+  compensationLabel, deliverableLabel, deliverablesSummary,
+  fitReasons, interestCta, isClosingSoon, matchesFilter, matchesSearch,
+  opportunityBadges, parseDeliverables, provenanceLabel, respondByLabel,
+  sortOpportunities, summariseOpportunities, DECLINE_REASONS,
+  readOpportunityDeepLink, setOpportunityDeepLink,
+  type CreatorOpportunity, type OpportunityFilter, type BadgeTone,
+} from '../../lib/opportunities';
 
 interface Props {
   user: Profile;
+  onNavigate?: (page: string) => void;
 }
 
-// ── Helpers ───────────────────────────────────────────────────
-function formatPay(min: number, max: number): string {
-  const fmt = (n: number) => `£${n.toLocaleString('en-GB')}`;
-  return `${fmt(min)}–${fmt(max)}`;
-}
+// ── Shared primitives (match Creator Home's language) ─────────
 
-function daysUntil(dateStr: string): number {
-  const deadline = new Date(dateStr);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  deadline.setHours(0, 0, 0, 0);
-  return Math.ceil((deadline.getTime() - now.getTime()) / 86400000);
-}
+const cardStyle: React.CSSProperties = {
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border)',
+  borderRadius: 20,
+  boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+};
 
-function formatDeadline(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
+const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
+  green:   { bg: 'rgba(16,185,129,0.10)', fg: 'var(--success)' },
+  amber:   { bg: 'rgba(245,158,11,0.12)', fg: 'var(--warning)' },
+  accent:  { bg: 'var(--accent-dim)',     fg: 'var(--accent)' },
+  neutral: { bg: 'var(--bg-elevated)',    fg: 'var(--text-secondary)' },
+};
 
-/** Render up to 5 dot indicators for spots remaining */
-function SpotDots({ spotsLeft, total }: { spotsLeft: number; total: number }) {
-  const max = Math.min(total, 5);
-  const filled = Math.round((spotsLeft / total) * max);
+function Badge({ label, tone }: { label: string; tone: BadgeTone }) {
+  const t = TONES[tone];
   return (
-    <span className="flex items-center gap-0.5 ml-0.5">
-      {Array.from({ length: max }).map((_, i) => (
-        <span
-          key={i}
-          style={{
-            display: 'inline-block',
-            width: 5,
-            height: 5,
-            borderRadius: '50%',
-            background: i < filled ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
-          }}
-        />
-      ))}
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5,
+      fontSize: 10.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999,
+      background: t.bg, color: t.fg, whiteSpace: 'nowrap',
+    }}>
+      {/* shape as well as colour — status is never colour-only */}
+      <span aria-hidden style={{ width: 4, height: 4, borderRadius: '50%', background: 'currentColor' }} />
+      {label}
     </span>
   );
 }
 
-type FilterChip = 'all' | 'niche' | 'closing';
-
-// ── Stat card ─────────────────────────────────────────────────
-function StatCard({
-  value,
-  label,
-  accent,
-}: {
-  value: number | string;
-  label: string;
-  accent?: boolean;
-}) {
+function BrandMark({ name, logo, size = 40 }: { name?: string | null; logo?: string | null; size?: number }) {
+  if (logo) {
+    return <img src={logo} alt="" loading="lazy" style={{ width: size, height: size, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />;
+  }
   return (
-    <div className="card-border px-3 py-2.5 flex flex-col gap-0.5" style={{ borderRadius: 12 }}>
-      <span
-        className="num text-lg font-black leading-none"
-        style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
-      >
-        {value}
+    <span aria-hidden style={{
+      width: size, height: size, borderRadius: 12, flexShrink: 0,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+      color: 'var(--text-secondary)', fontSize: size * 0.36, fontWeight: 800,
+    }}>
+      {(name ?? '?').trim().charAt(0).toUpperCase() || '?'}
+    </span>
+  );
+}
+
+function Skeleton({ h, w = '100%', r = 10 }: { h: number; w?: number | string; r?: number }) {
+  return <div className="animate-pulse" aria-hidden style={{ height: h, width: w, borderRadius: r, background: 'var(--bg-elevated)' }} />;
+}
+
+function CardSkeleton() {
+  return (
+    <div style={{ ...cardStyle, padding: 18 }}>
+      <div className="flex items-center gap-3" style={{ marginBottom: 14 }}>
+        <Skeleton h={40} w={40} r={12} />
+        <div style={{ flex: 1 }}><Skeleton h={12} w="45%" /><div style={{ height: 8 }} /><Skeleton h={10} w="30%" /></div>
+      </div>
+      <Skeleton h={14} w="80%" /><div style={{ height: 10 }} />
+      <Skeleton h={10} w="55%" /><div style={{ height: 16 }} />
+      <Skeleton h={34} r={999} />
+    </div>
+  );
+}
+
+function EmptyState({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
+  return (
+    <div style={{ ...cardStyle, padding: '40px 24px', textAlign: 'center' }}>
+      <span aria-hidden style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: 44, height: 44, borderRadius: 14, marginBottom: 14,
+        background: 'var(--bg-elevated)', color: 'var(--text-faint)',
+      }}>
+        <Inbox size={20} strokeWidth={1.8} />
       </span>
-      <span className="text-[9px] uppercase tracking-wider leading-tight" style={{ color: 'var(--text-faint)' }}>
-        {label}
-      </span>
+      <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{title}</p>
+      <p style={{ fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.6, maxWidth: 380, margin: '0 auto' }}>{body}</p>
+      {action && <div style={{ marginTop: 16 }}>{action}</div>}
     </div>
   );
 }
 
 // ── Opportunity card ──────────────────────────────────────────
-interface CardProps {
-  opp: Opportunity;
-  index: number;
-  hasInterest: boolean;
-  onToggle: (id: string) => void;
-  pitchShown: boolean;
-  pitchText: string;
-  pitchLoading: boolean;
-  pitchCopied: boolean;
-  onDraftPitch: () => void;
-  onCopyPitch: () => void;
-  key?: React.Key;
-}
 
-function OpportunityCard({ opp, index, hasInterest, onToggle, pitchShown, pitchText, pitchLoading, pitchCopied, onDraftPitch, onCopyPitch }: CardProps) {
-  const days = daysUntil(opp.deadline);
-  const spotsLeft = opp.spots_available - opp.spots_taken;
-  const allTaken = spotsLeft <= 0;
-  const isUrgentSpots = spotsLeft > 0 && spotsLeft <= 2;
-  const isUrgentDeadline = days < 7;
+function OpportunityCard({ o, onOpen, index, reduceMotion }: {
+  o: CreatorOpportunity; onOpen: () => void; index: number; reduceMotion: boolean | null;
+}) {
+  const badges = opportunityBadges(o);
+  const prov = provenanceLabel(o);
+  const deliverables = deliverablesSummary(o.deliverables_json);
+  const respond = respondByLabel(o.deadline);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, delay: index * 0.06 }}
-      className="card-border pressable flex flex-col"
-      style={{ overflow: 'hidden' }}
+      {...(reduceMotion ? {} : {
+        initial: { opacity: 0, y: 8 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.28, delay: Math.min(index, 6) * 0.035, ease: [0.16, 1, 0.3, 1] as const },
+      })}
     >
-      {/* Urgency ribbon */}
-      {(isUrgentDeadline || allTaken) && (
-        <div
-          className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider"
-          style={{
-            background: allTaken
-              ? 'rgba(100,116,139,0.08)'
-              : 'rgba(239,68,68,0.08)',
-            color: allTaken ? 'var(--text-faint)' : 'var(--danger)',
-          }}
-        >
-          {allTaken
-            ? 'All spots filled'
-            : `Closing in ${days} day${days === 1 ? '' : 's'}`}
-        </div>
-      )}
-
-      <div className="p-4 flex flex-col flex-1 gap-3">
-        {/* Brand + platform + pay */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <span
-              className="text-[10px] font-black uppercase tracking-[0.12em]"
-              style={{ color: 'var(--text-faint)' }}
-            >
-              {opp.brand_name}
-            </span>
-            <div className="mt-1.5">
-              <PlatformBadge platform={opp.platform} />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="opp-card w-full text-left"
+        style={{ ...cardStyle, padding: 18, cursor: 'pointer', display: 'block' }}
+        aria-label={`${o.brand_name} — ${o.title}. View opportunity`}
+      >
+        <div className="flex items-start gap-3" style={{ marginBottom: 12 }}>
+          <BrandMark name={o.brand_name} logo={o.brand_logo_url} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="truncate" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {o.brand_name}
+            </p>
+            {(o.category || o.campaign_type) && (
+              <p className="truncate" style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 1 }}>
+                {[o.category, o.campaign_type].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+          {badges.length > 0 && (
+            <div className="flex flex-col items-end gap-1.5" style={{ flexShrink: 0 }}>
+              {badges.map(b => <React.Fragment key={b.label}><Badge {...b} /></React.Fragment>)}
             </div>
-          </div>
-          {/* Pay range — prominent Syne font */}
-          <div
-            className="syne text-base font-black shrink-0 text-right"
-            style={{ color: 'var(--accent)' }}
-          >
-            {formatPay(opp.pay_min, opp.pay_max)}
-          </div>
+          )}
         </div>
 
-        {/* Title */}
-        <div
-          className="syne text-sm font-bold leading-snug"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          {opp.title}
-        </div>
-
-        {/* Description — 2-line clamp */}
-        <p
-          className="text-xs leading-relaxed"
-          style={{
-            color: 'var(--text-secondary)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {opp.description}
+        <p style={{
+          fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: 'var(--text-primary)',
+          letterSpacing: '-0.01em', marginBottom: 10,
+          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+        } as React.CSSProperties}>
+          {o.title}
         </p>
 
-        {/* Deadline + spots */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {/* Deadline pill — red if urgent */}
-          <span
-            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
-            style={{
-              background: isUrgentDeadline ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.05)',
-              color: isUrgentDeadline ? 'var(--danger)' : 'var(--text-faint)',
-              border: isUrgentDeadline ? '1px solid rgba(239,68,68,0.2)' : '1px solid transparent',
-            }}
-          >
-            <Clock size={9} strokeWidth={2} />
-            {formatDeadline(opp.deadline)}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2" style={{ marginBottom: 14 }}>
+          <span className="flex items-center gap-1.5" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+            <Wallet size={13} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)' }} />
+            {compensationLabel(o)}
           </span>
+          {deliverables && (
+            <span className="flex items-center gap-1.5 truncate" style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 0 }}>
+              <FileText size={12} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+              <span className="truncate">{deliverables}</span>
+            </span>
+          )}
+          {respond && (
+            <span className="flex items-center gap-1.5" style={{
+              fontSize: 12, fontWeight: isClosingSoon(o) ? 700 : 500,
+              color: isClosingSoon(o) ? 'var(--warning)' : 'var(--text-secondary)',
+            }}>
+              <Clock size={12} strokeWidth={2} aria-hidden />
+              {respond}
+            </span>
+          )}
+        </div>
 
-          {/* Spots remaining with dot row */}
-          <span
-            className="inline-flex items-center gap-1 text-[10px] font-semibold"
-            style={{
-              color: allTaken
-                ? 'var(--text-faint)'
-                : isUrgentSpots
-                ? 'var(--warning)'
-                : 'var(--text-faint)',
-            }}
-          >
-            <Users size={9} strokeWidth={2} />
-            {allTaken
-              ? 'Full'
-              : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`}
-            {!allTaken && (
-              <SpotDots spotsLeft={spotsLeft} total={opp.spots_available} />
-            )}
+        <div className="flex items-center justify-between gap-3" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <span className="truncate" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+            {prov?.short ?? ' '}
+          </span>
+          <span className="flex items-center gap-1" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>
+            View opportunity
+            <ChevronRight size={13} strokeWidth={2.4} aria-hidden />
           </span>
         </div>
-
-        {/* Niche tags */}
-        {opp.required_niche && opp.required_niche.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {opp.required_niche.map((n) => (
-              <span
-                key={n}
-                className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
-              >
-                {n}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Tier tags */}
-        {opp.required_tier && opp.required_tier.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {opp.required_tier.map((t) => {
-              const cfg = TIER_CONFIG[t];
-              return (
-                <span
-                  key={t}
-                  className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                  style={{ background: cfg.bg, color: cfg.color }}
-                >
-                  {cfg.label}
-                </span>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="flex-1" />
-
-        {/* Draft Pitch button */}
-        <div className="mt-1">
-          <button
-            onClick={onDraftPitch}
-            disabled={pitchLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
-          >
-            <span>✦</span> {pitchLoading ? 'Thinking…' : pitchShown ? 'Hide Pitch' : 'Draft Pitch'}
-          </button>
-        </div>
-
-        {/* AI Pitch panel */}
-        {pitchShown && (
-          <div className="mt-3 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
-              {pitchLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
-              {pitchText && !pitchLoading && (
-                <button onClick={onCopyPitch} className="ml-auto flex items-center gap-1 text-xs font-semibold" style={{ color: pitchCopied ? 'var(--success)' : '#6366f1' }}>
-                  <Copy size={11} />{pitchCopied ? 'Copied!' : 'Copy'}
-                </button>
-              )}
-            </div>
-            {pitchLoading && !pitchText && (
-              <div className="space-y-2">
-                {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90 - i*10}%` }} />)}
-              </div>
-            )}
-            {pitchText && (
-              <div className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
-                {pitchText}
-                {pitchLoading && <span className="inline-block w-0.5 h-4 ml-0.5 animate-pulse" style={{ background: 'var(--accent)', verticalAlign: 'text-bottom' }} />}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* CTA — full-width on mobile */}
-        <div className="mt-1">
-          <AnimatePresence mode="wait">
-            {hasInterest ? (
-              <motion.div
-                key="sent"
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ duration: 0.16 }}
-                className="flex items-center gap-2 px-1 py-2"
-              >
-                <CheckCircle size={14} strokeWidth={2} style={{ color: 'var(--success)' }} />
-                <span className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
-                  Interest Sent
-                </span>
-              </motion.div>
-            ) : (
-              <motion.button
-                key="cta"
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ duration: 0.16 }}
-                onClick={() => onToggle(opp.id)}
-                disabled={allTaken}
-                className="w-full flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{ background: 'var(--accent)', color: '#fff' }}
-              >
-                <Zap size={14} strokeWidth={2} />
-                {allTaken ? 'Closed' : 'Express Interest'}
-              </motion.button>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+      </button>
     </motion.div>
   );
 }
 
+// ── Detail sections ───────────────────────────────────────────
+
+function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section style={{ ...cardStyle, padding: '20px 22px' }}>
+      <h2 className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 14 }}>
+        {icon}
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4" style={{ padding: '9px 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'right' }}>{value}</span>
+    </div>
+  );
+}
+
+function yesNo(v: boolean | null | undefined): string | null {
+  if (v === true) return 'Included';
+  if (v === false) return 'Not included';
+  return null;   // genuinely unspecified — never guessed
+}
+
 // ── Main component ────────────────────────────────────────────
-export default function Opportunities({ user }: Props) {
-  const [filter, setFilter] = useState<FilterChip>('all');
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+
+export default function Opportunities({ user, onNavigate }: Props) {
+  const reduceMotion = useReducedMotion();
+
+  const [all, setAll] = useState<CreatorOpportunity[]>([]);
   const [loading, setLoading] = useState(true);
-  const [interested, setInterested] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState(false);
+  const [filter, setFilter] = useState<OpportunityFilter>('all');
+  const [query, setQuery] = useState('');
 
-  // ── Pitch email state ──────────────────────────────────────
-  const [pitchDealId, setPitchDealId] = useState<string | null>(null);
-  const [pitchText, setPitchText] = useState<Record<string, string>>({});
-  const [pitchLoading, setPitchLoading] = useState<Record<string, boolean>>({});
-  const [pitchCopied, setPitchCopied] = useState<Record<string, boolean>>({});
+  // Detail state — driven by the #opportunity= deep link
+  const [openId, setOpenId] = useState<string | null>(() => readOpportunityDeepLink());
+  const [detail, setDetail] = useState<CreatorOpportunity | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailMissing, setDetailMissing] = useState(false);
 
-  async function handleDraftPitch(opp: Opportunity) {
-    if (pitchDealId === opp.id) { setPitchDealId(null); return; }
-    setPitchDealId(opp.id);
-    if (pitchText[opp.id]) return;
-    setPitchLoading(prev => ({ ...prev, [opp.id]: true }));
-    const totalFollowers = (user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0);
-    const prompt = `Creator profile: niche ${user.niche ?? 'lifestyle'}, ${totalFollowers.toLocaleString()} total followers (IG: ${(user.instagram_followers ?? 0).toLocaleString()}, TikTok: ${(user.tiktok_followers ?? 0).toLocaleString()}), engagement rate ${user.engagement_rate ?? 3.2}%. Opportunity: Brand ${opp.brand_name}, platform ${opp.platform}, budget £${opp.pay_min.toLocaleString()}–£${opp.pay_max.toLocaleString()}, campaign: ${opp.title}. Write a personalised pitch email. System: You are an expert influencer pitch writer. Write a short, personalised cold pitch email for this creator to this brand. Under 120 words, ready to send. Include subject line.`;
-    generateWithBrainStream(
-      prompt, user, [],
-      (accumulated) => setPitchText(prev => ({ ...prev, [opp.id]: accumulated })),
-      () => setPitchLoading(prev => ({ ...prev, [opp.id]: false })),
+  // Interest action state
+  const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [confirmDecline, setConfirmDecline] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true); setLoadError(false);
+    try {
+      const data = await getOpportunities(user.id) as CreatorOpportunity[];
+      setAll(data);
+    } catch (e) {
+      console.error('[opportunities] load failed', e);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [user.id]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  // Respond to browser back/forward on the deep link
+  useEffect(() => {
+    const onHash = () => setOpenId(readOpportunityDeepLink());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  // Load the opportunity behind the deep link. RLS decides whether it exists
+  // for this creator — an unauthorised id is indistinguishable from a
+  // missing one, which is exactly what we want to expose.
+  useEffect(() => {
+    let cancelled = false;
+    if (!openId) { setDetail(null); setDetailMissing(false); return; }
+    setDetailLoading(true); setDetailMissing(false); setActionError(''); setConfirmDecline(false);
+    getOpportunityById(openId, user.id).then(o => {
+      if (cancelled) return;
+      if (!o) setDetailMissing(true); else setDetail(o as CreatorOpportunity);
+      setDetailLoading(false);
+    }).catch(() => {
+      if (!cancelled) { setDetailMissing(true); setDetailLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, [openId, user.id]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function openOpportunity(id: string) {
+    setOpportunityDeepLink(id);
+    setOpenId(id);
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  function closeOpportunity() {
+    setOpportunityDeepLink(null);
+    setOpenId(null);
+  }
+
+  // ── Interest / decline ──────────────────────────────────────
+  async function submitInterest(status: 'interested' | 'declined', reason?: string) {
+    if (!detail || submitting) return;   // guards double-submit
+    setSubmitting(true); setActionError('');
+    const result = await setOpportunityInterest(detail.id, user, status, reason);
+    if (result.ok) {
+      const interest = {
+        opportunity_id: detail.id, creator_id: user.id, status,
+        decline_reason: reason ?? null, updated_at: new Date().toISOString(),
+      } as CreatorOpportunity['interest'];
+      setDetail(d => d ? { ...d, interest, has_expressed_interest: status === 'interested' } : d);
+      setAll(list => list.map(o => o.id === detail.id
+        ? { ...o, interest, has_expressed_interest: status === 'interested' } : o));
+      setToast(status === 'interested' ? 'Interest sent' : 'Marked as not for you');
+      setConfirmDecline(false);
+    } else {
+      setActionError(result.reason ?? 'Something went wrong. Please try again.');
+    }
+    setSubmitting(false);
+  }
+
+  // ── Derived lists ───────────────────────────────────────────
+  const counts = useMemo(() => summariseOpportunities(all), [all]);
+  const visible = useMemo(
+    () => sortOpportunities(all.filter(o => matchesFilter(o, filter) && matchesSearch(o, query))),
+    [all, filter, query],
+  );
+  const invited = useMemo(
+    () => (filter === 'all' && !query ? visible.filter(o => o.is_invited) : []),
+    [visible, filter, query],
+  );
+  const rest = useMemo(
+    () => (invited.length ? visible.filter(o => !o.is_invited) : visible),
+    [visible, invited],
+  );
+
+  const FILTERS: { id: OpportunityFilter; label: string; count?: number }[] = [
+    { id: 'all', label: 'All', count: all.length },
+    { id: 'invited', label: 'Invited', count: counts.invited },
+    { id: 'available', label: 'Available', count: counts.available },
+    { id: 'interested', label: 'Interested', count: counts.interested },
+    { id: 'closing', label: 'Closing soon', count: counts.closing },
+  ];
+
+  const styleTag = (
+    <style>{`
+      .opp-card { transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+      @media (hover:hover) { .opp-card:hover { box-shadow: 0 6px 24px rgba(15,23,42,0.07); transform: translateY(-1px); border-color: var(--border-hi); } }
+      .opp-focus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+      .opp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) { .opp-card { transition: none; } }
+    `}</style>
+  );
+
+  // ══ DETAIL VIEW ══════════════════════════════════════════════
+  if (openId) {
+    return (
+      <div className="page-pad mx-auto" style={{ maxWidth: 860 }}>
+        {styleTag}
+        <button
+          type="button"
+          onClick={closeOpportunity}
+          className="opp-focus flex items-center gap-1.5"
+          style={{
+            background: 'none', border: 'none', cursor: 'pointer', padding: '6px 2px',
+            marginBottom: 16, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
+          }}
+        >
+          <ArrowLeft size={15} strokeWidth={2.2} aria-hidden />
+          All opportunities
+        </button>
+
+        {detailLoading ? (
+          <div className="flex flex-col gap-4">
+            <div style={{ ...cardStyle, padding: 24 }}>
+              <Skeleton h={40} w={40} r={12} /><div style={{ height: 14 }} />
+              <Skeleton h={22} w="70%" /><div style={{ height: 12 }} />
+              <Skeleton h={12} w="40%" /><div style={{ height: 22 }} />
+              <Skeleton h={46} w={200} r={999} />
+            </div>
+            <div style={{ ...cardStyle, padding: 24 }}><Skeleton h={90} /></div>
+          </div>
+        ) : detailMissing || !detail ? (
+          <EmptyState
+            title="This opportunity isn't available"
+            body="It may have closed, been withdrawn, or it isn't open to your account."
+            action={
+              <button type="button" onClick={closeOpportunity} className="opp-focus" style={{
+                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700,
+              }}>
+                Back to opportunities
+              </button>
+            }
+          />
+        ) : (
+          <DetailBody
+            o={detail}
+            user={user}
+            submitting={submitting}
+            actionError={actionError}
+            confirmDecline={confirmDecline}
+            setConfirmDecline={setConfirmDecline}
+            onInterest={() => submitInterest('interested')}
+            onDecline={(reason) => submitInterest('declined', reason)}
+          />
+        )}
+
+        {toast && (
+          <div role="status" aria-live="polite" style={{
+            position: 'fixed', left: '50%', transform: 'translateX(-50%)',
+            bottom: 'calc(var(--tab-bar-height, 64px) + env(safe-area-inset-bottom, 0px) + 16px)',
+            zIndex: 60, display: 'flex', alignItems: 'center', gap: 8,
+            padding: '11px 18px', borderRadius: 999,
+            background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
+            boxShadow: '0 8px 30px rgba(0,0,0,0.25)',
+            fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
+          }}>
+            <Check size={14} strokeWidth={2.6} style={{ color: 'var(--success)' }} aria-hidden />
+            {toast}
+          </div>
+        )}
+        <div className="mobile-nav-pad" />
+      </div>
     );
   }
 
-  async function copyPitch(id: string) {
-    const text = pitchText[id];
-    if (!text) return;
-    try { await navigator.clipboard.writeText(text); } catch {}
-    setPitchCopied(prev => ({ ...prev, [id]: true }));
-    setTimeout(() => setPitchCopied(prev => ({ ...prev, [id]: false })), 2000);
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    getOpportunities(user.id).then(data => {
-      if (!cancelled) {
-        setOpportunities(data);
-        setInterested(new Set(data.filter(o => o.has_expressed_interest).map(o => o.id)));
-        setLoading(false);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [user.id]);
-
-  const userNiche = user.niche ?? null;
-  const userTier = user.tier ?? null;
-
-  // Summary stats
-  const totalOpps = opportunities.length;
-  const eligible = opportunities.filter((o) => {
-    const tierOk =
-      !o.required_tier?.length ||
-      (userTier !== null && o.required_tier.includes(userTier));
-    return tierOk;
-  }).length;
-  const closingThisWeek = opportunities.filter((o) => {
-    const d = daysUntil(o.deadline);
-    return d >= 0 && d <= 7;
-  }).length;
-
-  // Filtered list
-  const filtered = useMemo<Opportunity[]>(() => {
-    switch (filter) {
-      case 'niche':
-        return opportunities.filter(
-          (o) =>
-            !o.required_niche?.length ||
-            (userNiche !== null && o.required_niche.includes(userNiche))
-        );
-      case 'closing':
-        return opportunities.filter((o) => {
-          const d = daysUntil(o.deadline);
-          return d >= 0 && d <= 7;
-        });
-      default:
-        return opportunities;
-    }
-  }, [filter, userNiche, opportunities]);
-
-  function toggleInterest(id: string) {
-    setInterested((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  const chips: { id: FilterChip; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'niche', label: 'My Niche' },
-    { id: 'closing', label: 'Closing Soon' },
-  ];
-
+  // ══ LISTING VIEW ═════════════════════════════════════════════
   return (
-    <div className="page-pad max-w-5xl mx-auto space-y-5">
-      {/* Header — compact on mobile */}
-      <div>
-        <h1 className="syne text-xl font-black leading-none" style={{ color: 'var(--text-primary)' }}>
+    <div className="page-pad mx-auto" style={{ maxWidth: 1180 }}>
+      {styleTag}
+
+      <header style={{ marginBottom: 20 }}>
+        <h1 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
           Opportunities
         </h1>
-        <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>
-          Brand deals matched to your profile
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
+          Campaigns and partnerships selected for your profile.
         </p>
-      </div>
+      </header>
 
-      {/* Stats bar — 3 cols, compact */}
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard value={totalOpps} label="Total" />
-        <StatCard value={eligible} label="Eligible" accent />
-        <StatCard value={closingThisWeek} label="Closing" />
-      </div>
-
-      {/* Filter chips — horizontal scroll, no wrap, hidden scrollbar */}
-      <div
-        className="flex items-center gap-2"
-        style={{
-          overflowX: 'auto',
-          WebkitOverflowScrolling: 'touch',
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-          paddingBottom: 2,
-        }}
-      >
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setFilter(c.id)}
-            className="pill flex items-center gap-1.5 shrink-0 font-semibold transition-all"
-            style={{
-              minHeight: 36,
-              paddingTop: 8,
-              paddingBottom: 8,
-              paddingLeft: 16,
-              paddingRight: 16,
-              background: filter === c.id ? 'var(--accent)' : 'var(--bg-surface)',
-              color: filter === c.id ? '#fff' : 'var(--text-secondary)',
-              border:
-                filter === c.id
-                  ? '1px solid transparent'
-                  : '1px solid var(--border)',
-              borderRadius: 9999,
-              fontSize: 12,
-            }}
-          >
-            {c.label}
-            {c.id === 'closing' && closingThisWeek > 0 && (
-              <span
-                className="px-1.5 py-0.5 rounded-full text-[9px] font-black"
-                style={{
-                  background:
-                    filter === c.id ? 'rgba(255,255,255,0.2)' : 'var(--accent-dim)',
-                  color: filter === c.id ? '#fff' : 'var(--accent)',
-                }}
-              >
-                {closingThisWeek}
-              </span>
-            )}
-          </button>
+      {/* Summary — derived from what this creator can actually see */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" style={{ marginBottom: 18 }}>
+        {[
+          { label: 'Available', value: counts.available },
+          { label: 'Invited', value: counts.invited },
+          { label: 'Interested', value: counts.interested },
+          { label: 'Closing soon', value: counts.closing },
+        ].map(s => (
+          <div key={s.label} style={{ ...cardStyle, padding: '14px 16px' }}>
+            <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', lineHeight: 1.35, minHeight: 30 }}>
+              {s.label}
+            </p>
+            <p className="num" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+              {loading ? '—' : s.value}
+            </p>
+          </div>
         ))}
       </div>
 
-      {/* Cards grid — 1 col mobile, 2 col tablet+ */}
-      <AnimatePresence mode="wait">
-        {filtered.length === 0 ? (
-          <motion.div
-            key="empty"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="card-border p-12 flex flex-col items-center text-center"
-          >
-            <Tag size={28} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
-            <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-              No opportunities match this filter
-            </p>
-            <p className="mt-1 text-xs" style={{ color: 'var(--text-faint)' }}>
-              Try a different filter or check back soon.
-            </p>
-          </motion.div>
+      {/* Search + filters */}
+      <div className="flex flex-col sm:flex-row gap-3" style={{ marginBottom: 18 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+          <Search size={15} aria-hidden style={{
+            position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
+            color: 'var(--text-faint)', pointerEvents: 'none',
+          }} />
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search brand, campaign or category"
+            aria-label="Search opportunities"
+            className="opp-focus"
+            style={{
+              width: '100%', height: 42, borderRadius: 999,
+              paddingLeft: 38, paddingRight: 16,
+              background: 'var(--bg-surface)', border: '1px solid var(--border)',
+              color: 'var(--text-primary)', fontSize: 13, outline: 'none',
+            }}
+          />
+        </div>
+        <div className="flex gap-2" role="group" aria-label="Filter opportunities"
+          style={{ overflowX: 'auto', scrollbarWidth: 'none' } as React.CSSProperties}>
+          {FILTERS.map(f => {
+            const active = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                aria-pressed={active}
+                className="opp-focus"
+                style={{
+                  height: 42, padding: '0 15px', borderRadius: 999, cursor: 'pointer',
+                  whiteSpace: 'nowrap', flexShrink: 0,
+                  fontSize: 12.5, fontWeight: 700,
+                  background: active ? 'var(--accent)' : 'var(--bg-surface)',
+                  color: active ? '#fff' : 'var(--text-secondary)',
+                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                }}
+              >
+                {f.label}
+                {!loading && typeof f.count === 'number' && f.count > 0 && (
+                  <span style={{
+                    marginLeft: 7, fontSize: 11, fontWeight: 800,
+                    color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-faint)',
+                  }}>
+                    {f.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Content */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+          {[0, 1, 2, 3].map(i => <CardSkeleton key={i} />)}
+        </div>
+      ) : loadError ? (
+        <EmptyState
+          title="We couldn't load opportunities"
+          body="Something went wrong reaching Signal. Check your connection and try again."
+          action={
+            <button type="button" onClick={() => void load()} className="opp-focus" style={{
+              height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+              background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700,
+            }}>
+              Try again
+            </button>
+          }
+        />
+      ) : visible.length === 0 ? (
+        query || filter !== 'all' ? (
+          <EmptyState
+            title="No opportunities match those filters"
+            body="Try a different search term or clear the filters to see everything available to you."
+            action={
+              <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="opp-focus" style={{
+                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+                border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
+              }}>
+                Clear filters
+              </button>
+            }
+          />
         ) : (
-          <motion.div
-            key={filter}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-          >
-            {filtered.map((opp, i) => (
-              <OpportunityCard
-                key={opp.id}
-                opp={opp}
-                index={i}
-                hasInterest={interested.has(opp.id)}
-                onToggle={toggleInterest}
-                pitchShown={pitchDealId === opp.id}
-                pitchText={pitchText[opp.id] ?? ''}
-                pitchLoading={pitchLoading[opp.id] ?? false}
-                pitchCopied={pitchCopied[opp.id] ?? false}
-                onDraftPitch={() => handleDraftPitch(opp)}
-                onCopyPitch={() => copyPitch(opp.id)}
-              />
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          <EmptyState
+            title="Nothing new right now"
+            body="We'll show partnerships here when they match your profile or you're invited to a campaign."
+            action={onNavigate && (
+              <button type="button" onClick={() => onNavigate('settings')} className="opp-focus" style={{
+                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+                border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
+              }}>
+                Complete your profile
+              </button>
+            )}
+          />
+        )
+      ) : (
+        <>
+          {invited.length > 0 && (
+            <section aria-label="Invited for you" style={{ marginBottom: 26 }}>
+              <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
+                <Sparkles size={14} strokeWidth={2.2} aria-hidden style={{ color: 'var(--accent)' }} />
+                <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Invited for you</h2>
+                <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
+                  You were selected for {invited.length === 1 ? 'this campaign' : 'these campaigns'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {invited.map((o, i) => (
+                  <React.Fragment key={o.id}>
+                    <OpportunityCard o={o} index={i} reduceMotion={reduceMotion}
+                      onOpen={() => openOpportunity(o.id)} />
+                  </React.Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {rest.length > 0 && (
+            <section aria-label="All opportunities">
+              {invited.length > 0 && (
+                <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>
+                  All opportunities
+                </h2>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {rest.map((o, i) => (
+                  <React.Fragment key={o.id}>
+                    <OpportunityCard o={o} index={i} reduceMotion={reduceMotion}
+                      onOpen={() => openOpportunity(o.id)} />
+                  </React.Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
 
       <div className="mobile-nav-pad" />
     </div>
   );
+}
+
+// ── Detail body (split out to keep the page component readable) ──
+
+function DetailBody({
+  o, user, submitting, actionError, confirmDecline, setConfirmDecline, onInterest, onDecline,
+}: {
+  o: CreatorOpportunity;
+  user: Profile;
+  submitting: boolean;
+  actionError: string;
+  confirmDecline: boolean;
+  setConfirmDecline: (v: boolean) => void;
+  onInterest: () => void;
+  onDecline: (reason?: string) => void;
+}) {
+  const cta = interestCta(o);
+  const prov = provenanceLabel(o);
+  const badges = opportunityBadges(o);
+  const deliverables = parseDeliverables(o.deliverables_json);
+  const reasons = fitReasons(o, user);
+
+  const usage: { label: string; value: string }[] = [];
+  const org = yesNo(o.usage_organic);            if (org) usage.push({ label: 'Organic brand usage', value: org });
+  const paid = yesNo(o.usage_paid_media);        if (paid) usage.push({ label: 'Paid media usage', value: paid });
+  const white = yesNo(o.usage_whitelisting);     if (white) usage.push({ label: 'Whitelisting', value: white });
+  const raw = yesNo(o.usage_raw_files);          if (raw) usage.push({ label: 'Raw files required', value: raw });
+  const edit = yesNo(o.usage_editing);           if (edit) usage.push({ label: 'Brand editing rights', value: edit });
+  if (o.usage_duration)  usage.push({ label: 'Usage duration', value: o.usage_duration });
+  if (o.usage_territory) usage.push({ label: 'Territory', value: o.usage_territory });
+
+  const exclusivity = [
+    o.exclusivity_category  && { label: 'Category', value: o.exclusivity_category },
+    o.exclusivity_duration  && { label: 'Duration', value: o.exclusivity_duration },
+    o.exclusivity_territory && { label: 'Territory', value: o.exclusivity_territory },
+  ].filter(Boolean) as { label: string; value: string }[];
+
+  const timeline = [
+    o.deadline           && { label: 'Respond by', value: fmtDate(o.deadline) },
+    o.content_deadline   && { label: 'Content due', value: fmtDate(o.content_deadline) },
+    o.expected_live_date && { label: 'Expected live', value: fmtDate(o.expected_live_date) },
+    o.campaign_start     && { label: 'Campaign starts', value: fmtDate(o.campaign_start) },
+    o.campaign_end       && { label: 'Campaign ends', value: fmtDate(o.campaign_end) },
+  ].filter(Boolean) as { label: string; value: string }[];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Hero */}
+      <section style={{ ...cardStyle, padding: '24px 24px 22px' }}>
+        <div className="flex items-start gap-4" style={{ marginBottom: 16 }}>
+          <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={52} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-secondary)' }}>{o.brand_name}</p>
+            <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', lineHeight: 1.25, marginTop: 3 }}>
+              {o.title}
+            </h1>
+            {(o.category || o.campaign_type) && (
+              <p style={{ fontSize: 12.5, color: 'var(--text-faint)', marginTop: 5 }}>
+                {[o.category, o.campaign_type].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {badges.length > 0 && (
+          <div className="flex flex-wrap gap-2" style={{ marginBottom: 18 }}>
+            {badges.map(b => <React.Fragment key={b.label}><Badge {...b} /></React.Fragment>)}
+          </div>
+        )}
+
+        {actionError && (
+          <div role="alert" style={{
+            padding: '11px 14px', borderRadius: 12, marginBottom: 14,
+            background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)',
+            fontSize: 12.5, color: 'var(--danger)', lineHeight: 1.5,
+          }}>
+            {actionError}
+          </div>
+        )}
+
+        {confirmDecline ? (
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 16, padding: 16 }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+              Not for you?
+            </p>
+            <p style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 12, lineHeight: 1.5 }}>
+              Telling us why is optional — it helps Signal send you better-matched campaigns.
+            </p>
+            <div className="flex flex-wrap gap-2" style={{ marginBottom: 14 }}>
+              {DECLINE_REASONS.map(r => (
+                <button
+                  key={r}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => onDecline(r)}
+                  className="opp-focus"
+                  style={{
+                    height: 32, padding: '0 13px', borderRadius: 999,
+                    background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                    color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600,
+                    cursor: submitting ? 'wait' : 'pointer',
+                  }}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={submitting} onClick={() => onDecline()} className="opp-focus" style={{
+                height: 38, padding: '0 16px', borderRadius: 999, cursor: submitting ? 'wait' : 'pointer',
+                background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700,
+              }}>
+                Pass without a reason
+              </button>
+              <button type="button" onClick={() => setConfirmDecline(false)} className="opp-focus" style={{
+                height: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer',
+                background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: 12.5, fontWeight: 600,
+              }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onInterest}
+              disabled={!cta.enabled || submitting}
+              className="opp-focus"
+              style={{
+                height: 46, padding: '0 24px', borderRadius: 999,
+                background: cta.enabled ? 'var(--success)' : 'var(--bg-elevated)',
+                color: cta.enabled ? '#fff' : 'var(--text-secondary)',
+                border: cta.enabled ? 'none' : '1px solid var(--border)',
+                fontSize: 14, fontWeight: 700,
+                cursor: !cta.enabled ? 'default' : submitting ? 'wait' : 'pointer',
+                display: 'inline-flex', alignItems: 'center', gap: 8,
+                boxShadow: cta.enabled ? '0 4px 14px rgba(16,185,129,0.25)' : 'none',
+              }}
+            >
+              {submitting ? (
+                <>
+                  <svg className="animate-spin" width="15" height="15" fill="none" viewBox="0 0 24 24" aria-hidden>
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Sending…
+                </>
+              ) : (
+                <>
+                  {cta.enabled ? <Send size={15} strokeWidth={2.2} aria-hidden /> : <Check size={15} strokeWidth={2.6} aria-hidden />}
+                  {cta.label}
+                </>
+              )}
+            </button>
+
+            {cta.canDecline && cta.enabled && (
+              <button type="button" onClick={() => setConfirmDecline(true)} disabled={submitting} className="opp-focus" style={{
+                height: 46, padding: '0 20px', borderRadius: 999, cursor: 'pointer',
+                background: 'transparent', border: '1px solid var(--border)',
+                color: 'var(--text-secondary)', fontSize: 13.5, fontWeight: 600,
+                display: 'inline-flex', alignItems: 'center', gap: 7,
+              }}>
+                <X size={14} strokeWidth={2.2} aria-hidden />
+                Not for me
+              </button>
+            )}
+          </div>
+        )}
+
+        {cta.hint && !confirmDecline && (
+          <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 12, lineHeight: 1.55 }}>
+            {cta.hint}
+          </p>
+        )}
+      </section>
+
+      {/* Snapshot */}
+      <section style={{ ...cardStyle, padding: '20px 22px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
+          <DetailRow label="Compensation" value={compensationLabel(o)} />
+          <DetailRow label="Platform" value={o.platform === 'multi' ? 'Multiple platforms' : cap(o.platform)} />
+          {o.deadline && <DetailRow label="Respond by" value={fmtDate(o.deadline)} />}
+          {o.location && <DetailRow label="Location" value={<span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{o.location}</span>} />}
+          {typeof o.spots_available === 'number' && o.spots_available > 0 && (
+            <DetailRow label="Spots" value={`${Math.max(0, o.spots_available - (o.spots_taken ?? 0))} of ${o.spots_available} remaining`} />
+          )}
+        </div>
+      </section>
+
+      {o.description && (
+        <Section title="About the campaign" icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+          <p style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
+            {o.description}
+          </p>
+        </Section>
+      )}
+
+      {deliverables.length > 0 && (
+        <Section title="What you'll create" icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {deliverables.map((d, i) => (
+              <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+                <span aria-hidden style={{
+                  width: 20, height: 20, borderRadius: 6, flexShrink: 0, marginTop: 1,
+                  background: 'var(--accent-dim)', color: 'var(--accent)',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 10.5, fontWeight: 800,
+                }}>
+                  {d.quantity ?? 1}
+                </span>
+                <span>
+                  {deliverableLabel(d)}
+                  {d.platform && <span style={{ color: 'var(--text-faint)' }}> · {cap(d.platform)}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {timeline.length > 0 && (
+        <Section title="Timeline" icon={<CalendarDays size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+          <div>{timeline.map(t => <React.Fragment key={t.label}><DetailRow label={t.label} value={t.value} /></React.Fragment>)}</div>
+        </Section>
+      )}
+
+      {/* Usage rights — commercially important, never buried */}
+      <Section title="Usage rights" icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        {usage.length > 0 ? (
+          <div>{usage.map(u => <React.Fragment key={u.label}><DetailRow label={u.label} value={u.value} /></React.Fragment>)}</div>
+        ) : (
+          <p style={{ fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.6 }}>
+            Usage rights haven't been specified for this opportunity. Signal will confirm them with you before anything is agreed.
+          </p>
+        )}
+      </Section>
+
+      <Section title="Exclusivity" icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        {exclusivity.length > 0 ? (
+          <div>{exclusivity.map(e => <React.Fragment key={e.label}><DetailRow label={e.label} value={e.value} /></React.Fragment>)}</div>
+        ) : (
+          <p style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>No exclusivity specified.</p>
+        )}
+      </Section>
+
+      {reasons.length > 0 && (
+        <Section title="Why you may be a fit" icon={<Sparkles size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {reasons.map((r, i) => (
+              <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                <Check size={14} strokeWidth={2.6} aria-hidden style={{ color: 'var(--success)', flexShrink: 0, marginTop: 2 }} />
+                {r}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Brand" icon={<Building2 size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        <div className="flex items-center gap-3">
+          <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={44} />
+          <div>
+            <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{o.brand_name}</p>
+            {prov && <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 2 }}>{prov.full}</p>}
+          </div>
+        </div>
+        {(o.published_at || o.created_at) && (
+          <p style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 12 }}>
+            Posted {fmtDate(o.published_at ?? o.created_at)}
+          </p>
+        )}
+      </Section>
+
+      {/* Expectation setting — interest is not a booking */}
+      <Section title="What happens next">
+        <ol style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {[
+            'You tell Signal you\'re interested.',
+            'Signal and the brand review creator fit for the campaign.',
+            'Selected creators are contacted with confirmation.',
+            'The campaign becomes active once scope and terms are agreed.',
+          ].map((step, i) => (
+            <li key={i} className="flex items-start gap-3" style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              <span aria-hidden style={{
+                width: 21, height: 21, borderRadius: '50%', flexShrink: 0, marginTop: 1,
+                background: 'var(--bg-elevated)', color: 'var(--text-secondary)',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 10.5, fontWeight: 800,
+              }}>
+                {i + 1}
+              </span>
+              {step}
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </div>
+  );
+}
+
+// ── small helpers ─────────────────────────────────────────────
+
+function fmtDate(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function cap(s?: string | null): string {
+  if (!s) return '—';
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }

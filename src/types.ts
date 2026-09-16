@@ -206,6 +206,36 @@ export interface Opportunity {
   on_behalf_of_brand_name?: string | null;
   brand_logo_url?: string | null;
   is_invited?: boolean;
+  invited_at?: string | null;
+  // commercial detail (006)
+  category?: string | null;
+  campaign_type?: string | null;
+  compensation_type?: 'paid' | 'gifted' | 'paid_gifted' | 'negotiable' | 'tbc' | null;
+  deliverables_json?: unknown;         // JSONB array — parse via lib/opportunities
+  content_deadline?: string | null;
+  expected_live_date?: string | null;
+  location?: string | null;
+  usage_organic?: boolean | null;
+  usage_paid_media?: boolean | null;
+  usage_whitelisting?: boolean | null;
+  usage_raw_files?: boolean | null;
+  usage_editing?: boolean | null;
+  usage_duration?: string | null;
+  usage_territory?: string | null;
+  exclusivity_category?: string | null;
+  exclusivity_duration?: string | null;
+  exclusivity_territory?: string | null;
+  // This creator's own interest row, when loaded for a specific creator.
+  // Shape lives in lib/opportunities (OpportunityInterest) — typed loosely
+  // here to keep types.ts free of lib imports.
+  interest?: {
+    opportunity_id: string;
+    creator_id: string;
+    status: 'interested' | 'declined' | 'selected' | 'not_selected' | 'withdrawn';
+    decline_reason?: string | null;
+    expressed_at?: string;
+    updated_at?: string;
+  } | null;
 }
 
 // ── Briefs / deliverable review (canonical workflow entities) ──

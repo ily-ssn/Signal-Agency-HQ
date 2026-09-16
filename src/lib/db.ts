@@ -13,6 +13,7 @@ import type {
   Opportunity, Resource, Assignment, PendingRegistration,
   AuditEntry, Brief, ContentApproval,
 } from '../types';
+import type { OpportunityInterest } from './opportunities';
 import { CURRICULUM_PROGRAMS, CURRICULUM_MODULES } from '../data/curriculum';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
@@ -444,31 +445,130 @@ export async function getOpportunities(
   // (posted_by_name, on_behalf_of_brand_name, brand_logo_url). RLS on the
   // base table still applies (security_invoker view), so creators only
   // receive published rows they are eligible to see.
+  //
+  // Three requests total regardless of how many opportunities come back —
+  // no per-card brand or interest lookup (no N+1).
   const [feedRes, interestRes, inviteRes] = await Promise.all([
     supabase.from('opportunity_feed').select('*').order('deadline'),
     creatorId
-      ? supabase.from('opportunity_interests').select('opportunity_id').eq('creator_id', creatorId)
+      ? supabase.from('opportunity_interests').select('*').eq('creator_id', creatorId)
       : Promise.resolve({ data: [], error: null } as const),
     creatorId
-      ? supabase.from('opportunity_invitations').select('opportunity_id').eq('creator_id', creatorId)
+      ? supabase.from('opportunity_invitations').select('opportunity_id, created_at').eq('creator_id', creatorId)
       : Promise.resolve({ data: [], error: null } as const),
   ]);
 
   if (feedRes.error) {
-    // Fallback for databases that haven't run migration 005 yet
+    // Fallback for databases that haven't run migration 005/006 yet
     const { data, error } = await supabase.from('opportunities').select('*').order('deadline');
     if (error) { console.error('[db] getOpportunities:', error.message); return []; }
     return (data ?? []) as Opportunity[];
   }
 
-  const interested = new Set((interestRes.data ?? []).map((r: { opportunity_id: string }) => r.opportunity_id));
-  const invited = new Set((inviteRes.data ?? []).map((r: { opportunity_id: string }) => r.opportunity_id));
+  const interests = new Map<string, OpportunityInterest>(
+    ((interestRes.data ?? []) as OpportunityInterest[]).map(r => [r.opportunity_id, r])
+  );
+  const invites = new Map<string, string>(
+    ((inviteRes.data ?? []) as Array<{ opportunity_id: string; created_at: string }>)
+      .map(r => [r.opportunity_id, r.created_at])
+  );
 
-  return (feedRes.data ?? []).map((o: Opportunity) => ({
-    ...o,
-    has_expressed_interest: interested.has(o.id),
-    is_invited: invited.has(o.id),
-  }));
+  return (feedRes.data ?? []).map((o: Opportunity) => {
+    const interest = interests.get(o.id) ?? null;
+    return {
+      ...o,
+      interest,
+      // Kept for existing callers (Creator Home preview, priority engine):
+      // "has expressed interest" means an active interest, not a pass.
+      has_expressed_interest: interest?.status === 'interested' || interest?.status === 'selected',
+      is_invited: invites.has(o.id),
+      invited_at: invites.get(o.id) ?? null,
+    };
+  });
+}
+
+/**
+ * A single opportunity by id, with this creator's interest + invitation.
+ * Authorization is the database's job: RLS returns no row if the creator is
+ * not entitled to see it, so knowing an id is never enough.
+ */
+export async function getOpportunityById(
+  opportunityId: string,
+  creatorId?: string,
+): Promise<Opportunity | null> {
+  if (!isSupabaseConfigured) return null;
+  const [feedRes, interestRes, inviteRes] = await Promise.all([
+    supabase.from('opportunity_feed').select('*').eq('id', opportunityId).maybeSingle(),
+    creatorId
+      ? supabase.from('opportunity_interests').select('*')
+          .eq('creator_id', creatorId).eq('opportunity_id', opportunityId).maybeSingle()
+      : Promise.resolve({ data: null, error: null } as const),
+    creatorId
+      ? supabase.from('opportunity_invitations').select('created_at')
+          .eq('creator_id', creatorId).eq('opportunity_id', opportunityId).maybeSingle()
+      : Promise.resolve({ data: null, error: null } as const),
+  ]);
+
+  if (feedRes.error) { console.error('[db] getOpportunityById:', feedRes.error.message); return null; }
+  if (!feedRes.data) return null; // not found OR not authorised — same answer
+
+  const interest = (interestRes.data ?? null) as OpportunityInterest | null;
+  return {
+    ...(feedRes.data as Opportunity),
+    interest,
+    has_expressed_interest: interest?.status === 'interested' || interest?.status === 'selected',
+    is_invited: !!inviteRes.data,
+    invited_at: (inviteRes.data as { created_at?: string } | null)?.created_at ?? null,
+  };
+}
+
+/**
+ * Record (or change) a creator's interest. Idempotent by construction: the
+ * table's composite primary key (opportunity_id, creator_id) means repeated
+ * clicks, double submits and multiple tabs can only ever update one row.
+ *
+ * Creators may author 'interested', 'declined' and 'withdrawn' only —
+ * selection outcomes are staff-authored and rejected by RLS here.
+ */
+export async function setOpportunityInterest(
+  opportunityId: string,
+  creator: Profile,
+  status: 'interested' | 'declined' | 'withdrawn',
+  declineReason?: string | null,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
+
+  const { data, error } = await supabase
+    .from('opportunity_interests')
+    .upsert({
+      opportunity_id: opportunityId,
+      creator_id: creator.id,
+      status,
+      decline_reason: status === 'declined' ? (declineReason ?? null) : null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'opportunity_id,creator_id' })
+    .select('opportunity_id');
+
+  if (error) {
+    console.error('[db] setOpportunityInterest:', error.message);
+    return { ok: false, reason: error.message };
+  }
+  // RLS refusals affect zero rows without raising — treat that as denial
+  if (!data || data.length === 0) {
+    return { ok: false, reason: 'This opportunity is no longer accepting responses.' };
+  }
+
+  await writeAudit({
+    actor_id: creator.id,
+    actor_role: creator.role,
+    action: status === 'interested' ? 'creator_interest_submitted'
+      : status === 'declined' ? 'creator_declined' : 'creator_interest_withdrawn',
+    entity_type: 'opportunity',
+    entity_id: opportunityId,
+    new_value: { status, ...(declineReason ? { decline_reason: declineReason } : {}) },
+  });
+
+  return { ok: true };
 }
 
 // ── Audit trail ───────────────────────────────────────────────
@@ -547,16 +647,74 @@ export async function createOpportunity(
   return data.id;
 }
 
-export async function expressInterest(
+/**
+ * Invite a specific creator to an opportunity (Signal staff / brand members).
+ *
+ * Authorization is enforced by RLS on opportunity_invitations — staff, or a
+ * member of the owning brand. This is not an admin bypass: an unauthorized
+ * caller's insert is refused by Postgres, not hidden by the UI.
+ *
+ * Also raises the creator-facing notification, which deep-links straight to
+ * the opportunity. Direct invitations are the one notification Stage 2 sends.
+ */
+export async function inviteCreatorToOpportunity(
   opportunityId: string,
-  creatorId: string
-): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  const { error } = await supabase
-    .from('opportunity_interests')
-    .upsert({ opportunity_id: opportunityId, creator_id: creatorId });
-  if (error) { console.error('[db] expressInterest:', error.message); return false; }
-  return true;
+  creatorId: string,
+  actor: Profile,
+  message?: string,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
+
+  const { data, error } = await supabase
+    .from('opportunity_invitations')
+    .upsert({
+      opportunity_id: opportunityId,
+      creator_id: creatorId,
+      invited_by: actor.id,
+      message: message ?? null,
+    }, { onConflict: 'opportunity_id,creator_id' })
+    .select('opportunity_id');
+
+  if (error) {
+    console.error('[db] inviteCreatorToOpportunity:', error.message);
+    return { ok: false, reason: error.message };
+  }
+  if (!data || data.length === 0) {
+    return { ok: false, reason: 'You do not have permission to invite creators to this opportunity.' };
+  }
+
+  // Look up the opportunity for the notification copy. RLS applies, so this
+  // only succeeds for a caller who may already read it.
+  const { data: opp } = await supabase
+    .from('opportunities')
+    .select('title, brand_name')
+    .eq('id', opportunityId)
+    .maybeSingle();
+
+  await createNotification({
+    user_id: creatorId,
+    type: 'deal',
+    subtype: 'opportunity_invite',
+    title: opp?.brand_name ? `${opp.brand_name} invited you` : 'You have a new invitation',
+    message: opp?.title ? `You've been invited to ${opp.title}.` : 'A brand has invited you to a campaign.',
+    is_read: false,
+    priority: 'high',
+    action_label: 'View opportunity',
+    action_page: 'opportunities',
+    // Consumed by the notification deep link to open this exact opportunity
+    metadata: { opportunity_id: opportunityId },
+  });
+
+  await writeAudit({
+    actor_id: actor.id,
+    actor_role: actor.role,
+    action: 'creator_invited',
+    entity_type: 'opportunity',
+    entity_id: opportunityId,
+    new_value: { creator_id: creatorId },
+  });
+
+  return { ok: true };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

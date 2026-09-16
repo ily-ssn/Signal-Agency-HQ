@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { getNotifications, subscribeToNotifications } from '../../lib/db';
+import { setOpportunityDeepLink } from '../../lib/opportunities';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -172,7 +173,15 @@ function NotificationRow({
         {/* Action button */}
         {action_label && (
           <button
-            onClick={(e) => { e.stopPropagation(); if (notification.action_page) onNavigate?.(notification.action_page); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!notification.action_page) return;
+              // Invitation notifications carry the opportunity id — set the
+              // deep link first so the page opens that exact opportunity.
+              const oppId = notification.metadata?.opportunity_id;
+              if (typeof oppId === 'string') setOpportunityDeepLink(oppId);
+              onNavigate?.(notification.action_page);
+            }}
             style={{
               marginTop: 7, padding: '3px 12px', borderRadius: 99,
               fontSize: 12, fontWeight: 600,

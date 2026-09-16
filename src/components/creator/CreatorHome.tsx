@@ -27,6 +27,7 @@ import {
   pendingActionCount, dueLabel, ACTIVE_DEAL_STAGES,
   type NextAction, type PriorityInput,
 } from '../../lib/priority';
+import { setOpportunityDeepLink } from '../../lib/opportunities';
 
 interface CreatorHomeProps {
   user: Profile;
@@ -596,7 +597,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                       <button
                         key={o.id}
                         type="button"
-                        onClick={() => go('opportunities')}
+                        onClick={() => { setOpportunityDeepLink(o.id); go('opportunities'); }}
                         className="ch-card ch-link w-full text-left"
                         style={{ ...cardStyle, padding: '16px 18px', cursor: 'pointer', display: 'block' }}
                       >
