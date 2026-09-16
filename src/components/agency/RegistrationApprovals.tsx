@@ -44,7 +44,11 @@ export default function RegistrationApprovals({ user }: Props) {
   useEffect(() => { load(); }, []);
 
   async function handleApprove(reg: PendingRegistration) {
-    if (!reg.user_id) return;
+    if (!reg.user_id) {
+      // Previously returned silently, so the button appeared dead
+      setActionError(`${reg.full_name || reg.email} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.`);
+      return;
+    }
     setActioning(reg.id);
     setActionError('');
     const result = await approveRegistration(reg.id, reg.user_id, user.id);
@@ -57,7 +61,10 @@ export default function RegistrationApprovals({ user }: Props) {
   }
 
   async function handleReject(reg: PendingRegistration) {
-    if (!reg.user_id) return;
+    if (!reg.user_id) {
+      setActionError(`${reg.full_name || reg.email} has no linked Signal account yet, so there is nothing to reject.`);
+      return;
+    }
     setActioning(reg.id);
     setActionError('');
     const result = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);

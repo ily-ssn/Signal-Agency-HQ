@@ -844,6 +844,17 @@ const NOT_STAFF_REASON =
   "Your profile row's role must be owner, admin or ops — being allow-listed in the app " +
   'only grants access to the portal UI, not database permissions.';
 
+// Postgres refuses at the GRANT layer before any RLS policy is consulted, so
+// this is NOT a "you aren't staff" problem and must not be reported as one.
+function explainWriteFailure(message: string): string {
+  if (/permission denied for table/i.test(message)) {
+    return 'The database has not granted this app permission to write to that table. ' +
+      'Run migration 009_restore_table_grants.sql in the Supabase SQL editor.';
+  }
+  if (/row-level security|violates row-level/i.test(message)) return NOT_STAFF_REASON;
+  return message;
+}
+
 export async function approveRegistration(
   registrationId: string,
   userId: string | null,
@@ -864,7 +875,7 @@ export async function approveRegistration(
 
   if (profError) {
     console.error('[db] approveRegistration profile:', profError.message);
-    return { ok: false, reason: profError.message };
+    return { ok: false, reason: explainWriteFailure(profError.message) };
   }
   if (!data || data.length === 0) {
     console.error('[db] approveRegistration: 0 rows updated (RLS denied)');
@@ -902,7 +913,7 @@ export async function rejectRegistration(
 
   if (profError) {
     console.error('[db] rejectRegistration profile:', profError.message);
-    return { ok: false, reason: profError.message };
+    return { ok: false, reason: explainWriteFailure(profError.message) };
   }
   if (!data || data.length === 0) {
     console.error('[db] rejectRegistration: 0 rows updated (RLS denied)');
