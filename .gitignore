@@ -6,4 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
-.claude/
+.claude/*
+!.claude/skills/
+
+# UI/UX Pro Max skill — Python caches
+.claude/skills/**/__pycache__/
