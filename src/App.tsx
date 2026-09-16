@@ -339,7 +339,7 @@ function AuthenticatedApp() {
 
           <div className="flex flex-col gap-3">
             <a
-              href="mailto:hello@signalagency.co.uk"
+              href="mailto:shayne@withsignal.agency"
               className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm text-white"
               style={{
                 height: 48,

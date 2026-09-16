@@ -5,6 +5,7 @@ import { ArrowRight, Menu, X } from 'lucide-react';
 import './public.css';
 import { PlatformCollage, OpportunityPreview, WorkspacePreview } from './ProductPreview';
 import { motionVariants, rise, riseSmall, fade, stagger, inView } from './motion';
+import { LEGAL_EMAIL } from './legalContent';
 
 /**
  * Signal — public website.
@@ -19,7 +20,11 @@ import { motionVariants, rise, riseSmall, fade, stagger, inView } from './motion
 // The address used across the site for brand enquiries. Brand accounts do not
 // exist in the platform yet, so the brand CTA opens a real mail client rather
 // than a form that silently goes nowhere.
-const CONTACT_EMAIL = 'hello@signalagency.co.uk';
+//
+// Imported rather than restated: the marketing site and the legal pages had
+// already drifted apart once, which is how an obsolete address survived here
+// after the legal pages moved to the current one.
+const CONTACT_EMAIL = LEGAL_EMAIL;
 const BRAND_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
   'Brand enquiry — creator partnerships'
 )}`;
