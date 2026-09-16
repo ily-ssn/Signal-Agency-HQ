@@ -11,13 +11,14 @@ import WelcomeScreen from './components/WelcomeScreen';
 import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
 import AppShellSkeleton from './components/AppShellSkeleton';
-import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
+import { shouldPrepaintShell, writeSessionHint, clearSessionHint, hasStoredSession } from './lib/sessionCache';
 import { ShieldAlert } from 'lucide-react';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
+const PublicSite     = React.lazy(() => import('./components/public/PublicSite'));
 
 // Google accounts always allowed into the agency portal, even before a
 // staff profile row exists in the DB (or if the row has the wrong role).
@@ -513,14 +514,53 @@ function LoadingSpinner() {
   );
 }
 
+// ── Routing ───────────────────────────────────────────────────
+// Supabase returns from Google OAuth to window.location.origin — i.e. "/",
+// which is now the marketing site. Landing a mid-flight sign-in on the
+// public page would strand the user, so the callback artifacts Supabase
+// appends are detected and routed to the app instead.
+//
+// Detection only; nothing here reads, trusts or validates a token. auth-js
+// still parses the URL and verifies the session exactly as before.
+function isAuthCallback(): boolean {
+  const { hash, search } = window.location;
+  return (
+    hash.includes('access_token=') ||
+    hash.includes('error=') ||
+    hash.includes('error_description=') ||
+    new URLSearchParams(search).has('code')
+  );
+}
+
 // ── App ───────────────────────────────────────────────────────
 export default function App() {
-  if (window.location.pathname.startsWith('/kit/')) {
+  const path = window.location.pathname;
+
+  if (path.startsWith('/kit/')) {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0f', minHeight: '100vh' }} />}>
         <PublicMediaKit />
       </React.Suspense>
     );
   }
+
+  // The public front door is "/" and only "/". Every other path — /login and
+  // any deep link the app already handles — goes straight to the app, so no
+  // existing entry point changes behaviour.
+  //
+  // A returning visitor with a stored session skips the marketing page and
+  // lands in their dashboard, which is what they came for. hasStoredSession()
+  // is a presentation hint only: it decides which page to PAINT, never what
+  // anyone may access. An attacker forging it reaches the login screen, and
+  // clearing it shows the marketing site — neither grants anything. Real
+  // authorization is unchanged, inside AuthenticatedApp and Supabase RLS.
+  if (path === '/' && !hasStoredSession() && !isAuthCallback()) {
+    return (
+      <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
+        <PublicSite />
+      </React.Suspense>
+    );
+  }
+
   return <AuthenticatedApp />;
 }

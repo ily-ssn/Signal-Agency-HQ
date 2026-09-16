@@ -1,0 +1,450 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Signal — public website tokens
+
+   Scoped to `.signal-public` so nothing here can leak into the
+   authenticated app, which runs on its own indigo-on-near-black system
+   (see src/index.css). The public site is deliberately monochrome:
+   editorial, fashion-influenced, brand-first.
+
+   The one intentional accent is --pub-signal, used ONLY on the
+   Login / Portal affordance so the front door visually points at the
+   product it opens.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.signal-public {
+  /* Ink (dark spreads) */
+  --pub-ink: #0a0a0a;
+  --pub-ink-soft: #141414;
+  --pub-ink-line: rgba(255, 255, 255, 0.14);
+  --pub-ink-line-soft: rgba(255, 255, 255, 0.08);
+  --pub-on-ink: #f7f7f5;
+  /* Alpha values are set by measured contrast against the spread behind them,
+     not by eye: mute lands ~9.6:1 and faint ~5.9:1 on --pub-ink. Kickers and
+     preview captions are 10-11px, so every step here has to clear 4.5:1. */
+  --pub-on-ink-mute: rgba(247, 247, 245, 0.72);
+  --pub-on-ink-faint: rgba(247, 247, 245, 0.55);
+
+  /* Paper (light spreads) */
+  --pub-paper: #f4f3ef;
+  --pub-paper-soft: #eae8e2;
+  --pub-paper-line: rgba(10, 10, 10, 0.14);
+  --pub-paper-line-soft: rgba(10, 10, 10, 0.08);
+  --pub-on-paper: #0a0a0a;
+  /* Same measurement against --pub-paper: mute ~7.9:1, faint ~5.1:1. */
+  --pub-on-paper-mute: rgba(10, 10, 10, 0.72);
+  --pub-on-paper-faint: rgba(10, 10, 10, 0.6);
+
+  /* The single accent — the platform's own indigo */
+  --pub-signal: #6366f1;
+
+  /* Editorial rhythm: spacious scale (density dial 3/10) */
+  --pub-gutter: 24px;
+  --pub-max: 1320px;
+  --pub-section-y: 96px;
+
+  background: var(--pub-ink);
+  color: var(--pub-on-ink);
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  /* The app paints an indigo ambient wash on <body>; the public site is
+     monochrome, so it opaquely covers it rather than inheriting it. */
+  position: relative;
+  min-height: 100%;
+  width: 100%;
+  overflow-x: clip;
+}
+
+@media (min-width: 768px) {
+  .signal-public {
+    --pub-gutter: 40px;
+    --pub-section-y: 140px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .signal-public {
+    --pub-gutter: 64px;
+    --pub-section-y: 176px;
+  }
+}
+
+/* ── Spreads ─────────────────────────────────────────────────────────── */
+
+.signal-public .pub-ink {
+  background: var(--pub-ink);
+  color: var(--pub-on-ink);
+}
+
+.signal-public .pub-paper {
+  background: var(--pub-paper);
+  color: var(--pub-on-paper);
+}
+
+.signal-public .pub-shell {
+  width: 100%;
+  max-width: var(--pub-max);
+  margin-inline: auto;
+  padding-inline: var(--pub-gutter);
+}
+
+.signal-public .pub-section {
+  padding-block: var(--pub-section-y);
+}
+
+/* ── Editorial type ──────────────────────────────────────────────────── */
+
+.signal-public .pub-display {
+  font-family: 'Syne', 'Montserrat', sans-serif;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.signal-public .pub-kicker {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.signal-public .pub-lede {
+  font-size: 17px;
+  line-height: 1.6;
+  max-width: 54ch;
+  text-wrap: pretty;
+}
+
+@media (min-width: 768px) {
+  .signal-public .pub-lede {
+    font-size: 19px;
+  }
+}
+
+/* Hairline rules do a lot of the editorial work here. */
+.signal-public .pub-rule {
+  border: 0;
+  border-top: 1px solid var(--pub-ink-line-soft);
+  margin: 0;
+}
+
+.signal-public .pub-paper .pub-rule {
+  border-top-color: var(--pub-paper-line-soft);
+}
+
+/* ── Controls ────────────────────────────────────────────────────────── */
+
+.signal-public .pub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  /* 48px clears the 44px minimum touch target with room for the border. */
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  background: none;
+  transition: background-color 220ms var(--ease-out, ease),
+    color 220ms var(--ease-out, ease), border-color 220ms var(--ease-out, ease),
+    transform 220ms var(--ease-out, ease);
+}
+
+.signal-public .pub-btn:active {
+  transform: translateY(1px);
+}
+
+/* Solid — the primary action on a dark spread */
+.signal-public .pub-btn-solid {
+  background: var(--pub-on-ink);
+  color: var(--pub-ink);
+}
+
+.signal-public .pub-btn-solid:hover {
+  background: #ffffff;
+}
+
+/* Outline — the secondary action on a dark spread */
+.signal-public .pub-btn-outline {
+  border-color: var(--pub-ink-line);
+  color: var(--pub-on-ink);
+}
+
+.signal-public .pub-btn-outline:hover {
+  border-color: var(--pub-on-ink);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Inverted pair, for use on paper spreads */
+.signal-public .pub-btn-solid-inv {
+  background: var(--pub-on-paper);
+  color: var(--pub-paper);
+}
+
+.signal-public .pub-btn-solid-inv:hover {
+  background: #000000;
+}
+
+.signal-public .pub-btn-outline-inv {
+  border-color: var(--pub-paper-line);
+  color: var(--pub-on-paper);
+}
+
+.signal-public .pub-btn-outline-inv:hover {
+  border-color: var(--pub-on-paper);
+  background: rgba(10, 10, 10, 0.05);
+}
+
+/* ── Focus ───────────────────────────────────────────────────────────── */
+/* The global rule in index.css uses the app's indigo, which disappears
+   against a paper spread. Re-state it per surface so keyboard focus stays
+   visible everywhere on the public site. */
+
+.signal-public :focus-visible {
+  outline: 2px solid var(--pub-on-ink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.signal-public .pub-paper :focus-visible {
+  outline-color: var(--pub-on-paper);
+}
+
+/* ── Skip link ───────────────────────────────────────────────────────── */
+
+/* Clipped rather than pushed to left: -9999px — a far-offscreen element can
+   still extend the scrollable area, and clipping keeps the link reachable by
+   assistive tech without affecting layout at all. */
+.signal-public .pub-skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  z-index: 100;
+}
+
+.signal-public .pub-skip:focus {
+  position: fixed;
+  left: var(--pub-gutter);
+  top: 12px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 12px 20px;
+  overflow: visible;
+  clip-path: none;
+  background: var(--pub-on-ink);
+  color: var(--pub-ink);
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* ── Hit areas ───────────────────────────────────────────────────────── */
+/* Nav links and the wordmark are short text, so their natural box is only
+   ~15px tall. Padding brings each one to a 44px target without changing
+   where the text sits, since the header centres them either way. */
+
+.signal-public .pub-nav-links a,
+.signal-public .pub-navlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.signal-public .pub-wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.signal-public .pub-footer-grid a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* ── Marquee ─────────────────────────────────────────────────────────── */
+
+.signal-public .pub-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pub-marquee 42s linear infinite;
+}
+
+@keyframes pub-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    /* The track renders its content twice; -50% completes one seamless loop. */
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────── */
+/* Motion-driven entrances are handled in TS via useReducedMotion. This
+   covers the CSS-driven marquee, which that hook cannot reach. */
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-public .pub-marquee-track {
+    animation: none;
+    /* Without the animation the duplicated half is redundant noise for
+       everyone, including screen readers, so collapse to the first copy. */
+    width: 100%;
+  }
+
+  .signal-public .pub-marquee-track > *:nth-child(2) {
+    display: none;
+  }
+
+  .signal-public * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Responsive layout
+   Mobile-first: the narrow arrangement is the default, and each breakpoint
+   adds structure. Nothing here merely restacks a desktop composition.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Navigation ──────────────────────────────────────────────────────── */
+/* Display lives here rather than inline, because an inline `display: none`
+   cannot be overridden by a media query. */
+
+.signal-public .pub-nav-links,
+.signal-public .pub-nav-actions {
+  display: none;
+}
+
+.signal-public .pub-nav-burger {
+  display: inline-flex;
+}
+
+@media (min-width: 900px) {
+  .signal-public .pub-nav-links,
+  .signal-public .pub-nav-actions {
+    display: flex;
+  }
+
+  .signal-public .pub-nav-burger {
+    display: none;
+  }
+}
+
+/* ── Display type ────────────────────────────────────────────────────── */
+/* Fluid clamps rather than breakpoint steps: the hero is the single most
+   size-sensitive element on the page and should scale continuously.
+   The lower bounds are chosen so the two-line hero never overflows 320px. */
+
+.signal-public .pub-hero-title {
+  font-size: clamp(42px, 10.5vw, 132px);
+}
+
+.signal-public .pub-section-title {
+  font-size: clamp(32px, 6.2vw, 76px);
+}
+
+.signal-public .pub-cta-title {
+  font-size: clamp(36px, 7.5vw, 92px);
+}
+
+/* ── Two-column spreads ──────────────────────────────────────────────── */
+/* The product preview sits BELOW the capability list on narrow screens —
+   the list is the argument, the preview is the evidence. Above 1024px they
+   sit side by side with the preview sticky, so it stays in view while the
+   list is read. */
+
+.signal-public .pub-split {
+  display: grid;
+  gap: 48px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-split {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    gap: 72px;
+  }
+
+  .signal-public .pub-split-aside {
+    position: sticky;
+    top: 104px;
+  }
+}
+
+/* Sticky positioning fights a reduced-motion preference far less than it
+   fights small viewports, but pin it only where there is room to scroll. */
+@media (prefers-reduced-motion: reduce) {
+  .signal-public .pub-split-aside {
+    position: static;
+  }
+}
+
+/* ── About ───────────────────────────────────────────────────────────── */
+
+.signal-public .pub-about-body {
+  margin-top: 40px;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-about-body {
+    margin-top: 56px;
+    /* Offsets into the second column, echoing an editorial standfirst. */
+    margin-left: 42%;
+  }
+}
+
+/* ── Join doors ──────────────────────────────────────────────────────── */
+
+.signal-public .pub-doors {
+  display: grid;
+  gap: 0;
+}
+
+.signal-public .pub-door {
+  padding: 36px 0;
+  border-top: 1px solid var(--pub-ink-line-soft);
+}
+
+@media (min-width: 768px) {
+  .signal-public .pub-doors {
+    grid-template-columns: 1fr 1fr;
+    gap: 56px;
+  }
+
+  .signal-public .pub-door {
+    padding: 40px 0 0;
+  }
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+
+.signal-public .pub-footer-grid {
+  display: grid;
+  gap: 40px;
+}
+
+@media (min-width: 640px) {
+  .signal-public .pub-footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-footer-grid {
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 64px;
+  }
+}
