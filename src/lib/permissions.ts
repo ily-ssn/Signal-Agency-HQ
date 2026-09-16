@@ -75,6 +75,12 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'rate-calculator', label: 'Rate Calculator',  section: 'Tools'     },
 ];
 
+// Nav items always visible in the creator sidebar; the rest sit behind "More".
+// Shared with AppShellSkeleton so the pre-paint matches the live sidebar.
+export const CREATOR_PRIMARY_NAV_IDS: CreatorPage[] = [
+  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'academy', 'community', 'ai-assistant',
+];
+
 export function getRoleLabel(role: UserRole): string {
   return { owner: 'Founder', admin: 'Manager', ops: 'Coordinator', creator: 'Creator' }[role];
 }

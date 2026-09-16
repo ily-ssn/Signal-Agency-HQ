@@ -9,8 +9,9 @@ import {
   Sparkles, Sun, Moon,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
-import { CREATOR_NAV, type CreatorPage } from '../../lib/permissions';
+import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { readOpportunityDeepLink } from '../../lib/opportunities';
+import { readSessionHint, rememberPage } from '../../lib/sessionCache';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
@@ -66,10 +67,6 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   'rate-calculator': Calculator,
 };
 
-// Primary nav items always visible; secondary items behind "More"
-const PRIMARY_NAV_IDS: CreatorPage[] = [
-  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'academy', 'community', 'ai-assistant',
-];
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
@@ -112,9 +109,13 @@ function notifAccent(type: string): string {
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
   // An opportunity deep link (#opportunity=<id>) must survive a refresh and
   // open the right page — otherwise a shared/invitation link lands on Home.
-  const [activePage, setActivePage]     = useState<CreatorPage>(
-    () => (readOpportunityDeepLink() ? 'opportunities' : 'home')
-  );
+  const [activePage, setActivePage]     = useState<CreatorPage>(() => {
+    // Priority: an explicit deep link, then the page you were last on,
+    // then Home. A refresh should feel like you never left.
+    if (readOpportunityDeepLink()) return 'opportunities';
+    const last = readSessionHint()?.page;
+    return last && CREATOR_NAV.some(n => n.id === last) ? (last as CreatorPage) : 'home';
+  });
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [navExpanded, setNavExpanded]   = useState(false);
@@ -235,6 +236,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   function navigate(page: CreatorPage) {
     setActivePage(page);
     setNotifOpen(false);
+    rememberPage(page);   // so a refresh returns you where you were
   }
 
   function renderPage() {

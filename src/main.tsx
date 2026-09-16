@@ -4,6 +4,15 @@ import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
 import './index.css';
 
+// Apply the stored theme before the first paint. The layouts set this on
+// mount, which is too late for the pre-hydration shell — a light-theme user
+// would otherwise get a dark flash on every refresh.
+try {
+  if (localStorage.getItem('signal_theme') === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }
+} catch { /* storage blocked — fall back to the default theme */ }
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

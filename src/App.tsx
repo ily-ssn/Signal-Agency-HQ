@@ -10,6 +10,8 @@ import CreatorLayout from './components/creator/CreatorLayout';
 import WelcomeScreen from './components/WelcomeScreen';
 import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
+import AppShellSkeleton from './components/AppShellSkeleton';
+import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
 import { ShieldAlert } from 'lucide-react';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
@@ -94,6 +96,9 @@ function AuthenticatedApp() {
   const [locked, setLocked] = useState(false);
   const [adminAccessDenied, setAdminAccessDenied] = useState(false);
   const [authError, setAuthError] = useState('');
+  // Captured once at mount: if a returning user has a stored session, we can
+  // paint the real chrome immediately instead of a full-screen logo.
+  const [prepaintHint] = useState(() => shouldPrepaintShell());
   // authUser is set when Supabase session exists but no profile row yet (new user)
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
 
@@ -174,7 +179,9 @@ function AuthenticatedApp() {
           // the wrong role) — grant admin from auth metadata so they can
           // get in; the DB row can be corrected from the portal later.
           const seed = profile ?? fallbackProfile(session.user);
-          setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
+          const staffProfile = { ...seed, role: 'admin' as const, access_level: 'admin', approval_status: 'approved' as const };
+          writeSessionHint(staffProfile);
+          setUser(staffProfile);
           setLoading(false);
           return;
         }
@@ -193,6 +200,7 @@ function AuthenticatedApp() {
           if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
             setShowWelcome(true);
           }
+          writeSessionHint(profile);
           setUser(profile);
         }
         setLoading(false);
@@ -242,6 +250,7 @@ function AuthenticatedApp() {
 
   function handleLogout() {
     supabase.auth.signOut();
+    clearSessionHint();
     setUser(null);
     setPendingAuthUser(null);
     setLocked(false);
@@ -252,7 +261,9 @@ function AuthenticatedApp() {
     resume();
   }
 
-  if (loading) return <LoadingSpinner />;
+  // A returning user sees their own chrome filling in, not a logo. Only a
+  // genuinely cold visit (no stored session) still gets the branded splash.
+  if (loading) return prepaintHint ? <AppShellSkeleton hint={prepaintHint} /> : <LoadingSpinner />;
 
   // Lock screen — shown over any authenticated state after idle
   if (locked && user) {
