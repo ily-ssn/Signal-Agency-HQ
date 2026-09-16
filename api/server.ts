@@ -2,7 +2,7 @@ import express from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
-import { createAuthMiddleware, requireStaff } from './auth';
+import { createAuthMiddleware, requireStaff } from './auth.js';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
