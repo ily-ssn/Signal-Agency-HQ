@@ -16,6 +16,25 @@
 --  4. opportunity_feed refreshed to carry the new columns
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- ── 0. Preconditions ─────────────────────────────────────────────────────────
+-- Requires 001 (base schema) and 005 (provenance + visibility). Fail early
+-- with a readable message instead of a mid-file "column does not exist".
+
+DO $$
+BEGIN
+  IF to_regclass('public.opportunity_interests') IS NULL THEN
+    RAISE EXCEPTION
+      'Migration 001_initial_schema.sql has not been applied. Run 001-004 first.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'opportunities' AND column_name = 'visibility'
+  ) THEN
+    RAISE EXCEPTION
+      'Migration 005_creator_command_center.sql has not been applied. Run 005 before this file.';
+  END IF;
+END $$;
+
 -- ── 1. Commercial detail on opportunities ────────────────────────────────────
 
 ALTER TABLE opportunities

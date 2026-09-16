@@ -12,6 +12,27 @@
 --  6. Visibility-aware RLS for opportunities (replaces read-all policy)
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- ── 0. Preconditions ─────────────────────────────────────────────────────────
+-- This migration builds on 001 (tables, enums, RLS helpers). If 001 has not
+-- been applied, fail immediately with a readable message rather than a
+-- confusing "type does not exist" error partway through.
+
+DO $$
+BEGIN
+  IF to_regclass('public.profiles') IS NULL
+     OR to_regclass('public.opportunities') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_agency_staff') THEN
+    RAISE EXCEPTION
+      'Migration 001_initial_schema.sql has not been applied. Run 001, 002, 003 and 004 first, then re-run this file.';
+  END IF;
+END $$;
+
+-- Self-heal the enum: present in 001, but recreate it if a partial run left
+-- it missing, so this migration is safe to re-run in any order after 001.
+DO $$ BEGIN
+  CREATE TYPE user_role AS ENUM ('owner','admin','ops','creator');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- ── 1. Currency ──────────────────────────────────────────────────────────────
 -- ISO-4217 code stored per record. Existing rows were priced in GBP.
 
