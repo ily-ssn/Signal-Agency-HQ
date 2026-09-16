@@ -41,7 +41,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS invite_codes_code_upper_idx
 
 -- ── 2. Lock the table down ──────────────────────────────────────────────────
 -- No anon or authenticated access at all. Registration never touches the
--- table directly — it calls the functions in section 3.
+-- table directly — it calls the functions in section 3, which are SECURITY
+-- DEFINER and therefore work even with zero policies on the table.
+--
+-- The staff policy is a convenience for the Supabase dashboard and is only
+-- created when 001 has been applied (it needs is_agency_staff()). This file
+-- deliberately has NO other dependency, so it can be run on its own.
 
 ALTER TABLE invite_codes ENABLE ROW LEVEL SECURITY;
 
@@ -49,8 +54,16 @@ DROP POLICY IF EXISTS "invite_codes: staff read"   ON invite_codes;
 DROP POLICY IF EXISTS "invite_codes: staff write"  ON invite_codes;
 DROP POLICY IF EXISTS "invite_codes: staff manage" ON invite_codes;
 
-CREATE POLICY "invite_codes: staff manage" ON invite_codes
-  FOR ALL USING (is_agency_staff());
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_agency_staff') THEN
+    CREATE POLICY "invite_codes: staff manage" ON invite_codes
+      FOR ALL USING (is_agency_staff());
+  ELSE
+    RAISE NOTICE
+      'is_agency_staff() not found (001 not applied) — skipping the staff policy. Invite validation still works via the functions below.';
+  END IF;
+END $$;
 
 -- ── 3. The only two operations registration needs ───────────────────────────
 
@@ -122,7 +135,29 @@ INSERT INTO invite_codes (code) VALUES
   ('SIGNAL-7C73925E18F941FC9B4E2B149879D099')
 ON CONFLICT (code) DO NOTHING;
 
--- ── 5. Report ───────────────────────────────────────────────────────────────
+-- ── 5. Self-test ────────────────────────────────────────────────────────────
+-- Proves the exact path the app uses actually works, rather than just that
+-- the rows were inserted.
+
+SELECT
+  'SIGNAL-57EAA7924FA64FCFACFA2AB0EC8E1F0E' AS test_code,
+  validate_invite_code('SIGNAL-57EAA7924FA64FCFACFA2AB0EC8E1F0E')      AS exact,
+  validate_invite_code('  signal-57eaa7924fa64fcfacfa2ab0ec8e1f0e  ')  AS lowercase_and_padded,
+  validate_invite_code('SIGNAL-NOT-A-REAL-CODE')                       AS bogus_should_be_invalid;
+-- Expect: valid | valid | invalid
+-- Anything else (or an error) means this migration has not taken effect.
+
+-- Confirm the app's caller can actually execute them
+SELECT
+  p.proname AS function_name,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_call
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN ('validate_invite_code', 'consume_invite_code');
+-- Expect: both true. If a row is missing, the function was not created.
+
+-- ── 6. Report ───────────────────────────────────────────────────────────────
 
 SELECT code,
        CASE WHEN is_used THEN 'used by ' || COALESCE(used_by_email, 'someone')
