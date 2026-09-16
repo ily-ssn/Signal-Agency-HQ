@@ -980,8 +980,8 @@ export async function createPendingProfile(authUserId: string, reg: {
   tiktok_handle?: string;
   youtube_handle?: string;
   niche?: string;
-}): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
+}): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
   const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
   const { error } = await supabase.from('profiles').upsert({
     id: authUserId,
@@ -996,8 +996,11 @@ export async function createPendingProfile(authUserId: string, reg: {
     niche: reg.niche ?? null,
     joined_at: new Date().toISOString(),
   });
-  if (error) { console.error('[db] createPendingProfile:', error.message); return false; }
-  return true;
+  if (error) {
+    console.error('[db] createPendingProfile:', error.message);
+    return { ok: false, reason: explainWriteFailure(error.message) };
+  }
+  return { ok: true };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

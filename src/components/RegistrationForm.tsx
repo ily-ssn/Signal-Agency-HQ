@@ -127,8 +127,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       niche,
     });
 
-    if (!ok) {
-      setError('We could not save your registration. Please check your connection and try again.');
+    if (!ok.ok) {
+      setError(ok.reason ?? 'We could not save your registration. Please try again.');
       setBusy(false);
       return;
     }
