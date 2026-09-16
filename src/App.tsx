@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
@@ -37,20 +37,30 @@ function fallbackProfile(authUser: User): Profile {
   };
 }
 
-// Returns null when no profile exists or when the profile is incomplete (needs registration)
-async function hydrateProfile(authUser: User): Promise<Profile | null> {
+// Returns the profile, null when no/incomplete profile exists (needs
+// registration), or 'error' when the lookup FAILED (network/timeout/RLS).
+// The distinction matters: a transient failure must never be treated as
+// "no account" — that used to route real users into re-registration.
+type HydrateResult = Profile | null | 'error';
+
+async function hydrateProfile(authUser: User): Promise<HydrateResult> {
   if (!isSupabaseConfigured) return fallbackProfile(authUser);
   try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', authUser.id)
-      .single();
+    // Bound the lookup: a cold/paused Supabase project can leave this
+    // request hanging indefinitely, which previously hung the entire
+    // sign-in flow behind an infinite spinner.
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('profile lookup timed out')), 8000)
+    );
+    const { data, error } = await Promise.race([
+      supabase.from('profiles').select('*').eq('id', authUser.id).single(),
+      timeout,
+    ]);
     if (error?.code === 'PGRST116') return null; // row not found → new user
     if (error || !data) {
       // Never fall open on error when Supabase is configured — block access
       console.error('[auth] hydrateProfile error:', error?.message);
-      return null;
+      return 'error';
     }
     const profile = data as Profile;
     // Any non-staff account with no social handle = RegistrationForm was never
@@ -61,8 +71,9 @@ async function hydrateProfile(authUser: User): Promise<Profile | null> {
       return null;
     }
     return profile;
-  } catch {
-    return null;
+  } catch (e) {
+    console.error('[auth] hydrateProfile failed:', e);
+    return 'error';
   }
 }
 
@@ -107,6 +118,10 @@ function AuthenticatedApp() {
     return generateOffline(system ? `${system}\n\n${prompt}` : prompt);
   }, []);
 
+  // Mirror of `user` for use inside the auth handler without re-subscribing
+  const userRef = useRef<Profile | null>(null);
+  useEffect(() => { userRef.current = user; }, [user]);
+
   useEffect(() => {
     let active = true;
     // Hard deadline: if loading is STILL true after 8s, show login.
@@ -114,64 +129,90 @@ function AuthenticatedApp() {
     // hydrateProfile hanging indefinitely after the auth event.
     const failSafe = setTimeout(() => { if (active) setLoading(false); }, 8000);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event: string, session: Session | null) => {
+    async function handleAuthSession(session: Session | null) {
+      if (!active) return;
+      if (session?.user) {
+        // Show app-level progress while resolving the profile, but never
+        // over an already-signed-in user (e.g. token refresh events).
+        if (!userRef.current) setLoading(true);
+        const profile = await hydrateProfile(session.user);
         if (!active) return;
-        if (session?.user) {
-          const profile = await hydrateProfile(session.user);
-          if (!active) return;
 
-          const email = (session.user.email ?? '').toLowerCase();
-          const isAllowlisted = ADMIN_EMAILS.includes(email);
-          const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
+        if (profile === 'error') {
+          // Lookup failed (network / cold project / timeout). Surface a
+          // recoverable error instead of spinning forever or bouncing a
+          // real account into re-registration. Session is kept so a
+          // retry or reload can succeed. Login-intent flag is preserved.
+          setUser(null);
+          setPendingAuthUser(null);
+          setAuthError("We couldn't load your account right now. Please check your connection and try again.");
+          setLoading(false);
+          return;
+        }
 
-          // Agency portal guard — check intent set before OAuth.
-          // onAuthStateChange fires multiple times after the redirect, so
-          // everything below the intent check must NOT depend on the one-shot
-          // flag — otherwise the second event signs the user back out.
-          const intent = localStorage.getItem('signal_login_intent');
-          if (intent === 'agency') {
-            localStorage.removeItem('signal_login_intent');
-            if (!isStaff && !isAllowlisted) {
-              await supabase.auth.signOut();
-              setAdminAccessDenied(true);
-              setLoading(false);
-              return;
-            }
-          }
+        const email = (session.user.email ?? '').toLowerCase();
+        const isAllowlisted = ADMIN_EMAILS.includes(email);
+        const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
 
-          if (isAllowlisted && !isStaff) {
-            // Allowlisted email with no staff profile row (or one stuck on
-            // the wrong role) — grant admin from auth metadata so they can
-            // get in; the DB row can be corrected from the portal later.
-            const seed = profile ?? fallbackProfile(session.user);
-            setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
+        // Agency portal guard — check intent set before OAuth.
+        // onAuthStateChange fires multiple times after the redirect, so
+        // everything below the intent check must NOT depend on the one-shot
+        // flag — otherwise the second event signs the user back out.
+        const intent = localStorage.getItem('signal_login_intent');
+        if (intent === 'agency') {
+          localStorage.removeItem('signal_login_intent');
+          if (!isStaff && !isAllowlisted) {
+            await supabase.auth.signOut();
+            setAdminAccessDenied(true);
             setLoading(false);
             return;
           }
-
-          if (profile === null) {
-            // Authenticated but no completed profile row — send them to the
-            // registration form to finish setup. Never sign out an
-            // authenticated user here: that produced a "logs me in then
-            // kicks me out" loop for creators on new devices or whose
-            // signal_new_creator flag was missing.
-            setPendingAuthUser(session.user);
-            setUser(null);
-          } else {
-            setPendingAuthUser(null);
-            const key = `signal_welcome_${profile.id}`;
-            if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
-              setShowWelcome(true);
-            }
-            setUser(profile);
-          }
-          setLoading(false);
-        } else {
-          setUser(null);
-          setPendingAuthUser(null);
-          setLoading(false);
         }
+
+        if (isAllowlisted && !isStaff) {
+          // Allowlisted email with no staff profile row (or one stuck on
+          // the wrong role) — grant admin from auth metadata so they can
+          // get in; the DB row can be corrected from the portal later.
+          const seed = profile ?? fallbackProfile(session.user);
+          setUser({ ...seed, role: 'admin', access_level: 'admin', approval_status: 'approved' });
+          setLoading(false);
+          return;
+        }
+
+        if (profile === null) {
+          // Authenticated but no completed profile row — send them to the
+          // registration form to finish setup. Never sign out an
+          // authenticated user here: that produced a "logs me in then
+          // kicks me out" loop for creators on new devices or whose
+          // signal_new_creator flag was missing.
+          setPendingAuthUser(session.user);
+          setUser(null);
+        } else {
+          setPendingAuthUser(null);
+          const key = `signal_welcome_${profile.id}`;
+          if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
+            setShowWelcome(true);
+          }
+          setUser(profile);
+        }
+        setLoading(false);
+      } else {
+        setUser(null);
+        setPendingAuthUser(null);
+        setLoading(false);
+      }
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event: string, session: Session | null) => {
+        // IMPORTANT: auth-js awaits every subscriber callback INSIDE
+        // signInWithPassword/OAuth calls before resolving them. Doing async
+        // work here directly couples the login button's spinner to profile
+        // fetching — if that fetch stalls, sign-in never resolves and the
+        // spinner runs forever. Defer to the next tick (per Supabase docs)
+        // so auth calls resolve immediately and app-level loading state,
+        // with its own timeout, takes over.
+        setTimeout(() => { void handleAuthSession(session); }, 0);
       }
     );
 

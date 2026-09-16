@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
@@ -43,6 +43,7 @@ function PillInput({ icon, ...props }: React.InputHTMLAttributes<HTMLInputElemen
       </span>
       <input
         {...props}
+        className={`signal-auth-field ${props.className ?? ''}`}
         style={{
           width: '100%', height: 54,
           background: 'rgba(255,255,255,0.07)',
@@ -74,8 +75,118 @@ function LoginForm({
 }) {
   const isInfluencer = loginType === 'influencer';
 
+  // Shared email/password form — one implementation for both portals.
+  // Authorization (staff vs creator) is enforced in App.tsx after
+  // authentication, never by which tab rendered this form.
+  const credentialsForm = (
+    <>
+      {/* Divider */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', fontWeight: 500, letterSpacing: '0.05em', flexShrink: 0 }}>or email</span>
+        <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
+      </div>
+
+      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* Email pill */}
+        <PillInput
+          type="email"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          placeholder="e-mail address"
+          required
+          autoComplete="email"
+          icon={<span style={{ fontSize: 14 }}>@</span>}
+        />
+
+        {/* Password pill + I forgot inline */}
+        <div style={{ position: 'relative' }}>
+          <PillInput
+            type={showPass ? 'text' : 'password'}
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="password"
+            required
+            autoComplete="current-password"
+            style={{ paddingRight: 90 }}
+            icon={
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            }
+          />
+          <button
+            type="button"
+            onClick={() => setShowPass(!showPass)}
+            style={{
+              position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+              background: 'rgba(255,255,255,0.10)', border: 'none', borderRadius: 999,
+              padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.55)',
+              cursor: 'pointer',
+            }}
+          >
+            {showPass ? 'hide' : 'show'}
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {errorText && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+              style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 13, color: '#dc2626' }}>
+              {errorText}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Submit — dark pill with arrow */}
+        <button
+          type="submit"
+          disabled={busy}
+          className="signal-auth-submit"
+          style={{
+            marginTop: 4,
+            height: 54, borderRadius: 999,
+            background: '#0a0a0f',
+            color: '#fff', fontSize: 14, fontWeight: 700, border: 'none',
+            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.7 : 1,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
+            transition: 'all 0.15s',
+          }}
+        >
+          {busy ? (
+            <>
+              <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Signing in...
+            </>
+          ) : (
+            <><span>Sign in</span><ArrowRight size={15} /></>
+          )}
+        </button>
+      </form>
+    </>
+  );
+
   return (
     <>
+      {/* Visible keyboard focus for auth controls — the pill inputs set
+          outline:none for their custom look, which otherwise removes the
+          focus indicator entirely. */}
+      <style>{`
+        .signal-auth-field:focus-visible {
+          outline: none;
+          border-color: rgba(99,102,241,0.75) !important;
+          box-shadow: 0 0 0 3px rgba(99,102,241,0.30);
+        }
+        .signal-auth-submit:focus-visible,
+        .signal-auth-google:focus-visible {
+          outline: 2px solid #818cf8;
+          outline-offset: 2px;
+        }
+      `}</style>
       {!isSupabaseConfigured && (
         <div style={{
           marginBottom: 16, padding: '10px 14px', borderRadius: 12,
@@ -118,6 +229,7 @@ function LoginForm({
           type="button"
           onClick={handleGoogleLogin}
           disabled={busy}
+          className="signal-auth-google"
           style={{
             display: 'flex', alignItems: 'center', gap: 7,
             padding: '8px 14px', borderRadius: 999, flexShrink: 0, marginTop: 4,
@@ -137,103 +249,13 @@ function LoginForm({
         {!isInfluencer ? (
           <motion.div key="agency" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.40)', marginBottom: 20, lineHeight: 1.6 }}>
-              Staff access only. Tap Google to continue with your agency account.
+              Staff access only. Sign in with your agency email or continue with Google.
             </p>
-            <AnimatePresence>
-              {errorText && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                  style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 13, color: '#dc2626' }}>
-                  {errorText}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {credentialsForm}
           </motion.div>
         ) : (
           <motion.div key="influencer" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
-            {/* Divider */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', fontWeight: 500, letterSpacing: '0.05em', flexShrink: 0 }}>or email</span>
-              <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.08)' }} />
-            </div>
-
-            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Email pill */}
-              <PillInput
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="e-mail address"
-                required
-                icon={<span style={{ fontSize: 14 }}>@</span>}
-              />
-
-              {/* Password pill + I forgot inline */}
-              <div style={{ position: 'relative' }}>
-                <PillInput
-                  type={showPass ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="password"
-                  required
-                  style={{ paddingRight: 90 }}
-                  icon={
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                    </svg>
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  style={{
-                    position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
-                    background: 'rgba(255,255,255,0.10)', border: 'none', borderRadius: 999,
-                    padding: '4px 10px', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.55)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showPass ? 'hide' : 'show'}
-                </button>
-              </div>
-
-              <AnimatePresence>
-                {errorText && (
-                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                    style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 13, color: '#dc2626' }}>
-                    {errorText}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Submit — dark pill with arrow */}
-              <button
-                type="submit"
-                disabled={busy}
-                style={{
-                  marginTop: 4,
-                  height: 54, borderRadius: 999,
-                  background: '#0a0a0f',
-                  color: '#fff', fontSize: 14, fontWeight: 700, border: 'none',
-                  cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.7 : 1,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.18)',
-                  transition: 'all 0.15s',
-                }}
-              >
-                {busy ? (
-                  <>
-                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Signing in...
-                  </>
-                ) : (
-                  <><span>Sign in</span><ArrowRight size={15} /></>
-                )}
-              </button>
-            </form>
+            {credentialsForm}
 
             <div style={{ textAlign: 'center', marginTop: 14 }}>
               <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.28)' }}>New to Signal? </span>
@@ -253,10 +275,11 @@ function LoginForm({
 // Floating glass chip label — no static transform on the element motion
 // animates (mixing the two makes the transform fight itself every frame)
 function OrbChip({
-  label, style, float, duration, delay,
-}: { label: string; style: React.CSSProperties; float: number; duration: number; delay: number }) {
+  label, style, float, duration, delay, className,
+}: { label: string; style: React.CSSProperties; float: number; duration: number; delay: number; className?: string }) {
   return (
     <motion.div
+      className={className ?? 'flex'}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, y: [0, float, 0] }}
       transition={{
@@ -265,7 +288,7 @@ function OrbChip({
       }}
       style={{
         position: 'absolute',
-        display: 'flex', alignItems: 'center', gap: 7,
+        alignItems: 'center', gap: 7,
         padding: '7px 14px', borderRadius: 999,
         background: 'rgba(255,255,255,0.08)',
         border: '1px solid rgba(255,255,255,0.14)',
@@ -273,6 +296,10 @@ function OrbChip({
         WebkitBackdropFilter: 'blur(14px)',
         boxShadow: '0 4px 20px rgba(0,0,0,0.20)',
         whiteSpace: 'nowrap',
+        // Decorative: never intercept clicks meant for the form,
+        // and always sit above the orb but below the auth card.
+        pointerEvents: 'none',
+        zIndex: 10,
         ...style,
       }}
     >
@@ -349,10 +376,12 @@ function SignalOrb() {
           }}
         />
 
-        {/* "Signal." brand inside orb */}
-        <div style={{
+        {/* "Signal." brand inside orb — hidden below xl, where the narrow
+            pane would put it behind the auth card (nav wordmark covers
+            branding there) */}
+        <div className="hidden xl:flex" style={{
           position: 'absolute', inset: 0,
-          display: 'flex', flexDirection: 'column',
+          flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center',
           gap: 6,
         }}>
@@ -367,10 +396,12 @@ function SignalOrb() {
         </div>
       </motion.div>
 
-      {/* Floating chips around the orb */}
-      <OrbChip label="Brand partnerships" style={{ top: '11%', left: '8%' }}   float={-7} duration={4.5} delay={0} />
-      <OrbChip label="AI coaching"        style={{ top: '46%', left: '-7%' }}  float={7}  duration={5.2} delay={0.8} />
-      <OrbChip label="Growth analytics"   style={{ bottom: '13%', right: '4%' }} float={-6} duration={4.8} delay={1.5} />
+      {/* Floating chips — distributed in the negative space AROUND the
+          auth card (never behind it). Hidden below xl where the pane is
+          too narrow to guarantee clearance. */}
+      <OrbChip label="Brand partnerships" className="hidden xl:flex" style={{ top: '8%',  left: '40%' }}  float={-7} duration={4.5} delay={0} />
+      <OrbChip label="AI coaching"        className="hidden xl:flex" style={{ top: '63%', left: '46%' }}  float={7}  duration={5.2} delay={0.8} />
+      <OrbChip label="Growth analytics"   className="hidden xl:flex" style={{ bottom: '20%', left: '42%' }} float={-6} duration={4.8} delay={1.5} />
     </div>
   );
 }
@@ -383,9 +414,22 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const [errorText, setErrorText] = useState(initialError);
   const [loginType, setLoginType] = useState<LoginType>('influencer');
 
+  // Auth-level errors (e.g. profile lookup failure after sign-in) arrive
+  // via props after mount — mirror them into the visible error state.
+  useEffect(() => {
+    if (initialError) setErrorText(initialError);
+  }, [initialError]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText('');
+    // Agency email/password goes through the same guard as agency Google:
+    // the intent flag makes App.tsx enforce staff/allowlist authorization
+    // after authentication. Which login page was used never grants a role.
+    if (loginType === 'agency') {
+      localStorage.setItem('signal_login_intent', 'agency');
+      localStorage.removeItem('signal_new_creator');
+    }
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setErrorText(friendlyAuthError(error.message));
@@ -574,22 +618,23 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           overflow: 'hidden',
         }}>
-          {/* Orb positioned right-center, slightly overflowing */}
+          {/* Orb positioned right of the card so its branding and chips
+              fill the negative space instead of hiding behind the form */}
           <motion.div
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            style={{ position: 'absolute', right: -80, top: '50%', y: '-50%', zIndex: 0 }}
+            style={{ position: 'absolute', right: -140, top: '50%', y: '-50%', zIndex: 0 }}
           >
             <SignalOrb />
           </motion.div>
 
-          {/* Login card — light frosted glass floating over orb */}
+          {/* Login card — anchored left of the pane; foreground layer */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 280, damping: 30, delay: 0.15 }}
-            style={{ position: 'relative', zIndex: 20, width: 370 }}
+            style={{ position: 'relative', zIndex: 20, width: 370, marginRight: 'auto', marginLeft: 28 }}
           >
             <div style={{
               background: 'rgba(12,12,18,0.92)',
