@@ -1,0 +1,306 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Signal — portal (login) composition
+
+   The login screen is the hinge between the public site and the platform,
+   so it uses the PUBLIC design system directly rather than a copy: the
+   markup carries `.signal-public` for the tokens and shared classes
+   (pub-display, pub-kicker, pub-btn, pub-rule) and adds `.signal-portal`
+   for the composition below. Changing a token in public.css changes both,
+   which is the point — they cannot drift apart.
+
+   Composition: an editorial split. Ink carries the brand statement, paper
+   carries the controls. On narrow screens the split rotates rather than
+   collapsing — the ink block becomes a masthead and the paper panel takes
+   the remaining height, so the form is never squeezed.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.signal-portal {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+}
+
+@media (min-width: 1024px) {
+  .signal-portal {
+    grid-template-rows: none;
+    /* Ink is the narrower column: the statement is a caption to the act of
+       signing in, not the main event on this page. */
+    grid-template-columns: 44% 56%;
+  }
+}
+
+/* ── Ink side ────────────────────────────────────────────────────────── */
+
+/* Narrow screens: a masthead bar — wordmark and the way out on one line,
+   so the ink block costs a single row and the form gets the rest of the
+   height. It becomes the full left column only once there is width for it. */
+.signal-portal .portal-ink {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--pub-gutter);
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-ink {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 44px 56px 44px var(--pub-gutter);
+    /* A single hairline is the only thing dividing the two halves. */
+    border-right: 1px solid var(--pub-ink-line-soft);
+  }
+}
+
+.signal-portal .portal-statement {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-statement {
+    display: block;
+    margin-top: auto;
+    margin-bottom: auto;
+    padding-block: 40px;
+  }
+}
+
+.signal-portal .portal-statement-title {
+  font-size: clamp(40px, 4.4vw, 68px);
+}
+
+/* ── Paper side ──────────────────────────────────────────────────────── */
+
+.signal-portal .portal-paper {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 36px var(--pub-gutter) 48px;
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-paper {
+    justify-content: center;
+    padding: 56px;
+  }
+}
+
+.signal-portal .portal-form-shell {
+  width: 100%;
+  /* Measure, not a card. The form sits on the paper rather than floating
+     above it, which is what keeps this from reading as a SaaS login box. */
+  max-width: 420px;
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-form-shell {
+    max-width: 440px;
+  }
+}
+
+/* ── Segmented control (creator / agency) ────────────────────────────── */
+/* Not decoration: the selected tab sets signal_login_intent, which App.tsx
+   uses to enforce the staff guard after authentication. It stays. Rendered
+   as editorial tabs with a moving rule instead of a filled pill. */
+
+.signal-portal .portal-tabs {
+  display: flex;
+  gap: 28px;
+  margin-bottom: 36px;
+  border-bottom: 1px solid var(--pub-paper-line-soft);
+}
+
+.signal-portal .portal-tab {
+  position: relative;
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0 0 14px;
+  min-height: 44px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pub-on-paper-faint);
+  transition: color 200ms var(--ease-out, ease);
+}
+
+.signal-portal .portal-tab[aria-selected='true'] {
+  color: var(--pub-on-paper);
+}
+
+.signal-portal .portal-tab-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--pub-on-paper);
+}
+
+/* ── Fields ──────────────────────────────────────────────────────────── */
+/* Hairline-ruled, square, full-width — a printed form, not a pill stack.
+   16px font-size prevents the iOS zoom-on-focus the app already guards
+   against globally. */
+
+.signal-portal .portal-label {
+  display: block;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--pub-on-paper-mute);
+  margin-bottom: 8px;
+}
+
+.signal-portal .portal-field {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  color: var(--pub-on-paper);
+  background: #ffffff;
+  border: 1px solid var(--pub-paper-line);
+  border-radius: 3px;
+  outline: none;
+  transition: border-color 180ms var(--ease-out, ease),
+    box-shadow 180ms var(--ease-out, ease);
+}
+
+.signal-portal .portal-field::placeholder {
+  color: var(--pub-on-paper-faint);
+}
+
+.signal-portal .portal-field:hover {
+  border-color: var(--pub-paper-line);
+}
+
+/* The field sets outline:none for the flat look, so focus has to be
+   re-stated or keyboard users lose the indicator entirely. */
+.signal-portal .portal-field:focus-visible {
+  border-color: var(--pub-on-paper);
+  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.12);
+}
+
+.signal-portal .portal-reveal {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  font-family: 'Syne', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pub-on-paper-mute);
+}
+
+.signal-portal .portal-reveal:hover {
+  color: var(--pub-on-paper);
+}
+
+/* ── Divider ─────────────────────────────────────────────────────────── */
+
+.signal-portal .portal-or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0;
+}
+
+.signal-portal .portal-or::before,
+.signal-portal .portal-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--pub-paper-line-soft);
+}
+
+.signal-portal .portal-or span {
+  font-family: 'Syne', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--pub-on-paper-faint);
+}
+
+/* ── Google ──────────────────────────────────────────────────────────── */
+
+.signal-portal .portal-google {
+  width: 100%;
+  gap: 12px;
+}
+
+/* ── Notices ─────────────────────────────────────────────────────────── */
+/* Monochrome everywhere else, but an error must not rely on typography
+   alone to register as an error. A left rule plus the app's danger colour
+   carries it without importing a coloured alert component. */
+
+.signal-portal .portal-error {
+  padding: 12px 14px;
+  border-left: 2px solid #b91c1c;
+  background: rgba(185, 28, 28, 0.06);
+  font-size: 13px;
+  line-height: 1.5;
+  color: #7f1d1d;
+}
+
+.signal-portal .portal-warning {
+  padding: 12px 14px;
+  border-left: 2px solid #a16207;
+  background: rgba(161, 98, 7, 0.07);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #713f12;
+  margin-bottom: 24px;
+}
+
+/* ── Back link ───────────────────────────────────────────────────────── */
+
+.signal-portal .portal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pub-on-ink-mute);
+  text-decoration: none;
+  transition: color 200ms var(--ease-out, ease);
+}
+
+.signal-portal .portal-back:hover {
+  color: var(--pub-on-ink);
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-back {
+    margin-top: auto;
+  }
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-portal *,
+  .signal-portal *::before,
+  .signal-portal *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
