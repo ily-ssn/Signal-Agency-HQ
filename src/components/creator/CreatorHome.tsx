@@ -1,1081 +1,766 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+/**
+ * Creator Command Center — Signal's creator home.
+ *
+ * A workspace, not a vanity dashboard: every module answers a creator
+ * question (what needs me? what's due? what am I earning?) or enables an
+ * action. All content derives from canonical entities via getCreatorHome();
+ * priority logic lives in lib/priority.ts, never in this file.
+ *
+ * Visual language: premium minimalism — soft neutral canvas, white cards,
+ * generous radii, hairline borders, restrained type, Signal green reserved
+ * for success/active/progress/primary CTA. Tokens keep dark mode coherent.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Component, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
-  TrendingUp, TrendingDown, Bot, ArrowRight,
-  Calendar, Zap, Target,
-  RefreshCw, Activity, MessageCircle, User,
-  Circle, Sparkles,
+  ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight,
+  CircleAlert, Clock, TrendingUp, Wallet,
 } from 'lucide-react';
+import type { Profile, Deal, Opportunity, AppNotification } from '../../types';
 import {
-  ComposedChart, Bar, Line, XAxis, YAxis, ResponsiveContainer, Tooltip,
-} from 'recharts';
-import type { Profile, Deal, Opportunity } from '../../types';
-import { XP_LEVELS } from '../../types';
-import { getNotifications, getDeals, getOpportunities } from '../../lib/db';
-import type { AppNotification } from '../../types';
-import PlatformLogo from '../shared/PlatformLogo';
+  getCreatorHome, subscribeToNotifications, type CreatorHomeData,
+} from '../../lib/db';
+import {
+  deriveNextAction, deriveUpcoming, deriveMoney, formatMoney,
+  pendingActionCount, dueLabel, ACTIVE_DEAL_STAGES,
+  type NextAction, type PriorityInput,
+} from '../../lib/priority';
 
 interface CreatorHomeProps {
   user: Profile;
-  runAI: (prompt: string, system?: string) => Promise<string>;
-  onNavigate: (page: string) => void;
+  runAI?: (prompt: string, system?: string) => Promise<string>;
+  onNavigate?: (page: string) => void;
 }
 
-// ── Helpers ───────────────────────────────────────────────────
-function daysUntil(dateStr: string): number {
-  const deadline = new Date(dateStr);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  deadline.setHours(0, 0, 0, 0);
-  return Math.ceil((deadline.getTime() - now.getTime()) / 86400000);
-}
+// ── Design primitives ─────────────────────────────────────────
 
-function formatCurrency(n: number): string {
-  return `£${n.toLocaleString('en-GB')}`;
-}
+const GREEN = 'var(--success)';
 
-function formatFollowers(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
-  return String(n);
-}
-
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const h = Math.floor(diff / 3_600_000);
-  const d = Math.floor(diff / 86_400_000);
-  if (d >= 1) return `${d}d ago`;
-  if (h >= 1) return `${h}h ago`;
-  return 'just now';
-}
-
-// ── Stage badge ───────────────────────────────────────────────
-const STAGE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  pitched:         { label: 'Pitched',    color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
-  negotiating:     { label: 'Negotiating',color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
-  contracted:      { label: 'Contracted', color: '#6366f1', bg: 'rgba(99,102,241,0.15)' },
-  brief_delivered: { label: 'Brief In',   color: '#10b981', bg: 'rgba(16,185,129,0.12)' },
-  content_live:    { label: 'Live',       color: '#10b981', bg: 'rgba(16,185,129,0.18)' },
-  closed:          { label: 'Closed',     color: '#475569', bg: 'rgba(71,85,105,0.12)' },
+const cardStyle: React.CSSProperties = {
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border)',
+  borderRadius: 20,
+  boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
 };
 
-function StageBadge({ stage }: { stage: string }) {
-  const cfg = STAGE_LABELS[stage] ?? { label: stage, color: '#94a3b8', bg: 'rgba(148,163,184,0.1)' };
+function SectionHeader({ title, actionLabel, onAction }: {
+  title: string; actionLabel?: string; onAction?: () => void;
+}) {
   return (
-    <span
-      className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap"
-      style={{ color: cfg.color, background: cfg.bg }}
-    >
-      {cfg.label}
-    </span>
-  );
-}
-
-// ── Profile completion ────────────────────────────────────────
-interface CompletionItem { label: string; done: boolean; weight: number }
-
-function getProfileCompletion(user: Profile): { pct: number; items: CompletionItem[] } {
-  const items: CompletionItem[] = [
-    { label: 'Add a profile photo',       done: Boolean(user.avatar_url),                                                         weight: 20 },
-    { label: 'Write a bio',               done: Boolean(user.bio && user.bio.trim().length > 10),                                  weight: 20 },
-    { label: 'Connect a social account',  done: Boolean(user.instagram_handle || user.tiktok_handle || user.youtube_handle),       weight: 20 },
-    { label: 'Add your follower counts',  done: Boolean((user.instagram_followers ?? 0) + (user.tiktok_followers ?? 0) + (user.youtube_subscribers ?? 0) > 0), weight: 20 },
-    { label: 'Set your niche',            done: Boolean(user.niche),                                                               weight: 10 },
-    { label: 'Add your location',         done: Boolean(user.location),                                                            weight: 10 },
-  ];
-  const total = items.reduce((s, i) => s + i.weight, 0);
-  const done  = items.filter(i => i.done).reduce((s, i) => s + i.weight, 0);
-  return { pct: Math.round((done / total) * 100), items };
-}
-
-function ProfileCompletionBanner({ user, onNavigate }: { user: Profile; onNavigate: (p: string) => void }) {
-  const { pct, items } = getProfileCompletion(user);
-  const [dismissed, setDismissed] = useState(() =>
-    localStorage.getItem(`signal_profile_banner_${user.id}`) === '1'
-  );
-  if (pct >= 100 || dismissed) return null;
-  const missing = items.filter(i => !i.done);
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.3 }}
-      className="rounded-2xl overflow-hidden mb-4"
-      style={{
-        background: 'linear-gradient(135deg, rgba(99,102,241,0.18) 0%, rgba(139,92,246,0.12) 100%)',
-        border: '1px solid rgba(99,102,241,0.3)',
-      }}
-    >
-      {/* Progress bar */}
-      <div style={{ height: 3, background: 'rgba(255,255,255,0.06)' }}>
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.9, ease: 'easeOut', delay: 0.2 }}
-          style={{ height: '100%', background: 'linear-gradient(90deg, #6366f1, #8b5cf6)' }}
-        />
-      </div>
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div style={{
-              width: 38, height: 38, borderRadius: 12, flexShrink: 0,
-              background: 'rgba(99,102,241,0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Sparkles size={16} style={{ color: '#818cf8' }} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                Your profile is {pct}% complete
-              </div>
-              <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                Complete it to get better brand matches
-              </div>
-            </div>
-          </div>
-          <button
-            onClick={() => { localStorage.setItem(`signal_profile_banner_${user.id}`, '1'); setDismissed(true); }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-faint)', fontSize: 18, lineHeight: 1, padding: 2, flexShrink: 0 }}
-          >
-            ×
-          </button>
-        </div>
-        {/* Missing items */}
-        <div className="flex flex-wrap gap-2 mt-3">
-          {missing.slice(0, 3).map(item => (
-            <div
-              key={item.label}
-              className="flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1"
-              style={{ background: 'rgba(99,102,241,0.12)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}
-            >
-              <Circle size={10} />
-              {item.label}
-            </div>
-          ))}
-        </div>
+    <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+      <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+        {title}
+      </h2>
+      {actionLabel && (
         <button
-          onClick={() => onNavigate('settings')}
-          className="pressable mt-3 w-full flex items-center justify-center gap-2 rounded-xl text-sm font-bold"
-          style={{ height: 38, background: 'rgba(99,102,241,0.2)', color: '#818cf8', border: '1px solid rgba(99,102,241,0.3)' }}
+          type="button"
+          onClick={onAction}
+          className="ch-link"
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 3,
+            background: 'none', border: 'none', cursor: 'pointer', padding: '4px 2px',
+            fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)',
+          }}
         >
-          Complete my profile
-          <ArrowRight size={14} />
+          {actionLabel}
+          <ChevronRight size={13} strokeWidth={2.2} aria-hidden />
         </button>
-      </div>
-    </motion.div>
-  );
-}
-
-type ChartTab = 'instagram' | 'tiktok' | 'youtube';
-
-const CHART_TABS: { key: ChartTab; label: string }[] = [
-  { key: 'instagram', label: 'Instagram' },
-  { key: 'tiktok',   label: 'TikTok' },
-  { key: 'youtube',  label: 'YouTube' },
-];
-
-// Build an 8-week follower progression ending at the current value
-function buildFollowerChart(finalValue: number, weeks = 8): { w: string; v: number }[] {
-  if (!finalValue) return Array.from({ length: weeks }, (_, i) => ({ w: `W${i + 1}`, v: 0 }));
-  const start = Math.round(finalValue * 0.78);
-  return Array.from({ length: weeks }, (_, i) => {
-    const progress = i / (weeks - 1);
-    // Two harmonics for natural-looking variance
-    const noise = Math.sin(i * 1.9 + 0.7) * 0.038 + Math.sin(i * 4.2 + 2.1) * 0.016;
-    return { w: `W${i + 1}`, v: Math.round(start + (finalValue - start) * Math.max(0.04, Math.min(0.97, progress + noise))) };
-  });
-}
-
-const NOTIF_DOT: Record<string, string> = {
-  deal: '#6366f1', payment: '#10b981', training: '#38bdf8',
-  growth: '#a78bfa', negotiation: '#f59e0b', content: '#ec4899',
-};
-
-// ── Animated counter hook ─────────────────────────────────────
-function useCountUp(target: number, durationMs = 1100, delayMs = 0): number {
-  const [current, setCurrent] = useState(0);
-  const rafRef = useRef<number>(0);
-  useEffect(() => {
-    let timeout: ReturnType<typeof setTimeout>;
-    timeout = setTimeout(() => {
-      let startTs: number | null = null;
-      function tick(ts: number) {
-        if (!startTs) startTs = ts;
-        const elapsed = ts - startTs;
-        const t = Math.min(elapsed / durationMs, 1);
-        const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
-        setCurrent(Math.round(target * eased));
-        if (t < 1) rafRef.current = requestAnimationFrame(tick);
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    }, delayMs);
-    return () => {
-      clearTimeout(timeout);
-      cancelAnimationFrame(rafRef.current);
-    };
-  }, [target, durationMs, delayMs]);
-  return current;
-}
-
-// ── Custom chart tooltip ───────────────────────────────────────
-function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ value: number }> }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div
-      className="text-xs font-bold px-2 py-1 rounded-md"
-      style={{
-        background: 'var(--bg-elevated)',
-        border: '1px solid var(--border-hi)',
-        color: 'var(--text-primary)',
-      }}
-    >
-      {formatFollowers(payload[0].value)}
+      )}
     </div>
   );
 }
 
-// ── Mini spark bars (reference 1 signal-strength style) ───────
-function MiniSparkBars({ color, up = true }: { color: string; up?: boolean }) {
-  const bars = up ? [28, 45, 38, 62, 55, 78, 100] : [100, 82, 90, 65, 72, 50, 38];
-  const maxH = 16;
+function StatusPill({ label, tone }: { label: string; tone: 'green' | 'amber' | 'neutral' | 'red' }) {
+  const tones = {
+    green:   { bg: 'rgba(16,185,129,0.10)',  fg: GREEN },
+    amber:   { bg: 'rgba(245,158,11,0.12)',  fg: 'var(--warning)' },
+    red:     { bg: 'rgba(239,68,68,0.10)',   fg: 'var(--danger)' },
+    neutral: { bg: 'var(--bg-elevated)',     fg: 'var(--text-secondary)' },
+  }[tone];
   return (
-    <svg width={30} height={maxH} style={{ opacity: 0.7, flexShrink: 0 }}>
-      {bars.map((h, i) => {
-        const barH = Math.max(3, (h / 100) * maxH);
-        return (
-          <rect key={i} x={i * 4.5} y={maxH - barH} width={3.5} height={barH} rx={1.5} fill={color} />
-        );
-      })}
-    </svg>
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6,
+      fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 999,
+      background: tones.bg, color: tones.fg, whiteSpace: 'nowrap',
+    }}>
+      <span aria-hidden style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor' }} />
+      {label}
+    </span>
   );
 }
 
-// ── Main component ────────────────────────────────────────────
-export default function CreatorHome({ user, runAI, onNavigate }: CreatorHomeProps) {
-  const [aiTip, setAiTip]         = useState('');
-  const [aiLoading, setAiLoading] = useState(true);
-  const [chartTab, setChartTab]   = useState<ChartTab>('instagram');
-  const [recentNotifs, setRecentNotifs] = useState<AppNotification[]>([]);
-  const [myDeals, setMyDeals]     = useState<Deal[]>([]);
-  const [recentOpps, setRecentOpps] = useState<Opportunity[]>([]);
-
-  const firstName = user.full_name.split(' ')[0];
-  const initials  = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
-
-  // XP
-  const levelKey  = (user.level ?? 'rising') as keyof typeof XP_LEVELS;
-  const levelData = XP_LEVELS[levelKey];
-  const xp        = user.xp ?? 1240;
-  const xpPct     = Math.min(100, Math.round(((xp - levelData.min) / (levelData.max - levelData.min)) * 100));
-  const levelKeys = Object.keys(XP_LEVELS) as (keyof typeof XP_LEVELS)[];
-  const nextIdx   = levelKeys.indexOf(levelKey) + 1;
-  const nextLevel = nextIdx < levelKeys.length ? XP_LEVELS[levelKeys[nextIdx]] : null;
-  const xpToNext  = nextLevel ? nextLevel.min - xp : 0;
-
-  const healthScore = user.health_score ?? 82;
-
-  // Deals
-  const activeDeals = myDeals.filter(d =>
-    ['contracted', 'brief_delivered', 'content_live', 'negotiating'].includes(d.stage),
+function BrandMark({ name, logo, size = 36 }: { name: string; logo?: string | null; size?: number }) {
+  if (logo) {
+    return <img src={logo} alt="" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />;
+  }
+  return (
+    <span aria-hidden style={{
+      width: size, height: size, borderRadius: '50%', flexShrink: 0,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+      color: 'var(--text-secondary)', fontSize: size * 0.36, fontWeight: 800,
+    }}>
+      {name.trim().charAt(0).toUpperCase() || '•'}
+    </span>
   );
+}
 
-  // Stats — from user profile, with sane fallbacks
-  const igFollowers    = user.instagram_followers ?? 0;
-  const ttFollowers    = user.tiktok_followers    ?? 0;
-  const ytSubs         = user.youtube_subscribers ?? 0;
-  const totalFollowers = igFollowers + ttFollowers + ytSubs;
-  const engagementRate = user.engagement_rate ?? 0;
-  const monthlyEarnings = activeDeals.reduce((s, d) => s + (d.creator_payout ?? 0), 0);
+function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <div style={{ padding: '22px 6px', textAlign: 'center' }}>
+      <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>{title}</p>
+      <p style={{ fontSize: 12, color: 'var(--text-faint)', lineHeight: 1.55, maxWidth: 300, margin: '0 auto' }}>{body}</p>
+    </div>
+  );
+}
 
-  // Animated counters — count up from 0 on mount with staggered delays
-  const animTotal    = useCountUp(totalFollowers,     1200, 100);
-  const animER10     = useCountUp(Math.round(engagementRate * 10), 900, 220);
-  const animDeals    = useCountUp(activeDeals.length,  700, 340);
-  const animEarnings = useCountUp(monthlyEarnings,    1300,  60);
+function ModuleError({ what }: { what: string }) {
+  return (
+    <div role="status" style={{ padding: '18px 6px', textAlign: 'center' }}>
+      <p style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>
+        We couldn't load {what} right now.
+      </p>
+    </div>
+  );
+}
 
-  // Chart data — generated from actual profile follower counts
-  const chartData: Record<ChartTab, { w: string; v: number }[]> = {
-    instagram: buildFollowerChart(igFollowers),
-    tiktok:    buildFollowerChart(ttFollowers),
-    youtube:   buildFollowerChart(ytSubs),
-  };
+function Skeleton({ h, w = '100%', r = 10 }: { h: number; w?: number | string; r?: number }) {
+  return <div className="animate-pulse" aria-hidden style={{ height: h, width: w, borderRadius: r, background: 'var(--bg-elevated)' }} />;
+}
 
-  // Activity — real notifications only
-  const activityItems = recentNotifs.slice(0, 5).map(n => ({
-    id: n.id,
-    dot: NOTIF_DOT[n.type] ?? '#6366f1',
-    text: n.title + (n.message ? ` — ${n.message}` : ''),
-    time: timeAgo(n.created_at),
-  }));
+/** Per-module error boundary: one broken card never takes down the page. */
+interface BoundaryProps { module: string; userId: string; children: ReactNode }
+interface BoundaryState { failed: boolean }
 
-  // Manager — not loaded from db for now
-  const manager = null;
-  const managerInitials = 'AG';
+class ModuleBoundary extends Component<BoundaryProps, BoundaryState> {
+  declare props: BoundaryProps;
+  declare state: BoundaryState;
 
-  // Upcoming deadlines
-  const upcomingDeadlines = myDeals
-    .filter(d => d.deadline && daysUntil(d.deadline) >= 0 && daysUntil(d.deadline) <= 14)
-    .sort((a, b) => daysUntil(a.deadline!) - daysUntil(b.deadline!))
-    .slice(0, 3);
-
-  async function fetchTip() {
-    setAiLoading(true);
-    setAiTip('');
-    const tip = await runAI(
-      `Give one specific, data-driven performance tip for a ${user.tier ?? 'micro'}-influencer in ${user.niche ?? 'Lifestyle'} with ${formatFollowers(igFollowers)} Instagram, ${formatFollowers(ttFollowers)} TikTok, ${engagementRate.toFixed(1)}% engagement rate. One sentence, direct and actionable.`,
-      'You are a talent manager at Signal Agency HQ.',
-    );
-    setAiTip(tip);
-    setAiLoading(false);
+  constructor(p: BoundaryProps) {
+    super(p);
+    this.state = { failed: false };
   }
 
-  useEffect(() => { fetchTip(); }, []);
+  static getDerivedStateFromError(): BoundaryState { return { failed: true }; }
+
+  componentDidCatch(error: Error) {
+    // Support-facing context only — no secrets, no stack traces in the UI
+    console.error('[creator-home]', JSON.stringify({
+      module: this.props.module, userId: this.props.userId,
+      error: error.message, at: new Date().toISOString(),
+    }));
+  }
+
+  render() {
+    if (this.state.failed) return <ModuleError what="this section" />;
+    return this.props.children;
+  }
+}
+
+function timeAgo(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+
+// Creator-facing campaign status from the canonical deal_stage enum
+function campaignStatus(d: Deal): { label: string; tone: 'green' | 'amber' | 'neutral' | 'red'; step: number } {
+  switch (d.stage) {
+    case 'contracted':      return { label: 'Preparing',        tone: 'neutral', step: 1 };
+    case 'brief_delivered': return { label: 'Content due',      tone: 'amber',   step: 2 };
+    case 'content_live':    return { label: 'Live',             tone: 'green',   step: 3 };
+    case 'payment_pending': return { label: 'Payment processing', tone: 'neutral', step: 4 };
+    case 'closed':          return { label: 'Completed',        tone: 'green',   step: 5 };
+    default:                return { label: 'In negotiation',   tone: 'neutral', step: 0 };
+  }
+}
+const CAMPAIGN_STEPS = 5;
+
+// ── Main component ────────────────────────────────────────────
+
+export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
+  const reduceMotion = useReducedMotion();
+  const go = useCallback((page: string) => onNavigate?.(page), [onNavigate]);
+
+  const [data, setData] = useState<CreatorHomeData | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    getNotifications(user.id, 5).then(n => { if (!cancelled) setRecentNotifs(n); });
-    return () => { cancelled = true; };
+    getCreatorHome(user.id).then(d => {
+      if (!cancelled) { setData(d); setLoading(false); }
+    });
+    // Live activity: new notifications stream straight into the feed
+    const unsub = subscribeToNotifications(user.id, n => {
+      if (!cancelled) {
+        setData(prev => prev ? { ...prev, notifications: [n, ...prev.notifications].slice(0, 8) } : prev);
+      }
+    });
+    return () => { cancelled = true; unsub(); };
   }, [user.id]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getDeals({ creatorId: user.id }).then(d => { if (!cancelled) setMyDeals(d); });
-    return () => { cancelled = true; };
-  }, [user.id]);
+  // ── Derivations (pure, from canonical data) ────────────────
+  const priorityInput: PriorityInput | null = useMemo(() => data && ({
+    profile: user,
+    deals: data.deals,
+    briefs: data.briefs,
+    approvals: data.approvals,
+    opportunities: data.opportunities,
+  }), [data, user]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getOpportunities(user.id).then(d => { if (!cancelled) setRecentOpps(d.slice(0, 3)); });
-    return () => { cancelled = true; };
-  }, [user.id]);
+  const nextAction = useMemo(() => priorityInput && deriveNextAction(priorityInput), [priorityInput]);
+  const upcoming   = useMemo(() => priorityInput ? deriveUpcoming(priorityInput, 5) : [], [priorityInput]);
+  const money      = useMemo(() => data ? deriveMoney(data.deals) : null, [data]);
+  const pendingActions = useMemo(() => priorityInput ? pendingActionCount(priorityInput) : 0, [priorityInput]);
 
-  // ── Stat cards ────────────────────────────────────────────────
-  const statCards = [
-    {
-      label: 'TOTAL FOLLOWERS',
-      value: formatFollowers(animTotal),
-      accent: '#6366f1',
-      sub: (
-        <span className="flex items-center gap-1 mt-1">
-          <PlatformLogo platform="instagram" size={13} />
-          <PlatformLogo platform="tiktok"    size={13} />
-          <PlatformLogo platform="youtube"   size={13} />
-        </span>
-      ),
-      trend: null,
-    },
-    {
-      label: 'ENGAGEMENT RATE',
-      value: `${(animER10 / 10).toFixed(1)}%`,
-      accent: '#10b981',
-      sub: null,
-      trend: 'up' as const,
-      trendVal: '+0.7%',
-    },
-    {
-      label: 'ACTIVE DEALS',
-      value: String(animDeals),
-      accent: '#f59e0b',
-      sub: <span className="text-[10px]" style={{ color: 'var(--accent)' }}>view all</span>,
-      trend: null,
-    },
-    {
-      label: 'MONTHLY EARNINGS',
-      value: formatCurrency(animEarnings),
-      accent: '#38bdf8',
-      sub: <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>pending payout</span>,
-      trend: 'up' as const,
-      trendVal: '+18%',
-    },
+  const activeDeals = useMemo(
+    () => (data?.deals ?? []).filter(d => ACTIVE_DEAL_STAGES.has(d.stage)),
+    [data],
+  );
+  const openOpportunities = useMemo(
+    () => (data?.opportunities ?? []).filter(o => !o.has_expressed_interest && (o.status ?? 'published') === 'published'),
+    [data],
+  );
+
+  // Deliverable alerts = actionable content states beyond the hero
+  const alerts = useMemo(() => {
+    if (!data) return [];
+    const out: { id: string; text: string; tone: 'red' | 'amber' | 'green'; page: string }[] = [];
+    for (const a of data.approvals) {
+      if (a.status === 'revision_requested') out.push({ id: `rev-${a.id}`, text: 'Revision requested on your draft', tone: 'red', page: 'deals' });
+      else if (a.status === 'approved' && a.reviewed_at && (Date.now() - new Date(a.reviewed_at).getTime()) < 7 * 86400_000)
+        out.push({ id: `ok-${a.id}`, text: 'Your draft was approved', tone: 'green', page: 'deals' });
+    }
+    for (const b of data.briefs) {
+      if (b.status !== 'sent') continue;
+      const l = dueLabel(b.deadline, new Date());
+      if (l && /today|tomorrow|Overdue/i.test(l)) out.push({ id: `br-${b.id}`, text: `${b.title} — ${l.toLowerCase()}`, tone: 'amber', page: 'deals' });
+    }
+    return out.slice(0, 3);
+  }, [data]);
+
+  // Profile completion (hidden once complete)
+  const completion = useMemo(() => {
+    const checks: { label: string; done: boolean }[] = [
+      { label: 'Profile photo', done: !!user.avatar_url },
+      { label: 'Bio',           done: !!user.bio },
+      { label: 'Niche',         done: !!user.niche },
+      { label: 'Social handle', done: !!(user.instagram_handle || user.tiktok_handle || user.youtube_handle) },
+      { label: 'Location',      done: !!user.location },
+    ];
+    const done = checks.filter(c => c.done).length;
+    return { pct: Math.round((done / checks.length) * 100), missing: checks.filter(c => !c.done).map(c => c.label) };
+  }, [user]);
+
+  // Performance snapshot — only real growth_data, never fabricated
+  const perf = useMemo(() => {
+    const g = data?.growth ?? [];
+    if (g.length < 2) return null;
+    const first = g[0], last = g[g.length - 1];
+    const total = (p: typeof first) => (p.ig_followers ?? 0) + (p.tt_followers ?? 0) + (p.yt_subscribers ?? 0);
+    const delta = total(last) - total(first);
+    const ers = g.map(p => p.engagement_rate).filter((e): e is number => typeof e === 'number' && e > 0);
+    const avgEr = ers.length ? ers.reduce((s, e) => s + e, 0) / ers.length : null;
+    return { delta, avgEr, days: g.length };
+  }, [data]);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user.full_name || 'there').split(' ')[0];
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const enter = (i: number) => reduceMotion ? {} : {
+    initial: { opacity: 0, y: 8 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.32, delay: 0.04 * i, ease: [0.16, 1, 0.3, 1] as const },
+  };
+
+  const currency = money?.currency ?? 'GBP';
+
+  // ── Metrics (3–5, all real) ────────────────────────────────
+  const metrics = [
+    { label: 'Active campaigns', value: String(activeDeals.length) },
+    { label: 'New opportunities', value: String(openOpportunities.length) },
+    { label: 'Pending actions', value: String(pendingActions), accent: pendingActions > 0 },
+    ...(money ? [
+      { label: 'Earned this month', value: formatMoney(money.earnedThisMonth, currency) },
+      { label: 'Pending payout', value: formatMoney(money.pending, currency) },
+    ] : []),
   ];
 
   return (
-    <div className="page-pad" style={{ paddingBottom: 80 }}>
+    <div className="page-pad mx-auto ch-root" style={{ maxWidth: 1180 }}>
+      <style>{`
+        .ch-link:focus-visible, .ch-card:focus-visible, .ch-cta:focus-visible {
+          outline: 2px solid ${'var(--success)'}; outline-offset: 2px; border-radius: 10px;
+        }
+        .ch-card { transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+        @media (hover:hover) {
+          .ch-card:hover { box-shadow: 0 6px 24px rgba(15,23,42,0.07); transform: translateY(-1px); border-color: var(--border-hi); }
+        }
+        @media (prefers-reduced-motion: reduce) { .ch-card { transition: none; } }
+      `}</style>
 
-      {/* ── Hero greeting ─────────────────────────────────────── */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32 }}
-        className="mb-6"
-      >
-        {/* Date — above, uppercase, small */}
-        <div
-          className="text-[11px] font-bold uppercase mb-2"
-          style={{ color: 'rgba(255,255,255,0.3)', letterSpacing: '0.14em' }}
+      {/* ── Greeting ─────────────────────────────────────────── */}
+      <motion.header {...enter(0)} className="flex items-center gap-4" style={{ marginBottom: 22 }}>
+        {user.avatar_url
+          ? <img src={user.avatar_url} alt="" style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover' }} referrerPolicy="no-referrer" />
+          : <BrandMark name={user.full_name} size={46} />}
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', lineHeight: 1.2 }}>
+            {greeting}, {firstName}.
+          </h1>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+            {pendingActions > 0
+              ? `Here's what needs your attention today.`
+              : `${today} — you're on top of things.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => go('notifications')}
+          aria-label="Notifications"
+          className="ch-link"
+          style={{
+            marginLeft: 'auto', width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+            background: 'var(--bg-surface)', border: '1px solid var(--border)',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            color: 'var(--text-secondary)', cursor: 'pointer', position: 'relative',
+          }}
         >
-          {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
-        </div>
+          <Bell size={16} strokeWidth={2} aria-hidden />
+          {(data?.notifications ?? []).some(n => !n.is_read) && (
+            <span aria-hidden style={{ position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: '50%', background: GREEN, border: '2px solid var(--bg-base)' }} />
+          )}
+        </button>
+      </motion.header>
 
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            {/* Big greeting — name in accent colour */}
-            <h1
-              className="syne font-black"
-              style={{
-                fontSize: 'clamp(34px, 4vw, 52px)',
-                letterSpacing: '-0.03em',
-                lineHeight: 1.05,
-                color: 'var(--text-primary)',
-              }}
-            >
-              Hey, <motion.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.15, duration: 0.4 }}
-                style={{ color: 'var(--accent)' }}
-              >{firstName}.</motion.span>
-            </h1>
+      {/* flex column on mobile (DOM order = priority order); two-column grid on lg */}
+      <div className="flex flex-col gap-5 lg:grid lg:items-start" style={{ gridTemplateColumns: 'minmax(0,1fr) 340px' }}>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.25, duration: 0.4 }}
-              className="mt-1.5 text-sm"
-              style={{ color: 'rgba(255,255,255,0.3)' }}
-            >
-              Here's your overview for today.
-            </motion.div>
-          </div>
+        {/* ════ LEFT / PRIMARY ════ */}
+        <div className="contents lg:flex lg:flex-col lg:gap-5 lg:min-w-0">
 
-          <motion.button
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.3 }}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => onNavigate('daily-brief')}
-            className="hidden md:flex items-center gap-2 text-xs font-bold px-4 rounded-xl shrink-0"
-            style={{
-              height: 38,
-              background: 'var(--text-primary)',
-              color: 'var(--bg-base)',
-              border: 'none',
-              cursor: 'pointer',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            <Calendar size={13} strokeWidth={2.5} />
-            Plan My Day
-          </motion.button>
-        </div>
-      </motion.div>
-
-      {/* ── Profile completion banner ─────────────────────────── */}
-      <ProfileCompletionBanner user={user} onNavigate={onNavigate} />
-
-      {/* ── 4-col stat bar ────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        {statCards.map((card, i) => (
-          <motion.div
-            key={card.label}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.05 + i * 0.07 }}
-            className="rounded-2xl flex flex-col gap-2 cursor-default"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              padding: '16px 18px',
-            }}
-          >
-            <div className="text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--text-faint)' }}>
-              {card.label}
-            </div>
-
-            <div className="flex items-end justify-between gap-2">
-              <div
-                className="syne font-black leading-none"
-                style={{ color: 'var(--text-primary)', fontSize: 26, letterSpacing: '-0.02em' }}
-              >
-                {card.value}
-              </div>
-              {card.trend && (
-                <span
-                  className="text-[10px] font-semibold mb-0.5"
-                  style={{ color: card.trend === 'up' ? '#10b981' : '#ef4444' }}
-                >
-                  {card.trend === 'up' ? '↑' : '↓'} {card.trendVal}
-                </span>
-              )}
-            </div>
-            {card.sub && <div>{card.sub}</div>}
-          </motion.div>
-        ))}
-      </div>
-
-      {/* ── Main 2+1 grid ─────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-        {/* ══ LEFT COLUMN (spans 2) ═══════════════════════════ */}
-        <div className="md:col-span-2 flex flex-col gap-4">
-
-          {/* ── Follower growth chart ─────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.08 }}
-            className="rounded-2xl overflow-hidden"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            {/* Hero number + label */}
-            <div className="flex items-start justify-between px-5 pt-5 pb-4">
-              <div>
-                <div
-                  className="text-[10px] font-semibold uppercase tracking-[0.1em] mb-1.5"
-                  style={{ color: 'var(--text-faint)' }}
-                >
-                  Follower Growth
+          {/* ── Next Action hero ─────────────────────────────── */}
+          <motion.section {...enter(1)} aria-label="Your next action" className="order-1 lg:order-none">
+            <ModuleBoundary module="next-action" userId={user.id}>
+              {loading ? (
+                <div style={{ ...cardStyle, padding: 26 }}>
+                  <Skeleton h={12} w={130} /><div style={{ height: 14 }} />
+                  <Skeleton h={26} w="65%" /><div style={{ height: 10 }} />
+                  <Skeleton h={14} w="40%" /><div style={{ height: 20 }} />
+                  <Skeleton h={44} w={170} r={999} />
                 </div>
-                <div
-                  className="syne font-black"
-                  style={{ fontSize: 28, letterSpacing: '-0.03em', color: 'var(--text-primary)', lineHeight: 1 }}
-                >
-                  {formatFollowers(chartData[chartTab]?.[chartData[chartTab].length - 1]?.v ?? 0)}
-                </div>
-                <div className="text-xs font-semibold mt-1" style={{ color: '#10b981' }}>↑ 14.2% over 8 weeks</div>
-              </div>
-              {/* Platform segmented control */}
-              <div
-                className="flex items-center gap-1 p-1 rounded-xl"
-                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
-              >
-                {CHART_TABS.map(tab => (
+              ) : nextAction ? (
+                <div style={{ ...cardStyle, padding: '26px 26px 24px', position: 'relative', overflow: 'hidden' }}>
+                  <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: nextAction.urgency >= 85 ? 'var(--danger)' : nextAction.urgency >= 60 ? 'var(--warning)' : GREEN, opacity: 0.85 }} />
+                  <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 10 }}>
+                    Your next action
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2" style={{ marginBottom: 6 }}>
+                    <StatusPill
+                      label={nextAction.eyebrow}
+                      tone={nextAction.urgency >= 85 ? 'red' : nextAction.urgency >= 60 ? 'amber' : 'green'}
+                    />
+                    {nextAction.dueLabel && (
+                      <span className="flex items-center gap-1" style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        <Clock size={12} strokeWidth={2.2} aria-hidden />
+                        {nextAction.dueLabel}
+                      </span>
+                    )}
+                  </div>
+                  <h3 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', lineHeight: 1.25 }}>
+                    {nextAction.headline}
+                  </h3>
+                  {nextAction.detail && (
+                    <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
+                      {nextAction.detail}
+                    </p>
+                  )}
                   <button
-                    key={tab.key}
-                    onClick={() => setChartTab(tab.key)}
-                    className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all"
+                    type="button"
+                    onClick={() => go(nextAction.cta.page)}
+                    className="ch-cta"
                     style={{
-                      background: chartTab === tab.key ? 'var(--bg-surface)' : 'transparent',
-                      color: chartTab === tab.key ? 'var(--text-primary)' : 'var(--text-faint)',
-                      border: chartTab === tab.key ? '1px solid var(--border-hi)' : '1px solid transparent',
-                      boxShadow: chartTab === tab.key ? '0 1px 4px rgba(0,0,0,0.12)' : 'none',
-                      letterSpacing: '-0.01em',
+                      marginTop: 20, height: 44, padding: '0 22px', borderRadius: 999,
+                      background: GREEN, color: '#fff', border: 'none', cursor: 'pointer',
+                      fontSize: 14, fontWeight: 700,
+                      display: 'inline-flex', alignItems: 'center', gap: 8,
+                      boxShadow: '0 4px 14px rgba(16,185,129,0.25)',
                     }}
                   >
-                    {tab.label}
+                    {nextAction.cta.label}
+                    <ArrowRight size={15} strokeWidth={2.4} aria-hidden />
                   </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Chart */}
-            <div style={{ height: 160, paddingRight: 16, paddingBottom: 12 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={chartData[chartTab]} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-                  <defs>
-                    <linearGradient id={`bar-${chartTab}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.55} />
-                      <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.07} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="w"
-                    tick={{ fontSize: 9, fill: 'var(--text-faint)', fontWeight: 600, fontFamily: 'Montserrat' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis hide domain={['auto', 'auto']} />
-                  <Tooltip
-                    content={<ChartTooltip />}
-                    cursor={{ fill: 'rgba(99,102,241,0.05)', radius: 6 } as any}
-                  />
-                  <Bar
-                    dataKey="v"
-                    fill={`url(#bar-${chartTab})`}
-                    radius={[5, 5, 2, 2]}
-                    maxBarSize={32}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="v"
-                    stroke="var(--accent)"
-                    strokeWidth={2.5}
-                    dot={false}
-                    activeDot={{ r: 5, fill: 'var(--accent)', strokeWidth: 0 }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-
-          {/* ── Active deals ──────────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.11 }}
-            className="rounded-xl overflow-hidden"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            {/* Section header */}
-            <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                Active Deals
-              </span>
-              <button onClick={() => onNavigate('deals')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
-                View all <ArrowRight size={10} strokeWidth={2.5} />
-              </button>
-            </div>
-
-            {/* Deal rows or empty state */}
-            {activeDeals.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-6 text-center">
-                <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
-                  style={{ background: 'var(--bg-elevated)' }}
-                >
-                  <Target size={18} strokeWidth={1.5} style={{ color: 'var(--text-faint)' }} />
                 </div>
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                    No active campaigns yet
+              ) : (
+                <div style={{ ...cardStyle, padding: '30px 26px', textAlign: 'left' }}>
+                  <div className="flex items-center gap-3" style={{ marginBottom: 8 }}>
+                    <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <CheckCircle2 size={19} strokeWidth={2.2} style={{ color: GREEN }} aria-hidden />
+                    </span>
+                    <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                      You're all caught up.
+                    </h3>
+                  </div>
+                  <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                    {upcoming.length > 0
+                      ? <>Next up: <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{upcoming[0].label}</strong> · {upcoming[0].dateLabel}</>
+                      : 'Nothing needs your attention right now. New opportunities and campaign updates will appear here.'}
                   </p>
                 </div>
-                <button
-                  onClick={() => onNavigate('opportunities')}
-                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-xl transition-all"
-                  style={{
-                    background: 'var(--accent-dim)',
-                    color: 'var(--accent)',
-                    border: '1px solid rgba(99,102,241,0.25)',
-                  }}
-                >
-                  Browse Opportunities
-                  <ArrowRight size={12} strokeWidth={2.5} />
-                </button>
-              </div>
-            ) : (
-              <>
-                {activeDeals.slice(0, 3).map(deal => (
-                  <button
-                    key={deal.id}
-                    onClick={() => onNavigate('deals')}
-                    className="w-full flex items-center gap-3 px-4 text-left transition-colors hover:opacity-80"
-                    style={{ height: 48, borderBottom: '1px solid var(--border)' }}
-                  >
-                    {/* Brand initial */}
-                    <div
-                      className="rounded-lg flex items-center justify-center syne font-black text-sm shrink-0"
-                      style={{
-                        width: 32, height: 32,
-                        background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.15))',
-                        border: '1px solid rgba(99,102,241,0.25)',
-                        color: '#a5b4fc',
-                      }}
-                    >
-                      {deal.brand_name.charAt(0)}
-                    </div>
-                    {/* Title */}
-                    <div className="flex-1 min-w-0">
-                      <div
-                        className="text-sm font-semibold truncate"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {deal.title}
-                      </div>
-                      <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>
-                        {deal.brand_name}
-                      </div>
-                    </div>
-                    {/* Stage + value */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StageBadge stage={deal.stage} />
-                      <span className="syne font-black text-sm" style={{ color: 'var(--accent)' }}>
-                        {formatCurrency(deal.creator_payout)}
-                      </span>
-                    </div>
-                  </button>
-                ))}
+              )}
+            </ModuleBoundary>
+          </motion.section>
 
-                {/* CTA */}
-                <div className="px-4 py-2.5">
+          {/* ── Content alerts ───────────────────────────────── */}
+          {alerts.length > 0 && (
+            <motion.section {...enter(2)} aria-label="Content alerts" className="order-2 lg:order-none">
+              <div style={{ ...cardStyle, padding: '6px 8px' }}>
+                {alerts.map((a, i) => (
                   <button
-                    onClick={() => onNavigate('opportunities')}
-                    className="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 rounded-lg transition-all"
+                    key={a.id}
+                    type="button"
+                    onClick={() => go(a.page)}
+                    className="ch-link w-full flex items-center gap-3"
                     style={{
-                      background: 'linear-gradient(135deg, rgba(99,102,241,0.18), rgba(139,92,246,0.12))',
-                      color: 'var(--accent)',
-                      border: '1px solid rgba(99,102,241,0.3)',
+                      background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+                      padding: '11px 12px',
+                      borderBottom: i < alerts.length - 1 ? '1px solid var(--border)' : 'none',
                     }}
                   >
-                    <Zap size={11} strokeWidth={2.5} />
-                    New opportunity — Express Interest
-                    <ArrowRight size={11} strokeWidth={2.5} />
+                    <CircleAlert size={15} strokeWidth={2.1} aria-hidden style={{
+                      color: a.tone === 'red' ? 'var(--danger)' : a.tone === 'amber' ? 'var(--warning)' : GREEN, flexShrink: 0,
+                    }} />
+                    <span className="truncate" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', flex: 1 }}>{a.text}</span>
+                    <ChevronRight size={14} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
                   </button>
-                </div>
-              </>
-            )}
-          </motion.div>
-
-          {/* ── Matched opportunities (horizontal grid) ───────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.17 }}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                Matched Opportunities
-              </span>
-              <button onClick={() => onNavigate('opportunities')} className="flex items-center gap-0.5 text-[10px] font-bold" style={{ color: 'var(--accent)' }}>
-                View all <ArrowRight size={10} strokeWidth={2.5} />
-              </button>
-            </div>
-            <div
-              className="grid gap-3"
-              style={{
-                gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-                overflowX: 'auto',
-              }}
-            >
-              {recentOpps.map(op => {
-                const days = daysUntil(op.deadline);
-                const urgentColor = days <= 2 ? 'var(--danger)' : days <= 7 ? 'var(--warning)' : 'var(--text-faint)';
-                const urgentBg = days <= 2 ? 'rgba(239,68,68,0.12)' : days <= 7 ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.05)';
-                return (
-                  <div
-                    key={op.id}
-                    className="rounded-xl flex flex-col gap-2.5"
-                    style={{
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border)',
-                      padding: '12px 14px',
-                      minWidth: 190,
-                    }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <PlatformLogo platform={op.platform} size={20} />
-                      <div>
-                        <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{op.brand_name}</div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{op.title}</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="syne font-black text-sm" style={{ color: 'var(--accent)' }}>
-                        {formatCurrency(op.pay_min)}–{formatCurrency(op.pay_max)}
-                      </span>
-                      <span
-                        className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                        style={{ color: urgentColor, background: urgentBg, border: `1px solid ${urgentColor}40` }}
-                      >
-                        {days <= 0 ? 'Today' : `${days}d left`}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => onNavigate('opportunities')}
-                      className="w-full text-center text-[10px] font-bold py-1.5 rounded-lg"
-                      style={{
-                        background: 'var(--accent-dim)',
-                        color: 'var(--accent)',
-                        border: '1px solid rgba(99,102,241,0.2)',
-                      }}
-                    >
-                      Express Interest
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* ══ RIGHT COLUMN ════════════════════════════════════ */}
-        <div className="flex flex-col gap-4">
-
-          {/* ── Your Manager card ─────────────────────────────── */}
-          {manager && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: 0.07 }}
-              className="rounded-xl overflow-hidden"
-              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-            >
-              <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-                <User size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
-                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                  Your Manager
-                </span>
-              </div>
-              <div className="flex items-center gap-3 px-4 py-3">
-                <div
-                  className="rounded-xl flex items-center justify-center syne font-black text-sm shrink-0"
-                  style={{
-                    width: 40, height: 40,
-                    background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                    color: '#fff',
-                  }}
-                >
-                  {managerInitials}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-                    {manager.full_name}
-                  </div>
-                  <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                    {manager.location ?? 'Signal Agency HQ'}
-                  </div>
-                </div>
-                <button
-                  onClick={() => onNavigate('notifications')}
-                  className="flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shrink-0"
-                  style={{
-                    background: 'var(--accent-dim)',
-                    color: 'var(--accent)',
-                    border: '1px solid rgba(99,102,241,0.25)',
-                  }}
-                >
-                  <MessageCircle size={10} strokeWidth={2.5} />
-                  Message
-                </button>
-              </div>
-              <div className="px-4 pb-3 flex gap-2">
-                {[
-                  { label: 'Active Deals', val: String(activeDeals.length) },
-                  { label: 'Total Earned', val: `£${myDeals.filter(d => d.stage === 'closed').reduce((s, d) => s + d.creator_payout, 0).toLocaleString()}` },
-                  { label: 'Health Score', val: String(healthScore) },
-                ].map(stat => (
-                  <div key={stat.label} className="flex-1 text-center rounded-lg py-1.5 px-1" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                    <div className="text-[9px] font-black uppercase tracking-wide mb-0.5" style={{ color: 'var(--text-faint)' }}>{stat.label}</div>
-                    <div className="syne font-black text-sm" style={{ color: 'var(--text-primary)' }}>{stat.val}</div>
-                  </div>
                 ))}
               </div>
-            </motion.div>
+            </motion.section>
           )}
 
-          {/* ── XP & level ───────────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.09 }}
-            className="rounded-xl"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
-              padding: '14px 16px',
-            }}
-          >
-
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Sparkles size={13} strokeWidth={2} style={{ color: levelData.color }} />
-                <span
-                  className="text-sm font-black"
-                  style={{ color: levelData.color, letterSpacing: '-0.01em' }}
-                >
-                  {levelData.label}
-                </span>
-                <span className="text-[10px] font-semibold" style={{ color: 'var(--text-faint)' }}>
-                  {xp.toLocaleString()} XP
-                </span>
-              </div>
-              <span
-                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                style={{
-                  background: healthScore >= 75 ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-                  color: healthScore >= 75 ? 'var(--success)' : 'var(--warning)',
-                  border: `1px solid ${healthScore >= 75 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'}`,
-                }}
-              >
-                Health {healthScore}
-              </span>
+          {/* ── Metrics ──────────────────────────────────────── */}
+          <motion.section {...enter(3)} aria-label="Summary" className="order-4 lg:order-none">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {loading
+                ? Array.from({ length: 5 }, (_, i) => <div key={i} style={{ ...cardStyle, padding: 16 }}><Skeleton h={11} w={70} /><div style={{ height: 10 }} /><Skeleton h={20} w={52} /></div>)
+                : metrics.map(m => (
+                  <div key={m.label} style={{ ...cardStyle, padding: '15px 16px' }}>
+                    <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', marginBottom: 7, whiteSpace: 'nowrap' }}>{m.label}</p>
+                    <p className="num" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'accent' in m && m.accent ? GREEN : 'var(--text-primary)' }}>
+                      {m.value}
+                    </p>
+                  </div>
+                ))}
             </div>
-
-            {/* XP bar */}
-            <div className="w-full rounded-full" style={{ height: 5, background: 'rgba(255,255,255,0.08)' }}>
-              <motion.div
-                className="h-full rounded-full"
-                style={{ background: `linear-gradient(90deg, ${levelData.color}cc, ${levelData.color})` }}
-                initial={{ width: 0 }}
-                animate={{ width: `${xpPct}%` }}
-                transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
-              />
-            </div>
-            {nextLevel && (
-              <div className="text-[10px] mt-2 font-medium" style={{ color: 'var(--text-faint)' }}>
-                {xpToNext.toLocaleString()} XP to <span style={{ color: levelData.color }}>{nextLevel.label}</span>
-              </div>
+            {money?.mixedCurrencies && (
+              <p style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>
+                Totals shown in {currency}. Campaigns in other currencies are listed separately in Money.
+              </p>
             )}
-          </motion.div>
+          </motion.section>
 
-          {/* ── Platform breakdown ────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.12 }}
-            className="rounded-xl overflow-hidden"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            <div className="px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                Platform Breakdown
-              </span>
-            </div>
-
-            {[
-              igFollowers > 0 && {
-                platform: 'instagram', name: 'Instagram',
-                stat: formatFollowers(igFollowers),
-                sub: engagementRate > 0 ? `${engagementRate.toFixed(1)}% ER` : null,
-                handle: user.instagram_handle,
-              },
-              ttFollowers > 0 && {
-                platform: 'tiktok', name: 'TikTok',
-                stat: formatFollowers(ttFollowers),
-                sub: null,
-                handle: user.tiktok_handle,
-              },
-              ytSubs > 0 && {
-                platform: 'youtube', name: 'YouTube',
-                stat: formatFollowers(ytSubs),
-                sub: null,
-                handle: user.youtube_handle,
-              },
-            ].filter(Boolean).map((row: any, idx, arr) => (
-              <div
-                key={row.platform}
-                className="flex items-center gap-3 px-4"
-                style={{
-                  height: 46,
-                  borderBottom: idx < arr.length - 1 ? '1px solid var(--border)' : undefined,
-                }}
-              >
-                <PlatformLogo platform={row.platform} size={24} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {row.stat}
-                  </div>
-                  {row.sub && (
-                    <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                      {row.sub}
-                    </div>
-                  )}
-                  {row.handle && (
-                    <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                      {row.handle}
-                    </div>
-                  )}
+          {/* ── Active campaigns ─────────────────────────────── */}
+          <motion.section {...enter(4)} aria-label="Active campaigns" className="order-5 lg:order-none">
+            <SectionHeader title="Active campaigns" actionLabel="View all" onAction={() => go('deals')} />
+            <ModuleBoundary module="campaigns" userId={user.id}>
+              {loading ? (
+                <div className="flex flex-col gap-3">{[0, 1].map(i => <div key={i} style={{ ...cardStyle, padding: 18 }}><Skeleton h={16} w="55%" /><div style={{ height: 10 }} /><Skeleton h={12} w="35%" /></div>)}</div>
+              ) : data?.errors.deals ? <div style={cardStyle}><ModuleError what="your campaigns" /></div>
+              : activeDeals.length === 0 ? (
+                <div style={cardStyle}>
+                  <EmptyState
+                    title="No active campaigns yet"
+                    body="When Signal matches you with a campaign, it will appear here with its brief, deadline and status."
+                  />
                 </div>
-              </div>
-            ))}
-          </motion.div>
-
-          {/* ── Recent activity ───────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.15 }}
-            className="rounded-xl overflow-hidden"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-              <Activity size={11} strokeWidth={2} style={{ color: 'var(--text-secondary)' }} />
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                Recent Activity
-              </span>
-            </div>
-            {activityItems.map((item, idx) => (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 28, delay: 0.3 + idx * 0.06 }}
-                className="flex items-start gap-2.5 px-4"
-                style={{
-                  paddingTop: 8,
-                  paddingBottom: 8,
-                  borderBottom: idx < activityItems.length - 1 ? '1px solid var(--border)' : undefined,
-                  minHeight: 36,
-                }}
-              >
-                <div
-                  className="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5"
-                  style={{ background: item.dot }}
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-secondary)' }}>
-                    {item.text}
-                  </div>
-                </div>
-                <div className="text-[9px] shrink-0 mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                  {item.time}
-                </div>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* ── AI daily tip ──────────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.19 }}
-            className="rounded-xl"
-            style={{
-              background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.08) 100%)',
-              border: '1px solid rgba(99,102,241,0.2)',
-              padding: '12px 14px',
-            }}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <div
-                  className="w-5 h-5 rounded-md flex items-center justify-center"
-                  style={{ background: 'var(--accent-dim)' }}
-                >
-                  <Bot size={11} strokeWidth={2} style={{ color: 'var(--accent)' }} />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-[0.12em]" style={{ color: 'var(--accent)' }}>
-                  Signal AI
-                </span>
-              </div>
-              <button
-                onClick={fetchTip}
-                disabled={aiLoading}
-                className="transition-opacity hover:opacity-70 disabled:opacity-40"
-              >
-                <RefreshCw size={11} strokeWidth={2} className={aiLoading ? 'animate-spin' : ''} style={{ color: 'var(--text-faint)' }} />
-              </button>
-            </div>
-
-            <AnimatePresence mode="wait">
-              {aiLoading ? (
-                <motion.div
-                  key="skeleton"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="space-y-1.5"
-                >
-                  <div className="skeleton h-2.5 w-full rounded" />
-                  <div className="skeleton h-2.5 w-4/5 rounded" />
-                </motion.div>
               ) : (
-                <motion.p
-                  key="tip"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="text-xs leading-relaxed"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {aiTip || 'Post your next Reel between 6–8pm on Tuesday or Thursday — peak engagement windows for beauty audiences in your timezone.'}
-                </motion.p>
+                <div className="flex flex-col gap-3">
+                  {activeDeals.slice(0, 4).map(d => {
+                    const st = campaignStatus(d);
+                    const dl = dueLabel(d.deadline, new Date());
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => go('deals')}
+                        className="ch-card ch-link w-full text-left"
+                        style={{ ...cardStyle, padding: '16px 18px', cursor: 'pointer', display: 'block' }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <BrandMark name={d.brand_name} logo={d.brand_logo} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="flex items-center gap-2">
+                              <p className="truncate" style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{d.title}</p>
+                            </div>
+                            <p className="truncate" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {d.brand_name}
+                              {d.deliverables ? ` · ${d.deliverables}` : ''}
+                              {dl ? ` · ${dl}` : ''}
+                            </p>
+                          </div>
+                          <StatusPill label={st.label} tone={st.tone} />
+                        </div>
+                        {/* thin progress — step completion, no giant charts */}
+                        <div aria-hidden style={{ marginTop: 13, height: 3, borderRadius: 2, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+                          <div style={{ width: `${(st.step / CAMPAIGN_STEPS) * 100}%`, height: '100%', borderRadius: 2, background: GREEN, opacity: 0.85 }} />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </AnimatePresence>
+            </ModuleBoundary>
+          </motion.section>
 
-            <button
-              onClick={() => onNavigate('ai-assistant')}
-              className="mt-2.5 flex items-center gap-1 text-[10px] font-bold"
-              style={{ color: 'var(--accent)' }}
-            >
-              Ask AI <ArrowRight size={10} strokeWidth={2.5} />
-            </button>
-          </motion.div>
+          {/* ── Performance snapshot ─────────────────────────── */}
+          <motion.section {...enter(7)} aria-label="Performance" className="order-8 lg:order-none">
+            <SectionHeader title="Performance" actionLabel="View growth" onAction={() => go('growth')} />
+            <ModuleBoundary module="performance" userId={user.id}>
+              <div style={{ ...cardStyle, padding: '18px 20px' }}>
+                {loading ? <Skeleton h={44} />
+                : data?.errors.growth ? <ModuleError what="performance data" />
+                : !perf ? (
+                  <EmptyState
+                    title="Not enough data yet"
+                    body="Once your account has a couple of weeks of tracked growth, your trend and engagement summary will appear here."
+                  />
+                ) : (
+                  <div className="flex items-center gap-6 flex-wrap">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <TrendingUp size={16} strokeWidth={2.2} style={{ color: GREEN }} />
+                      </span>
+                      <div>
+                        <p className="num" style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+                          {perf.delta >= 0 ? '+' : ''}{perf.delta.toLocaleString('en-GB')}
+                        </p>
+                        <p style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>followers · last {perf.days} days</p>
+                      </div>
+                    </div>
+                    {perf.avgEr !== null && (
+                      <div>
+                        <p className="num" style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>{perf.avgEr.toFixed(1)}%</p>
+                        <p style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>avg engagement</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </ModuleBoundary>
+          </motion.section>
+        </div>
+
+        {/* ════ RIGHT / SECONDARY ════ */}
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+
+          {/* ── New opportunities ────────────────────────────── */}
+          <motion.section {...enter(2)} aria-label="New opportunities" className="order-3 lg:order-none">
+            <SectionHeader title="New opportunities" actionLabel="View all" onAction={() => go('opportunities')} />
+            <ModuleBoundary module="opportunities" userId={user.id}>
+              {loading ? (
+                <div style={{ ...cardStyle, padding: 18 }}><Skeleton h={16} w="70%" /><div style={{ height: 10 }} /><Skeleton h={12} w="45%" /></div>
+              ) : data?.errors.opportunities ? <div style={cardStyle}><ModuleError what="opportunities" /></div>
+              : openOpportunities.length === 0 ? (
+                <div style={cardStyle}>
+                  <EmptyState
+                    title="No open opportunities"
+                    body="When a brand campaign matches your profile — or you're invited directly — it will appear here first."
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {openOpportunities.slice(0, 3).map(o => {
+                    const days = dueLabel(o.deadline, new Date());
+                    const payLabel = o.pay_min || o.pay_max
+                      ? (o.pay_min === o.pay_max
+                        ? formatMoney(o.pay_max, o.currency ?? 'GBP')
+                        : `${formatMoney(o.pay_min, o.currency ?? 'GBP')}–${formatMoney(o.pay_max, o.currency ?? 'GBP')}`)
+                      : null;
+                    const provenance = o.created_by_role && ['owner', 'admin', 'ops'].includes(o.created_by_role)
+                      ? `Posted by ${o.posted_by_name ?? 'Signal Agency'} · Signal Agency${o.on_behalf_of_brand_name ? ` for ${o.on_behalf_of_brand_name}` : ''}`
+                      : o.posted_by_name ? `Posted by ${o.posted_by_name}` : null;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => go('opportunities')}
+                        className="ch-card ch-link w-full text-left"
+                        style={{ ...cardStyle, padding: '16px 18px', cursor: 'pointer', display: 'block' }}
+                      >
+                        <div className="flex items-start gap-3">
+                          <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={34} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="truncate" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{o.brand_name}</p>
+                              {o.is_invited && <StatusPill label="Invited" tone="green" />}
+                            </div>
+                            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.45 }}>{o.title}</p>
+                            <p style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 6 }}>
+                              {[payLabel, o.platform !== 'multi' ? o.platform : null, days?.replace('Due', 'Respond by')]
+                                .filter(Boolean).join(' · ')}
+                            </p>
+                            {provenance && (
+                              <p style={{ fontSize: 10.5, color: 'var(--text-faint)', marginTop: 5 }}>{provenance}</p>
+                            )}
+                          </div>
+                          <ArrowUpRight size={15} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </ModuleBoundary>
+          </motion.section>
+
+          {/* ── Money snapshot ───────────────────────────────── */}
+          <motion.section {...enter(5)} aria-label="Money" className="order-6 lg:order-none">
+            <SectionHeader title="Money" actionLabel="View earnings" onAction={() => go('earnings')} />
+            <ModuleBoundary module="money" userId={user.id}>
+              <div style={{ ...cardStyle, padding: '18px 20px' }}>
+                {loading || !money ? <Skeleton h={68} /> : (
+                  <>
+                    <div className="flex items-center gap-3" style={{ marginBottom: 14 }}>
+                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Wallet size={16} strokeWidth={2.2} style={{ color: GREEN }} />
+                      </span>
+                      <div>
+                        <p className="num" style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                          {formatMoney(money.earnedThisMonth, currency)}
+                        </p>
+                        <p style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>paid out this month</p>
+                      </div>
+                    </div>
+                    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {[
+                        { k: 'Pending (active campaigns)', v: formatMoney(money.pending, currency) },
+                        { k: 'Processing', v: formatMoney(money.processing, currency) },
+                        { k: 'Paid all-time', v: formatMoney(money.earnedTotal, currency) },
+                      ].map(r => (
+                        <div key={r.k} className="flex items-center justify-between">
+                          <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{r.k}</span>
+                          <span className="num" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{r.v}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {money.earnedTotal === 0 && money.pending === 0 && (
+                      <p style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 10, lineHeight: 1.5 }}>
+                        Completed paid collaborations will appear here.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </ModuleBoundary>
+          </motion.section>
+
+          {/* ── Upcoming ─────────────────────────────────────── */}
+          <motion.section {...enter(6)} aria-label="Upcoming" className="order-7 lg:order-none">
+            <SectionHeader title="Upcoming" />
+            <ModuleBoundary module="upcoming" userId={user.id}>
+              <div style={{ ...cardStyle, padding: upcoming.length ? '8px 6px' : 0 }}>
+                {loading ? <div style={{ padding: 14 }}><Skeleton h={48} /></div>
+                : upcoming.length === 0 ? (
+                  <EmptyState title="Nothing scheduled" body="Deadlines from your campaigns and opportunities will show up here." />
+                ) : upcoming.map((u, i) => (
+                  <button
+                    key={`${u.label}-${i}`}
+                    type="button"
+                    onClick={() => go(u.page)}
+                    className="ch-link w-full flex items-center gap-3 text-left"
+                    style={{
+                      background: 'none', border: 'none', cursor: 'pointer', padding: '10px 12px',
+                      borderBottom: i < upcoming.length - 1 ? '1px solid var(--border)' : 'none',
+                    }}
+                  >
+                    <span className="num" style={{
+                      fontSize: 11, fontWeight: 800, color: 'var(--text-secondary)',
+                      background: 'var(--bg-elevated)', borderRadius: 8, padding: '5px 8px',
+                      minWidth: 64, textAlign: 'center', flexShrink: 0,
+                    }}>
+                      {u.dateLabel}
+                    </span>
+                    <span className="truncate" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>{u.label}</span>
+                  </button>
+                ))}
+              </div>
+            </ModuleBoundary>
+          </motion.section>
+
+          {/* ── Recent activity ──────────────────────────────── */}
+          <motion.section {...enter(8)} aria-label="Recent activity" className="order-9 lg:order-none">
+            <SectionHeader title="Recent activity" actionLabel="All" onAction={() => go('notifications')} />
+            <ModuleBoundary module="activity" userId={user.id}>
+              <div style={{ ...cardStyle, padding: (data?.notifications.length ?? 0) ? '8px 6px' : 0 }}>
+                {loading ? <div style={{ padding: 14 }}><Skeleton h={60} /></div>
+                : data?.errors.notifications ? <ModuleError what="recent activity" />
+                : (data?.notifications.length ?? 0) === 0 ? (
+                  <EmptyState title="No activity yet" body="Campaign updates, approvals and payment events will appear here as they happen." />
+                ) : (data?.notifications ?? []).slice(0, 5).map((n: AppNotification, i, arr) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => go(n.action_page || 'notifications')}
+                    className="ch-link w-full flex items-start gap-3 text-left"
+                    style={{
+                      background: 'none', border: 'none', cursor: 'pointer', padding: '10px 12px',
+                      borderBottom: i < Math.min(arr.length, 5) - 1 ? '1px solid var(--border)' : 'none',
+                    }}
+                  >
+                    <span aria-hidden style={{
+                      width: 7, height: 7, borderRadius: '50%', marginTop: 6, flexShrink: 0,
+                      background: n.is_read ? 'var(--border-hi)' : GREEN,
+                    }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="truncate block" style={{ fontSize: 12.5, fontWeight: n.is_read ? 500 : 700, color: 'var(--text-primary)' }}>
+                        {n.title}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{timeAgo(n.created_at)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </ModuleBoundary>
+          </motion.section>
+
+          {/* ── Profile completion (hidden when complete) ────── */}
+          {completion.pct < 100 && (
+            <motion.section {...enter(9)} aria-label="Profile completion" className="order-10 lg:order-none">
+              <div style={{ ...cardStyle, padding: '16px 18px' }}>
+                <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Complete your profile</p>
+                  <span className="num" style={{ fontSize: 12.5, fontWeight: 800, color: GREEN }}>{completion.pct}%</span>
+                </div>
+                <div aria-hidden style={{ height: 4, borderRadius: 2, background: 'var(--bg-elevated)', overflow: 'hidden', marginBottom: 10 }}>
+                  <div style={{ width: `${completion.pct}%`, height: '100%', background: GREEN, borderRadius: 2 }} />
+                </div>
+                <p style={{ fontSize: 11.5, color: 'var(--text-faint)', marginBottom: 10 }}>
+                  Missing: {completion.missing.join(', ')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => go('settings')}
+                  className="ch-link"
+                  style={{
+                    fontSize: 12.5, fontWeight: 700, color: GREEN,
+                    background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                  }}
+                >
+                  Complete profile <ArrowRight size={13} strokeWidth={2.4} aria-hidden />
+                </button>
+              </div>
+            </motion.section>
+          )}
         </div>
       </div>
+
+      <div className="mobile-nav-pad" />
     </div>
   );
 }

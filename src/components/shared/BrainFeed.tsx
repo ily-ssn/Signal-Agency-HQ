@@ -683,7 +683,7 @@ export default function BrainFeed({ user }: Props) {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <AnimatePresence initial={false}>
-            {videos.map(v => <YouTubeCard key={v.videoId} video={v} />)}
+            {videos.map(v => <React.Fragment key={v.videoId}><YouTubeCard video={v} /></React.Fragment>)}
           </AnimatePresence>
         </div>
       );
@@ -701,7 +701,7 @@ export default function BrainFeed({ user }: Props) {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <AnimatePresence initial={false}>
-            {videos.map(v => <YouTubeCard key={v.videoId} video={v} />)}
+            {videos.map(v => <React.Fragment key={v.videoId}><YouTubeCard video={v} /></React.Fragment>)}
           </AnimatePresence>
         </div>
       );
@@ -719,7 +719,7 @@ export default function BrainFeed({ user }: Props) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <AnimatePresence initial={false}>
-          {articles.map((a, i) => <ArticleCard key={a.url} article={a} index={i} />)}
+          {articles.map((a, i) => <React.Fragment key={a.url}><ArticleCard article={a} index={i} /></React.Fragment>)}
         </AnimatePresence>
       </div>
     );

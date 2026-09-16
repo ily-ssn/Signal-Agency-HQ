@@ -72,7 +72,7 @@ const PRIMARY_NAV_IDS: CreatorPage[] = [
 
 const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
-  home: 'Home', academy: 'Learn', deals: 'Deals',
+  home: 'Home', academy: 'Learn', deals: 'Campaigns',
   opportunities: 'Opps', growth: 'Growth', resources: 'Me',
   earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
   negotiate: 'Negotiate', 'campaign-perf': 'Results',

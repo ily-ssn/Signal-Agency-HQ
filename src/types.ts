@@ -102,6 +102,8 @@ export interface Deal {
   creator_ids: string[];
   creator_names: string[];
   created_at: string;
+  updated_at?: string;
+  currency?: string; // ISO-4217, defaults to GBP for pre-005 rows
   // legacy compat
   payment_status?: string;
   campaign_status?: string;
@@ -170,6 +172,9 @@ export interface Assignment {
 }
 
 // ── Opportunities ─────────────────────────────────────────────
+export type OpportunityStatus = 'draft' | 'published' | 'closed' | 'archived';
+export type OpportunityVisibility = 'roster' | 'matched' | 'invited' | 'private';
+
 export interface Opportunity {
   id: string;
   brand_id?: string | null;
@@ -186,6 +191,61 @@ export interface Opportunity {
   spots_taken: number;
   created_at: string;
   has_expressed_interest?: boolean;
+  // provenance + lifecycle (005)
+  created_by?: string | null;
+  created_by_role?: UserRole | null;
+  created_on_behalf_of_brand_id?: string | null;
+  status?: OpportunityStatus;
+  visibility?: OpportunityVisibility;
+  published_at?: string | null;
+  campaign_start?: string | null;
+  campaign_end?: string | null;
+  currency?: string;
+  // display projection (opportunity_feed view)
+  posted_by_name?: string | null;
+  on_behalf_of_brand_name?: string | null;
+  brand_logo_url?: string | null;
+  is_invited?: boolean;
+}
+
+// ── Briefs / deliverable review (canonical workflow entities) ──
+export type BriefStatus = 'draft' | 'sent' | 'approved' | 'rejected';
+export type ContentApprovalStatus = 'pending' | 'approved' | 'revision_requested';
+
+export interface Brief {
+  id: string;
+  deal_id?: string | null;
+  creator_id: string;
+  title: string;
+  content?: string | null;
+  deliverables: string[];
+  deadline?: string | null;
+  status: BriefStatus;
+  created_at: string;
+}
+
+export interface ContentApproval {
+  id: string;
+  brief_id?: string | null;
+  creator_id: string;
+  content_url?: string | null;
+  caption?: string | null;
+  status: ContentApprovalStatus;
+  feedback?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+}
+
+// ── Audit (append-only, staff-readable) ───────────────────────
+export interface AuditEntry {
+  actor_id: string;
+  actor_role?: UserRole;
+  action: string;       // e.g. 'opportunity.create'
+  entity_type: string;  // e.g. 'opportunity'
+  entity_id?: string;
+  previous_value?: Record<string, unknown> | null;
+  new_value?: Record<string, unknown> | null;
+  reason?: string;
 }
 
 // ── Resources ─────────────────────────────────────────────────

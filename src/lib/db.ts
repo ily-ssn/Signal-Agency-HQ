@@ -11,6 +11,7 @@ import type {
   Profile, Deal, Brand, Program, Module, Lesson,
   AppNotification, Message, GrowthDataPoint, HealthFlag,
   Opportunity, Resource, Assignment, PendingRegistration,
+  AuditEntry, Brief, ContentApproval,
 } from '../types';
 import { CURRICULUM_PROGRAMS, CURRICULUM_MODULES } from '../data/curriculum';
 // ─────────────────────────────────────────────────────────────────────────────
@@ -155,7 +156,8 @@ export async function updateDealStage(
     await Promise.all(links.map((l: any) =>
       createNotification({
         user_id: l.creator_id,
-        type: 'deal_update',
+        type: 'deal',
+        subtype: 'deal_update',
         title: `Deal Update — ${brandName}`,
         message: `Your campaign has moved to: ${label}`,
         is_read: false,
@@ -244,7 +246,7 @@ export function subscribeToNotifications(
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
       },
-      payload => onNew(payload.new as AppNotification)
+      (payload: { new: unknown }) => onNew(payload.new as AppNotification)
     )
     .subscribe();
 
@@ -300,7 +302,7 @@ export function subscribeToMessages(
         table: 'comms_messages',
         filter: `recipient_id=eq.${userId}`,
       },
-      payload => onNew(payload.new as Message)
+      (payload: { new: unknown }) => onNew(payload.new as Message)
     )
     .subscribe();
 
@@ -438,17 +440,111 @@ export async function getOpportunities(
   creatorId?: string
 ): Promise<Opportunity[]> {
   if (!isSupabaseConfigured) return [];
-  const { data, error } = await supabase
-    .from('opportunities')
-    .select('*, interests:opportunity_interests(creator_id)')
-    .order('deadline');
-  if (error) { console.error('[db] getOpportunities:', error.message); return []; }
-  return (data ?? []).map(o => ({
+  // opportunity_feed = canonical opportunities + provenance display fields
+  // (posted_by_name, on_behalf_of_brand_name, brand_logo_url). RLS on the
+  // base table still applies (security_invoker view), so creators only
+  // receive published rows they are eligible to see.
+  const [feedRes, interestRes, inviteRes] = await Promise.all([
+    supabase.from('opportunity_feed').select('*').order('deadline'),
+    creatorId
+      ? supabase.from('opportunity_interests').select('opportunity_id').eq('creator_id', creatorId)
+      : Promise.resolve({ data: [], error: null } as const),
+    creatorId
+      ? supabase.from('opportunity_invitations').select('opportunity_id').eq('creator_id', creatorId)
+      : Promise.resolve({ data: [], error: null } as const),
+  ]);
+
+  if (feedRes.error) {
+    // Fallback for databases that haven't run migration 005 yet
+    const { data, error } = await supabase.from('opportunities').select('*').order('deadline');
+    if (error) { console.error('[db] getOpportunities:', error.message); return []; }
+    return (data ?? []) as Opportunity[];
+  }
+
+  const interested = new Set((interestRes.data ?? []).map((r: { opportunity_id: string }) => r.opportunity_id));
+  const invited = new Set((inviteRes.data ?? []).map((r: { opportunity_id: string }) => r.opportunity_id));
+
+  return (feedRes.data ?? []).map((o: Opportunity) => ({
     ...o,
-    has_expressed_interest: creatorId
-      ? (o.interests as Array<{ creator_id: string }>).some(i => i.creator_id === creatorId)
-      : false,
-  })) as Opportunity[];
+    has_expressed_interest: interested.has(o.id),
+    is_invited: invited.has(o.id),
+  }));
+}
+
+// ── Audit trail ───────────────────────────────────────────────
+
+export async function writeAudit(entry: AuditEntry): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase.from('audit_log').insert({
+    actor_id: entry.actor_id,
+    actor_role: entry.actor_role ?? null,
+    action: entry.action,
+    entity_type: entry.entity_type,
+    entity_id: entry.entity_id ?? null,
+    previous_value: entry.previous_value ?? null,
+    new_value: entry.new_value ?? null,
+    reason: entry.reason ?? null,
+  });
+  if (error) console.error('[db] writeAudit:', error.message);
+}
+
+// ── Opportunity creation (staff / future brand portal) ────────
+// ONE canonical entity with real provenance relationships. A Signal staff
+// member posting for a brand sets on_behalf_of; a future brand user posts
+// with their own brand_id (RLS "brand insert own" already permits it).
+
+export async function createOpportunity(
+  input: {
+    title: string;
+    description?: string;
+    brand_id?: string | null;
+    brand_name: string;
+    created_on_behalf_of_brand_id?: string | null;
+    platform?: Opportunity['platform'];
+    pay_min?: number;
+    pay_max?: number;
+    currency?: string;
+    deadline: string;               // response deadline (YYYY-MM-DD)
+    campaign_start?: string | null;
+    campaign_end?: string | null;
+    visibility?: Opportunity['visibility'];
+    status?: Opportunity['status'];
+    spots_available?: number;
+  },
+  actor: Profile,
+): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  const row = {
+    title: input.title,
+    description: input.description ?? null,
+    brand_id: input.brand_id ?? null,
+    brand_name: input.brand_name,
+    created_on_behalf_of_brand_id: input.created_on_behalf_of_brand_id ?? null,
+    platform: input.platform ?? 'multi',
+    pay_min: input.pay_min ?? 0,
+    pay_max: input.pay_max ?? 0,
+    currency: (input.currency ?? 'GBP').toUpperCase(),
+    deadline: input.deadline,
+    campaign_start: input.campaign_start ?? null,
+    campaign_end: input.campaign_end ?? null,
+    visibility: input.visibility ?? 'roster',
+    status: input.status ?? 'published',
+    published_at: (input.status ?? 'published') === 'published' ? new Date().toISOString() : null,
+    spots_available: input.spots_available ?? 1,
+    created_by: actor.id,
+    created_by_role: actor.role,
+  };
+  const { data, error } = await supabase.from('opportunities').insert(row).select('id').single();
+  if (error || !data) { console.error('[db] createOpportunity:', error?.message); return null; }
+  await writeAudit({
+    actor_id: actor.id,
+    actor_role: actor.role,
+    action: 'opportunity.create',
+    entity_type: 'opportunity',
+    entity_id: data.id,
+    new_value: row as unknown as Record<string, unknown>,
+  });
+  return data.id;
 }
 
 export async function expressInterest(
@@ -681,4 +777,89 @@ export async function createPendingProfile(authUserId: string, reg: {
   });
   if (error) { console.error('[db] createPendingProfile:', error.message); return false; }
   return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Creator Command Center — home aggregation
+//  One parallel fetch over canonical entities. The Home page is a
+//  projection of operational data; nothing here duplicates records.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function getCreatorBriefs(creatorId: string): Promise<Brief[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('briefs')
+    .select('*')
+    .eq('creator_id', creatorId)
+    .in('status', ['sent', 'approved'])
+    .order('deadline', { ascending: true, nullsFirst: false });
+  if (error) { console.error('[db] getCreatorBriefs:', error.message); return []; }
+  return (data ?? []) as Brief[];
+}
+
+export async function getCreatorApprovals(creatorId: string): Promise<ContentApproval[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('content_approvals')
+    .select('*')
+    .eq('creator_id', creatorId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) { console.error('[db] getCreatorApprovals:', error.message); return []; }
+  return (data ?? []) as ContentApproval[];
+}
+
+export interface CreatorHomeData {
+  deals: Deal[];
+  briefs: Brief[];
+  approvals: ContentApproval[];
+  opportunities: Opportunity[];
+  notifications: AppNotification[];
+  growth: GrowthDataPoint[];
+  errors: { [K in 'deals' | 'briefs' | 'approvals' | 'opportunities' | 'notifications' | 'growth']?: boolean };
+}
+
+/**
+ * Everything Creator Home needs, in parallel, module-isolated.
+ * A failed module returns [] and is flagged in `errors` so the UI can show
+ * a per-module fallback instead of crashing the whole page.
+ */
+export async function getCreatorHome(creatorId: string): Promise<CreatorHomeData> {
+  const settle = async <T,>(p: Promise<T>): Promise<[T | null, boolean]> => {
+    try { return [await p, false]; }
+    catch (e) { console.error('[db] getCreatorHome module:', e); return [null, true]; }
+  };
+
+  const [
+    [deals, dealsErr],
+    [briefs, briefsErr],
+    [approvals, approvalsErr],
+    [opportunities, oppsErr],
+    [notifications, notifsErr],
+    [growth, growthErr],
+  ] = await Promise.all([
+    settle(getDeals({ creatorId })),
+    settle(getCreatorBriefs(creatorId)),
+    settle(getCreatorApprovals(creatorId)),
+    settle(getOpportunities(creatorId)),
+    settle(getNotifications(creatorId, 8)),
+    settle(getGrowthData(creatorId, 30)),
+  ]);
+
+  return {
+    deals: deals ?? [],
+    briefs: briefs ?? [],
+    approvals: approvals ?? [],
+    opportunities: opportunities ?? [],
+    notifications: notifications ?? [],
+    growth: growth ?? [],
+    errors: {
+      ...(dealsErr && { deals: true }),
+      ...(briefsErr && { briefs: true }),
+      ...(approvalsErr && { approvals: true }),
+      ...(oppsErr && { opportunities: true }),
+      ...(notifsErr && { notifications: true }),
+      ...(growthErr && { growth: true }),
+    },
+  };
 }
