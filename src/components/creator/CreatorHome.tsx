@@ -339,13 +339,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       </motion.header>
 
       {/* flex column on mobile (DOM order = priority order); two-column grid on lg */}
-      <div className="flex flex-col gap-5 lg:grid lg:items-start" style={{ gridTemplateColumns: 'minmax(0,1fr) 340px' }}>
+      <div className="flex flex-col gap-5 xl:grid xl:items-start" style={{ gridTemplateColumns: 'minmax(0,1fr) 340px' }}>
 
         {/* ════ LEFT / PRIMARY ════ */}
-        <div className="contents lg:flex lg:flex-col lg:gap-5 lg:min-w-0">
+        <div className="contents xl:flex xl:flex-col xl:gap-5 xl:min-w-0">
 
           {/* ── Next Action hero ─────────────────────────────── */}
-          <motion.section {...enter(1)} aria-label="Your next action" className="order-1 lg:order-none">
+          <motion.section {...enter(1)} aria-label="Your next action" className="order-1 xl:order-none">
             <ModuleBoundary module="next-action" userId={user.id}>
               {loading ? (
                 <div style={{ ...cardStyle, padding: 26 }}>
@@ -418,7 +418,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
 
           {/* ── Content alerts ───────────────────────────────── */}
           {alerts.length > 0 && (
-            <motion.section {...enter(2)} aria-label="Content alerts" className="order-2 lg:order-none">
+            <motion.section {...enter(2)} aria-label="Content alerts" className="order-2 xl:order-none">
               <div style={{ ...cardStyle, padding: '6px 8px' }}>
                 {alerts.map((a, i) => (
                   <button
@@ -444,13 +444,21 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           )}
 
           {/* ── Metrics ──────────────────────────────────────── */}
-          <motion.section {...enter(3)} aria-label="Summary" className="order-4 lg:order-none">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <motion.section {...enter(3)} aria-label="Summary" className="order-4 xl:order-none">
+            <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5 gap-3">
               {loading
-                ? Array.from({ length: 5 }, (_, i) => <div key={i} style={{ ...cardStyle, padding: 16 }}><Skeleton h={11} w={70} /><div style={{ height: 10 }} /><Skeleton h={20} w={52} /></div>)
+                ? Array.from({ length: 5 }, (_, i) => <div key={i} style={{ ...cardStyle, padding: '15px 16px' }}><Skeleton h={11} w={70} /><div style={{ height: 19 }} /><Skeleton h={20} w={52} /></div>)
                 : metrics.map(m => (
                   <div key={m.label} style={{ ...cardStyle, padding: '15px 16px' }}>
-                    <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', marginBottom: 7, whiteSpace: 'nowrap' }}>{m.label}</p>
+                    {/* Labels wrap rather than spilling outside the card;
+                        the min-height keeps all five values on one baseline
+                        whether the label runs to one line or two. */}
+                    <p style={{
+                      fontSize: 11, fontWeight: 600, color: 'var(--text-faint)',
+                      marginBottom: 7, lineHeight: 1.35, minHeight: 30, overflowWrap: 'break-word',
+                    }}>
+                      {m.label}
+                    </p>
                     <p className="num" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'accent' in m && m.accent ? GREEN : 'var(--text-primary)' }}>
                       {m.value}
                     </p>
@@ -465,7 +473,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </motion.section>
 
           {/* ── Active campaigns ─────────────────────────────── */}
-          <motion.section {...enter(4)} aria-label="Active campaigns" className="order-5 lg:order-none">
+          <motion.section {...enter(4)} aria-label="Active campaigns" className="order-5 xl:order-none">
             <SectionHeader title="Active campaigns" actionLabel="View all" onAction={() => go('deals')} />
             <ModuleBoundary module="campaigns" userId={user.id}>
               {loading ? (
@@ -518,7 +526,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </motion.section>
 
           {/* ── Performance snapshot ─────────────────────────── */}
-          <motion.section {...enter(7)} aria-label="Performance" className="order-8 lg:order-none">
+          <motion.section {...enter(7)} aria-label="Performance" className="order-8 xl:order-none">
             <SectionHeader title="Performance" actionLabel="View growth" onAction={() => go('growth')} />
             <ModuleBoundary module="performance" userId={user.id}>
               <div style={{ ...cardStyle, padding: '18px 20px' }}>
@@ -556,10 +564,10 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </div>
 
         {/* ════ RIGHT / SECONDARY ════ */}
-        <div className="contents lg:flex lg:flex-col lg:gap-5">
+        <div className="contents xl:flex xl:flex-col xl:gap-5">
 
           {/* ── New opportunities ────────────────────────────── */}
-          <motion.section {...enter(2)} aria-label="New opportunities" className="order-3 lg:order-none">
+          <motion.section {...enter(2)} aria-label="New opportunities" className="order-3 xl:order-none">
             <SectionHeader title="New opportunities" actionLabel="View all" onAction={() => go('opportunities')} />
             <ModuleBoundary module="opportunities" userId={user.id}>
               {loading ? (
@@ -619,7 +627,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </motion.section>
 
           {/* ── Money snapshot ───────────────────────────────── */}
-          <motion.section {...enter(5)} aria-label="Money" className="order-6 lg:order-none">
+          <motion.section {...enter(5)} aria-label="Money" className="order-6 xl:order-none">
             <SectionHeader title="Money" actionLabel="View earnings" onAction={() => go('earnings')} />
             <ModuleBoundary module="money" userId={user.id}>
               <div style={{ ...cardStyle, padding: '18px 20px' }}>
@@ -660,7 +668,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </motion.section>
 
           {/* ── Upcoming ─────────────────────────────────────── */}
-          <motion.section {...enter(6)} aria-label="Upcoming" className="order-7 lg:order-none">
+          <motion.section {...enter(6)} aria-label="Upcoming" className="order-7 xl:order-none">
             <SectionHeader title="Upcoming" />
             <ModuleBoundary module="upcoming" userId={user.id}>
               <div style={{ ...cardStyle, padding: upcoming.length ? '8px 6px' : 0 }}>
@@ -693,7 +701,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </motion.section>
 
           {/* ── Recent activity ──────────────────────────────── */}
-          <motion.section {...enter(8)} aria-label="Recent activity" className="order-9 lg:order-none">
+          <motion.section {...enter(8)} aria-label="Recent activity" className="order-9 xl:order-none">
             <SectionHeader title="Recent activity" actionLabel="All" onAction={() => go('notifications')} />
             <ModuleBoundary module="activity" userId={user.id}>
               <div style={{ ...cardStyle, padding: (data?.notifications.length ?? 0) ? '8px 6px' : 0 }}>
@@ -730,7 +738,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
 
           {/* ── Profile completion (hidden when complete) ────── */}
           {completion.pct < 100 && (
-            <motion.section {...enter(9)} aria-label="Profile completion" className="order-10 lg:order-none">
+            <motion.section {...enter(9)} aria-label="Profile completion" className="order-10 xl:order-none">
               <div style={{ ...cardStyle, padding: '16px 18px' }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
                   <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Complete your profile</p>
