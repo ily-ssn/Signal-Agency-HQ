@@ -448,3 +448,172 @@
     gap: 64px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Editorial photography
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Hero ────────────────────────────────────────────────────────────── */
+/* The photograph bleeds off the right edge and sits BEHIND the headline,
+   which stays the dominant element. Hidden below 1024px, where there is no
+   room for it beside 10vw type — the narrow hero stays pure typography
+   rather than becoming a squeezed collage. */
+
+.signal-public .hero-frame {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .hero-frame {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    /* Deliberately past the right edge: the crop is cut by the viewport,
+       which is what makes it read as editorial rather than as a panel. */
+    width: 54%;
+    z-index: 1;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 1440px) {
+  .signal-public .hero-frame {
+    width: 50%;
+  }
+}
+
+/* Two scrims: one horizontal so the headline never crosses a busy area,
+   one vertical so the marquee below keeps a clean edge. */
+.signal-public .hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--pub-ink) 0%, rgba(10, 10, 10, 0.92) 26%, rgba(10, 10, 10, 0.34) 62%, rgba(10, 10, 10, 0.5) 100%),
+    linear-gradient(to bottom, var(--pub-ink) 0%, transparent 22%, transparent 74%, var(--pub-ink) 100%);
+}
+
+/* ── Shared frame treatment ──────────────────────────────────────────── */
+/* Square corners and a hairline, matching the product panels. Photography
+   is desaturated a touch so it sits inside the monochrome system instead
+   of fighting it — not fully greyscale, which would look like a mistake. */
+
+.signal-public .pub-figure {
+  margin: 0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.signal-public .pub-figure img {
+  filter: saturate(0.82) contrast(1.02);
+}
+
+.signal-public .pub-paper .pub-figure {
+  border: 1px solid var(--pub-paper-line-soft);
+}
+
+.signal-public .pub-ink .pub-figure {
+  border: 1px solid var(--pub-ink-line-soft);
+}
+
+/* ── Creators: photograph with the product panel overlapping it ──────── */
+
+.signal-public .creator-stack {
+  position: relative;
+}
+
+.signal-public .creator-stack-photo {
+  width: 100%;
+}
+
+/* On narrow screens the panel sits below the photograph; from 1024px it
+   overlaps the lower-left corner, which is the whole point of the
+   composition — the interface belongs on top of the work, not beside it. */
+.signal-public .creator-stack-panel {
+  margin-top: 16px;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .creator-stack-panel {
+    position: relative;
+    margin-top: -88px;
+    margin-left: 28px;
+    margin-right: -12px;
+    z-index: 2;
+    box-shadow: 0 24px 60px rgba(10, 10, 10, 0.18);
+  }
+}
+
+/* ── About: asymmetric editorial composition ─────────────────────────── */
+/* Two columns: a tall portrait dropped below the baseline on the left, and
+   a stacked pair on the right whose lower frame is inset and pulled up to
+   overlap. The empty lower-left quadrant is the point — this section had
+   too much dead black space, and the answer is composition, not filling it. */
+
+.signal-public .about-grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 56px;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+.signal-public .about-stack {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 2;
+}
+
+.signal-public .about-stack-inset {
+  margin-top: 16px;
+}
+
+@media (min-width: 768px) {
+  .signal-public .about-grid {
+    gap: 24px;
+    margin-top: 80px;
+    grid-template-columns: repeat(12, 1fr);
+  }
+
+  .signal-public .about-grid > *:nth-child(1) {
+    grid-column: 1 / span 4;
+    margin-top: 80px;
+  }
+
+  .signal-public .about-stack {
+    grid-column: 6 / span 7;
+  }
+
+  /* Narrower than the frame above it, pinned right, tucked up under it. */
+  .signal-public .about-stack-inset {
+    width: 52%;
+    margin-left: auto;
+    margin-right: -4%;
+    margin-top: -14%;
+    position: relative;
+    z-index: 2;
+  }
+}
+
+@media (min-width: 1280px) {
+  .signal-public .about-grid > *:nth-child(1) {
+    margin-top: 112px;
+  }
+
+  .signal-public .about-stack {
+    grid-column: 6 / span 6;
+  }
+
+  .signal-public .about-stack-inset {
+    width: 48%;
+    margin-right: -8%;
+    margin-top: -16%;
+  }
+}
+
+/* ── Brands: single portrait beside the list ─────────────────────────── */
+
+.signal-public .brand-figure {
+  margin-bottom: 16px;
+}

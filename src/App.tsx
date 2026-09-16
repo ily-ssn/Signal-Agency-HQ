@@ -429,55 +429,18 @@ function LoadingSpinner() {
       }} />
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32, position: 'relative' }}>
-        {/* Orb stack */}
-        <div style={{ position: 'relative', width: 120, height: 120 }}>
-          {/* Outer pulse ring 1 */}
-          <motion.div
-            animate={{ scale: [1, 1.55, 1], opacity: [0.18, 0, 0.18] }}
+        {/* The real Signal mark. This previously drew an invented indigo
+            orb with an "S" in it — a placeholder brand mark, not Signal's. */}
+        <div style={{ position: 'relative', width: 200, display: 'flex', justifyContent: 'center' }}>
+          <motion.img
+            src="/brand/generated/signal-mark.webp"
+            alt="Signal"
+            width={200}
+            height={85}
+            animate={{ opacity: [0.72, 1, 0.72] }}
             transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            style={{
-              position: 'absolute', inset: 0,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(99,102,241,0.55) 0%, transparent 70%)',
-            }}
+            style={{ width: 200, height: 'auto', display: 'block' }}
           />
-          {/* Outer pulse ring 2 — offset */}
-          <motion.div
-            animate={{ scale: [1, 1.75, 1], opacity: [0.12, 0, 0.12] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
-            style={{
-              position: 'absolute', inset: 0,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, rgba(139,92,246,0.45) 0%, transparent 70%)',
-            }}
-          />
-          {/* Core orb */}
-          <motion.div
-            animate={{ scale: [1, 1.06, 1] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            style={{
-              position: 'absolute', inset: 12,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle at 38% 36%, #818cf8 0%, #6366f1 38%, #4f46e5 65%, #3730a3 100%)',
-              boxShadow: '0 0 48px rgba(99,102,241,0.7), 0 0 100px rgba(99,102,241,0.3), inset 0 1px 1px rgba(255,255,255,0.25)',
-            }}
-          />
-          {/* Inner specular highlight */}
-          <div style={{
-            position: 'absolute',
-            top: 22, left: 26, width: 28, height: 16,
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.22)',
-            filter: 'blur(4px)',
-            pointerEvents: 'none',
-          }} />
-          {/* "S" letter */}
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <span className="syne font-black text-white" style={{ fontSize: 28, letterSpacing: '-0.02em', textShadow: '0 1px 8px rgba(0,0,0,0.4)' }}>S</span>
-          </div>
         </div>
 
         {/* Text + shimmer bar */}

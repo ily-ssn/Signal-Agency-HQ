@@ -5,6 +5,7 @@ import { ArrowRight, Menu, X } from 'lucide-react';
 import './public.css';
 import { PlatformCollage, OpportunityPreview, WorkspacePreview } from './ProductPreview';
 import { motionVariants, rise, riseSmall, fade, stagger, inView } from './motion';
+import EditorialImage from './EditorialImage';
 import { LEGAL_EMAIL } from './legalContent';
 
 /**
@@ -44,17 +45,30 @@ const NAV_LINKS = [
 
 // ── Wordmark ───────────────────────────────────────────────────────────────
 
+// The mark plus live text, rather than the full lockup as one image: text
+// stays crisp at any size, remains selectable, and is read correctly by a
+// screen reader. The mark is decorative here because the word is right beside it.
 function Wordmark({ onDark = true, size = 20 }: { onDark?: boolean; size?: number }) {
   return (
-    <span
-      className="pub-display"
-      style={{
-        fontSize: size,
-        letterSpacing: '-0.04em',
-        color: onDark ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
-      }}
-    >
-      Signal
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: size * 0.42 }}>
+      <img
+        src="/brand/generated/signal-mark.webp"
+        alt=""
+        aria-hidden="true"
+        width={512}
+        height={217}
+        style={{ width: size * 1.75, height: 'auto', display: 'block' }}
+      />
+      <span
+        className="pub-display"
+        style={{
+          fontSize: size,
+          letterSpacing: '-0.04em',
+          color: onDark ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
+        }}
+      >
+        Signal
+      </span>
     </span>
   );
 }
@@ -295,9 +309,33 @@ function Hero() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <section id="top" className="pub-ink" style={{ position: 'relative', overflow: 'hidden' }}>
+    <section id="top" className="pub-ink hero-stage" style={{ position: 'relative', overflow: 'hidden' }}>
+      {/* Editorial crop bleeding off the right edge, behind the headline
+          rather than beside it — a split-screen hero would read as SaaS.
+          Decorative here: the section's meaning is carried entirely by the
+          headline, and the same photography is described where it is the
+          content (Creators, About). */}
+      <motion.div
+        className="hero-frame"
+        initial={prefersReduced ? { opacity: 1 } : { opacity: 0, scale: 1.04 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={prefersReduced ? { duration: 0 } : { duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+        aria-hidden="true"
+      >
+        <EditorialImage
+          asset="selfie"
+          alt=""
+          priority
+          ratio="auto"
+          position="38% 32%"
+          sizes="(max-width: 1023px) 0px, 52vw"
+          style={{ height: '100%', aspectRatio: 'auto', background: 'transparent' }}
+        />
+        <div className="hero-scrim" />
+      </motion.div>
+
       <div
-        className="pub-shell"
+        className="pub-shell hero-body"
         style={{
           minHeight: '100svh',
           display: 'flex',
@@ -305,6 +343,8 @@ function Hero() {
           justifyContent: 'center',
           paddingTop: 112,
           paddingBottom: 56,
+          position: 'relative',
+          zIndex: 2,
         }}
       >
         <motion.div
@@ -634,7 +674,21 @@ function CreatorSpread() {
             viewport={inView}
             className="pub-split-aside"
           >
-            <WorkspacePreview tone="paper" />
+            {/* Human first, interface on top of it — the argument of this
+                section is management plus technology, not another dashboard
+                screenshot sitting on its own. */}
+            <div className="creator-stack">
+              <figure className="pub-figure creator-stack-photo">
+                <EditorialImage
+                  asset="duo-left"
+                  sizes="(max-width: 1023px) 100vw, 380px"
+                  position="50% 30%"
+                />
+              </figure>
+              <div className="creator-stack-panel">
+                <WorkspacePreview tone="paper" />
+              </div>
+            </div>
           </motion.div>
         </div>
 
@@ -732,6 +786,14 @@ function BrandSpread() {
             viewport={inView}
             className="pub-split-aside"
           >
+            <figure className="pub-figure brand-figure">
+              <EditorialImage
+                asset="selfie"
+                sizes="(max-width: 1023px) 100vw, 380px"
+                ratio="4 / 3"
+                position="42% 34%"
+              />
+            </figure>
             <OpportunityPreview tone="paper" />
           </motion.div>
         </div>
@@ -803,6 +865,45 @@ function AboutSpread() {
             see. That is the platform, and it is the reason working with Signal
             is less work than working without one.
           </motion.p>
+        </motion.div>
+
+        {/* Asymmetric grid: three frames at different scales, dropped to
+            different baselines. The empty columns are deliberate — this
+            section was mostly black space, and the fix is composition, not
+            filling every pixel. */}
+        <motion.div
+          className="about-grid"
+          variants={motionVariants(stagger(0.14), prefersReduced)}
+          initial="hidden"
+          whileInView="show"
+          viewport={inView}
+        >
+          <motion.figure className="pub-figure" variants={motionVariants(rise, prefersReduced)}>
+            <EditorialImage
+              asset="duo-right"
+              sizes="(max-width: 767px) 50vw, 33vw"
+              position="50% 26%"
+            />
+          </motion.figure>
+          {/* Stacked rather than two grid cells: grid rows are sized by the
+              tall left portrait, which strands the pair with dead space
+              between them. A column keeps the overlap exact at any height. */}
+          <div className="about-stack">
+            <motion.figure className="pub-figure" variants={motionVariants(rise, prefersReduced)}>
+              <EditorialImage asset="camera" sizes="(max-width: 767px) 50vw, 52vw" position="52% 40%" />
+            </motion.figure>
+            <motion.figure
+              className="pub-figure about-stack-inset"
+              variants={motionVariants(rise, prefersReduced)}
+            >
+              <EditorialImage
+                asset="workspace"
+                sizes="(max-width: 767px) 100vw, 26vw"
+                ratio="3 / 4"
+                position="34% 45%"
+              />
+            </motion.figure>
+          </div>
         </motion.div>
       </div>
     </section>
