@@ -675,29 +675,55 @@ export async function createPendingRegistration(
   return true;
 }
 
+// Result of a review action. `reason` is safe to show to staff — it
+// explains WHY the database refused, instead of a bare "failed".
+// (Flat shape rather than a discriminated union: this project compiles
+// without strictNullChecks, where union narrowing on `ok` doesn't work.)
+export interface ReviewResult { ok: boolean; reason?: string }
+
+const NOT_STAFF_REASON =
+  'The database refused this change because your Supabase account is not staff. ' +
+  "Your profile row's role must be owner, admin or ops — being allow-listed in the app " +
+  'only grants access to the portal UI, not database permissions.';
+
 export async function approveRegistration(
   registrationId: string,
   userId: string | null,
   reviewedBy: string,
-): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  if (!userId) { console.error('[db] approveRegistration: no userId'); return false; }
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  if (!userId) return { ok: false, reason: 'This registration has no linked account to approve.' };
 
-  // Update profiles FIRST — this is the critical operation that unlocks access
-  const { error: profError } = await supabase
+  // Update profiles FIRST — this is the critical operation that unlocks access.
+  // `.select()` matters: an UPDATE blocked by RLS affects zero rows WITHOUT
+  // raising an error, so without this the UI reported success while nothing
+  // changed. Zero returned rows therefore means "permission denied".
+  const { data, error: profError } = await supabase
     .from('profiles')
     .update({ approval_status: 'approved', approved_at: new Date().toISOString() })
-    .eq('id', userId);
-  if (profError) { console.error('[db] approveRegistration profile:', profError.message); return false; }
+    .eq('id', userId)
+    .select('id');
 
-  // Update pending_registrations as audit trail (non-critical, don't block on failure)
-  const { error: regError } = await supabase
-    .from('pending_registrations')
-    .update({ status: 'approved', reviewed_at: new Date().toISOString() })
-    .eq('id', registrationId);
-  if (regError) console.error('[db] approveRegistration reg record:', regError.message);
+  if (profError) {
+    console.error('[db] approveRegistration profile:', profError.message);
+    return { ok: false, reason: profError.message };
+  }
+  if (!data || data.length === 0) {
+    console.error('[db] approveRegistration: 0 rows updated (RLS denied)');
+    return { ok: false, reason: NOT_STAFF_REASON };
+  }
 
-  return true;
+  // Update pending_registrations as audit trail (non-critical, don't block on failure).
+  // Synthetic rows use a `profile-<uuid>` id and have no row here — skip those.
+  if (!registrationId.startsWith('profile-')) {
+    const { error: regError } = await supabase
+      .from('pending_registrations')
+      .update({ status: 'approved', reviewed_at: new Date().toISOString() })
+      .eq('id', registrationId);
+    if (regError) console.error('[db] approveRegistration reg record:', regError.message);
+  }
+
+  return { ok: true };
 }
 
 export async function rejectRegistration(
@@ -705,23 +731,35 @@ export async function rejectRegistration(
   userId: string | null,
   reviewedBy: string,
   notes?: string,
-): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  if (!userId) { console.error('[db] rejectRegistration: no userId'); return false; }
-  // Update profiles FIRST
-  const { error: profError } = await supabase
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  if (!userId) return { ok: false, reason: 'This registration has no linked account to reject.' };
+
+  // See approveRegistration for why `.select()` is required here.
+  const { data, error: profError } = await supabase
     .from('profiles')
     .update({ approval_status: 'rejected' })
-    .eq('id', userId);
-  if (profError) { console.error('[db] rejectRegistration profile:', profError.message); return false; }
+    .eq('id', userId)
+    .select('id');
 
-  // Audit trail — non-blocking
-  const { error: regError } = await supabase
-    .from('pending_registrations')
-    .update({ status: 'rejected', reviewed_at: new Date().toISOString(), review_notes: notes ?? null })
-    .eq('id', registrationId);
-  if (regError) console.error('[db] rejectRegistration reg record:', regError.message);
-  return true;
+  if (profError) {
+    console.error('[db] rejectRegistration profile:', profError.message);
+    return { ok: false, reason: profError.message };
+  }
+  if (!data || data.length === 0) {
+    console.error('[db] rejectRegistration: 0 rows updated (RLS denied)');
+    return { ok: false, reason: NOT_STAFF_REASON };
+  }
+
+  // Audit trail — non-blocking; synthetic rows have no pending_registrations row
+  if (!registrationId.startsWith('profile-')) {
+    const { error: regError } = await supabase
+      .from('pending_registrations')
+      .update({ status: 'rejected', reviewed_at: new Date().toISOString(), review_notes: notes ?? null })
+      .eq('id', registrationId);
+    if (regError) console.error('[db] rejectRegistration reg record:', regError.message);
+  }
+  return { ok: true };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

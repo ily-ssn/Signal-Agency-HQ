@@ -32,6 +32,7 @@ export default function RegistrationApprovals({ user }: Props) {
   const [actioning, setActioning]         = useState<string | null>(null);
   const [rejectId, setRejectId]           = useState<string | null>(null);
   const [rejectNotes, setRejectNotes]     = useState('');
+  const [actionError, setActionError]     = useState('');
 
   async function load() {
     setLoading(true);
@@ -45,11 +46,12 @@ export default function RegistrationApprovals({ user }: Props) {
   async function handleApprove(reg: PendingRegistration) {
     if (!reg.user_id) return;
     setActioning(reg.id);
-    const ok = await approveRegistration(reg.id, reg.user_id, user.id);
-    if (ok) {
+    setActionError('');
+    const result = await approveRegistration(reg.id, reg.user_id, user.id);
+    if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'approved' } : r));
     } else {
-      alert('Approval failed — check browser console for details. You can manually approve via Supabase SQL Editor:\nUPDATE profiles SET approval_status = \'approved\' WHERE id = \'' + reg.user_id + '\';');
+      setActionError(`Couldn't approve ${reg.full_name || reg.email}. ${result.reason}`);
     }
     setActioning(null);
   }
@@ -57,11 +59,12 @@ export default function RegistrationApprovals({ user }: Props) {
   async function handleReject(reg: PendingRegistration) {
     if (!reg.user_id) return;
     setActioning(reg.id);
-    const ok = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
-    if (ok) {
+    setActionError('');
+    const result = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
+    if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'rejected', review_notes: rejectNotes } : r));
     } else {
-      alert('Rejection failed — check browser console for details.');
+      setActionError(`Couldn't reject ${reg.full_name || reg.email}. ${result.reason}`);
     }
     setRejectId(null);
     setRejectNotes('');
@@ -105,6 +108,32 @@ export default function RegistrationApprovals({ user }: Props) {
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} style={{ color: 'var(--text-faint)' }} />
         </motion.button>
       </motion.div>
+
+      {/* Action error — explains WHY the database refused, in place */}
+      {actionError && (
+        <motion.div
+          role="alert"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          style={{
+            display: 'flex', alignItems: 'flex-start', gap: 10,
+            padding: '12px 14px', marginBottom: 16, borderRadius: 12,
+            background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)',
+          }}
+        >
+          <span style={{ flex: 1, fontSize: 12.5, lineHeight: 1.55, color: 'var(--danger)' }}>
+            {actionError}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger)', fontSize: 16, lineHeight: 1, padding: 0 }}
+          >
+            ×
+          </button>
+        </motion.div>
+      )}
 
       {/* Summary strip */}
       <motion.div
