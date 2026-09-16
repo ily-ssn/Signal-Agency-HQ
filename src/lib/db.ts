@@ -924,24 +924,38 @@ export async function rejectRegistration(
 //  Invite Codes
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function validateInviteCode(code: string): Promise<boolean> {
-  if (!isSupabaseConfigured) return true; // allow through in dev
-  const { data, error } = await supabase
-    .from('invite_codes')
-    .select('id, is_used')
-    .eq('code', code.toUpperCase().trim())
-    .single();
-  if (error || !data) return false;
-  return !data.is_used;
+/**
+ * Invite code check. Goes through a SECURITY DEFINER function so the codes
+ * table stays unreadable — a client that could SELECT it could enumerate
+ * every valid code.
+ *
+ * Distinguishes "wrong code" from "couldn't check", because collapsing both
+ * into false told a creator their valid code was invalid whenever the table
+ * was unreachable.
+ */
+export type InviteCheck = 'valid' | 'invalid' | 'used' | 'error';
+
+export async function validateInviteCode(code: string): Promise<InviteCheck> {
+  if (!isSupabaseConfigured) return 'error';
+  const { data, error } = await supabase.rpc('validate_invite_code', { p_code: code });
+  if (error) {
+    console.error('[db] validateInviteCode:', error.message);
+    return 'error';
+  }
+  if (data === 'valid' || data === 'used' || data === 'invalid') return data;
+  return 'error';
 }
 
-export async function useInviteCode(code: string, email: string): Promise<void> {
-  if (!isSupabaseConfigured) return;
-  await supabase
-    .from('invite_codes')
-    .update({ is_used: true, used_by_email: email, used_at: new Date().toISOString() })
-    .eq('code', code.toUpperCase().trim())
-    .eq('is_used', false);
+/**
+ * Claims an invite code. The function performs a single guarded UPDATE, so
+ * two registrations racing on the same code cannot both succeed — only the
+ * winner gets true back.
+ */
+export async function useInviteCode(code: string, email: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { data, error } = await supabase.rpc('consume_invite_code', { p_code: code, p_email: email });
+  if (error) { console.error('[db] useInviteCode:', error.message); return false; }
+  return data === true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

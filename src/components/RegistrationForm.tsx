@@ -99,9 +99,17 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       return;
     }
     if (!storedCode) {
-      const valid = await validateInviteCode(codeToUse);
-      if (!valid) {
-        setInviteError('Invalid or already used invite code. Contact Signal to get yours.');
+      const check = await validateInviteCode(codeToUse);
+      if (check !== 'valid') {
+        // Say which of the three things actually happened, rather than
+        // telling someone with a good code that it is invalid.
+        setInviteError(
+          check === 'used'
+            ? 'That invite code has already been used. Contact Signal for a new one.'
+            : check === 'error'
+              ? "We couldn't check that code just now. Please check your connection and try again."
+              : 'We don\'t recognise that invite code. Check it for typos, or contact Signal to get yours.'
+        );
         setBusy(false);
         return;
       }
