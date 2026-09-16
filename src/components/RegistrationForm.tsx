@@ -405,6 +405,32 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               <>Submit registration <ArrowRight size={16} /></>
             )}
           </motion.button>
+
+          {/* Contextual privacy notice. Not a consent checkbox: submitting an
+              application is the processing, so a tick-box here would be
+              theatre rather than a meaningful choice. It states the purpose
+              and links the policy, which is what is actually useful. */}
+          <p
+            style={{
+              fontSize: 11.5,
+              lineHeight: 1.6,
+              textAlign: 'center',
+              color: 'rgba(255,255,255,0.42)',
+              margin: '14px 0 0',
+            }}
+          >
+            Signal reviews every application. By submitting, you acknowledge that we
+            will process your information as described in our{' '}
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'rgba(255,255,255,0.72)', textDecoration: 'underline', textUnderlineOffset: 2 }}
+            >
+              Privacy Policy
+            </a>
+            .
+          </p>
         </form>
 
         {/* Sign out */}

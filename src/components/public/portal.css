@@ -304,3 +304,33 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ── Legal links ─────────────────────────────────────────────────────── */
+/* Privacy and Terms must be reachable from the portal without signing in. */
+
+.signal-portal .portal-legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pub-on-ink-faint);
+  text-decoration: none;
+  transition: color 200ms var(--ease-out, ease);
+}
+
+.signal-portal .portal-legal-link:hover {
+  color: var(--pub-on-ink);
+}
+
+/* On the desktop split the back link takes the auto margin; when it is
+   wrapped in the legal row that margin has to move up to the row. */
+@media (min-width: 1024px) {
+  .signal-portal .portal-ink > div:last-child {
+    margin-top: auto;
+  }
+
+  .signal-portal .portal-back {
+    margin-top: 0;
+  }
+}

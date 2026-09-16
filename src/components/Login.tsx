@@ -384,10 +384,24 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
           </p>
         </motion.div>
 
-        <motion.a href="/" className="portal-back" {...riseIn(prefersReduced, 0.12)}>
-          <ArrowLeft aria-hidden="true" style={{ width: 14, height: 14 }} />
-          Back to Signal
-        </motion.a>
+        <motion.div
+          {...riseIn(prefersReduced, 0.12)}
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 20px' }}
+        >
+          <a href="/" className="portal-back">
+            <ArrowLeft aria-hidden="true" style={{ width: 14, height: 14 }} />
+            Back to Signal
+          </a>
+          {/* Reachable without signing in, which is the point. */}
+          <nav aria-label="Legal" style={{ display: 'flex', flexWrap: 'wrap', gap: '0 18px' }}>
+            <a href="/privacy" className="portal-legal-link">
+              Privacy
+            </a>
+            <a href="/terms" className="portal-legal-link">
+              Terms
+            </a>
+          </nav>
+        </motion.div>
       </div>
 
       {/* ── Paper: the controls ────────────────────────────────── */}

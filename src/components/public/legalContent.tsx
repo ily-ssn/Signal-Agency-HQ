@@ -1,0 +1,827 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Signal — legal document content.
+ *
+ * Written from an audit of this repository, not from a template. Every
+ * factual claim below is traceable to code:
+ *
+ *   - Google Sign-In scopes: src/components/Login.tsx passes no `scopes`
+ *     option to signInWithOAuth, so Supabase's Google default applies
+ *     (openid / email / profile). Basic identity only — no Gmail, Drive,
+ *     Calendar or Contacts access is requested anywhere.
+ *   - Storage keys: enumerated from every localStorage call in src/,
+ *     plus `signal-auth-token` set in src/lib/supabaseClient.ts.
+ *   - Processors: Supabase (auth + Postgres), Vercel (hosting), Google
+ *     (sign-in + webfonts via index.html), Anthropic and Tavily (reached
+ *     server-side from api/server.ts).
+ *   - No analytics, tag manager, advertising pixel or session-replay
+ *     library exists in this codebase.
+ *
+ * If the implementation changes, these documents must change with it.
+ */
+
+export const OPERATOR = 'Signal Agency';
+export const LEGAL_EMAIL = 'shayne@withsignal.agency';
+
+// Bump when a document's substance changes, not on styling edits.
+export const LAST_UPDATED = '16 September 2026';
+
+export interface LegalSection {
+  id: string;
+  heading: string;
+  body: ReactNode;
+}
+
+export interface LegalDocument {
+  slug: 'privacy' | 'terms' | 'cookies';
+  title: string;
+  standfirst: string;
+  sections: LegalSection[];
+}
+
+const mail = <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>;
+
+/** Marks something that needs an owner or qualified-legal decision. */
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div className="legal-note">
+      <p>
+        <strong>Needs confirmation.</strong> {children}
+      </p>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  PRIVACY
+// ═══════════════════════════════════════════════════════════════════════
+
+export const PRIVACY: LegalDocument = {
+  slug: 'privacy',
+  title: 'Privacy Policy',
+  standfirst:
+    'What information Signal collects, why we collect it, and what we do with it.',
+  sections: [
+    {
+      id: 'who-we-are',
+      heading: 'Who we are',
+      body: (
+        <>
+          <p>
+            {OPERATOR} (&ldquo;Signal&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) is a creator
+            management and influencer marketing business. We represent creators, develop
+            campaigns with brands, and run the work in between through the Signal platform
+            at withsignal.agency.
+          </p>
+          <p>
+            Signal is not currently incorporated as a limited company. For any question
+            about this policy or your information, contact {mail}.
+          </p>
+          <Note>
+            Signal has no registered company number or published business address. If a
+            postal address becomes legally required — for example on formal data-protection
+            correspondence — one will need to be added here.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'information-we-collect',
+      heading: 'Information we collect',
+      body: (
+        <>
+          <h3>Information you give us</h3>
+          <p>When you create a creator account and complete registration, we collect:</p>
+          <ul>
+            <li>your name;</li>
+            <li>your email address;</li>
+            <li>your content niche or category;</li>
+            <li>your social handles on the platforms you create for (Instagram, TikTok, YouTube);</li>
+            <li>an invite code, where your account was invited.</li>
+          </ul>
+          <p>
+            If you continue into the optional profile and onboarding steps, you may also
+            provide a short biography, your country, follower or subscriber counts and an
+            engagement rate. These are used to match you to relevant opportunities and to
+            generate your media kit. They are optional and you can leave them blank.
+          </p>
+
+          <h3>Information from Google Sign-In</h3>
+          <p>
+            If you choose &ldquo;Continue with Google&rdquo;, Google sends us
+            <strong> only basic identity information</strong>: your name, your email
+            address, your profile picture and your Google account identifier.
+          </p>
+          <p>
+            Signal does <strong>not</strong> request or receive access to Gmail, Google
+            Drive, Google Calendar, your contacts, or any other Google service or data. We
+            request only the standard sign-in scopes, and we cannot read anything else in
+            your Google account.
+          </p>
+          <p>
+            We use this information to create and identify your Signal account, to
+            pre-fill your name on the registration form, and to show your profile picture
+            inside the platform. It is stored with your Signal profile as described under
+            retention below. It is not sold, and it is not shared for advertising.
+          </p>
+
+          <h3>Information created by using Signal</h3>
+          <p>
+            As you use the platform we hold records of the work itself: opportunities you
+            are shown and express interest in or decline, campaigns and deliverables you
+            are part of, briefs and content submitted for review, approval decisions,
+            messages and notes exchanged through the platform, and payment status
+            information for work completed with Signal.
+          </p>
+          <p>
+            We record certain administrative actions in an audit log — for example when a
+            member of Signal staff approves an account or changes an opportunity — so that
+            those decisions are accountable.
+          </p>
+
+          <h3>Authentication and security information</h3>
+          <p>
+            Our authentication provider processes your login credentials and issues a
+            session token stored in your browser. Signal never sees or stores your
+            password: passwords are handled entirely by the authentication provider, and
+            if you sign in with Google we never receive a password at all.
+          </p>
+
+          <h3>AI assistant</h3>
+          <p>
+            The platform includes an AI assistant. When you use it, the text of your
+            request and your Signal account identifier are sent to our server and on to
+            Anthropic, which generates the response. Some assistant features also send a
+            search query to Tavily. Do not put information into the assistant that you
+            would not want processed by those providers.
+          </p>
+
+          <h3>What we do not collect</h3>
+          <p>
+            Signal does not run advertising pixels, analytics tags, tag managers or
+            session-replay tools on this website. We do not build advertising profiles,
+            and we do not track you across other websites. We take no payments through
+            this website, so no card or bank details are collected here.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'why-we-use-it',
+      heading: 'Why we use your information',
+      body: (
+        <>
+          <ul>
+            <li>To create your account, authenticate you, and keep your session secure.</li>
+            <li>To review applications to join the Signal roster.</li>
+            <li>To match creators to brand opportunities that fit their work.</li>
+            <li>To run campaigns: briefs, deliverables, approvals and timelines.</li>
+            <li>To generate your media kit and show your performance back to you.</li>
+            <li>To administer payment for work completed through Signal.</li>
+            <li>To communicate with you about your account, opportunities and campaigns.</li>
+            <li>To keep the platform secure and investigate misuse.</li>
+            <li>To meet legal, accounting and record-keeping obligations.</li>
+          </ul>
+          <Note>
+            The lawful basis for each purpose under UK GDPR (typically contract,
+            legitimate interests or legal obligation) should be confirmed with a qualified
+            adviser and set out here. This policy describes what actually happens; it does
+            not assert a legal basis that has not been reviewed.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'sharing',
+      heading: 'Who we share it with',
+      body: (
+        <>
+          <p>We do not sell your personal information. We share it in these situations:</p>
+          <h3>Service providers</h3>
+          <ul>
+            <li>
+              <strong>Supabase</strong> — authentication and the database where your
+              account and platform records are stored.
+            </li>
+            <li>
+              <strong>Vercel</strong> — hosting and delivery of this website and platform.
+            </li>
+            <li>
+              <strong>Google</strong> — only if you choose to sign in with Google, and to
+              serve the webfonts used on this site.
+            </li>
+            <li>
+              <strong>Anthropic</strong> and <strong>Tavily</strong> — only when you use
+              the AI assistant, as described above.
+            </li>
+          </ul>
+
+          <h3>Brands and partners</h3>
+          <p>
+            When you express interest in an opportunity, or take part in a campaign, we
+            share what the brand needs in order to work with you — typically your name,
+            handles, relevant audience information and the deliverables agreed. We do not
+            share your email address, account credentials or unrelated profile information
+            with brands without telling you.
+          </p>
+
+          <h3>Legal</h3>
+          <p>
+            We may disclose information where we are legally required to, or to establish,
+            exercise or defend legal claims.
+          </p>
+
+          <Note>
+            Supabase and Vercel may process or store data outside the UK depending on the
+            region each project is configured in. The actual hosting regions should be
+            confirmed in those dashboards and stated here, together with the transfer
+            safeguards relied on.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'retention',
+      heading: 'How long we keep it',
+      body: (
+        <>
+          <p>
+            We keep your information for as long as your account is active and for as long
+            as is reasonably necessary for the purposes described in this policy —
+            including running and closing out campaigns you were part of, resolving
+            disputes, and meeting legal, tax and accounting obligations. When information
+            is no longer needed for any of those purposes, we delete it or stop being able
+            to identify you from it.
+          </p>
+          <Note>
+            Signal has not yet set formal retention periods for each category of
+            information. A written retention schedule should be established — in
+            particular for campaign records, audit logs and financial records — and
+            summarised here. We have deliberately not published specific periods that are
+            not yet decided.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'security',
+      heading: 'Security',
+      body: (
+        <>
+          <p>
+            Access to platform data is controlled at the database level, so an account can
+            reach only the records it is entitled to. Passwords are handled by our
+            authentication provider and are never stored by Signal. Traffic to the site is
+            served over HTTPS. Administrative actions are recorded in an audit log.
+          </p>
+          <p>
+            No service can promise perfect security. If you believe your account has been
+            compromised, contact {mail} as soon as possible.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'your-rights',
+      heading: 'Your rights and choices',
+      body: (
+        <>
+          <p>
+            Depending on where you live, you may have rights over your personal
+            information — including to ask for a copy of it, to have inaccurate
+            information corrected, to ask for deletion, to object to or restrict certain
+            processing, and to ask for your information in a portable format.
+          </p>
+          <p>
+            You can correct most of your profile information yourself in the platform
+            settings. For anything else, including account deletion, email {mail} and we
+            will respond. We may need to verify your identity first, and we may need to
+            keep some information where we have a legal reason to.
+          </p>
+          <p>
+            If you are in the UK and are unhappy with how we have handled your
+            information, you can complain to the Information Commissioner&rsquo;s Office
+            at{' '}
+            <a href="https://ico.org.uk" target="_blank" rel="noopener noreferrer">
+              ico.org.uk
+            </a>
+            .
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'google-data-deletion',
+      heading: 'Deleting data obtained through Google Sign-In',
+      body: (
+        <>
+          <p>
+            If you signed in with Google and want the information we received from Google
+            removed, email {mail} and ask us to delete your Signal account. This removes
+            the name, email address, profile picture and Google account identifier we hold
+            for you, subject to any records we are legally required to keep.
+          </p>
+          <p>
+            You can also disconnect Signal from your Google account at any time in your
+            Google account&rsquo;s security settings. Disconnecting stops future sign-ins
+            but does not by itself delete the Signal account, so email us as well if you
+            want it removed.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'storage-tech',
+      heading: 'Cookies and browser storage',
+      body: (
+        <>
+          <p>
+            Signal does not use advertising or analytics cookies. We use a small amount of
+            browser storage that is necessary to sign you in and to remember basic
+            preferences. This is set out in full in our{' '}
+            <a href="/cookies">Cookie Policy</a>.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'age',
+      heading: 'Age',
+      body: (
+        <>
+          <p>
+            Signal is intended for people aged <strong>17 or over</strong>. The platform
+            is not designed for children, and we do not knowingly create accounts for
+            anyone under 17. If you believe someone under 17 has an account, contact{' '}
+            {mail} and we will look into it.
+          </p>
+          <Note>
+            Accounts for 17-year-olds mean Signal may process the personal data of minors,
+            and a 17-year-old&rsquo;s ability to enter a binding representation or campaign
+            agreement varies by jurisdiction. Whether to require guardian involvement, and
+            how to handle minors&rsquo; data, needs qualified legal advice before
+            onboarding creators under 18 at scale.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'changes',
+      heading: 'Changes to this policy',
+      body: (
+        <p>
+          We will update this policy when the platform changes. The date at the top of
+          this page shows when it was last revised. If a change materially affects how we
+          use your information, we will tell account holders directly rather than relying
+          on this page alone.
+        </p>
+      ),
+    },
+    {
+      id: 'contact',
+      heading: 'Contact',
+      body: (
+        <p>
+          Questions about this policy, or about your information, go to {mail}.
+        </p>
+      ),
+    },
+  ],
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+//  COOKIES
+// ═══════════════════════════════════════════════════════════════════════
+
+export const COOKIES: LegalDocument = {
+  slug: 'cookies',
+  title: 'Cookie Policy',
+  standfirst:
+    'Signal uses no advertising or analytics tracking. Here is exactly what is stored in your browser and why.',
+  sections: [
+    {
+      id: 'summary',
+      heading: 'Summary',
+      body: (
+        <>
+          <p>
+            Signal does not set advertising cookies, analytics cookies or tracking pixels,
+            and does not use a tag manager or session-replay tool. There is nothing on this
+            site that profiles you or follows you to other websites.
+          </p>
+          <p>
+            What we do use is a small amount of browser storage that is{' '}
+            <strong>strictly necessary</strong> to keep you signed in, plus a few{' '}
+            <strong>functional</strong> entries that remember preferences so the interface
+            behaves sensibly. Because none of it is used for advertising or analytics, we
+            do not show a consent banner — a banner asking permission for storage that is
+            required to sign you in would be misleading.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'what-we-store',
+      heading: 'What is stored',
+      body: (
+        <>
+          <p>
+            All of the following are stored using your browser&rsquo;s{' '}
+            <strong>local storage</strong>, not cookies. They stay on your device until
+            you sign out or clear your browser data, and they are not transmitted to
+            advertising networks.
+          </p>
+          <div className="legal-table-wrap">
+            <table>
+              <caption className="sr-only">
+                Browser storage used by Signal, with purpose and category
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Purpose</th>
+                  <th scope="col">Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>signal-auth-token</code></td>
+                  <td>
+                    Your signed-in session, issued by our authentication provider. Without
+                    it you would be signed out on every page load.
+                  </td>
+                  <td>Strictly necessary</td>
+                </tr>
+                <tr>
+                  <td><code>signal_login_intent</code></td>
+                  <td>
+                    Records that you chose the agency portal, so the correct authorisation
+                    check runs after you sign in. Cleared once used.
+                  </td>
+                  <td>Strictly necessary</td>
+                </tr>
+                <tr>
+                  <td><code>signal_new_creator</code></td>
+                  <td>
+                    Marks a Google sign-in as a new creator application so registration is
+                    shown once your session exists.
+                  </td>
+                  <td>Strictly necessary</td>
+                </tr>
+                <tr>
+                  <td><code>signal_invite_code</code></td>
+                  <td>Holds an invite code you entered so it survives the sign-in redirect.</td>
+                  <td>Functional</td>
+                </tr>
+                <tr>
+                  <td><code>signal_session_hint</code></td>
+                  <td>
+                    A small non-authoritative snapshot (your role and display name) used
+                    only to draw the correct interface immediately on load instead of a
+                    blank screen. It grants no access.
+                  </td>
+                  <td>Functional</td>
+                </tr>
+                <tr>
+                  <td><code>signal_theme</code></td>
+                  <td>Remembers whether you chose the light or dark interface.</td>
+                  <td>Functional</td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>signal_welcome_…</code>, <code>signal_tour_done_…</code>,{' '}
+                    <code>signal_onboarding_done_…</code>
+                  </td>
+                  <td>
+                    Remember that you have already seen the welcome screen, product tour
+                    or onboarding, so they are not shown repeatedly.
+                  </td>
+                  <td>Functional</td>
+                </tr>
+                <tr>
+                  <td><code>scheduledPosts</code>, <code>signal_pitched_matches</code></td>
+                  <td>
+                    Hold working state for planning tools inside the platform so your work
+                    is not lost on refresh.
+                  </td>
+                  <td>Functional</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Entries ending in <code>…</code> are stored once per account, with your account
+            identifier appended to the name.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'third-parties',
+      heading: 'Third parties',
+      body: (
+        <>
+          <p>
+            Two third parties are contacted by your browser when you use this site:
+          </p>
+          <ul>
+            <li>
+              <strong>Google Fonts</strong> serves the typefaces used across the site. Your
+              browser requests the font files from Google, which means Google receives your
+              IP address and basic request information. No cookie is set by Signal for
+              this.
+            </li>
+            <li>
+              <strong>Google Sign-In</strong> is contacted only if you choose to sign in
+              with Google, and only at that point. Google may set its own cookies on its
+              own domains as part of signing you in; those are governed by Google&rsquo;s
+              privacy policy, not ours.
+            </li>
+          </ul>
+          <Note>
+            Serving the fonts from Signal&rsquo;s own domain instead of Google Fonts would
+            remove the only third-party request made on the marketing pages. This is a
+            straightforward improvement worth considering.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'managing',
+      heading: 'Managing storage',
+      body: (
+        <>
+          <p>
+            You can clear this storage at any time through your browser&rsquo;s settings
+            for site data, and signing out of Signal clears your session. Clearing the
+            strictly necessary entries will sign you out and you will need to sign in
+            again. Blocking site data entirely will prevent Signal from keeping you signed
+            in.
+          </p>
+          <p>
+            If we ever introduce analytics or any non-essential tracking, we will ask for
+            your consent before it loads, and update this page first.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'cookie-contact',
+      heading: 'Contact',
+      body: <p>Questions about this policy go to {mail}.</p>,
+    },
+  ],
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+//  TERMS
+// ═══════════════════════════════════════════════════════════════════════
+
+export const TERMS: LegalDocument = {
+  slug: 'terms',
+  title: 'Terms of Service',
+  standfirst:
+    'The terms for using the Signal website and platform. Separate written agreements govern representation and individual campaigns.',
+  sections: [
+    {
+      id: 'about',
+      heading: 'About these terms',
+      body: (
+        <>
+          <p>
+            These terms cover your use of the Signal website and the Signal platform,
+            operated by {OPERATOR}. By using the site or holding a Signal account, you
+            agree to them.
+          </p>
+          <p>
+            <strong>
+              These terms do not replace Signal&rsquo;s separate agreements.
+            </strong>{' '}
+            Creator representation, individual brand campaigns, statements of work, fees
+            and commercial obligations are governed by separate written agreements between
+            Signal and the creator or brand concerned. Where such an agreement covers a
+            particular engagement, that agreement controls that engagement and these terms
+            cover only your use of the website and platform.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'eligibility',
+      heading: 'Eligibility',
+      body: (
+        <>
+          <p>
+            You must be <strong>17 or over</strong> to hold a Signal account. Access to the
+            platform is reviewed — applying does not guarantee acceptance onto the roster,
+            and Signal may decline or revoke access at its discretion.
+          </p>
+          <p>
+            Being eligible to use the platform is not the same as being legally able to
+            enter into a particular commercial agreement. Depending on your age and where
+            you live, a representation or campaign agreement may require a parent or
+            guardian to be party to it. Signal will tell you if that applies to a specific
+            engagement.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'accounts',
+      heading: 'Your account',
+      body: (
+        <>
+          <p>
+            Keep your login details secure and do not share your account. You are
+            responsible for activity under your account. Tell us promptly at {mail} if you
+            think it has been compromised.
+          </p>
+          <p>
+            The information you give us — your identity, your handles, your audience
+            figures — must be accurate and kept up to date. Brands rely on it when deciding
+            who to work with, and inaccurate information is grounds for removing access.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'acceptable-use',
+      heading: 'Acceptable use',
+      body: (
+        <>
+          <p>You agree not to:</p>
+          <ul>
+            <li>misrepresent your identity, audience or performance;</li>
+            <li>use the platform unlawfully, or for harassment, fraud or abuse;</li>
+            <li>attempt to access accounts, data or areas you are not entitled to;</li>
+            <li>disrupt, probe or overload the platform or its infrastructure;</li>
+            <li>scrape or bulk-extract data from the platform;</li>
+            <li>upload malicious code, or content you do not have the rights to;</li>
+            <li>
+              share confidential brief, campaign or brand information outside the platform
+              where you have been asked to keep it confidential.
+            </li>
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: 'opportunities',
+      heading: 'Opportunities and campaigns',
+      body: (
+        <>
+          <p>
+            Opportunities shown in the platform are invitations to express interest. They
+            are not offers, and expressing interest does not create a binding agreement.
+            A campaign only becomes binding when it is agreed in writing under the relevant
+            separate agreement.
+          </p>
+          <p>
+            <strong>
+              Signal does not guarantee opportunities, campaigns, bookings, income or any
+              particular result.
+            </strong>{' '}
+            The volume and value of work available depends on brand demand and on fit, and
+            neither is within Signal&rsquo;s control. Nothing on this site or in the
+            platform should be read as a promise of earnings.
+          </p>
+          <p>
+            Brands engaging Signal do so under a separate campaign agreement covering
+            scope, deliverables, usage rights, exclusivity, fees and timings.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'content',
+      heading: 'Content and intellectual property',
+      body: (
+        <>
+          <h3>Your content</h3>
+          <p>
+            You keep ownership of the content and materials you upload. You grant Signal
+            permission to host, process and display that content within the platform so we
+            can operate the service — for example showing a draft to the brand reviewing
+            it, or assembling your media kit.
+          </p>
+          <p>
+            Any wider licence to a brand — usage rights, paid media, exclusivity, duration
+            — is granted only through the relevant campaign agreement, not through these
+            terms.
+          </p>
+          <h3>Our content</h3>
+          <p>
+            The Signal name, branding, website and platform, and their design and code,
+            belong to Signal. You may not copy or reuse them beyond normal use of the
+            service.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'payments',
+      heading: 'Payments',
+      body: (
+        <>
+          <p>
+            <strong>There is no purchase or checkout on this website.</strong> You cannot
+            buy anything here, and no card or bank details are collected by this site.
+            Because there is no purchase, there is no website refund process.
+          </p>
+          <p>
+            Fees for campaigns, creator compensation, invoicing, cancellation, deposits and
+            any refunds are dealt with entirely in the separate written agreement covering
+            that engagement. If you have a question about payment for specific work, raise
+            it under that agreement or contact {mail}.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'availability',
+      heading: 'Availability and changes',
+      body: (
+        <p>
+          We aim to keep the platform available but do not guarantee uninterrupted access.
+          We may change, suspend or withdraw features, and we may carry out maintenance.
+          We may update these terms; if a change is material we will make that clear rather
+          than relying on a silent edit.
+        </p>
+      ),
+    },
+    {
+      id: 'suspension',
+      heading: 'Suspension and termination',
+      body: (
+        <p>
+          You may stop using Signal at any time and can ask us to close your account. We
+          may suspend or end access where these terms are breached, where there is a
+          security or legal risk, or where a representation relationship ends. Ending
+          platform access does not by itself end obligations under a separate
+          representation or campaign agreement.
+        </p>
+      ),
+    },
+    {
+      id: 'third-party',
+      heading: 'Third-party services',
+      body: (
+        <p>
+          The platform relies on third-party services, including our authentication and
+          hosting providers and, for the AI assistant, third-party model and search
+          providers. Their own terms apply to their services, and we are not responsible
+          for them. Social platforms such as Instagram, TikTok and YouTube are independent
+          of Signal and are not affiliated with or endorsing Signal.
+        </p>
+      ),
+    },
+    {
+      id: 'disclaimers',
+      heading: 'Disclaimers and liability',
+      body: (
+        <>
+          <p>
+            The platform is provided on an &ldquo;as is&rdquo; basis. To the extent
+            permitted by law, we exclude implied warranties, and we are not liable for
+            indirect or consequential loss, or for loss of profit, revenue, opportunity or
+            data arising from your use of the website or platform.
+          </p>
+          <p>
+            Nothing in these terms limits liability that cannot lawfully be limited —
+            including liability for death or personal injury caused by negligence, or for
+            fraud.
+          </p>
+          <Note>
+            The liability limits and the governing law and jurisdiction for these terms
+            have not been set, because Signal&rsquo;s operating jurisdiction and structure
+            are not yet fixed. Both need input from a qualified adviser before these terms
+            are relied on commercially. No governing-law clause has been invented here.
+          </Note>
+        </>
+      ),
+    },
+    {
+      id: 'privacy-link',
+      heading: 'Privacy',
+      body: (
+        <p>
+          How we handle your information is set out in our{' '}
+          <a href="/privacy">Privacy Policy</a>, and browser storage is covered in our{' '}
+          <a href="/cookies">Cookie Policy</a>.
+        </p>
+      ),
+    },
+    {
+      id: 'terms-contact',
+      heading: 'Contact',
+      body: <p>Questions about these terms go to {mail}.</p>,
+    },
+  ],
+};
+
+export const LEGAL_DOCS: Record<string, LegalDocument> = {
+  privacy: PRIVACY,
+  terms: TERMS,
+  cookies: COOKIES,
+};

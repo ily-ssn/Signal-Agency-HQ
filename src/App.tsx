@@ -19,6 +19,7 @@ const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
 const PublicSite     = React.lazy(() => import('./components/public/PublicSite'));
+const LegalPage      = React.lazy(() => import('./components/public/LegalPage'));
 
 // Google accounts always allowed into the agency portal, even before a
 // staff profile row exists in the DB (or if the row has the wrong role).
@@ -515,6 +516,15 @@ function LoadingSpinner() {
 }
 
 // ── Routing ───────────────────────────────────────────────────
+// Public legal documents. Real routes, not hash fragments or modals, so they
+// survive a direct visit and a refresh and can be cited from Google Cloud's
+// OAuth consent-screen configuration.
+const LEGAL_ROUTES: Record<string, 'privacy' | 'terms' | 'cookies'> = {
+  '/privacy': 'privacy',
+  '/terms': 'terms',
+  '/cookies': 'cookies',
+};
+
 // Supabase returns from Google OAuth to window.location.origin — i.e. "/",
 // which is now the marketing site. Landing a mid-flight sign-in on the
 // public page would strand the user, so the callback artifacts Supabase
@@ -540,6 +550,20 @@ export default function App() {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0f', minHeight: '100vh' }} />}>
         <PublicMediaKit />
+      </React.Suspense>
+    );
+  }
+
+  // Legal documents. Checked FIRST and unconditionally — before the session
+  // and OAuth-callback checks below — because these must render for everyone:
+  // signed out, signed in, and for Google's OAuth verification crawler, which
+  // requires the privacy policy to be reachable as public HTML without a
+  // login. A trailing slash is tolerated so /privacy/ is not a dead end.
+  const legalSlug = LEGAL_ROUTES[path.replace(/\/+$/, '') || '/'];
+  if (legalSlug) {
+    return (
+      <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
+        <LegalPage slug={legalSlug} />
       </React.Suspense>
     );
   }

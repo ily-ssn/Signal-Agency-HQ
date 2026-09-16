@@ -47,7 +47,6 @@ const COUNTRIES: { name: string; flag: string }[] = [
   { name: 'Other',           flag: '🌍' },
 ];
 
-const AGE_RANGES = ['Under 18', '18–24', '25–34', '35–44', '45+'];
 
 const TENURE_OPTIONS = [
   'Less than 6 months', '6 months – 1 year', '1 – 2 years', '2 – 5 years', '5+ years',
@@ -100,7 +99,6 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
 
   // Step 0 — Personal
   const [name, setName]       = useState(user.full_name ?? '');
-  const [age, setAge]         = useState('');
   const [country, setCountry] = useState('');
   const [niche, setNiche]     = useState('');
 
@@ -244,8 +242,8 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
           {step === 0 && (
             <motion.div key="step0" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={spring}>
               <StepPersonal
-                name={name} age={age} country={country} niche={niche}
-                onName={setName} onAge={setAge} onCountry={setCountry} onNiche={setNiche}
+                name={name} country={country} niche={niche}
+                onName={setName} onCountry={setCountry} onNiche={setNiche}
                 onNext={goNext} onSkip={onSkip}
               />
             </motion.div>
@@ -387,9 +385,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 // ── Step 0 — Personal ─────────────────────────────────────────
 
-function StepPersonal({ name, age, country, niche, onName, onAge, onCountry, onNiche, onNext, onSkip }: {
-  name: string; age: string; country: string; niche: string;
-  onName: (v: string) => void; onAge: (v: string) => void;
+function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext, onSkip }: {
+  name: string; country: string; niche: string;
+  onName: (v: string) => void;
   onCountry: (v: string) => void; onNiche: (v: string) => void;
   onNext: () => void; onSkip: () => void;
 }) {
@@ -423,30 +421,6 @@ function StepPersonal({ name, age, country, niche, onName, onAge, onCountry, onN
           />
         </Field>
 
-        {/* Age + country in grid */}
-        <Field label="Age range">
-          <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-            {AGE_RANGES.map(a => {
-              const active = age === a;
-              return (
-                <motion.button
-                  key={a}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => onAge(a)}
-                  style={{
-                    padding: '7px 14px', borderRadius: 999,
-                    border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    background: active ? 'rgba(99,102,241,0.15)' : 'var(--bg-surface)',
-                    color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
-                  }}
-                >
-                  {a}
-                </motion.button>
-              );
-            })}
-          </div>
-        </Field>
 
         {/* Country flag grid */}
         <Field label="Your country">

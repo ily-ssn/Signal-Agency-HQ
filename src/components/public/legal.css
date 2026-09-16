@@ -1,0 +1,266 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Signal — legal documents (/privacy, /terms, /cookies)
+
+   Same system as the public site (.signal-public supplies the tokens);
+   this only adds a reading layout. Legal text is set on paper at a
+   comfortable measure — readability beats spectacle here.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.signal-legal {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+/* ── Masthead ────────────────────────────────────────────────────────── */
+
+.signal-legal .legal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--pub-gutter);
+}
+
+/* ── Body ────────────────────────────────────────────────────────────── */
+
+.signal-legal .legal-body {
+  flex: 1;
+  padding: 48px var(--pub-gutter) 72px;
+}
+
+@media (min-width: 768px) {
+  .signal-legal .legal-body {
+    padding-block: 80px 96px;
+  }
+}
+
+.signal-legal .legal-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.signal-legal .legal-title {
+  font-size: clamp(36px, 7vw, 68px);
+  margin: 0 0 20px;
+}
+
+.signal-legal .legal-meta {
+  font-size: 13px;
+  color: var(--pub-on-paper-mute);
+  margin: 0;
+}
+
+/* Two columns on wide screens: contents rail beside the document. */
+.signal-legal .legal-columns {
+  display: grid;
+  gap: 40px;
+  margin-top: 48px;
+}
+
+@media (min-width: 1024px) {
+  .signal-legal .legal-columns {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 64px;
+    align-items: start;
+  }
+}
+
+.signal-legal .legal-toc {
+  position: static;
+}
+
+@media (min-width: 1024px) {
+  .signal-legal .legal-toc {
+    position: sticky;
+    top: 32px;
+  }
+}
+
+.signal-legal .legal-toc ol {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.signal-legal .legal-toc a {
+  display: flex;
+  align-items: center;
+  /* 44px so the contents rail is comfortably tappable on a phone, matching
+     the target size used across the rest of the site. */
+  min-height: 44px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--pub-on-paper-mute);
+  text-decoration: none;
+  padding: 4px 0;
+  transition: color 180ms var(--ease-out, ease);
+}
+
+.signal-legal .legal-toc a:hover {
+  color: var(--pub-on-paper);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Prose ───────────────────────────────────────────────────────────── */
+/* ~68 characters is the readable measure for continuous legal text. */
+
+.signal-legal .legal-prose {
+  max-width: 68ch;
+}
+
+.signal-legal .legal-section {
+  padding-top: 40px;
+  /* Anchor links land below the section heading without this. */
+  scroll-margin-top: 24px;
+}
+
+.signal-legal .legal-section + .legal-section {
+  border-top: 1px solid var(--pub-paper-line-soft);
+}
+
+.signal-legal .legal-section h2 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 18px;
+  color: var(--pub-on-paper);
+}
+
+.signal-legal .legal-section h3 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  margin: 28px 0 10px;
+  color: var(--pub-on-paper);
+}
+
+.signal-legal .legal-section p,
+.signal-legal .legal-section li {
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--pub-on-paper-mute);
+}
+
+.signal-legal .legal-section p {
+  margin: 0 0 16px;
+}
+
+.signal-legal .legal-section ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.signal-legal .legal-section li {
+  margin-bottom: 9px;
+}
+
+.signal-legal .legal-section strong {
+  color: var(--pub-on-paper);
+  font-weight: 700;
+}
+
+.signal-legal .legal-section a {
+  color: var(--pub-on-paper);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Table ───────────────────────────────────────────────────────────── */
+/* Wrapped so a narrow screen scrolls the table, not the page. */
+
+.signal-legal .legal-table-wrap {
+  overflow-x: auto;
+  margin: 0 0 20px;
+  border: 1px solid var(--pub-paper-line-soft);
+}
+
+.signal-legal table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 540px;
+  font-size: 13.5px;
+}
+
+.signal-legal th,
+.signal-legal td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--pub-paper-line-soft);
+  color: var(--pub-on-paper-mute);
+  line-height: 1.6;
+}
+
+.signal-legal th {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pub-on-paper);
+  white-space: nowrap;
+}
+
+.signal-legal tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.signal-legal td code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--pub-on-paper);
+  word-break: break-word;
+}
+
+/* ── Callout ─────────────────────────────────────────────────────────── */
+/* Used where something needs owner or legal confirmation — marked so it is
+   never mistaken for settled policy. */
+
+.signal-legal .legal-note {
+  padding: 16px 18px;
+  border-left: 2px solid var(--pub-on-paper);
+  background: rgba(10, 10, 10, 0.04);
+  margin: 0 0 20px;
+}
+
+.signal-legal .legal-note p:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+
+.signal-legal .legal-foot {
+  padding: 32px var(--pub-gutter);
+  border-top: 1px solid var(--pub-ink-line-soft);
+}
+
+.signal-legal .legal-foot-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.signal-legal .legal-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pub-on-ink-mute);
+  text-decoration: none;
+}
+
+.signal-legal .legal-foot a:hover {
+  color: var(--pub-on-ink);
+}

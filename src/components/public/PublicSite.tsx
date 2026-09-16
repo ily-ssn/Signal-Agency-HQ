@@ -24,6 +24,12 @@ const BRAND_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
   'Brand enquiry — creator partnerships'
 )}`;
 
+const LEGAL_LINKS = [
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+  { href: '/cookies', label: 'Cookies' },
+];
+
 const NAV_LINKS = [
   { href: '#creators', label: 'For Creators' },
   { href: '#brands', label: 'For Brands' },
@@ -948,9 +954,40 @@ function PublicFooter() {
 
         <hr className="pub-rule" style={{ margin: '40px 0 20px' }} />
 
-        <p style={{ fontSize: 12, color: 'var(--pub-on-ink-faint)', margin: 0 }}>
-          &copy; {new Date().getFullYear()} Signal Agency. All rights reserved.
-        </p>
+        {/* Legal row. Privacy must be reachable directly from the homepage —
+            Google's OAuth verification checks for exactly that. */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '4px 22px',
+            marginBottom: 4,
+          }}
+        >
+          <p style={{ fontSize: 12, color: 'var(--pub-on-ink-faint)', margin: 0, marginRight: 'auto' }}>
+            &copy; {new Date().getFullYear()} Signal Agency. All rights reserved.
+          </p>
+          <nav aria-label="Legal" style={{ display: 'flex', flexWrap: 'wrap', gap: '0 22px' }}>
+            {LEGAL_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--pub-on-ink-mute)',
+                  textDecoration: 'none',
+                }}
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </div>
     </footer>
   );
