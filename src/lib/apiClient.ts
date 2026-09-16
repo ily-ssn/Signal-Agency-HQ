@@ -1,4 +1,12 @@
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+import { supabase } from './supabaseClient';
+
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+async function requestHeaders(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error('Authentication required');
+  return { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` };
+}
 
 export interface TavilyResult {
   title: string;
@@ -19,7 +27,7 @@ export async function tavilySearch(query: string): Promise<TavilyResult[]> {
   try {
     const res = await fetch(`${API_BASE}/api/tavily/search`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: await requestHeaders(),
       body: JSON.stringify({ query }),
     });
     if (!res.ok) return [];
@@ -34,7 +42,7 @@ export async function youtubeSearch(query: string): Promise<YouTubeVideo[]> {
   try {
     const res = await fetch(`${API_BASE}/api/youtube/search`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: await requestHeaders(),
       body: JSON.stringify({ query }),
     });
     if (!res.ok) return [];

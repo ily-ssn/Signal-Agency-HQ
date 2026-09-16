@@ -3,7 +3,7 @@ import { useEffect, useRef, useCallback } from 'react';
 const TRACKED_EVENTS = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll', 'click', 'wheel'] as const;
 
 export function useInactivity(timeoutMs: number, onIdle: () => void) {
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const idleRef  = useRef(false);
 
   const reset = useCallback(() => {
