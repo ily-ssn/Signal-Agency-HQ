@@ -53,3 +53,25 @@ UNION ALL SELECT
 SELECT id, email, role, approval_status
 FROM profiles
 WHERE role IN ('owner','admin','ops');
+
+-- What shape are the RLS helpers and the role column actually in?
+-- current_user_role should return user_role; is_agency_staff/is_manager_of
+-- should return boolean. Anything else means a legacy definition is present
+-- and 001 will replace it.
+SELECT
+  p.oid::regprocedure                        AS function_signature,
+  pg_catalog.format_type(p.prorettype, NULL) AS returns
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN ('current_user_role','is_agency_staff','is_manager_of',
+                    'is_brand_member','set_updated_at','handle_new_user')
+ORDER BY p.proname;
+
+SELECT
+  column_name,
+  data_type,
+  udt_name AS underlying_type   -- 'user_role' when the enum is in use
+FROM information_schema.columns
+WHERE table_name = 'profiles' AND column_name IN ('role','approval_status');
+

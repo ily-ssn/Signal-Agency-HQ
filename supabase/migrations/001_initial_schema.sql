@@ -373,6 +373,37 @@ CREATE INDEX IF NOT EXISTS growth_data_creator_date_idx ON growth_data(creator_i
 --  RLS HELPER FUNCTIONS
 -- ─────────────────────────────────────────────────────────────────────────────
 
+-- CREATE OR REPLACE cannot change a function's return type. If an earlier or
+-- differently-defined version of these helpers exists (e.g. current_user_role()
+-- returning TEXT instead of user_role), the replace below fails with
+-- "cannot change return type of existing function".
+--
+-- Drop only the ones whose signature actually differs. CASCADE is required
+-- because RLS policies depend on them — those policies are recreated further
+-- down this file, and the policies added in 005/006 are recreated when you
+-- re-run those files, which is why the migrations must be run in order.
+DO $$
+DECLARE
+  fn RECORD;
+BEGIN
+  FOR fn IN
+    SELECT p.oid::regprocedure AS sig,
+           pg_catalog.format_type(p.prorettype, NULL) AS rettype,
+           p.proname
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('current_user_role', 'is_agency_staff', 'is_manager_of')
+  LOOP
+    IF (fn.proname = 'current_user_role' AND fn.rettype <> 'user_role')
+       OR (fn.proname IN ('is_agency_staff', 'is_manager_of') AND fn.rettype <> 'boolean')
+    THEN
+      RAISE NOTICE 'Replacing % (returns % — expected a different type)', fn.sig, fn.rettype;
+      EXECUTE format('DROP FUNCTION %s CASCADE', fn.sig);
+    END IF;
+  END LOOP;
+END $$;
+
 CREATE OR REPLACE FUNCTION current_user_role()
 RETURNS user_role LANGUAGE SQL SECURITY DEFINER STABLE AS $$
   SELECT role FROM profiles WHERE id = auth.uid();
