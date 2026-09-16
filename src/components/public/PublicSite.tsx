@@ -557,9 +557,10 @@ function CapabilityList({
         <motion.li
           key={item.title}
           variants={motionVariants(riseSmall, prefersReduced)}
+          className="pub-cap-row"
           style={{
             display: 'grid',
-            gridTemplateColumns: '48px 1fr',
+            gridTemplateColumns: '48px minmax(0, 1fr)',
             gap: 16,
             padding: '22px 0',
             borderTop: `1px solid ${onInk ? 'var(--pub-ink-line-soft)' : 'var(--pub-paper-line-soft)'}`,
@@ -579,10 +580,9 @@ function CapabilityList({
           </span>
           <span>
             <span
-              className="pub-display"
+              className="pub-display pub-cap-title"
               style={{
                 display: 'block',
-                fontSize: 20,
                 lineHeight: 1.15,
                 marginBottom: 8,
                 color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
@@ -822,7 +822,6 @@ function AboutSpread() {
           initial="hidden"
           whileInView="show"
           viewport={inView}
-          style={{ maxWidth: '22ch' }}
         >
           <motion.p
             variants={motionVariants(riseSmall, prefersReduced)}
@@ -834,7 +833,10 @@ function AboutSpread() {
           <motion.h2
             variants={motionVariants(rise, prefersReduced)}
             className="pub-display pub-section-title"
-            style={{ margin: 0, color: 'var(--pub-on-ink)' }}
+            /* ch must be set HERE, not on the wrapper: on the wrapper it
+               resolves against the inherited 16px body font (~233px) and the
+               display type simply spills out of the box. */
+            style={{ margin: 0, maxWidth: '11ch', color: 'var(--pub-on-ink)' }}
           >
             We work between creators and brands.
           </motion.h2>

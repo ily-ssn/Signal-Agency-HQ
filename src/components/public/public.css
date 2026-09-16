@@ -348,8 +348,13 @@
    size-sensitive element on the page and should scale continuously.
    The lower bounds are chosen so the two-line hero never overflows 320px. */
 
+/* Sized against Syne, which is materially wider than the system fallback —
+   tuning this on a machine where the webfont fails to load overflows the
+   line by ~110px at every desktop width once the real face arrives.
+   The vh term keeps the lede and both CTAs above the fold on short
+   laptop screens (1280x800, 1366x768), where width alone would not. */
 .signal-public .pub-hero-title {
-  font-size: clamp(42px, 10.5vw, 132px);
+  font-size: clamp(26px, min(8.2vw, 13.5vh), 112px);
 }
 
 .signal-public .pub-section-title {
@@ -368,6 +373,11 @@
 
 .signal-public .pub-split {
   display: grid;
+  /* minmax(0, 1fr), not the implicit `auto`: an auto track takes its widest
+     descendant's min-content as a floor, so one unbreakable element inside
+     the product panel pushed this column to 301px inside a 272px shell and
+     bled the whole list off a 320px screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
   align-items: start;
 }
@@ -616,4 +626,20 @@
 
 .signal-public .brand-figure {
   margin-bottom: 16px;
+}
+
+/* ── Capability list ─────────────────────────────────────────────────── */
+/* "Representation" is a single unbreakable word: at 20px Syne it needs
+   238px, which does not fit the 208px text column on a 320px screen. The
+   title scales down and the number column narrows so it always fits. */
+
+.signal-public .pub-cap-title {
+  font-size: clamp(17px, 4.6vw, 20px);
+}
+
+@media (max-width: 400px) {
+  .signal-public .pub-cap-row {
+    grid-template-columns: 32px minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
 }
