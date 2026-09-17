@@ -6,6 +6,7 @@ import './public.css';
 import { PlatformCollage, OpportunityPreview, WorkspacePreview } from './ProductPreview';
 import { motionVariants, rise, riseSmall, fade, stagger, inView } from './motion';
 import EditorialImage from './EditorialImage';
+import CreatorWall from './CreatorWall';
 import { LEGAL_EMAIL } from './legalContent';
 
 /**
@@ -18,17 +19,15 @@ import { LEGAL_EMAIL } from './legalContent';
  * Routing is handled in App.tsx; see the comment there.
  */
 
-// The address used across the site for brand enquiries. Brand accounts do not
-// exist in the platform yet, so the brand CTA opens a real mail client rather
-// than a form that silently goes nowhere.
-//
-// Imported rather than restated: the marketing site and the legal pages had
-// already drifted apart once, which is how an obsolete address survived here
-// after the legal pages moved to the current one.
+// Brand accounts do not exist in the platform yet, so the brand route is a
+// real booking page rather than a form that goes nowhere. This replaces the
+// mailto placeholder: a calendar is an actual next step, an inbox is not.
+const BRAND_BOOKING = 'https://cal.com/signal-agency/';
+
+// Written contact, used in the footer and by the legal pages. Imported
+// rather than restated: the marketing site and the legal pages had already
+// drifted apart once, which is how an obsolete address survived here.
 const CONTACT_EMAIL = LEGAL_EMAIL;
-const BRAND_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-  'Brand enquiry — creator partnerships'
-)}`;
 
 const LEGAL_LINKS = [
   { href: '/privacy', label: 'Privacy' },
@@ -181,7 +180,7 @@ function PublicNav() {
             </a>
             <a
               href="/login"
-              className="pub-btn pub-btn-solid"
+              className="pub-btn pub-btn-solid-plain"
               style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
             >
               Join Signal
@@ -387,7 +386,7 @@ function Hero() {
               I&rsquo;m a Creator
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
-            <a href={BRAND_MAILTO} className="pub-btn pub-btn-outline">
+            <a href={BRAND_BOOKING} className="pub-btn pub-btn-outline">
               I&rsquo;m a Brand
             </a>
             <a
@@ -799,8 +798,8 @@ function BrandSpread() {
         </div>
 
         <div style={{ marginTop: 56 }}>
-          <a href={BRAND_MAILTO} className="pub-btn pub-btn-solid-inv">
-            Talk to Signal
+          <a href={BRAND_BOOKING} className="pub-btn pub-btn-solid-inv">
+            Book a call
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
         </div>
@@ -833,10 +832,11 @@ function AboutSpread() {
           <motion.h2
             variants={motionVariants(rise, prefersReduced)}
             className="pub-display pub-section-title"
-            /* ch must be set HERE, not on the wrapper: on the wrapper it
-               resolves against the inherited 16px body font (~233px) and the
-               display type simply spills out of the box. */
-            style={{ margin: 0, maxWidth: '11ch', color: 'var(--pub-on-ink)' }}
+            /* em, and set HERE rather than on the wrapper. On the wrapper a
+               relative unit resolves against the inherited 16px body font and
+               the display type spills out of the box; and unlike ch, em does
+               not change meaning when the display face is swapped. */
+            style={{ margin: 0, maxWidth: '7em', color: 'var(--pub-on-ink)' }}
           >
             We work between creators and brands.
           </motion.h2>
@@ -971,8 +971,8 @@ function JoinSpread() {
                 Tell us the product, the audience and the timing. We come back
                 with creators and a concept.
               </p>
-              <a href={BRAND_MAILTO} className="pub-btn pub-btn-outline">
-                Talk to Signal
+              <a href={BRAND_BOOKING} className="pub-btn pub-btn-outline">
+                Book a call
               </a>
             </motion.div>
           </div>
@@ -1125,6 +1125,7 @@ export default function PublicSite() {
         <Hero />
         <CreatorSpread />
         <PlatformSpread />
+        <CreatorWall />
         <BrandSpread />
         <AboutSpread />
         <JoinSpread />

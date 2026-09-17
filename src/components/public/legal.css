@@ -42,7 +42,7 @@
 }
 
 .signal-legal .legal-title {
-  font-size: clamp(36px, 7vw, 68px);
+  font-size: clamp(42px, 8vw, 96px);
   margin: 0 0 20px;
 }
 

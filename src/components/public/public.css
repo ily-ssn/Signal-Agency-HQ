@@ -6,9 +6,10 @@
    (see src/index.css). The public site is deliberately monochrome:
    editorial, fashion-influenced, brand-first.
 
-   The one intentional accent is --pub-signal, used ONLY on the
-   Login / Portal affordance so the front door visually points at the
-   product it opens.
+   The one accent is --pub-signal, the lime taken from the Signal mark.
+   It is rationed on purpose: the primary CTA on ink spreads, and the
+   Login / Portal underline. Everything else is monochrome, which is the
+   only reason the lime lands as hard as it does.
    ═══════════════════════════════════════════════════════════════════════ */
 
 .signal-public {
@@ -34,8 +35,12 @@
   --pub-on-paper-mute: rgba(10, 10, 10, 0.72);
   --pub-on-paper-faint: rgba(10, 10, 10, 0.6);
 
-  /* The single accent — the platform's own indigo */
-  --pub-signal: #6366f1;
+  /* The single accent — sampled from the Signal mark.
+     DIRECTION MATTERS: lime on ink measures ~15.8:1 and ink on lime the
+     same, so it works as a fill with dark text on it. As TEXT on paper it
+     is ~1.1:1 — unreadable. Never set this as a colour on a light spread. */
+  --pub-signal: #cff723;
+  --pub-signal-dim: #b6dd1e;
 
   /* Editorial rhythm: spacious scale (density dial 3/10) */
   --pub-gutter: 24px;
@@ -92,11 +97,19 @@
 
 /* ── Editorial type ──────────────────────────────────────────────────── */
 
+/* Statements only. Big Shoulders is a tall condensed editorial face: at
+   weight 800 the longest hero line measures 790px per 100px of size,
+   against Syne's 1676px — 2.12x more type in the same column. That is what
+   buys the poster scale. Syne stays on labels and UI, Montserrat on body,
+   which gives three clearly separated registers instead of one. */
 .signal-public .pub-display {
-  font-family: 'Syne', 'Montserrat', sans-serif;
+  font-family: 'Big Shoulders Display', 'Syne', 'Montserrat', sans-serif;
   font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -0.035em;
+  /* Condensed faces stack tighter; Syne's 0.92 leaves a gap at this width. */
+  line-height: 0.86;
+  /* Barely any: the face is already narrow, and heavy negative tracking
+     collides the stems at display size. */
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 
@@ -159,13 +172,28 @@
   transform: translateY(1px);
 }
 
-/* Solid — the primary action on a dark spread */
+/* Solid — the primary action on a dark spread. The loudest moment on the
+   page, and the only place lime fills a large area. Dark text on lime is
+   the same ~15.8:1 as white on ink, so nothing is traded for the colour. */
 .signal-public .pub-btn-solid {
-  background: var(--pub-on-ink);
+  background: var(--pub-signal);
   color: var(--pub-ink);
 }
 
 .signal-public .pub-btn-solid:hover {
+  background: #daff3d;
+}
+
+/* Plain solid — white fill, no accent. Used for the nav CTA, which is
+   persistent: a lime button pinned to every scroll position competes with
+   the one in the hero and spends the accent continuously. One lime fill
+   per screen is the whole discipline. */
+.signal-public .pub-btn-solid-plain {
+  background: var(--pub-on-ink);
+  color: var(--pub-ink);
+}
+
+.signal-public .pub-btn-solid-plain:hover {
   background: #ffffff;
 }
 
@@ -348,21 +376,20 @@
    size-sensitive element on the page and should scale continuously.
    The lower bounds are chosen so the two-line hero never overflows 320px. */
 
-/* Sized against Syne, which is materially wider than the system fallback —
-   tuning this on a machine where the webfont fails to load overflows the
-   line by ~110px at every desktop width once the real face arrives.
-   The vh term keeps the lede and both CTAs above the fold on short
-   laptop screens (1280x800, 1366x768), where width alone would not. */
+/* Derived from measured glyph widths for Big Shoulders 800, not scaled by
+   eye from the previous face. The widest line needs 7.90px of width per 1px
+   of size, so the cap and the vw term are set to keep it inside the shell at
+   every width; the vh term only binds on unusually short windows. */
 .signal-public .pub-hero-title {
-  font-size: clamp(26px, min(8.2vw, 13.5vh), 112px);
+  font-size: clamp(30px, min(10.4vw, 18vh), 140px);
 }
 
 .signal-public .pub-section-title {
-  font-size: clamp(32px, 6.2vw, 76px);
+  font-size: clamp(40px, 8.5vw, 112px);
 }
 
 .signal-public .pub-cta-title {
-  font-size: clamp(36px, 7.5vw, 92px);
+  font-size: clamp(44px, 9vw, 120px);
 }
 
 /* ── Two-column spreads ──────────────────────────────────────────────── */
@@ -642,4 +669,94 @@
     grid-template-columns: 32px minmax(0, 1fr) !important;
     gap: 12px !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Creator wall
+   A roster-shaped grid of portraits. Five tiles at 3:4, staggered to
+   different baselines so it reads as an editorial spread rather than a
+   product grid of headshots.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.signal-public .wall-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .signal-public .wall-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .signal-public .wall-grid {
+    /* Five across on desktop: enough to read as a wall, few enough that
+       each portrait is still a portrait rather than a thumbnail. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  /* Alternating drop. Butted-up equal tiles look like a product grid; a
+     staggered baseline is what makes it editorial. */
+  .signal-public .wall-cell:nth-child(even) {
+    margin-top: 44px;
+  }
+
+  .signal-public .wall-cell:nth-child(3) {
+    margin-top: 22px;
+  }
+}
+
+.signal-public .wall-tile {
+  position: relative;
+  overflow: hidden;
+}
+
+.signal-public .wall-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  filter: saturate(0.82) contrast(1.02);
+}
+
+/* Name plate for real creator tiles. Absent on editorial tiles by
+   construction — there is no name to show and none should be invented. */
+.signal-public .wall-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 28px 12px 12px;
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.88), transparent);
+}
+
+.signal-public .wall-name {
+  font-family: 'Big Shoulders Display', 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--pub-on-ink);
+}
+
+.signal-public .wall-handle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--pub-on-ink-mute);
+}
+
+/* The standing disclosure. Quiet, but it must clear 4.5:1 like any other
+   text — it is the sentence that keeps the wall honest. */
+.signal-public .wall-note {
+  margin: 32px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--pub-on-ink-faint);
 }
