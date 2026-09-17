@@ -23,8 +23,9 @@ import { Check, Copy, Mail, RotateCcw } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   DEFAULT_EMAIL, renderEmailHtml, renderEmailText, cleanParagraphs,
-  type EmailVars,
+  EMAIL_TEMPLATES, getEmailTemplate, type EmailVars,
 } from '../../lib/emailTemplate';
+import { Card } from '../shared/ui';
 
 interface Props {
   user: Profile;
@@ -67,13 +68,22 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 export default function EmailStudio({ user }: Props) {
-  const [vars, setVars] = useState<EmailVars>(() => ({
-    ...DEFAULT_EMAIL,
-    senderName: user.full_name?.split(' ')[0] || DEFAULT_EMAIL.senderName,
-  }));
+  const firstName = user.full_name?.split(' ')[0] || DEFAULT_EMAIL.senderName;
+  const [templateId, setTemplateId] = useState(EMAIL_TEMPLATES[0].id);
+  const [vars, setVars] = useState<EmailVars>(() => ({ ...DEFAULT_EMAIL, senderName: firstName }));
   // One textarea, split on blank lines — a paragraph-at-a-time editor is more
   // machinery than this needs, and people already type this way.
   const [bodyText, setBodyText] = useState(DEFAULT_EMAIL.bodyParagraphs.join('\n\n'));
+
+  // Switching template replaces the WHOLE preset — its copy, its kicker, its
+  // button and its disclaimer — rather than merging, which would leave the
+  // invitation's small print attached to an ordinary message.
+  const chooseTemplate = useCallback((id: string) => {
+    const t = getEmailTemplate(id);
+    setTemplateId(id);
+    setVars({ ...t.values, senderName: firstName });
+    setBodyText(t.values.bodyParagraphs.join('\n\n'));
+  }, [firstName]);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -145,18 +155,49 @@ export default function EmailStudio({ user }: Props) {
       <header style={{ marginBottom: 'var(--s-6)' }}>
         <p style={{ ...labelStyle, marginBottom: 8 }}>Studio</p>
         <h1 className="syne" style={{ fontSize: 26, fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-          Creator invitation
+          Email
         </h1>
         <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '8px 0 0', maxWidth: '60ch', lineHeight: 1.6 }}>
-          Fill in the name and the message. Everything else — the layout, the
-          logo, the footer — is fixed, so every invitation looks the same.
+          Write the message. The letterhead, the footer and the layout are
+          fixed, so anything Signal sends looks like Signal.
         </p>
       </header>
 
       <div className="email-studio">
         {/* ── Editor ─────────────────────────────────────────── */}
         <section aria-label="Email settings" style={{ minWidth: 0 }}>
-          <Field label="Creator first name" hint="Used in the greeting. Left blank, the email opens with “Hi,”.">
+          <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-5)' }}>
+            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>Type</p>
+            <div role="radiogroup" aria-label="Email type" style={{ display: 'grid', gap: 'var(--s-2)' }}>
+              {EMAIL_TEMPLATES.map(t => {
+                const active = t.id === templateId;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => chooseTemplate(t.id)}
+                    style={{
+                      textAlign: 'left', padding: 'var(--s-3)', cursor: 'pointer',
+                      borderRadius: 'var(--r-md)', fontFamily: 'inherit',
+                      background: active ? 'var(--accent-dim)' : 'transparent',
+                      border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                    }}
+                  >
+                    <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 3 }}>
+                      {t.title}
+                    </span>
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      {t.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Field label="Recipient first name" hint="Used in the greeting. Left blank, the email opens with “Hi,”.">
             <input
               style={fieldStyle}
               value={vars.recipientFirstName}
@@ -182,20 +223,42 @@ export default function EmailStudio({ user }: Props) {
             />
           </Field>
 
-          <Field label="Button">
-            <input
-              style={fieldStyle}
-              value={vars.ctaLabel}
-              onChange={(e) => setVars((v) => ({ ...v, ctaLabel: e.target.value }))}
-            />
-          </Field>
+          {/* A button is optional. Most email does not need one, and an empty
+              one is a dead end in an inbox. */}
+          <div style={{ marginBottom: 'var(--s-4)' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 9, cursor: 'pointer', minHeight: 32 }}>
+              <input
+                type="checkbox"
+                checked={vars.showCta}
+                onChange={(e) => setVars((v) => ({ ...v, showCta: e.target.checked }))}
+                style={{ width: 15, height: 15, accentColor: 'var(--accent)' }}
+              />
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                Include a button
+              </span>
+            </label>
+          </div>
+
+          {vars.showCta && (
+            <>
+              <Field label="Button text">
+                <input style={fieldStyle} value={vars.ctaLabel}
+                  onChange={(e) => setVars((v) => ({ ...v, ctaLabel: e.target.value }))} />
+              </Field>
+              <Field label="Button link" hint="Must start with http:// or https://, or it falls back to the booking page.">
+                <input style={fieldStyle} value={vars.ctaUrl}
+                  onChange={(e) => setVars((v) => ({ ...v, ctaUrl: e.target.value }))} />
+              </Field>
+            </>
+          )}
 
           <Field label="Sign-off">
-            <input
-              style={fieldStyle}
-              value={vars.senderName}
-              onChange={(e) => setVars((v) => ({ ...v, senderName: e.target.value }))}
-            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s-2)' }}>
+              <input style={fieldStyle} value={vars.signOff} aria-label="Closing"
+                onChange={(e) => setVars((v) => ({ ...v, signOff: e.target.value }))} />
+              <input style={fieldStyle} value={vars.senderName} aria-label="Your name"
+                onChange={(e) => setVars((v) => ({ ...v, senderName: e.target.value }))} />
+            </div>
           </Field>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-2)', marginTop: 'var(--s-5)' }}>
@@ -216,10 +279,7 @@ export default function EmailStudio({ user }: Props) {
 
             <button
               type="button"
-              onClick={() => {
-                setVars({ ...DEFAULT_EMAIL, senderName: user.full_name?.split(' ')[0] || DEFAULT_EMAIL.senderName });
-                setBodyText(DEFAULT_EMAIL.bodyParagraphs.join('\n\n'));
-              }}
+              onClick={() => chooseTemplate(templateId)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7,
                 minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-md)',

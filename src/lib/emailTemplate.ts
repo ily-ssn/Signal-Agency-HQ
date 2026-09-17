@@ -45,24 +45,91 @@ export interface EmailVars {
   subject: string;
   /** Body copy, one entry per paragraph. Plain text; never HTML. */
   bodyParagraphs: string[];
+  /**
+   * The small caps line above the headline, and the headline itself.
+   *
+   * Both optional. An ordinary message has neither — it opens at the
+   * greeting, the way an email from a person does. The invitation uses them
+   * because it is a piece of outbound marketing and is meant to announce
+   * itself.
+   */
+  kicker: string;
+  headline: string;
+  /** The button. Omitted entirely when there is nothing to click. */
+  showCta: boolean;
   ctaLabel: string;
   ctaUrl: string;
+  /**
+   * The small print under the body. The invitation needs it — it must not
+   * imply that a conversation guarantees representation — and an ordinary
+   * message usually has nothing to disclaim.
+   */
+  disclaimer: string;
+  signOff: string;
   senderName: string;
   senderRole: string;
 }
 
-export const DEFAULT_EMAIL: EmailVars = {
+export interface EmailTemplate {
+  id: string;
+  title: string;
+  description: string;
+  values: EmailVars;
+}
+
+/**
+ * An ordinary message on Signal letterhead.
+ *
+ * The default, because most email is just email. No kicker, no display
+ * headline and no button unless one is turned on — it opens at the greeting
+ * the way a note from a person does, and the Signal shell around it is the
+ * only thing marking it as official.
+ */
+const MESSAGE: EmailVars = {
   recipientFirstName: '',
+  subject: '',
+  bodyParagraphs: [''],
+  kicker: '',
+  headline: '',
+  showCta: false,
+  ctaLabel: 'VIEW DETAILS',
+  ctaUrl: 'https://withsignal.agency',
+  disclaimer: '',
+  signOff: 'Best',
+  senderName: 'Shayne',
+  senderRole: 'Signal Agency',
+};
+
+/** Outbound marketing: announces itself, and must not overpromise. */
+const INVITATION: EmailVars = {
+  ...MESSAGE,
   subject: "Let's talk",
   bodyParagraphs: [
     "We've reviewed your creator profile and would love to learn more about what you're building, where you want to take it, and whether Signal could be the right partner for that next stage.",
     "This isn't a formal interview. It's a focused 20–30 minute conversation about your goals, the brands you'd genuinely like to work with, and how we approach creator partnerships.",
   ],
+  kicker: 'PRIVATE INVITATION / SIGNAL',
+  headline: "We'd like\nto meet you.",
+  showCta: true,
   ctaLabel: 'BOOK YOUR SIGNAL CALL',
   ctaUrl: BOOKING_URL,
+  disclaimer: "Completing a conversation does not guarantee representation or brand opportunities. We want to make sure there's a genuine fit on both sides.",
+  signOff: 'Speak soon',
   senderName: 'Shayne',
   senderRole: 'Manager · Signal Agency',
 };
+
+export const EMAIL_TEMPLATES: EmailTemplate[] = [
+  { id: 'message', title: 'Message', description: 'An ordinary email on Signal letterhead.', values: MESSAGE },
+  { id: 'invitation', title: 'Creator invitation', description: 'Invite a creator to a first conversation.', values: INVITATION },
+];
+
+export function getEmailTemplate(id: string): EmailTemplate {
+  return EMAIL_TEMPLATES.find(t => t.id === id) ?? EMAIL_TEMPLATES[0];
+}
+
+/** Kept as the plain-message preset; the Studio starts here. */
+export const DEFAULT_EMAIL: EmailVars = MESSAGE;
 
 /**
  * Escape a value for insertion into HTML.
@@ -124,9 +191,26 @@ export function renderEmailHtml(v: EmailVars, now = new Date(), opts: RenderOpti
   const logoUrl = opts.logoUrl || SIGNAL_LOGO_URL;
   const cta = safeUrl(v.ctaUrl);
   const body = cleanParagraphs(v.bodyParagraphs)
-    .map((p, i, all) =>
-      `<p style="margin:0 0 ${i === all.length - 1 ? 30 : 22}px;">${escapeHtml(p)}</p>`)
+    .map(p => `<p style="margin:0 0 22px;">${escapeHtml(p)}</p>`)
     .join('\n    ');
+
+  // The announcement block. An ordinary message omits it entirely and opens
+  // at the greeting — a kicker and a 52px headline on a two-line note reads
+  // as a campaign, not as someone writing to you.
+  const hasHeader = Boolean(v.kicker.trim() || v.headline.trim());
+  const headerBlock = hasHeader ? `
+<tr><td class="pad" style="padding:54px 42px 18px;">
+${v.kicker.trim() ? `<div style="font-size:10px;font-weight:700;letter-spacing:2.4px;color:#777;text-transform:uppercase;margin-bottom:18px;">${escapeHtml(v.kicker)}</div>` : ''}
+${v.headline.trim() ? `<div class="hero" style="font-size:52px;line-height:52px;letter-spacing:-2.5px;font-weight:800;max-width:490px;">${escapeHtml(v.headline).replace(/\n/g, '<br>')}</div>` : ''}
+</td></tr>` : '';
+
+  // No empty button. A CTA with nothing behind it is a dead end in an inbox.
+  const ctaBlock = v.showCta && v.ctaLabel.trim() ? `
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:8px;"><tr><td bgcolor="${SIGNAL_INK}" style="border-radius:2px;"><a class="cta" href="${escapeHtml(cta)}" style="display:inline-block;padding:16px 25px;color:#fff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;">${escapeHtml(v.ctaLabel)}&nbsp;&nbsp;&rarr;</a></td></tr></table>` : '';
+
+  const disclaimerBlock = v.disclaimer.trim()
+    ? `<p style="margin:32px 0 0;font-size:13px;line-height:21px;color:#666;">${escapeHtml(v.disclaimer)}</p>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -145,16 +229,11 @@ export function renderEmailHtml(v: EmailVars, now = new Date(), opts: RenderOpti
 <tr><td class="pad" style="padding:30px 42px 24px;background:${SIGNAL_INK};color:#fff;border-bottom:1px solid #2a2a2a;">
 <table role="presentation" width="100%"><tr><td style="font-size:19px;font-weight:800;letter-spacing:5px;">SIGNAL<span style="color:${SIGNAL_ACID};">.</span></td><td align="right" style="font-size:10px;letter-spacing:2px;color:#aaa;">CREATOR PARTNERSHIPS</td></tr></table>
 </td></tr>
-<tr><td class="pad" style="padding:54px 42px 18px;">
-<div style="font-size:10px;font-weight:700;letter-spacing:2.4px;color:#777;text-transform:uppercase;margin-bottom:18px;">PRIVATE INVITATION / SIGNAL</div>
-<div class="hero" style="font-size:52px;line-height:52px;letter-spacing:-2.5px;font-weight:800;max-width:490px;">We&rsquo;d like<br>to meet you.</div>
-</td></tr>
-<tr><td class="pad" style="padding:22px 42px 42px;font-size:16px;line-height:26px;color:#292929;">
+${headerBlock}
+<tr><td class="pad" style="padding:${hasHeader ? '22px' : '42px'} 42px 42px;font-size:16px;line-height:26px;color:#292929;">
     <p style="margin:0 0 22px;">${escapeHtml(greeting(v.recipientFirstName))}</p>
-    ${body}
-<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="${SIGNAL_INK}" style="border-radius:2px;"><a class="cta" href="${escapeHtml(cta)}" style="display:inline-block;padding:16px 25px;color:#fff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;">${escapeHtml(v.ctaLabel)}&nbsp;&nbsp;&rarr;</a></td></tr></table>
-<p style="margin:32px 0 0;font-size:13px;line-height:21px;color:#666;">Completing a conversation does not guarantee representation or brand opportunities. We want to make sure there&rsquo;s a genuine fit on both sides.</p>
-<p style="margin:30px 0 0;">Speak soon,<br><strong>${escapeHtml(v.senderName)}</strong><br><span style="color:#777;">${escapeHtml(v.senderRole)}</span></p>
+    ${body}${ctaBlock}${disclaimerBlock}
+<p style="margin:30px 0 0;">${escapeHtml(v.signOff)},<br><strong>${escapeHtml(v.senderName)}</strong><br><span style="color:#777;">${escapeHtml(v.senderRole)}</span></p>
 </td></tr>
 <tr><td style="height:7px;background:${SIGNAL_ACID};font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td class="pad" style="padding:30px 42px 34px;background:${SIGNAL_INK};color:#fff;">
@@ -191,17 +270,13 @@ export function renderEmailText(v: EmailVars, now = new Date()): string {
   const lines = [
     'SIGNAL — CREATOR PARTNERSHIPS',
     '',
-    "We'd like to meet you.",
-    '',
+    ...(v.headline.trim() ? [v.headline.replace(/\n/g, ' '), ''] : []),
     greeting(v.recipientFirstName),
     '',
     ...cleanParagraphs(v.bodyParagraphs).flatMap((p) => [p, '']),
-    `${v.ctaLabel}: ${safeUrl(v.ctaUrl)}`,
-    '',
-    'Completing a conversation does not guarantee representation or brand',
-    'opportunities. We want to make sure there is a genuine fit on both sides.',
-    '',
-    'Speak soon,',
+    ...(v.showCta && v.ctaLabel.trim() ? [`${v.ctaLabel}: ${safeUrl(v.ctaUrl)}`, ''] : []),
+    ...(v.disclaimer.trim() ? [v.disclaimer, ''] : []),
+    `${v.signOff},`,
     v.senderName,
     v.senderRole,
     '',

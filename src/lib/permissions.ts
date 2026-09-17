@@ -45,7 +45,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'registrations', label: 'Applications',    section: 'Creators' },
   { id: 'approval',      label: 'Content Approval'                     },
   { id: 'comms',         label: 'Messages'                             },
-  { id: 'email',         label: 'Creator Invite',  section: 'Studio'   },
+  { id: 'email',         label: 'Email',           section: 'Studio'   },
   { id: 'invoices',      label: 'Invoices'                            },
   { id: 'documents',     label: 'Documents'                           },
 ];
