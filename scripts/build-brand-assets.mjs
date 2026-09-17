@@ -45,27 +45,14 @@ const PHOTOS = [
   { file: 'signal-golf-editorial.png', name: 'golf-editorial' },
   { file: 'signal-office-editorial.png', name: 'office-editorial' },
 
-  /* ── Brand-detail textures ─────────────────────────────────────────────
-     Three of the supplied photographs carry a legible third-party mark
-     ("vorn. STUDIO") on a clothing label, a zipper pull and a coffee cup.
-     Signal has no disclosed relationship with that brand, and a readable
-     third-party logo on an agency site reads as a client — the exact
-     fabricated-customer problem the rest of this site avoids.
-     So they are cropped to the parts that are pure material texture, with
-     no wordmark and no logo silhouette in frame. The clothing-label frame
-     is omitted entirely: it is nothing BUT the label, so there is nothing
-     to crop to. See the note in the commit for what to do if vorn is in
-     fact a real client. */
-  {
-    file: 'vorn-zipper-detail.png',
-    name: 'zip-texture',
-    crop: { left: 0, top: 0, width: 1125, height: 400 },
-  },
-  {
-    file: 'vorn-coffee-spill.png',
-    name: 'spill-texture',
-    crop: { left: 0, top: 560, width: 820, height: 839 },
-  },
+  /* Product photography for a fictional label the owner created for this
+     purpose. Used at full frame: nobody real is misrepresented, and these
+     are never captioned as a client engagement or a completed campaign —
+     they are brand-craft stills, which is what they actually are. */
+  { file: 'vorn-clothing-label.png', name: 'brand-label' },
+  { file: 'vorn-zipper-detail.png', name: 'brand-zip' },
+  { file: 'vorn-coffee-spill.png', name: 'brand-spill' },
+
   { file: 'signal-cap-portrait.png', name: 'cap-portrait' },
   { file: 'signal-city-duo.png', name: 'city-duo' },
   { file: 'signal-creator-desk.png', name: 'creator-desk' },

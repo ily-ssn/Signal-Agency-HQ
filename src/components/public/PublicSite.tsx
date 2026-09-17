@@ -930,10 +930,10 @@ function AboutSpread() {
               variants={motionVariants(rise, prefersReduced)}
             >
               <EditorialImage
-                asset="creator-desk"
+                asset="brand-label"
                 sizes="(max-width: 767px) 100vw, 26vw"
                 ratio="3 / 4"
-                position="50% 38%"
+                position="50% 46%"
               />
             </motion.figure>
           </div>

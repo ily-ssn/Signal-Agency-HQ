@@ -43,8 +43,9 @@ export type EditorialAsset =
   | 'friends-selfie'
   | 'golf-editorial'
   | 'office-editorial'
-  | 'zip-texture'
-  | 'spill-texture'
+  | 'brand-label'
+  | 'brand-zip'
+  | 'brand-spill'
   | 'jersey-duo'
   | 'mirror-group'
   | 'podcast-portrait'
@@ -70,10 +71,11 @@ const ALT: Record<EditorialAsset, string> = {
   'golf-editorial': 'A creator lying on a putting green, eye-level with the ball at the hole.',
   'office-editorial':
     'A woman in a tailored suit carrying binders and paperwork against a plain backdrop.',
-  // Material crops, not product shots: the third-party mark on the source
-  // frames is cropped out, so these describe texture and nothing else.
-  'zip-texture': 'Close detail of a metal zip running through pale woven fabric.',
-  'spill-texture': 'Close detail of spilled iced coffee across dark asphalt.',
+  // Product stills for a fictional label. Described as what they are; never
+  // as a Signal client or a completed campaign.
+  'brand-label': 'A woven brand label stitched inside the collar of a dark garment.',
+  'brand-zip': 'A metal zip pull on pale woven outerwear, shot close.',
+  'brand-spill': 'An iced coffee cup knocked over on asphalt, the spill fanning out.',
   'jersey-duo': 'Two models in sports jerseys against a plain studio backdrop.',
   'mirror-group': 'Four creators photographing themselves in a mirror.',
   'podcast-portrait': 'A creator seated on a sofa beside a podcast microphone.',
