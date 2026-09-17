@@ -36,9 +36,9 @@ function getInitials(name: string): string {
 }
 
 function healthColor(score: number): string {
-  if (score > 70) return '#10b981';
-  if (score > 50) return '#f59e0b';
-  return '#ef4444';
+  if (score > 70) return 'var(--success)';
+  if (score > 50) return 'var(--warning)';
+  return 'var(--danger)';
 }
 
 function useIsMobile(): boolean {
@@ -307,7 +307,7 @@ function CreatorCard({
               </div>
             ))}
           </div>
-          <div className="text-[10px] text-center mt-2" style={{ color: 'var(--accent)' }}>Click to open →</div>
+          <div className="text-[10px] text-center mt-2" style={{ color: 'var(--accent-text)' }}>Click to open →</div>
         </div>
       </motion.div>
     </div>
@@ -326,10 +326,10 @@ function HealthBreakdown({ creator, allDeals }: { creator: Profile; allDeals: De
   const postingScore = creator.health_score != null ? Math.min(100, creator.health_score) : 50;
 
   const bars = [
-    { label: 'Engagement', pct: Math.round(engScore), weight: '40%', color: '#6366f1' },
-    { label: 'Training', pct: Math.round(trainingScore), weight: '20%', color: '#a78bfa' },
-    { label: 'Deal Activity', pct: Math.round(dealScore), weight: '10%', color: '#10b981' },
-    { label: 'Posting', pct: Math.round(postingScore), weight: '30%', color: '#f59e0b' },
+    { label: 'Engagement', pct: Math.round(engScore), weight: '40%', color: 'var(--accent-text)' },
+    { label: 'Training', pct: Math.round(trainingScore), weight: '20%', color: 'var(--accent-text)' },
+    { label: 'Deal Activity', pct: Math.round(dealScore), weight: '10%', color: 'var(--success)' },
+    { label: 'Posting', pct: Math.round(postingScore), weight: '30%', color: 'var(--warning)' },
   ];
 
   return (
@@ -388,12 +388,12 @@ function PanelOverview({ creator, allDeals }: { creator: Profile; allDeals: Deal
             {
               label: 'TT Followers',
               val: creator.tiktok_followers ? fmt(creator.tiktok_followers) : '—',
-              color: '#f1f5f9',
+              color: 'var(--text-primary)',
             },
             {
               label: 'Engagement Rate',
               val: creator.engagement_rate != null ? creator.engagement_rate + '%' : '—',
-              color: '#6366f1',
+              color: 'var(--accent-text)',
             },
             {
               label: 'Health Score',
@@ -525,14 +525,14 @@ function PanelDeals({ creator, allDeals }: { creator: Profile; allDeals: Deal[] 
                   {deal.title}
                 </div>
               </div>
-              <div className="syne font-bold text-sm num" style={{ color: '#6366f1' }}>
+              <div className="syne font-bold text-sm num" style={{ color: 'var(--accent-text)' }}>
                 £{deal.deal_value.toLocaleString('en-GB')}
               </div>
             </div>
             <div className="flex items-center gap-1.5 mt-2">
               <span
                 className="text-[10px] font-bold uppercase tracking-[0.1em] px-2 py-0.5 rounded-full"
-                style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1' }}
+                style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)' }}
               >
                 {stageObj?.short ?? deal.stage}
               </span>
@@ -561,7 +561,7 @@ function PanelTraining({ creator }: { creator: Profile }) {
         <div className="flex items-center gap-3 mb-3">
           <div
             className="rounded-lg flex items-center justify-center"
-            style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}
+            style={{ width: 36, height: 36, background: 'var(--accent)' }}
           >
             <BookOpen size={16} className="text-white" />
           </div>
@@ -574,13 +574,13 @@ function PanelTraining({ creator }: { creator: Profile }) {
             </div>
           </div>
           <div className="ml-auto">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981' }}>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(62,207,142,0.15)', color: 'var(--success)' }}>
               100%
             </span>
           </div>
         </div>
         <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
-          <div className="h-full rounded-full" style={{ width: '100%', background: '#10b981' }} />
+          <div className="h-full rounded-full" style={{ width: '100%', background: 'var(--success)' }} />
         </div>
       </div>
 
@@ -591,7 +591,7 @@ function PanelTraining({ creator }: { creator: Profile }) {
         <div className="flex items-center gap-3 mb-3">
           <div
             className="rounded-lg flex items-center justify-center"
-            style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#0ea5e9,#6366f1)' }}
+            style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#0ea5e9,var(--accent))' }}
           >
             <TrendingUp size={16} className="text-white" />
           </div>
@@ -604,21 +604,21 @@ function PanelTraining({ creator }: { creator: Profile }) {
             </div>
           </div>
           <div className="ml-auto">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1' }}>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)' }}>
               50%
             </span>
           </div>
         </div>
         <div className="h-1 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
-          <div className="h-full rounded-full" style={{ width: '50%', background: '#6366f1' }} />
+          <div className="h-full rounded-full" style={{ width: '50%', background: 'var(--accent)' }} />
         </div>
       </div>
 
       <div
         className="rounded-xl p-4 text-center"
-        style={{ background: 'rgba(99,102,241,0.05)', border: '1px dashed rgba(99,102,241,0.2)' }}
+        style={{ background: 'rgba(207,247,35,0.05)', border: '1px dashed rgba(207,247,35,0.2)' }}
       >
-        <Zap size={20} className="mx-auto mb-2 opacity-40" style={{ color: '#6366f1' }} />
+        <Zap size={20} className="mx-auto mb-2 opacity-40" style={{ color: 'var(--accent-text)' }} />
         <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
           {totalXp.toLocaleString('en-GB')} XP earned across all programs
         </p>
@@ -746,9 +746,9 @@ function CreatorDetailContent({
               onClick={() => setActiveTab(t.id)}
               className="flex-shrink-0 flex-1 text-[11px] font-semibold py-1.5 rounded-lg transition-all"
               style={{
-                background: activeTab === t.id ? 'rgba(99,102,241,0.2)' : 'transparent',
-                color: activeTab === t.id ? '#6366f1' : 'var(--text-faint)',
-                border: activeTab === t.id ? '1px solid rgba(99,102,241,0.3)' : '1px solid transparent',
+                background: activeTab === t.id ? 'rgba(207,247,35,0.2)' : 'transparent',
+                color: activeTab === t.id ? 'var(--accent)' : 'var(--text-faint)',
+                border: activeTab === t.id ? '1px solid rgba(207,247,35,0.3)' : '1px solid transparent',
                 cursor: 'pointer',
                 minWidth: 64,
               }}
@@ -784,11 +784,11 @@ function CreatorDetailContent({
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               className="mt-4 rounded-xl p-4"
-              style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+              style={{ background: 'rgba(207,247,35,0.08)', border: '1px solid rgba(207,247,35,0.2)' }}
             >
               <div
                 className="text-[10px] font-black uppercase tracking-[0.2em] mb-2"
-                style={{ color: '#6366f1' }}
+                style={{ color: 'var(--accent-text)' }}
               >
                 Generated Pitch
               </div>
@@ -816,7 +816,7 @@ function CreatorDetailContent({
         <button
           onClick={() => setActiveTab('training')}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold"
-          style={{ background: activeTab === 'training' ? 'rgba(99,102,241,0.12)' : 'var(--bg-elevated)', border: `1px solid ${activeTab === 'training' ? 'rgba(99,102,241,0.3)' : 'var(--border)'}`, color: activeTab === 'training' ? '#6366f1' : 'var(--text-secondary)', cursor: 'pointer' }}
+          style={{ background: activeTab === 'training' ? 'rgba(207,247,35,0.12)' : 'var(--bg-elevated)', border: `1px solid ${activeTab === 'training' ? 'rgba(207,247,35,0.3)' : 'var(--border)'}`, color: activeTab === 'training' ? 'var(--accent)' : 'var(--text-secondary)', cursor: 'pointer' }}
         >
           <BookOpen size={12} />
           Training
@@ -1003,9 +1003,9 @@ export default function CreatorRoster({
             onClick={() => setActiveFilter(chip)}
             className="pill flex-shrink-0 transition-all"
             style={{
-              background: activeFilter === chip ? '#6366f1' : 'var(--bg-surface)',
+              background: activeFilter === chip ? 'var(--accent)' : 'var(--bg-surface)',
               color: activeFilter === chip ? '#fff' : 'var(--text-faint)',
-              border: activeFilter === chip ? '1px solid #6366f1' : '1px solid var(--border)',
+              border: activeFilter === chip ? '1px solid var(--accent)' : '1px solid var(--border)',
               cursor: 'pointer',
             }}
           >
@@ -1162,7 +1162,7 @@ function AddCreatorSheet({ open, onClose, user: _user }: { open: boolean; onClos
             <label style={labelStyle}>Tier</label>
             <select style={{ ...fieldStyle, appearance: 'none', cursor: 'pointer' }} value={form.tier} onChange={e => setForm(f => ({ ...f, tier: e.target.value }))}>
               {['nano','micro','macro','mega'].map(t => (
-                <option key={t} value={t} style={{ background: '#11111a' }}>
+                <option key={t} value={t} style={{ background: '#111111' }}>
                   {t.charAt(0).toUpperCase() + t.slice(1)}
                 </option>
               ))}
@@ -1185,7 +1185,7 @@ function AddCreatorSheet({ open, onClose, user: _user }: { open: boolean; onClos
           disabled={saved}
           style={{
             width: '100%', height: 52, borderRadius: 16, border: 'none', cursor: 'pointer',
-            background: saved ? 'rgba(16,185,129,0.15)' : 'var(--accent)',
+            background: saved ? 'rgba(62,207,142,0.15)' : 'var(--accent)',
             color: saved ? 'var(--success)' : '#fff',
             fontSize: 15, fontWeight: 700,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

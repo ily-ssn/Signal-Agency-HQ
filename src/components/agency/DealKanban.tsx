@@ -12,14 +12,14 @@ interface DealKanbanProps {
 
 // ── Column config ─────────────────────────────────────────────
 const KANBAN_COLUMNS: { id: DealStage; label: string; color: string }[] = [
-  { id: 'prospecting',     label: 'Outreach',    color: '#64748b' },
-  { id: 'pitched',         label: 'Pitched',     color: '#6366f1' },
-  { id: 'negotiating',     label: 'Negotiating', color: '#f59e0b' },
+  { id: 'prospecting',     label: 'Outreach',    color: 'var(--text-secondary)' },
+  { id: 'pitched',         label: 'Pitched',     color: 'var(--accent-text)' },
+  { id: 'negotiating',     label: 'Negotiating', color: 'var(--warning)' },
   { id: 'contracted',      label: 'Contracted',  color: '#3b82f6' },
-  { id: 'brief_delivered', label: 'Brief In',    color: '#8b5cf6' },
-  { id: 'content_live',    label: 'Live',        color: '#10b981' },
-  { id: 'payment_pending', label: 'Payment',     color: '#f59e0b' },
-  { id: 'closed',          label: 'Closed',      color: '#64748b' },
+  { id: 'brief_delivered', label: 'Brief In',    color: 'var(--accent-text)' },
+  { id: 'content_live',    label: 'Live',        color: 'var(--success)' },
+  { id: 'payment_pending', label: 'Payment',     color: 'var(--warning)' },
+  { id: 'closed',          label: 'Closed',      color: 'var(--text-secondary)' },
 ];
 
 const STAGE_ORDER = KANBAN_COLUMNS.map(c => c.id);
@@ -49,7 +49,7 @@ function closingThisMonth(deals: Deal[]): number {
 // ── Platform badge ────────────────────────────────────────────
 function PlatformBadge({ platform }: { platform: Deal['platform'] }) {
   const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
+  const color = cfg?.color ?? 'var(--accent)';
   const label = cfg?.label ?? platform;
   return (
     <span
@@ -77,8 +77,8 @@ function DeadlineChip({ deadline }: { deadline: string }) {
   const days = daysUntil(deadline);
   const isOverdue = days < 0;
   const isUrgent = days >= 0 && days < 3;
-  const color = isOverdue ? '#ef4444' : isUrgent ? '#f59e0b' : '#64748b';
-  const bg = isOverdue ? 'rgba(239,68,68,0.12)' : isUrgent ? 'rgba(245,158,11,0.12)' : 'rgba(100,116,139,0.12)';
+  const color = isOverdue ? 'var(--danger)' : isUrgent ? 'var(--warning)' : 'var(--text-secondary)';
+  const bg = isOverdue ? 'rgba(240,68,56,0.12)' : isUrgent ? 'rgba(245,165,36,0.12)' : 'rgba(100,116,139,0.12)';
 
   const label = isOverdue
     ? `${Math.abs(days)}d overdue`
@@ -203,7 +203,7 @@ function DealCard({ deal, columnColor, onAdvance, onRetreat, isFirst, isLast }: 
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 padding: 0,
               }}
             >
@@ -219,7 +219,7 @@ function DealCard({ deal, columnColor, onAdvance, onRetreat, isFirst, isLast }: 
         style={{
           fontSize: 15,
           fontWeight: 800,
-          color: 'var(--accent)',
+          color: 'var(--accent-text)',
           letterSpacing: '-0.01em',
         }}
       >
@@ -447,7 +447,7 @@ export default function DealKanban({ user: _user }: DealKanbanProps) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Briefcase size={18} strokeWidth={1.8} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+          <Briefcase size={18} strokeWidth={1.8} style={{ color: 'var(--accent-text)', flexShrink: 0 }} />
           <div>
             <div className="syne" style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
               Deal Pipeline
@@ -465,7 +465,7 @@ export default function DealKanban({ user: _user }: DealKanbanProps) {
               padding: '4px 10px',
               borderRadius: 20,
               background: 'var(--accent-dim)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
             }}
           >
             {filteredDeals.length} deal{filteredDeals.length !== 1 ? 's' : ''}

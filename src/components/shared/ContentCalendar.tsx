@@ -104,16 +104,16 @@ function getWeekDays(year: number, month: number, weekOffset: number): Date[] {
 
 function getStageColor(stage: string): { text: string; bg: string } {
   const map: Record<string, { text: string; bg: string }> = {
-    prospecting:     { text: '#94a3b8', bg: 'rgba(148,163,184,0.15)' },
+    prospecting:     { text: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.15)' },
     pitched:         { text: '#60a5fa', bg: 'rgba(96,165,250,0.15)'  },
-    negotiating:     { text: '#fbbf24', bg: 'rgba(251,191,36,0.15)'  },
-    contracted:      { text: '#818cf8', bg: 'rgba(129,140,248,0.15)' },
-    brief_delivered: { text: '#a78bfa', bg: 'rgba(167,139,250,0.15)' },
-    content_live:    { text: '#34d399', bg: 'rgba(52,211,153,0.15)'  },
+    negotiating:     { text: 'var(--warning)', bg: 'rgba(245,165,36,0.15)'  },
+    contracted:      { text: 'var(--accent)', bg: 'rgba(207,247,35,0.15)' },
+    brief_delivered: { text: 'var(--accent)', bg: 'rgba(207,247,35,0.15)' },
+    content_live:    { text: 'var(--success)', bg: 'rgba(62,207,142,0.15)'  },
     payment_pending: { text: '#fb923c', bg: 'rgba(251,146,60,0.15)'  },
     closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.15)' },
   };
-  return map[stage] ?? { text: '#94a3b8', bg: 'rgba(148,163,184,0.15)' };
+  return map[stage] ?? { text: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.15)' };
 }
 
 function getStagelLabel(stage: string): string {
@@ -129,7 +129,7 @@ function PlatformDot({ platform }: { platform: string }) {
 function DealPill({ deal, onClick }: { deal: Deal; onClick: (e: React.MouseEvent) => void }) {
   const platform = deal.platform === 'multi' ? 'multi' : deal.platform;
   const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
+  const color = cfg?.color ?? 'var(--accent)';
 
   return (
     <button
@@ -168,7 +168,7 @@ function DealPill({ deal, onClick }: { deal: Deal; onClick: (e: React.MouseEvent
 
 function PostPill({ post, onClick }: { post: ScheduledPost; onClick: (e: React.MouseEvent) => void }) {
   const cfg = PLATFORM_CONFIG[post.platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
+  const color = cfg?.color ?? 'var(--accent)';
 
   return (
     <button
@@ -399,8 +399,8 @@ function PostPopoverContent({ post }: { post: ScheduledPost }) {
             style={{
               fontSize: 10,
               fontWeight: 600,
-              color: '#34d399',
-              background: 'rgba(52,211,153,0.12)',
+              color: 'var(--success)',
+              background: 'rgba(62,207,142,0.12)',
               padding: '2px 7px',
               borderRadius: 20,
             }}
@@ -671,7 +671,7 @@ function ScheduleModal({
                   borderRadius: 9,
                   border: 'none',
                   background: 'var(--accent)',
-                  color: '#fff',
+                  color: 'var(--on-accent)',
                   fontSize: 13,
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -706,7 +706,7 @@ function WeekEventCard({
     const deal = event.deal;
     const platform = deal.platform === 'multi' ? 'multi' : deal.platform;
     const cfg = PLATFORM_CONFIG[platform as keyof typeof PLATFORM_CONFIG];
-    const color = cfg?.color ?? '#6366f1';
+    const color = cfg?.color ?? 'var(--accent)';
     const stageColors = getStageColor(deal.stage);
 
     return (
@@ -771,7 +771,7 @@ function WeekEventCard({
   // post
   const post = event.post;
   const cfg = PLATFORM_CONFIG[post.platform as keyof typeof PLATFORM_CONFIG];
-  const color = cfg?.color ?? '#6366f1';
+  const color = cfg?.color ?? 'var(--accent)';
 
   return (
     <button
@@ -1083,7 +1083,7 @@ export default function ContentCalendar({ user: _user, deals: dealsProp }: Props
             borderRadius: 10,
             border: 'none',
             background: 'var(--accent)',
-            color: '#fff',
+            color: 'var(--on-accent)',
             fontSize: 13,
             fontWeight: 600,
             cursor: 'pointer',
@@ -1320,7 +1320,7 @@ export default function ContentCalendar({ user: _user, deals: dealsProp }: Props
                         <div
                           style={{
                             fontSize: 10,
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                             fontWeight: 600,
                             paddingLeft: 4,
                             cursor: 'default',
@@ -1432,7 +1432,7 @@ export default function ContentCalendar({ user: _user, deals: dealsProp }: Props
                       padding: '8px 6px',
                       borderRight: i < 6 ? '1px solid var(--border)' : 'none',
                       minHeight: 300,
-                      background: isToday ? 'rgba(99,102,241,0.04)' : 'transparent',
+                      background: isToday ? 'rgba(207,247,35,0.04)' : 'transparent',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 5,

@@ -289,15 +289,15 @@ export default function CreatorDailyBrief({ user }: Props) {
                   display: 'inline-flex', alignItems: 'center', gap: 4,
                   marginTop: 14,
                   background: healthScore >= 75
-                    ? 'rgba(16,185,129,0.1)'
+                    ? 'rgba(62,207,142,0.1)'
                     : healthScore >= 50
-                    ? 'rgba(245,158,11,0.1)'
-                    : 'rgba(239,68,68,0.1)',
+                    ? 'rgba(245,165,36,0.1)'
+                    : 'rgba(240,68,56,0.1)',
                   border: `1px solid ${healthScore >= 75
-                    ? 'rgba(16,185,129,0.2)'
+                    ? 'rgba(62,207,142,0.2)'
                     : healthScore >= 50
-                    ? 'rgba(245,158,11,0.2)'
-                    : 'rgba(239,68,68,0.2)'}`,
+                    ? 'rgba(245,165,36,0.2)'
+                    : 'rgba(240,68,56,0.2)'}`,
                   borderRadius: 99, padding: '4px 10px',
                 }}
               >
@@ -358,7 +358,7 @@ export default function CreatorDailyBrief({ user }: Props) {
                         <button
                           className="pressable"
                           style={{
-                            fontSize: 11, fontWeight: 700, color: 'var(--accent)',
+                            fontSize: 11, fontWeight: 700, color: 'var(--accent-text)',
                             background: 'none',
                             border: '1px solid var(--accent)',
                             borderRadius: 8, padding: '0 10px', height: 36,
@@ -449,7 +449,7 @@ export default function CreatorDailyBrief({ user }: Props) {
               <div className="card-border" style={{ borderRadius: 12, padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <Zap size={14} color="var(--accent)" />
-                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-text)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     Signal AI Tip
                   </span>
                 </div>

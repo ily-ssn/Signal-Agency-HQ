@@ -16,11 +16,11 @@ interface Props {
 function statusConfig(status: string) {
   switch (status) {
     case 'active':
-      return { label: 'Active', color: '#10b981', bg: 'rgba(16,185,129,0.12)' };
+      return { label: 'Active', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)' };
     case 'inactive':
-      return { label: 'Inactive', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' };
+      return { label: 'Inactive', color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)' };
     default:
-      return { label: 'Prospect', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' };
+      return { label: 'Prospect', color: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.12)' };
   }
 }
 
@@ -122,7 +122,7 @@ export default function BrandVault({ user, runAI }: Props) {
           <button
             onClick={() => setShowAddBrand(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
-            style={{ background: 'var(--accent)', color: '#fff' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             onMouseEnter={e => (e.currentTarget.style.opacity = '0.85')}
             onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
           >
@@ -169,8 +169,8 @@ export default function BrandVault({ user, runAI }: Props) {
               {/* Budget */}
               {(brand.typical_budget_min || brand.typical_budget_max) && (
                 <div className="flex items-center gap-1.5 mb-2">
-                  <DollarSign size={12} style={{ color: 'var(--accent)' }} />
-                  <span className="num text-sm font-semibold" style={{ color: 'var(--accent)' }}>
+                  <DollarSign size={12} style={{ color: 'var(--accent-text)' }} />
+                  <span className="num text-sm font-semibold" style={{ color: 'var(--accent-text)' }}>
                     {brand.typical_budget_min ? fmt(brand.typical_budget_min) : '—'}
                     {' – '}
                     {brand.typical_budget_max ? fmt(brand.typical_budget_max) : '—'}
@@ -190,7 +190,7 @@ export default function BrandVault({ user, runAI }: Props) {
                     <span
                       key={tag}
                       className="text-[10px] px-2 py-0.5 rounded-full font-medium"
-                      style={{ background: 'rgba(99,102,241,0.1)', color: '#818cf8' }}
+                      style={{ background: 'rgba(207,247,35,0.1)', color: 'var(--accent-text)' }}
                     >
                       {tag}
                     </span>
@@ -378,7 +378,7 @@ export default function BrandVault({ user, runAI }: Props) {
                         <span
                           key={tag}
                           className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium"
-                          style={{ background: 'rgba(99,102,241,0.1)', color: '#818cf8' }}
+                          style={{ background: 'rgba(207,247,35,0.1)', color: 'var(--accent-text)' }}
                         >
                           <Hash size={10} />
                           {tag}
@@ -404,7 +404,7 @@ export default function BrandVault({ user, runAI }: Props) {
                       border: '1px solid var(--border)',
                       color: 'var(--text-primary)',
                     }}
-                    onFocus={e => (e.currentTarget.style.borderColor = 'rgba(99,102,241,0.4)')}
+                    onFocus={e => (e.currentTarget.style.borderColor = 'rgba(207,247,35,0.4)')}
                     onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
                   />
                 </div>
@@ -421,10 +421,10 @@ export default function BrandVault({ user, runAI }: Props) {
                     style={{
                       background: pitchLoading ? 'var(--bg-elevated)' : 'var(--accent-dim)',
                       color: pitchLoading ? 'var(--text-faint)' : 'var(--accent)',
-                      border: '1px solid rgba(99,102,241,0.2)',
+                      border: '1px solid rgba(207,247,35,0.2)',
                       cursor: pitchLoading || !runAI ? 'not-allowed' : 'pointer',
                     }}
-                    onMouseEnter={e => { if (!pitchLoading) e.currentTarget.style.background = 'rgba(99,102,241,0.2)'; }}
+                    onMouseEnter={e => { if (!pitchLoading) e.currentTarget.style.background = 'rgba(207,247,35,0.2)'; }}
                     onMouseLeave={e => { if (!pitchLoading) e.currentTarget.style.background = 'var(--accent-dim)'; }}
                   >
                     {pitchLoading ? (
@@ -462,7 +462,7 @@ export default function BrandVault({ user, runAI }: Props) {
                 {/* Add Deal CTA */}
                 <button
                   className="w-full py-3 rounded-xl text-sm font-bold transition-all"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                   onMouseEnter={e => (e.currentTarget.style.opacity = '0.85')}
                   onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
                 >
@@ -535,7 +535,7 @@ export default function BrandVault({ user, runAI }: Props) {
                           border: '1px solid var(--border)',
                           color: 'var(--text-primary)',
                         }}
-                        onFocus={e => (e.currentTarget.style.borderColor = 'rgba(99,102,241,0.5)')}
+                        onFocus={e => (e.currentTarget.style.borderColor = 'rgba(207,247,35,0.5)')}
                         onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
                       />
                     </div>
@@ -558,7 +558,7 @@ export default function BrandVault({ user, runAI }: Props) {
                     className="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all"
                     style={{
                       background: 'var(--accent)',
-                      color: '#fff',
+                      color: 'var(--on-accent)',
                       opacity: !newBrand.name.trim() || !newBrand.industry.trim() ? 0.5 : 1,
                     }}
                     onMouseEnter={e => { if (newBrand.name.trim()) e.currentTarget.style.opacity = '0.85'; }}

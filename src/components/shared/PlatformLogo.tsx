@@ -110,11 +110,11 @@ export default function PlatformLogo({ platform, size = 16, className }: Props) 
   if (p === 'multi') {
     return (
       <svg width={s} height={s} viewBox="0 0 24 24" className={className}>
-        <rect width="24" height="24" rx="5.5" fill="rgba(99,102,241,0.8)" />
-        <circle cx="8" cy="8" r="2" fill="white" opacity="0.9" />
-        <circle cx="16" cy="8" r="2" fill="white" opacity="0.9" />
-        <circle cx="8" cy="16" r="2" fill="white" opacity="0.9" />
-        <circle cx="16" cy="16" r="2" fill="white" opacity="0.9" />
+        <rect width="24" height="24" rx="5.5" fill="var(--accent)" />
+        <circle cx="8" cy="8" r="2" fill="var(--on-accent)" opacity="0.92" />
+        <circle cx="16" cy="8" r="2" fill="var(--on-accent)" opacity="0.92" />
+        <circle cx="8" cy="16" r="2" fill="var(--on-accent)" opacity="0.92" />
+        <circle cx="16" cy="16" r="2" fill="var(--on-accent)" opacity="0.92" />
       </svg>
     );
   }

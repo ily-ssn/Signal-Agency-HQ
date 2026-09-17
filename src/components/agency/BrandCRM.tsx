@@ -22,18 +22,18 @@ const FILTER_PILLS: { key: FilterKey; label: string }[] = [
 
 function industryDotColor(industry: string): string {
   const i = industry.toLowerCase();
-  if (i.includes('beauty') || i.includes('skin') || i.includes('cosmetic')) return '#ec4899';
-  if (i.includes('fitness') || i.includes('health') || i.includes('active')) return '#10b981';
+  if (i.includes('beauty') || i.includes('skin') || i.includes('cosmetic')) return 'var(--accent)';
+  if (i.includes('fitness') || i.includes('health') || i.includes('active')) return 'var(--success)';
   if (i.includes('travel')) return '#38bdf8';
-  if (i.includes('fashion') || i.includes('style') || i.includes('apparel')) return '#a78bfa';
-  if (i.includes('food') || i.includes('beverage') || i.includes('coffee')) return '#f59e0b';
+  if (i.includes('fashion') || i.includes('style') || i.includes('apparel')) return 'var(--accent)';
+  if (i.includes('food') || i.includes('beverage') || i.includes('coffee')) return 'var(--warning)';
   if (i.includes('tech') || i.includes('gaming')) return '#60a5fa';
   return 'var(--accent)';
 }
 
 function statusBadge(status: string): React.CSSProperties {
-  if (status === 'active') return { background: 'rgba(16,185,129,0.15)', color: 'var(--success)' };
-  if (status === 'prospect') return { background: 'rgba(245,158,11,0.15)', color: 'var(--warning)' };
+  if (status === 'active') return { background: 'rgba(62,207,142,0.15)', color: 'var(--success)' };
+  if (status === 'prospect') return { background: 'rgba(245,165,36,0.15)', color: 'var(--warning)' };
   return { background: 'var(--bg-elevated)', color: 'var(--text-faint)' };
 }
 
@@ -58,11 +58,11 @@ function dealStageLabel(stage: string): string {
 }
 
 function dealStageBadgeStyle(stage: string): React.CSSProperties {
-  if (stage === 'closed') return { background: 'rgba(16,185,129,0.15)', color: 'var(--success)' };
+  if (stage === 'closed') return { background: 'rgba(62,207,142,0.15)', color: 'var(--success)' };
   if (stage === 'contracted' || stage === 'brief_delivered' || stage === 'content_live')
-    return { background: 'rgba(99,102,241,0.15)', color: 'var(--accent)' };
+    return { background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)' };
   if (stage === 'payment_pending')
-    return { background: 'rgba(245,158,11,0.15)', color: 'var(--warning)' };
+    return { background: 'rgba(245,165,36,0.15)', color: 'var(--warning)' };
   return { background: 'var(--bg-elevated)', color: 'var(--text-secondary)' };
 }
 
@@ -397,7 +397,7 @@ function BrandDetail({ brand }: BrandDetailProps) {
                   href={`mailto:${brand.contact_email}`}
                   style={{
                     fontSize: 13,
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     textDecoration: 'none',
                   }}
                 >

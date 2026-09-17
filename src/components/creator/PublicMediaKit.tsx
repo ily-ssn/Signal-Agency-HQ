@@ -85,7 +85,7 @@ function LoadingSkeleton() {
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 20px' }}>
       <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
       {/* Header strip */}
-      <div style={{ height: 120, borderRadius: '0 0 24px 24px', background: 'rgba(99,102,241,0.15)', marginBottom: 32 }} />
+      <div style={{ height: 120, borderRadius: '0 0 24px 24px', background: 'rgba(207,247,35,0.15)', marginBottom: 32 }} />
       {/* Avatar + name */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, marginBottom: 32 }}>
         <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', animation: 'pulse 1.5s ease-in-out infinite' }} />
@@ -158,8 +158,8 @@ function NichePills({ niche }: { niche: string }) {
             fontWeight: 600,
             padding: '5px 12px',
             borderRadius: 20,
-            background: 'rgba(99,102,241,0.12)',
-            border: '1px solid rgba(99,102,241,0.25)',
+            background: 'rgba(207,247,35,0.12)',
+            border: '1px solid rgba(207,247,35,0.25)',
             color: '#a5b4fc',
           }}
         >
@@ -175,7 +175,7 @@ function RateRow({ label, range }: { label: string; range: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
       <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9', fontVariantNumeric: 'tabular-nums' }}>{range}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{range}</span>
     </div>
   );
 }
@@ -237,8 +237,8 @@ export default function PublicMediaKit() {
 
   const pageStyle: React.CSSProperties = {
     minHeight: '100vh',
-    background: '#0a0a0f',
-    color: '#f1f5f9',
+    background: 'var(--bg-base)',
+    color: 'var(--text-primary)',
     fontFamily: 'Inter, system-ui, sans-serif',
   };
 
@@ -262,7 +262,7 @@ export default function PublicMediaKit() {
         <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
         {/* Top bar */}
         <div style={topBarStyle}>
-          <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9' }}>
+          <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)' }}>
             Signal.
           </span>
           <span style={{ fontSize: 12, color: 'rgba(241,245,249,0.4)' }}>signal-agency.com</span>
@@ -277,11 +277,11 @@ export default function PublicMediaKit() {
   if (notFound) {
     return (
       <div style={{ ...pageStyle, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9', marginBottom: 8 }}>
+        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)', marginBottom: 8 }}>
           Signal.
         </div>
         <div style={{ fontSize: 48 }}>🔍</div>
-        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 24, color: '#f1f5f9', margin: 0 }}>
+        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 24, color: 'var(--text-primary)', margin: 0 }}>
           Creator not found
         </h1>
         <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.5)', margin: 0 }}>
@@ -289,7 +289,7 @@ export default function PublicMediaKit() {
         </p>
         <a
           href="https://signal-agency.com"
-          style={{ marginTop: 8, fontSize: 13, color: '#6366f1', textDecoration: 'none' }}
+          style={{ marginTop: 8, fontSize: 13, color: 'var(--accent-text)', textDecoration: 'none' }}
         >
           signal-agency.com
         </a>
@@ -311,7 +311,7 @@ export default function PublicMediaKit() {
     <div style={pageStyle}>
       {/* Top bar */}
       <div style={topBarStyle}>
-        <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: '#f1f5f9' }}>
+        <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)' }}>
           Signal.
         </span>
         <a
@@ -334,11 +334,11 @@ export default function PublicMediaKit() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           style={{
-            background: 'linear-gradient(135deg, rgba(99,102,241,0.35) 0%, rgba(139,92,246,0.25) 50%, rgba(59,130,246,0.2) 100%)',
+            background: 'linear-gradient(135deg, rgba(207,247,35,0.35) 0%, rgba(207,247,35,0.25) 50%, rgba(59,130,246,0.2) 100%)',
             borderRadius: '0 0 28px 28px',
             padding: '36px 28px 28px',
             marginBottom: 32,
-            border: '1px solid rgba(99,102,241,0.2)',
+            border: '1px solid rgba(207,247,35,0.2)',
             borderTop: 'none',
             display: 'flex',
             flexDirection: 'column',
@@ -353,13 +353,13 @@ export default function PublicMediaKit() {
               width: 80,
               height: 80,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #6366f1, #a78bfa)',
+              background: 'var(--accent)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: 28,
               fontWeight: 900,
-              color: '#fff',
+              color: 'var(--on-accent)',
               fontFamily: 'Syne, sans-serif',
               border: '3px solid rgba(255,255,255,0.12)',
               flexShrink: 0,
@@ -370,7 +370,7 @@ export default function PublicMediaKit() {
           </div>
 
           {/* Name */}
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 26, color: '#f1f5f9', margin: 0, lineHeight: 1.15 }}>
+          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 26, color: 'var(--text-primary)', margin: 0, lineHeight: 1.15 }}>
             {profile.full_name}
           </h1>
 
@@ -392,8 +392,8 @@ export default function PublicMediaKit() {
               fontWeight: 700,
               padding: '4px 14px',
               borderRadius: 20,
-              background: 'rgba(99,102,241,0.2)',
-              border: '1px solid rgba(99,102,241,0.35)',
+              background: 'rgba(207,247,35,0.2)',
+              border: '1px solid rgba(207,247,35,0.35)',
               color: '#a5b4fc',
               letterSpacing: '0.03em',
             }}>
@@ -440,7 +440,7 @@ export default function PublicMediaKit() {
               icon={<span style={{ fontSize: 11, fontWeight: 800 }}>ER</span>}
               label="Engagement"
               value={`${profile.engagement_rate}%`}
-              color="#a78bfa"
+              color="var(--accent)"
             />
           )}
           {(profile.tiktok_followers ?? 0) > 0 && (
@@ -529,7 +529,7 @@ export default function PublicMediaKit() {
           <RateRow label="IG Story Set"         range={fmtRange(rates.igStory)} />
           <div style={{ padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>YouTube Integration</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(rates.ytIntegration)}</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(rates.ytIntegration)}</span>
           </div>
         </motion.div>
 
@@ -550,13 +550,13 @@ export default function PublicMediaKit() {
               width: '100%',
               padding: '16px 24px',
               borderRadius: 16,
-              background: 'linear-gradient(135deg, #6366f1, #3b82f6)',
+              background: 'linear-gradient(135deg, var(--accent), #3b82f6)',
               color: '#fff',
               fontSize: 15,
               fontWeight: 800,
               fontFamily: 'Syne, sans-serif',
               textDecoration: 'none',
-              boxShadow: '0 8px 32px rgba(99,102,241,0.35)',
+              boxShadow: 'none',
               transition: 'opacity 0.15s',
             }}
             onMouseOver={e => (e.currentTarget.style.opacity = '0.88')}
@@ -574,7 +574,7 @@ export default function PublicMediaKit() {
             href="https://signal-agency.com"
             target="_blank"
             rel="noreferrer"
-            style={{ color: '#6366f1', textDecoration: 'none', fontWeight: 700 }}
+            style={{ color: 'var(--accent-text)', textDecoration: 'none', fontWeight: 700 }}
           >
             Signal Agency
           </a>

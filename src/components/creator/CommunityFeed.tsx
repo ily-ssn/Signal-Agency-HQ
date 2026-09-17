@@ -47,11 +47,11 @@ interface CommunityPost {
 
 // ── Flair config ──────────────────────────────────────────────
 const FLAIR_CONFIG: Record<PostFlair, { label: string; color: string; bg: string }> = {
-  win:      { label: 'Win',      color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
-  tip:      { label: 'Tip',      color: 'var(--accent)', bg: 'var(--accent-dim)' },
-  question: { label: 'Question', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
-  advice:   { label: 'Advice',   color: '#8b5cf6', bg: 'rgba(139,92,246,0.15)' },
-  rant:     { label: 'Rant',     color: '#ef4444', bg: 'rgba(239,68,68,0.15)' },
+  win:      { label: 'Win',      color: 'var(--success)', bg: 'rgba(62,207,142,0.15)' },
+  tip:      { label: 'Tip',      color: 'var(--accent-text)', bg: 'var(--accent-dim)' },
+  question: { label: 'Question', color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)' },
+  advice:   { label: 'Advice',   color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)' },
+  rant:     { label: 'Rant',     color: 'var(--danger)', bg: 'rgba(240,68,56,0.15)' },
   collab:   { label: 'Collab',   color: '#14b8a6', bg: 'rgba(20,184,166,0.15)' },
   news:     { label: 'News',     color: '#3b82f6', bg: 'rgba(59,130,246,0.15)' },
 };
@@ -130,7 +130,7 @@ function VoteColumn({
       <span
         className="text-xs font-bold tabular-nums leading-none"
         style={{
-          color: vote === 'up' ? '#f97316' : vote === 'down' ? '#6366f1' : 'var(--text-secondary)',
+          color: vote === 'up' ? '#f97316' : vote === 'down' ? 'var(--accent)' : 'var(--text-secondary)',
         }}
       >
         {score}
@@ -139,8 +139,8 @@ function VoteColumn({
         onClick={onDown}
         className="flex items-center justify-center w-7 h-7 rounded-md transition-colors"
         style={{
-          color: vote === 'down' ? '#6366f1' : 'var(--text-faint)',
-          background: vote === 'down' ? 'rgba(99,102,241,0.12)' : 'transparent',
+          color: vote === 'down' ? 'var(--accent)' : 'var(--text-faint)',
+          background: vote === 'down' ? 'rgba(207,247,35,0.12)' : 'transparent',
         }}
       >
         <ChevronDown size={18} strokeWidth={2.5} />
@@ -550,7 +550,7 @@ function PostCard({
             <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{post.timeAgo}</span>
             <FlairPill flair={post.flair} />
             {post.isPinned && (
-              <span className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: '#f59e0b' }}>
+              <span className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: 'var(--warning)' }}>
                 <Pin size={10} /> Pinned
               </span>
             )}
@@ -573,7 +573,7 @@ function PostCard({
             <button
               onClick={() => setBodyExpanded(e => !e)}
               className="text-[11px] font-semibold mb-2"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               {bodyExpanded ? 'Show less' : 'Read more'}
             </button>
@@ -691,7 +691,7 @@ export default function CommunityFeed({ user }: Props) {
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const userColor = '#6366f1';
+  const userColor = 'var(--accent)';
 
   // Apply user vote deltas to displayed scores
   const postsWithVotes = useMemo(() => posts.map(p => {
@@ -835,7 +835,7 @@ export default function CommunityFeed({ user }: Props) {
               className="flex items-center gap-2 mt-3 pt-3"
               style={{ borderTop: '1px solid var(--border)' }}
             >
-              <div className="w-2 h-2 rounded-full" style={{ background: '#10b981', boxShadow: '0 0 6px #10b981' }} />
+              <div className="w-2 h-2 rounded-full" style={{ background: 'var(--success)', boxShadow: '0 0 6px var(--success)' }} />
               <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>Online now: 12 members</span>
             </div>
           </div>
@@ -1026,7 +1026,7 @@ export default function CommunityFeed({ user }: Props) {
             className="w-full rounded-xl font-bold text-sm"
             style={{
               height: 52,
-              background: composeTitle.trim() ? 'var(--accent)' : 'rgba(99,102,241,0.25)',
+              background: composeTitle.trim() ? 'var(--accent)' : 'rgba(207,247,35,0.25)',
               color: composeTitle.trim() ? '#fff' : 'var(--text-faint)',
             }}
           >

@@ -62,16 +62,16 @@ function initials(name: string): string {
 
 function stageBadgeStyle(stage: string): React.CSSProperties {
   const map: Record<string, React.CSSProperties> = {
-    prospecting:     { background: 'rgba(148,163,184,0.12)', color: '#94a3b8' },
+    prospecting:     { background: 'rgba(148,163,184,0.12)', color: 'var(--text-secondary)' },
     pitched:         { background: 'rgba(96,165,250,0.12)',  color: '#60a5fa' },
-    negotiating:     { background: 'rgba(251,191,36,0.12)',  color: '#fbbf24' },
-    contracted:      { background: 'rgba(99,102,241,0.15)',  color: '#818cf8' },
-    brief_delivered: { background: 'rgba(167,139,250,0.12)', color: '#a78bfa' },
-    content_live:    { background: 'rgba(16,185,129,0.12)',  color: '#10b981' },
-    payment_pending: { background: 'rgba(245,158,11,0.12)',  color: '#f59e0b' },
-    closed:          { background: 'rgba(148,163,184,0.08)', color: '#64748b' },
+    negotiating:     { background: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
+    contracted:      { background: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)' },
+    brief_delivered: { background: 'rgba(207,247,35,0.12)', color: 'var(--accent-text)' },
+    content_live:    { background: 'rgba(62,207,142,0.12)',  color: 'var(--success)' },
+    payment_pending: { background: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
+    closed:          { background: 'rgba(148,163,184,0.08)', color: 'var(--text-secondary)' },
   };
-  return map[stage] ?? { background: 'rgba(148,163,184,0.1)', color: '#94a3b8' };
+  return map[stage] ?? { background: 'rgba(148,163,184,0.1)', color: 'var(--text-secondary)' };
 }
 
 function stageLabel(stage: string): string {
@@ -85,9 +85,9 @@ const URGENCY_COLOR: Record<string, string> = {
 };
 
 const ALERT_TYPE_STYLE: Record<string, React.CSSProperties> = {
-  positive: { background: 'rgba(16,185,129,0.08)',  borderLeft: '3px solid var(--success)' },
-  warning:  { background: 'rgba(245,158,11,0.08)',  borderLeft: '3px solid var(--warning)' },
-  action:   { background: 'rgba(99,102,241,0.08)',  borderLeft: '3px solid var(--accent)'  },
+  positive: { background: 'rgba(62,207,142,0.08)',  borderLeft: '3px solid var(--success)' },
+  warning:  { background: 'rgba(245,165,36,0.08)',  borderLeft: '3px solid var(--warning)' },
+  action:   { background: 'rgba(207,247,35,0.08)',  borderLeft: '3px solid var(--accent)'  },
 };
 
 // ── Component ─────────────────────────────────────────────────
@@ -240,7 +240,7 @@ export default function ManagerDailyBrief({ user }: Props) {
             {/* ── AI Brief ── */}
             <div className="mb-7 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderLeft: '3px solid var(--accent)' }}>
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
                 <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
                 {briefLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
               </div>
@@ -318,7 +318,7 @@ export default function ManagerDailyBrief({ user }: Props) {
               className="pressable"
               style={{
                 fontSize: 13,
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 fontWeight: 600,
                 background: 'none',
                 border: 'none',
@@ -483,7 +483,7 @@ export default function ManagerDailyBrief({ user }: Props) {
                 className="num"
                 style={{
                   fontSize: 13,
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   margin: '10px 0 0',
                   fontWeight: 600,
                   letterSpacing: '0.01em',

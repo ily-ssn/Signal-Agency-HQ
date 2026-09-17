@@ -210,8 +210,8 @@ export default function PushNotificationSetup({ user }: Props) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
-                border: '1px solid rgba(245,158,11,0.25)',
-                background: 'rgba(245,158,11,0.07)',
+                border: '1px solid rgba(245,165,36,0.25)',
+                background: 'rgba(245,165,36,0.07)',
               }}
             >
               <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0 }} />
@@ -239,8 +239,8 @@ export default function PushNotificationSetup({ user }: Props) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 7,
-                background: 'rgba(16,185,129,0.12)',
-                border: '1px solid rgba(16,185,129,0.25)',
+                background: 'rgba(62,207,142,0.12)',
+                border: '1px solid rgba(62,207,142,0.25)',
                 borderRadius: 20,
                 padding: '6px 13px',
               }}

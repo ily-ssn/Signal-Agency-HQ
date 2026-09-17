@@ -40,21 +40,21 @@ function stageGroup(stage: DealStage): StageGroup {
 }
 
 const STAGE_BADGE: Record<DealStage, { bg: string; color: string; label: string }> = {
-  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Prospecting'     },
-  pitched:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Pitched'         },
-  negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiating'     },
-  contracted:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Contracted'      },
+  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Prospecting'     },
+  pitched:         { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Pitched'         },
+  negotiating:     { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)', label: 'Negotiating'     },
+  contracted:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Contracted'      },
   brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered' },
-  content_live:    { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Content Live'    },
-  payment_pending: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Payment Pending' },
-  closed:          { bg: 'rgba(16,185,129,0.15)',  color: '#10b981', label: 'Paid'            },
+  content_live:    { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Content Live'    },
+  payment_pending: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: 'Payment Pending' },
+  closed:          { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: 'Paid'            },
 };
 
 const GROUP_INDICATOR: Record<StageGroup, string> = {
-  closed:          '#10b981',
-  payment_pending: '#f59e0b',
-  content_live:    '#818cf8',
-  other:           '#475569',
+  closed:          'var(--success)',
+  payment_pending: 'var(--warning)',
+  content_live:    'var(--accent)',
+  other:           'var(--text-faint)',
 };
 
 // ── Filter tabs ───────────────────────────────────────────────
@@ -90,7 +90,7 @@ function CustomTooltip({ active, payload, label }: any) {
       }}
     >
       <div style={{ color: 'var(--text-faint)', fontSize: 11, marginBottom: 2 }}>{label}</div>
-      <div style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 14 }}>
+      <div style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 14 }}>
         {formatCurrency(payload[0].value)}
       </div>
     </div>
@@ -308,7 +308,7 @@ export default function MyEarnings({ user }: Props) {
       {/* Stats row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard
-          icon={<DollarSign size={15} style={{ color: 'var(--accent)' }} />}
+          icon={<DollarSign size={15} style={{ color: 'var(--accent-text)' }} />}
           label="Total Earned"
           value={formatCurrency(totalEarned)}
           accent
@@ -348,12 +348,12 @@ export default function MyEarnings({ user }: Props) {
           <BarChart data={chartData} barSize={28}>
             <XAxis
               dataKey="month"
-              tick={{ fill: '#475569', fontSize: 11 }}
+              tick={{ fill: 'var(--text-faint)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fill: '#475569', fontSize: 11 }}
+              tick={{ fill: 'var(--text-faint)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               tickFormatter={v => `£${(v / 1000).toFixed(0)}k`}
@@ -508,7 +508,7 @@ export default function MyEarnings({ user }: Props) {
       <div className="card-border p-4 rounded-2xl">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+            <Sparkles size={14} style={{ color: 'var(--accent-text)' }} />
             <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
               Earnings Forecast
             </span>
@@ -517,7 +517,7 @@ export default function MyEarnings({ user }: Props) {
             onClick={() => handleForecast(totalEarned, totalPending, totalPipeline, avgDealValue, closedDeals.length, allDeals.length)}
             disabled={forecastLoading}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+            style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
           >
             <span>✦</span> {forecastLoading ? 'Thinking…' : forecastText ? 'Refresh' : 'Forecast'}
           </button>
@@ -530,7 +530,7 @@ export default function MyEarnings({ user }: Props) {
         {forecastText && (
           <div className="rounded-xl p-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
               <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
             </div>
             <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{forecastText}</p>

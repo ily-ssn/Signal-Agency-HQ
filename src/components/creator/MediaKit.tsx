@@ -42,8 +42,8 @@ function brandInitials(name: string): string {
 // Deterministic colour from brand name
 function brandColor(name: string): string {
   const palette = [
-    '#6366f1', '#ec4899', '#10b981', '#f59e0b',
-    '#3b82f6', '#8b5cf6', '#ef4444', '#14b8a6',
+    'var(--accent)', 'var(--accent)', 'var(--success)', 'var(--warning)',
+    '#3b82f6', 'var(--accent)', 'var(--danger)', '#14b8a6',
   ];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffffffff;
@@ -106,8 +106,8 @@ function Toast({ message }: ToastProps) {
       className="fixed bottom-6 left-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-xl"
       style={{
         transform: 'translateX(-50%)',
-        background: 'rgba(16,185,129,0.15)',
-        border: '1px solid rgba(16,185,129,0.3)',
+        background: 'rgba(62,207,142,0.15)',
+        border: '1px solid rgba(62,207,142,0.3)',
         color: 'var(--success)',
         backdropFilter: 'blur(12px)',
       }}
@@ -220,7 +220,7 @@ function PreviewCard({
       <div
         className="h-16"
         style={{
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.4) 0%, rgba(168,85,247,0.3) 50%, rgba(236,72,153,0.2) 100%)',
+          background: 'linear-gradient(135deg, rgba(207,247,35,0.4) 0%, rgba(168,85,247,0.3) 50%, rgba(236,72,153,0.2) 100%)',
         }}
       />
 
@@ -229,9 +229,9 @@ function PreviewCard({
         <div
           className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-black mb-3 border-[3px]"
           style={{
-            background: 'linear-gradient(135deg, #6366f1, #a78bfa)',
+            background: 'var(--accent)',
             borderColor: 'var(--bg-base)',
-            color: '#fff',
+            color: 'var(--on-accent)',
             fontFamily: 'Syne, sans-serif',
           }}
         >
@@ -301,7 +301,7 @@ function PreviewCard({
                 icon={<Sliders size={11} strokeWidth={2} />}
                 label="Engagement"
                 value={`${engagementRate}%`}
-                color="#a78bfa"
+                color="var(--accent)"
               />
             )}
           </div>
@@ -318,7 +318,7 @@ function PreviewCard({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Starting from</span>
-              <span className="num text-sm font-black" style={{ color: 'var(--accent)' }}>
+              <span className="num text-sm font-black" style={{ color: 'var(--accent-text)' }}>
                 £{baseRate.toLocaleString('en-GB')} / post
               </span>
             </div>
@@ -388,7 +388,7 @@ function PreviewCard({
         {/* CTA */}
         <button
           className="w-full py-3 rounded-xl text-sm font-bold transition-opacity hover:opacity-85"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
           Book Me
         </button>
@@ -422,7 +422,7 @@ function ToggleSwitch({ checked, onChange, label, sub }: ToggleSwitchProps) {
         )}
       </div>
       {checked ? (
-        <ToggleRight size={24} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+        <ToggleRight size={24} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
       ) : (
         <ToggleLeft size={24} strokeWidth={1.8} style={{ color: 'var(--text-faint)' }} />
       )}
@@ -573,7 +573,7 @@ export default function MediaKit({ user }: Props) {
               style={{
                 background: 'var(--accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--on-accent)',
               }}
             >
               <Copy size={14} strokeWidth={2} />
@@ -608,7 +608,7 @@ export default function MediaKit({ user }: Props) {
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
               style={{
                 background: previewOpen ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                border: `1px solid ${previewOpen ? 'rgba(99,102,241,0.3)' : 'var(--border-hi)'}`,
+                border: `1px solid ${previewOpen ? 'rgba(207,247,35,0.3)' : 'var(--border-hi)'}`,
                 color: previewOpen ? 'var(--accent)' : 'var(--text-primary)',
               }}
             >
@@ -638,14 +638,14 @@ export default function MediaKit({ user }: Props) {
                     }}
                   >
                     <div className="flex items-center gap-2 mb-2">
-                      <ExternalLink size={13} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+                      <ExternalLink size={13} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
                       <span className="font-semibold text-xs" style={{ color: 'var(--text-primary)' }}>
                         Full page preview
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--text-faint)' }}>
                       Your public media kit lives at{' '}
-                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                      <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
                         {window.location.origin}/kit/{user.username}
                       </span>
                       . Publish your changes to make them visible to brands.
@@ -674,7 +674,7 @@ export default function MediaKit({ user }: Props) {
             }}
           >
             <div className="flex items-center gap-2 mb-5">
-              <User size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <User size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
               <SectionHeading>Profile</SectionHeading>
             </div>
 
@@ -731,7 +731,7 @@ export default function MediaKit({ user }: Props) {
             }}
           >
             <div className="flex items-center gap-2 mb-5">
-              <Link2 size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <Link2 size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
               <SectionHeading>Platforms</SectionHeading>
             </div>
 
@@ -784,7 +784,7 @@ export default function MediaKit({ user }: Props) {
             }}
           >
             <div className="flex items-center gap-2 mb-5">
-              <DollarSign size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <DollarSign size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
               <SectionHeading>Rates</SectionHeading>
             </div>
 
@@ -817,7 +817,7 @@ export default function MediaKit({ user }: Props) {
             }}
           >
             <div className="flex items-center gap-2 mb-5">
-              <BookOpen size={14} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+              <BookOpen size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
               <SectionHeading>Brand History</SectionHeading>
             </div>
 
@@ -842,7 +842,7 @@ export default function MediaKit({ user }: Props) {
                     className="flex items-center gap-3 cursor-pointer p-3 rounded-xl transition-colors"
                     style={{
                       background: checked ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                      border: `1px solid ${checked ? 'rgba(99,102,241,0.25)' : 'var(--border)'}`,
+                      border: `1px solid ${checked ? 'rgba(207,247,35,0.25)' : 'var(--border)'}`,
                     }}
                   >
                     <input
@@ -888,10 +888,10 @@ export default function MediaKit({ user }: Props) {
             className="w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-70"
             style={{
               background: published
-                ? 'rgba(16,185,129,0.2)'
+                ? 'rgba(62,207,142,0.2)'
                 : 'var(--accent)',
               border: published
-                ? '1px solid rgba(16,185,129,0.4)'
+                ? '1px solid rgba(62,207,142,0.4)'
                 : 'none',
               color: published ? 'var(--success)' : '#fff',
             }}

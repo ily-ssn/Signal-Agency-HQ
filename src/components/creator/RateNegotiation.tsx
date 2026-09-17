@@ -80,10 +80,10 @@ function formatAmount(n: number): string {
 }
 
 const STATUS_CFG: Record<NegStatus, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
-  your_move:     { label: 'Your Move',      color: '#f59e0b', bg: 'rgba(245,158,11,0.15)',  icon: <AlertCircle size={12} /> },
-  awaiting_brand:{ label: 'Awaiting Brand', color: '#94a3b8', bg: 'rgba(71,85,105,0.18)',   icon: <Clock size={12} /> },
-  agreed:        { label: 'Agreed',         color: '#10b981', bg: 'rgba(16,185,129,0.15)',  icon: <CheckCircle2 size={12} /> },
-  declined:      { label: 'Declined',       color: '#ef4444', bg: 'rgba(239,68,68,0.15)',   icon: <XCircle size={12} /> },
+  your_move:     { label: 'Your Move',      color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)',  icon: <AlertCircle size={12} /> },
+  awaiting_brand:{ label: 'Awaiting Brand', color: 'var(--text-secondary)', bg: 'rgba(71,85,105,0.18)',   icon: <Clock size={12} /> },
+  agreed:        { label: 'Agreed',         color: 'var(--success)', bg: 'rgba(62,207,142,0.15)',  icon: <CheckCircle2 size={12} /> },
+  declined:      { label: 'Declined',       color: 'var(--danger)', bg: 'rgba(240,68,56,0.15)',   icon: <XCircle size={12} /> },
 };
 
 // ── Sub-components ─────────────────────────────────────────────
@@ -121,13 +121,13 @@ function OfferBubble({ offer }: { offer: OfferEntry; key?: React.Key }) {
         className="rounded-2xl px-4 py-3 max-w-[80%]"
         style={{
           background: isCreator ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-          border: `1px solid ${isCreator ? 'rgba(99,102,241,0.25)' : 'var(--border)'}`,
+          border: `1px solid ${isCreator ? 'rgba(207,247,35,0.25)' : 'var(--border)'}`,
         }}
       >
         <div className="flex items-baseline gap-2 flex-wrap">
           <span
             className="num font-black text-lg"
-            style={{ color: isCreator ? '#818cf8' : 'var(--text-primary)' }}
+            style={{ color: isCreator ? 'var(--accent)' : 'var(--text-primary)' }}
           >
             {formatAmount(offer.amount)}
           </span>
@@ -259,9 +259,9 @@ export default function RateNegotiation({ user }: Props) {
       {/* ── Stats row ─────────────────────────────────────────── */}
       <div className="grid grid-cols-3 gap-3 mb-6">
         {[
-          { label: 'Your Move',      value: activeCount,   color: '#f59e0b', icon: <AlertCircle size={14} /> },
-          { label: 'Pending Reply',  value: awaitingCount, color: '#94a3b8', icon: <Clock size={14} /> },
-          { label: 'Agreed',         value: agreedCount,   color: '#10b981', icon: <CheckCircle2 size={14} /> },
+          { label: 'Your Move',      value: activeCount,   color: 'var(--warning)', icon: <AlertCircle size={14} /> },
+          { label: 'Pending Reply',  value: awaitingCount, color: 'var(--text-secondary)', icon: <Clock size={14} /> },
+          { label: 'Agreed',         value: agreedCount,   color: 'var(--success)', icon: <CheckCircle2 size={14} /> },
         ].map((stat) => (
           <motion.div
             key={stat.label}
@@ -330,18 +330,18 @@ export default function RateNegotiation({ user }: Props) {
               </div>
               <p className="text-sm -mt-3" style={{ color: 'var(--text-secondary)' }}>{activeThread.dealTitle}</p>
               {activeThread.status === 'agreed' && agreedAmount && (
-                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)' }}>
-                  <CheckCircle2 size={20} style={{ color: '#10b981', flexShrink: 0 }} />
+                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(62,207,142,0.12)', border: '1px solid rgba(62,207,142,0.3)' }}>
+                  <CheckCircle2 size={20} style={{ color: 'var(--success)', flexShrink: 0 }} />
                   <div>
-                    <p className="font-semibold text-sm" style={{ color: '#10b981' }}>Deal Agreed</p>
+                    <p className="font-semibold text-sm" style={{ color: 'var(--success)' }}>Deal Agreed</p>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Confirmed: <span className="num font-bold">{formatAmount(agreedAmount)}</span></p>
                   </div>
                 </div>
               )}
               {activeThread.status === 'declined' && (
-                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)' }}>
-                  <XCircle size={20} style={{ color: '#ef4444', flexShrink: 0 }} />
-                  <p className="text-sm font-semibold" style={{ color: '#ef4444' }}>Offer declined</p>
+                <div className="rounded-2xl p-4 flex items-center gap-3" style={{ background: 'rgba(240,68,56,0.1)', border: '1px solid rgba(240,68,56,0.25)' }}>
+                  <XCircle size={20} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+                  <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>Offer declined</p>
                 </div>
               )}
               <div className="flex flex-col gap-4">
@@ -366,19 +366,19 @@ export default function RateNegotiation({ user }: Props) {
             <div className="px-6 py-4 flex flex-col gap-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-base)' }}>
               {latestBrandOffer && <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Brand offer: <span className="num font-bold" style={{ color: 'var(--text-primary)' }}>{formatAmount(latestBrandOffer.amount)}</span></p>}
               <div className="flex gap-2">
-                <div className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1" style={{ background: 'var(--bg-surface)', border: `1px solid ${inputError ? '#ef4444' : 'var(--border-hi)'}` }}>
+                <div className="flex items-center gap-2 rounded-xl px-3 py-2 flex-1" style={{ background: 'var(--bg-surface)', border: `1px solid ${inputError ? 'var(--danger)' : 'var(--border-hi)'}` }}>
                   <span className="num font-bold text-sm" style={{ color: 'var(--text-secondary)' }}>£</span>
                   <input type="number" value={counterAmount} onChange={e => { setCounterAmount(e.target.value); setInputError(''); }} placeholder="Counter amount" className="flex-1 bg-transparent outline-none text-sm num" style={{ color: 'var(--text-primary)', fontSize: 16 }} />
                 </div>
-                <button onClick={handleCounter} className="px-4 rounded-xl text-sm font-semibold" style={{ background: 'var(--accent)', color: '#fff', height: 44 }}>
+                <button onClick={handleCounter} className="px-4 rounded-xl text-sm font-semibold" style={{ background: 'var(--accent)', color: 'var(--on-accent)', height: 44 }}>
                   <Send size={14} />
                 </button>
               </div>
               <div className="flex gap-2">
-                <button onClick={handleAccept} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)' }}>
+                <button onClick={handleAccept} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(62,207,142,0.15)', color: 'var(--success)', border: '1px solid rgba(62,207,142,0.3)' }}>
                   <CheckCircle2 size={13} className="inline mr-1" />Accept
                 </button>
-                <button onClick={handleDecline} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                <button onClick={handleDecline} className="flex-1 h-10 rounded-xl text-xs font-semibold" style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.2)' }}>
                   <XCircle size={13} className="inline mr-1" />Decline
                 </button>
               </div>
@@ -427,7 +427,7 @@ export default function RateNegotiation({ user }: Props) {
                         className="pill text-xs font-semibold num"
                         style={{
                           background: offer.party === 'creator' ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                          color: offer.party === 'creator' ? '#818cf8' : 'var(--text-primary)',
+                          color: offer.party === 'creator' ? 'var(--accent)' : 'var(--text-primary)',
                           border: '1px solid var(--border)',
                         }}
                       >
@@ -466,7 +466,7 @@ export default function RateNegotiation({ user }: Props) {
       {/* ── Negotiation Coach ─────────────────────────────────────── */}
       <div className="mt-6 glass-card rounded-2xl p-4">
         <div className="flex items-center gap-2 mb-3">
-          <GraduationCap size={15} style={{ color: 'var(--accent)' }} />
+          <GraduationCap size={15} style={{ color: 'var(--accent-text)' }} />
           <h2 className="text-xs font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-secondary)' }}>
             Negotiation Coach
           </h2>
@@ -490,7 +490,7 @@ export default function RateNegotiation({ user }: Props) {
             onClick={handleCoachMe}
             disabled={coachLoading || !coachOffer}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+            style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
           >
             <span>✦</span> {coachLoading ? 'Thinking…' : 'Coach Me'}
           </button>
@@ -498,7 +498,7 @@ export default function RateNegotiation({ user }: Props) {
         {(coachLoading || coachText) && (
           <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
               <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
               {coachLoading && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
             </div>
@@ -544,13 +544,13 @@ export default function RateNegotiation({ user }: Props) {
             {activeThread.status === 'agreed' && agreedAmount && (
               <motion.div
                 className="rounded-2xl p-4 flex items-center gap-3"
-                style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)' }}
+                style={{ background: 'rgba(62,207,142,0.12)', border: '1px solid rgba(62,207,142,0.3)' }}
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
               >
-                <CheckCircle2 size={22} style={{ color: '#10b981', flexShrink: 0 }} />
+                <CheckCircle2 size={22} style={{ color: 'var(--success)', flexShrink: 0 }} />
                 <div>
-                  <p className="font-semibold text-sm" style={{ color: '#10b981' }}>
+                  <p className="font-semibold text-sm" style={{ color: 'var(--success)' }}>
                     Deal Agreed
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
@@ -564,12 +564,12 @@ export default function RateNegotiation({ user }: Props) {
             {activeThread.status === 'declined' && (
               <motion.div
                 className="rounded-2xl p-4 flex items-center gap-3"
-                style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)' }}
+                style={{ background: 'rgba(240,68,56,0.1)', border: '1px solid rgba(240,68,56,0.25)' }}
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
               >
-                <XCircle size={22} style={{ color: '#ef4444', flexShrink: 0 }} />
-                <p className="text-sm font-semibold" style={{ color: '#ef4444' }}>
+                <XCircle size={22} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+                <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>
                   Offer declined
                 </p>
               </motion.div>
@@ -610,7 +610,7 @@ export default function RateNegotiation({ user }: Props) {
                 <div className="flex flex-col gap-1">
                   <div
                     className="flex items-center gap-2 rounded-xl px-3 py-2"
-                    style={{ background: 'var(--bg-surface)', border: `1px solid ${inputError ? '#ef4444' : 'var(--border-hi)'}` }}
+                    style={{ background: 'var(--bg-surface)', border: `1px solid ${inputError ? 'var(--danger)' : 'var(--border-hi)'}` }}
                   >
                     <span className="num font-bold text-sm" style={{ color: 'var(--text-secondary)' }}>£</span>
                     <input
@@ -626,7 +626,7 @@ export default function RateNegotiation({ user }: Props) {
                     />
                   </div>
                   {inputError && (
-                    <p className="text-xs px-1" style={{ color: '#ef4444' }}>{inputError}</p>
+                    <p className="text-xs px-1" style={{ color: 'var(--danger)' }}>{inputError}</p>
                   )}
                 </div>
 
@@ -634,7 +634,7 @@ export default function RateNegotiation({ user }: Props) {
                 <div className="flex flex-col gap-2">
                   <button
                     className="pressable w-full h-12 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     onClick={handleCounter}
                   >
                     <Send size={15} />
@@ -645,8 +645,8 @@ export default function RateNegotiation({ user }: Props) {
                     className="pressable w-full h-12 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm"
                     style={{
                       background: 'transparent',
-                      color: '#10b981',
-                      border: '1px solid rgba(16,185,129,0.4)',
+                      color: 'var(--success)',
+                      border: '1px solid rgba(62,207,142,0.4)',
                     }}
                     onClick={handleAccept}
                   >
@@ -656,7 +656,7 @@ export default function RateNegotiation({ user }: Props) {
 
                   <button
                     className="pressable w-full h-11 flex items-center justify-center gap-1 font-semibold text-sm"
-                    style={{ color: '#ef4444', background: 'transparent' }}
+                    style={{ color: 'var(--danger)', background: 'transparent' }}
                     onClick={handleDecline}
                   >
                     <XCircle size={14} />

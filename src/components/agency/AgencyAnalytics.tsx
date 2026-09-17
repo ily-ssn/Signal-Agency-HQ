@@ -177,14 +177,14 @@ export default function AgencyAnalytics({ user }: Props) {
   function SortIcon({ col }: { col: SortKey }) {
     if (sortKey !== col) return <Minus size={10} style={{ color: 'var(--text-faint)', opacity: 0.4 }} />;
     return sortDir === 'asc'
-      ? <ChevronUp size={11} style={{ color: 'var(--accent)' }} />
-      : <ChevronDown size={11} style={{ color: 'var(--accent)' }} />;
+      ? <ChevronUp size={11} style={{ color: 'var(--accent-text)' }} />
+      : <ChevronDown size={11} style={{ color: 'var(--accent-text)' }} />;
   }
 
   function healthColor(score: number) {
-    if (score >= 75) return '#10b981';
-    if (score >= 50) return '#f59e0b';
-    return '#ef4444';
+    if (score >= 75) return 'var(--success)';
+    if (score >= 50) return 'var(--warning)';
+    return 'var(--danger)';
   }
 
   const pipeline = pipelineData(deals);
@@ -205,7 +205,7 @@ export default function AgencyAnalytics({ user }: Props) {
       <div className="card-border p-5 mb-6">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+            <Sparkles size={14} style={{ color: 'var(--accent-text)' }} />
             <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
               Executive Summary
             </span>
@@ -214,7 +214,7 @@ export default function AgencyAnalytics({ user }: Props) {
             onClick={handleSummary}
             disabled={summaryLoading}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
-            style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+            style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
           >
             <span>✦</span> {summaryLoading ? 'Generating…' : summaryText ? 'Refresh' : 'Generate'}
           </button>
@@ -227,7 +227,7 @@ export default function AgencyAnalytics({ user }: Props) {
         {summaryText ? (
           <div className="rounded-xl p-4" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
               <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
               {summaryLoading && <span className="ml-auto text-[10px]" style={{ color: 'var(--text-faint)' }}>writing…</span>}
             </div>
@@ -243,10 +243,10 @@ export default function AgencyAnalytics({ user }: Props) {
 
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <KPICard label="Roster Followers" value={fmt(totalFollowers)} sub="Across IG + TikTok" icon={Users} accent="#6366f1" delay={0} />
-        <KPICard label="Avg Engagement" value={`${avgEngagement.toFixed(2)}%`} sub="All creators" icon={Percent} accent="#ec4899" delay={0.06} />
-        <KPICard label="Deal Close Rate" value={`${dealCloseRate}%`} sub="YTD" icon={TrendingUp} accent="#10b981" delay={0.12} />
-        <KPICard label="Avg Deal Value" value={fmtGBP(avgDealValue)} sub="Across all deals" icon={DollarSign} accent="#f59e0b" delay={0.18} />
+        <KPICard label="Roster Followers" value={fmt(totalFollowers)} sub="Across IG + TikTok" icon={Users} accent="var(--accent)" delay={0} />
+        <KPICard label="Avg Engagement" value={`${avgEngagement.toFixed(2)}%`} sub="All creators" icon={Percent} accent="var(--accent)" delay={0.06} />
+        <KPICard label="Deal Close Rate" value={`${dealCloseRate}%`} sub="YTD" icon={TrendingUp} accent="var(--success)" delay={0.12} />
+        <KPICard label="Avg Deal Value" value={fmtGBP(avgDealValue)} sub="Across all deals" icon={DollarSign} accent="var(--warning)" delay={0.18} />
       </div>
 
       {/* Charts row */}
@@ -269,12 +269,12 @@ export default function AgencyAnalytics({ user }: Props) {
             <AreaChart data={[]}>
               <defs>
                 <linearGradient id="igGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ec4899" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#ec4899" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.15} />
+                  <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="ttGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.15} />
+                  <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.04)" />
@@ -294,7 +294,7 @@ export default function AgencyAnalytics({ user }: Props) {
               <Area
                 type="monotone"
                 dataKey="ig_followers"
-                stroke="#ec4899"
+                stroke="var(--accent)"
                 strokeWidth={2}
                 fill="url(#igGrad)"
                 dot={false}
@@ -302,7 +302,7 @@ export default function AgencyAnalytics({ user }: Props) {
               <Area
                 type="monotone"
                 dataKey="tt_followers"
-                stroke="#6366f1"
+                stroke="var(--accent)"
                 strokeWidth={2}
                 fill="url(#ttGrad)"
                 dot={false}
@@ -312,11 +312,11 @@ export default function AgencyAnalytics({ user }: Props) {
 
           <div className="flex gap-4 mt-2">
             <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-faint)' }}>
-              <div className="w-2.5 h-0.5 rounded" style={{ background: '#ec4899' }} />
+              <div className="w-2.5 h-0.5 rounded" style={{ background: 'var(--accent)' }} />
               Instagram
             </div>
             <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-faint)' }}>
-              <div className="w-2.5 h-0.5 rounded" style={{ background: '#6366f1' }} />
+              <div className="w-2.5 h-0.5 rounded" style={{ background: 'var(--accent)' }} />
               TikTok
             </div>
           </div>
@@ -356,7 +356,7 @@ export default function AgencyAnalytics({ user }: Props) {
                 allowDecimals={false}
               />
               <Tooltip content={<PipelineTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-              <Bar dataKey="count" fill="#6366f1" radius={[5, 5, 0, 0]} fillOpacity={0.85} />
+              <Bar dataKey="count" fill="var(--accent)" radius={[5, 5, 0, 0]} fillOpacity={0.85} />
             </BarChart>
           </ResponsiveContainer>
         </motion.div>
@@ -415,7 +415,7 @@ export default function AgencyAnalytics({ user }: Props) {
                       <div className="flex items-center gap-2.5">
                         <div
                           className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
-                          style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                          style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                         >
                           {creator.full_name.split(' ').map(n => n[0]).join('').toUpperCase()}
                         </div>
@@ -450,7 +450,7 @@ export default function AgencyAnalytics({ user }: Props) {
                     </td>
                     {/* Engagement */}
                     <td className="px-4 py-3">
-                      <span className="num font-semibold" style={{ color: (creator.engagement_rate ?? 0) >= 5 ? '#10b981' : 'var(--text-secondary)' }}>
+                      <span className="num font-semibold" style={{ color: (creator.engagement_rate ?? 0) >= 5 ? 'var(--success)' : 'var(--text-secondary)' }}>
                         {(creator.engagement_rate ?? 0).toFixed(1)}%
                       </span>
                     </td>

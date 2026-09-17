@@ -217,7 +217,7 @@ export default function RateCalculator({ user }: Props) {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
               <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Followers</label>
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>{formatFollowers(followers)}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent-text)' }}>{formatFollowers(followers)}</span>
             </div>
             <div
               style={{
@@ -255,7 +255,7 @@ export default function RateCalculator({ user }: Props) {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
               <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Engagement Rate</label>
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)' }}>{er.toFixed(1)}%</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent-text)' }}>{er.toFixed(1)}%</span>
             </div>
             <div
               style={{
@@ -347,7 +347,7 @@ export default function RateCalculator({ user }: Props) {
                     <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 2 }}>
                       {formatGBP(min)}–{formatGBP(max)}
                     </div>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--accent)' }}>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--accent-text)' }}>
                       {formatGBP(r)}
                     </div>
                   </div>
@@ -380,7 +380,7 @@ export default function RateCalculator({ user }: Props) {
                   style={{
                     fontSize: 12,
                     fontWeight: 700,
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     background: 'var(--accent-dim)',
                     padding: '3px 10px',
                     borderRadius: 99,
@@ -397,7 +397,7 @@ export default function RateCalculator({ user }: Props) {
         <div className="glass-card" style={{ padding: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+              <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
               <h2 className="syne" style={{ margin: 0, fontSize: 13, fontWeight: 800, color: 'var(--text-faint)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
                 Market Pulse
               </h2>
@@ -408,8 +408,8 @@ export default function RateCalculator({ user }: Props) {
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
                 padding: '6px 12px', borderRadius: 10, fontSize: 12, fontWeight: 700,
-                background: 'rgba(99,102,241,0.15)', color: '#6366f1',
-                border: '1px solid rgba(99,102,241,0.25)',
+                background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)',
+                border: '1px solid rgba(207,247,35,0.25)',
                 cursor: 'pointer', opacity: pulseLoading ? 0.6 : 1,
                 fontFamily: 'inherit',
               }}
@@ -425,7 +425,7 @@ export default function RateCalculator({ user }: Props) {
           {pulseText && (
             <div style={{ borderRadius: 12, padding: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <div style={{ width: 18, height: 18, borderRadius: 5, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: '#fff' }}>S</div>
+                <div style={{ width: 18, height: 18, borderRadius: 5, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: 'var(--on-accent)' }}>S</div>
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Signal AI</span>
               </div>
               <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', margin: 0 }}>{pulseText}</p>

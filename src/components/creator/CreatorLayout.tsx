@@ -134,24 +134,28 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   }, [theme]);
 
   const isDark = theme === 'dark';
-  const sidebarBg     = isDark ? '#0d0d12' : '#ffffff';
-  const sidebarBorder = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
-  const navInactive   = isDark ? 'rgba(255,255,255,0.42)' : 'rgba(15,23,42,0.45)';
-  const navActive     = isDark ? '#ffffff' : '#0f172a';
-  const navActiveBg   = isDark ? 'linear-gradient(90deg,rgba(99,102,241,0.28),rgba(99,102,241,0.08))' : 'linear-gradient(90deg,rgba(99,102,241,0.12),rgba(99,102,241,0.04))';
-  const sectionColor  = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)';
-  const logoColor     = isDark ? '#f1f5f9' : '#0f172a';
-  const aiCardBg     = isDark ? 'rgba(99,102,241,0.09)' : 'rgba(99,102,241,0.06)';
-  const aiCardBorder = isDark ? 'rgba(99,102,241,0.18)' : 'rgba(99,102,241,0.14)';
-  const aiTitleColor = isDark ? '#f1f5f9' : '#0f172a';
-  const aiBodyColor  = isDark ? 'rgba(255,255,255,0.38)' : 'rgba(15,23,42,0.5)';
-  const footerBorder = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-  const userNameColor  = isDark ? '#f1f5f9' : '#0f172a';
-  const userEmailColor = isDark ? 'rgba(255,255,255,0.32)' : 'rgba(15,23,42,0.38)';
-  const chevronColor   = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.25)';
-  const signOutColor   = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(15,23,42,0.35)';
-  const moreNavColor   = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.35)';
-  const headerBg       = isDark ? 'rgba(10,10,15,0.88)' : 'rgba(248,249,252,0.92)';
+  const sidebarBg     = isDark ? 'var(--bg-base)' : 'var(--bg-surface)';
+  const sidebarBorder = 'var(--border)';
+  const navInactive   = 'var(--text-secondary)';
+  const navActive     = 'var(--text-primary)';
+  // Flat tint, not a fade: the gradient was decoration, and it made the
+  // active row lighter at one end than the other for no reason.
+  const navActiveBg   = 'var(--accent-dim)';
+  const sectionColor  = 'var(--text-faint)';
+  const logoColor     = 'var(--text-primary)';
+  const aiCardBg     = isDark ? 'rgba(207,247,35,0.09)' : 'rgba(207,247,35,0.06)';
+  const aiCardBorder = isDark ? 'rgba(207,247,35,0.18)' : 'rgba(207,247,35,0.14)';
+  const aiTitleColor = 'var(--text-primary)';
+  const aiBodyColor  = 'var(--text-secondary)';
+  const footerBorder = 'var(--border)';
+  const userNameColor  = 'var(--text-primary)';
+  const userEmailColor = 'var(--text-faint)';
+  const chevronColor   = 'var(--text-faint)';
+  const signOutColor   = 'var(--text-faint)';
+  const moreNavColor   = 'var(--text-faint)';
+  // Translucent for the backdrop blur, so it cannot be a flat token. Ink and
+  // paper, matching --bg-base in each theme; was a blue-black and a cool grey.
+  const headerBg       = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(244,243,239,0.92)';
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
@@ -268,8 +272,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     return (
       <Suspense fallback={
         <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
-          <div className="w-10 h-10 rounded-2xl flex items-center justify-center syne font-black text-lg text-white"
-            style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+          <div className="w-10 h-10 rounded-2xl flex items-center justify-center syne font-black text-lg"
+            style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
         </div>
       }>
         <CreatorOnboarding
@@ -310,12 +314,15 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         <div className="flex items-center justify-between px-4 pt-5 pb-4">
           <div className="flex items-center gap-2.5">
             <div style={{
-              width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              width: 28, height: 28, borderRadius: 'var(--r-md)', flexShrink: 0,
+              background: 'var(--accent)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 12px rgba(99,102,241,0.4)',
+              // No glow. A coloured halo is emphasis borrowed rather than
+              // earned, and on acid it also bled a lime cast onto the
+              // sidebar behind it.
             }}>
-              <span className="syne font-black text-white" style={{ fontSize: 13 }}>S</span>
+              {/* --on-accent, not white: white on acid measures 1.24:1. */}
+              <span className="syne font-black" style={{ fontSize: 13, color: 'var(--on-accent)' }}>S</span>
             </div>
             <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.01em' }}>Signal.</span>
           </div>
@@ -353,13 +360,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         fontWeight: isActive ? 600 : 500,
                         border: 'none', cursor: 'pointer',
                       }}
-                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = isDark ? 'rgba(255,255,255,0.72)' : 'rgba(15,23,42,0.75)'; }}
+                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)'; }}
                       onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = navInactive; }}
                     >
                       <Icon
                         size={15}
                         strokeWidth={isActive ? 2.2 : 1.8}
-                        style={{ color: isActive ? '#818cf8' : 'inherit', flexShrink: 0 }}
+                        style={{ color: isActive ? 'var(--accent)' : 'inherit', flexShrink: 0 }}
                       />
                       <span>{item.label}</span>
                     </button>
@@ -377,7 +384,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               height: 40, padding: '0 12px', marginTop: 2,
               color: moreNavColor, background: 'transparent', border: 'none', cursor: 'pointer',
             }}
-            onMouseEnter={e => (e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.65)')}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
             onMouseLeave={e => (e.currentTarget.style.color = moreNavColor)}
           >
             {navExpanded
@@ -396,9 +403,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             padding: '13px 14px',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-              <Sparkles size={13} style={{ color: '#818cf8', flexShrink: 0 }} />
+              <Sparkles size={13} style={{ color: 'var(--accent-text)', flexShrink: 0 }} />
               <span style={{ fontSize: 13, fontWeight: 700, color: aiTitleColor }}>
-                Boost with <span style={{ color: '#818cf8' }}>AI</span>
+                Boost with <span style={{ color: 'var(--accent-text)' }}>AI</span>
               </span>
             </div>
             <p style={{ fontSize: 11, color: aiBodyColor, lineHeight: 1.55, marginBottom: 11 }}>
@@ -408,9 +415,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               onClick={() => navigate('ai-assistant')}
               style={{
                 width: '100%', height: 34, borderRadius: 9,
-                background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
-                color: '#fff', fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer',
-                boxShadow: '0 2px 12px rgba(99,102,241,0.35)',
+                background: 'var(--accent)',
+                color: 'var(--on-accent)', fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer',
+                boxShadow: 'none',
               }}
             >
               Open AI Assistant
@@ -429,10 +436,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           >
             <div style={{
               width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+              background: 'var(--accent)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#fff', fontSize: 12, fontWeight: 800,
-              boxShadow: '0 0 10px rgba(99,102,241,0.3)',
+              color: 'var(--on-accent)', fontSize: 12, fontWeight: 800,
+              boxShadow: 'none',
             }}>
               {avatarInitial(user.full_name)}
             </div>
@@ -525,7 +532,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       exit={{ scale: 0, opacity: 0 }}
                       transition={{ type: 'spring', stiffness: 600, damping: 20 }}
                       className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
+                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     >
                       {unreadCount}
                     </motion.span>
@@ -537,7 +544,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               <button
                 onClick={() => navigate('settings')}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
-                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
               >
                 {avatarInitial(user.full_name)}
               </button>
@@ -612,7 +619,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         // its own overshoot gives the pop [0, 1.3, 1] was after.
                         transition={{ type: 'spring', stiffness: 600, damping: 18 }}
                         className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                        style={{ background: 'var(--accent)', color: '#fff' }}
+                        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                       >
                         {unreadCount}
                       </motion.span>
@@ -644,7 +651,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
                           {unreadCount > 0 && (
-                            <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: '#fff' }}>
+                            <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
                               {unreadCount}
                             </span>
                           )}
@@ -653,7 +660,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                           {unreadCount > 0 && (
                             <button
                               onClick={markAllRead}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)' }}
                             >
                               Mark all as read
                             </button>
@@ -673,15 +680,15 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                           </div>
                         ) : notifications.slice(0, 8).map((n, i) => {
                           const GRADS: Record<string, string> = {
-                            deal: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
-                            payment: 'linear-gradient(135deg,#10b981,#059669)',
-                            content: 'linear-gradient(135deg,#a855f7,#7c3aed)',
-                            training: 'linear-gradient(135deg,#f59e0b,#d97706)',
+                            deal: 'var(--accent)',
+                            payment: 'linear-gradient(135deg,var(--success),#059669)',
+                            content: 'linear-gradient(135deg,#a855f7,var(--accent))',
+                            training: 'linear-gradient(135deg,var(--warning),#d97706)',
                             growth: 'linear-gradient(135deg,#14b8a6,#0d9488)',
                             negotiation: 'linear-gradient(135deg,#f97316,#ea580c)',
-                            warning: 'linear-gradient(135deg,#ef4444,#dc2626)',
-                            success: 'linear-gradient(135deg,#10b981,#047857)',
-                            info: 'linear-gradient(135deg,#6366f1,#4f46e5)',
+                            warning: 'linear-gradient(135deg,var(--danger),#dc2626)',
+                            success: 'linear-gradient(135deg,var(--success),#047857)',
+                            info: 'linear-gradient(135deg,var(--accent),#4f46e5)',
                           };
                           return (
                             <div
@@ -690,11 +697,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                                 display: 'flex', alignItems: 'flex-start', gap: 12,
                                 padding: '13px 18px',
                                 borderBottom: i < notifications.length - 1 ? '1px solid var(--border)' : 'none',
-                                background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)',
+                                background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)',
                                 cursor: 'pointer', transition: 'background 0.12s',
                               }}
                               onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)')}
+                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)')}
                             >
                               {/* Round gradient avatar */}
                               <div style={{
@@ -733,7 +740,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                               {!n.is_read && (
                                 <div style={{
                                   width: 8, height: 8, borderRadius: '50%', flexShrink: 0, marginTop: 5,
-                                  background: 'var(--accent)', boxShadow: '0 0 5px rgba(99,102,241,0.6)',
+                                  background: 'var(--accent)', boxShadow: 'none',
                                 }} />
                               )}
                             </div>
@@ -747,7 +754,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         style={{
                           width: '100%', padding: '12px 18px', borderTop: '1px solid var(--border)',
                           background: 'none', border: 'none', cursor: 'pointer',
-                          fontSize: 13, fontWeight: 600, color: 'var(--accent)',
+                          fontSize: 13, fontWeight: 600, color: 'var(--accent-text)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
                         }}
                       >
@@ -761,7 +768,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               {/* Avatar */}
               <div
                 className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
               >
                 {avatarInitial(user.full_name)}
               </div>
@@ -825,7 +832,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     inset: 0,
                     borderRadius: 14,
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(99,102,241,0.18)',
+                    border: '1px solid rgba(207,247,35,0.18)',
                   }}
                 />
               )}

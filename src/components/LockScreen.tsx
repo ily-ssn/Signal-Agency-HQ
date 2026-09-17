@@ -25,11 +25,11 @@ function pad(n: number) { return String(n).padStart(2, '0'); }
 
 // ── Aurora blobs ──────────────────────────────────────────────
 const BLOBS = [
-  { color: 'rgba(99,102,241,0.35)',  size: 500, delay: 0,   x: ['5%','20%','2%','5%'],   y: ['10%','5%','25%','10%']  },
-  { color: 'rgba(139,92,246,0.25)', size: 420, delay: 5,   x: ['60%','70%','55%','60%'], y: ['60%','40%','70%','60%'] },
+  { color: 'rgba(207,247,35,0.35)',  size: 500, delay: 0,   x: ['5%','20%','2%','5%'],   y: ['10%','5%','25%','10%']  },
+  { color: 'rgba(207,247,35,0.25)', size: 420, delay: 5,   x: ['60%','70%','55%','60%'], y: ['60%','40%','70%','60%'] },
   { color: 'rgba(56,189,248,0.2)',  size: 380, delay: 10,  x: ['75%','65%','80%','75%'], y: ['15%','30%','10%','15%'] },
-  { color: 'rgba(167,139,250,0.2)', size: 350, delay: 7,   x: ['25%','35%','20%','25%'], y: ['75%','65%','80%','75%'] },
-  { color: 'rgba(16,185,129,0.15)', size: 300, delay: 3,   x: ['45%','55%','40%','45%'], y: ['45%','55%','35%','45%'] },
+  { color: 'rgba(207,247,35,0.2)', size: 350, delay: 7,   x: ['25%','35%','20%','25%'], y: ['75%','65%','80%','75%'] },
+  { color: 'rgba(62,207,142,0.15)', size: 300, delay: 3,   x: ['45%','55%','40%','45%'], y: ['45%','55%','35%','45%'] },
 ];
 
 export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProps) {
@@ -103,7 +103,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
       transition={{ duration: 0.4 }}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: '#04040a',
+        background: 'var(--bg-base)',
         display: 'flex', flexDirection: 'column',
         alignItems: 'center', justifyContent: 'center',
         overflow: 'hidden',
@@ -160,7 +160,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
             <span className="syne" style={{
               fontSize: 88, fontWeight: 900, color: '#fff',
               lineHeight: 1, letterSpacing: -4,
-              textShadow: '0 0 60px rgba(139,92,246,0.5)',
+              textShadow: '0 0 60px rgba(207,247,35,0.5)',
             }}>
               {timeStr}
             </span>
@@ -191,10 +191,10 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         >
           <div style={{
             width: 80, height: 80, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            background: 'var(--accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 28, fontWeight: 900, color: '#fff',
-            boxShadow: '0 0 40px rgba(99,102,241,0.5), 0 8px 32px rgba(0,0,0,0.4)',
+            fontSize: 28, fontWeight: 900, color: 'var(--on-accent)',
+            boxShadow: 'none',
             border: '2px solid rgba(255,255,255,0.12)',
             overflow: 'hidden',
           }}>
@@ -253,7 +253,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                 style={{
                   display: 'flex', alignItems: 'center',
                   background: 'rgba(255,255,255,0.08)',
-                  border: `1px solid ${error ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.15)'}`,
+                  border: `1px solid ${error ? 'rgba(240,68,56,0.6)' : 'rgba(255,255,255,0.15)'}`,
                   backdropFilter: 'blur(20px)',
                   borderRadius: 16, overflow: 'hidden',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
@@ -270,7 +270,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                     flex: 1, height: 52, background: 'transparent',
                     border: 'none', outline: 'none',
                     color: '#fff', fontSize: 15, padding: '0 12px',
-                    caretColor: '#8b5cf6',
+                    caretColor: 'var(--accent)',
                   }}
                 />
                 <button
@@ -289,9 +289,9 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                   disabled={loading || !password}
                   style={{
                     height: 52, paddingInline: 18,
-                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                    background: 'var(--accent)',
                     border: 'none', cursor: loading || !password ? 'not-allowed' : 'pointer',
-                    color: '#fff', fontSize: 13, fontWeight: 700,
+                    color: 'var(--on-accent)', fontSize: 13, fontWeight: 700,
                     opacity: loading || !password ? 0.5 : 1,
                     transition: 'opacity 0.2s',
                     borderLeft: '1px solid rgba(255,255,255,0.1)',
@@ -311,7 +311,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 style={{
-                  color: 'rgba(239,68,68,0.9)', fontSize: 13,
+                  color: 'rgba(240,68,56,0.9)', fontSize: 13,
                   textAlign: 'center', marginTop: 10,
                 }}
               >

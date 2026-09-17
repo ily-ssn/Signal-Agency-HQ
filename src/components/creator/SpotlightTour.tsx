@@ -9,7 +9,7 @@ const STEPS = [
   {
     nav: 'home',
     icon: LayoutDashboard,
-    color: '#6366f1',
+    color: 'var(--accent-text)',
     title: 'Your Home Base',
     desc: "All your stats, active deals, and AI tips live here. This is mission control — check it every day.",
     emoji: '🏠',
@@ -17,7 +17,7 @@ const STEPS = [
   {
     nav: 'opportunities',
     icon: Zap,
-    color: '#f59e0b',
+    color: 'var(--warning)',
     title: 'Opportunities',
     desc: "Brand campaigns drop here. Filter by niche, check rates, and apply — your manager reviews everything with you.",
     emoji: '⚡',
@@ -25,7 +25,7 @@ const STEPS = [
   {
     nav: 'deals',
     icon: Briefcase,
-    color: '#10b981',
+    color: 'var(--success)',
     title: 'Your Deals',
     desc: "Every active deal tracked from pitch to payment. See briefs, deadlines, and your earnings — all in one view.",
     emoji: '🤝',
@@ -41,7 +41,7 @@ const STEPS = [
   {
     nav: 'media-kit',
     icon: ImageIcon,
-    color: '#ec4899',
+    color: 'var(--accent-text)',
     title: 'Your Media Kit',
     desc: "A beautiful shareable page with your stats, rates, and portfolio. Send the link to brands in seconds.",
     emoji: '✨',
@@ -49,7 +49,7 @@ const STEPS = [
   {
     nav: 'growth',
     icon: TrendingUp,
-    color: '#a78bfa',
+    color: 'var(--accent-text)',
     title: 'Growth Analytics',
     desc: "Watch your follower charts grow over time. Once connected to your platforms, you'll see real trends here.",
     emoji: '📈',

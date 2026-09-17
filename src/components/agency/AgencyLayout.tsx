@@ -303,7 +303,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                             initial={{ scale: 0 }}
                             animate={{ scale: 1 }}
                             style={{
-                              background: '#f59e0b', color: '#fff',
+                              background: 'var(--warning)', color: '#fff',
                               borderRadius: 999, fontSize: 9, fontWeight: 800,
                               padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
                             }}
@@ -328,7 +328,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           <div className="flex items-center gap-2.5 px-2 mb-2">
             <div
               className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
             >
               {avatarInitial(user.full_name)}
             </div>
@@ -410,7 +410,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               {unreadCount > 0 && (
                 <span
                   className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                 >
                   {unreadCount}
                 </span>
@@ -421,7 +421,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             <button
               onClick={() => setProfileOpen(true)}
               className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
-              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               {avatarInitial(user.full_name)}
             </button>
@@ -476,7 +476,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                     <span className="badge-ping" style={{ position: 'absolute', inset: 0, borderRadius: '9999px' }} />
                     <span
                       className="relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
+                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     >
                       {unreadCount}
                     </span>
@@ -508,7 +508,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
                         {unreadCount > 0 && (
-                          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: '#fff' }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
                             {unreadCount}
                           </span>
                         )}
@@ -517,7 +517,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         {unreadCount > 0 && (
                           <button
                             onClick={markAllRead}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent)' }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)' }}
                           >
                             Mark all as read
                           </button>
@@ -537,15 +537,15 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         </div>
                       ) : notifications.slice(0, 8).map((n, i) => {
                         const GRADS: Record<string, string> = {
-                          deal: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
-                          payment: 'linear-gradient(135deg,#10b981,#059669)',
-                          content: 'linear-gradient(135deg,#a855f7,#7c3aed)',
-                          training: 'linear-gradient(135deg,#f59e0b,#d97706)',
+                          deal: 'var(--accent)',
+                          payment: 'linear-gradient(135deg,var(--success),#059669)',
+                          content: 'linear-gradient(135deg,#a855f7,var(--accent))',
+                          training: 'linear-gradient(135deg,var(--warning),#d97706)',
                           growth: 'linear-gradient(135deg,#14b8a6,#0d9488)',
                           negotiation: 'linear-gradient(135deg,#f97316,#ea580c)',
-                          warning: 'linear-gradient(135deg,#ef4444,#dc2626)',
-                          success: 'linear-gradient(135deg,#10b981,#047857)',
-                          info: 'linear-gradient(135deg,#6366f1,#4f46e5)',
+                          warning: 'linear-gradient(135deg,var(--danger),#dc2626)',
+                          success: 'linear-gradient(135deg,var(--success),#047857)',
+                          info: 'linear-gradient(135deg,var(--accent),#4f46e5)',
                         };
                         return (
                           <div
@@ -554,11 +554,11 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                               display: 'flex', alignItems: 'flex-start', gap: 12,
                               padding: '13px 18px',
                               borderBottom: i < Math.min(notifications.length, 8) - 1 ? '1px solid var(--border)' : 'none',
-                              background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)',
+                              background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)',
                               cursor: 'pointer', transition: 'background 0.12s',
                             }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(99,102,241,0.03)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)')}
                           >
                             <div style={{
                               width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
@@ -592,7 +592,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                             {!n.is_read && (
                               <div style={{
                                 width: 8, height: 8, borderRadius: '50%', flexShrink: 0, marginTop: 5,
-                                background: 'var(--accent)', boxShadow: '0 0 5px rgba(99,102,241,0.6)',
+                                background: 'var(--accent)', boxShadow: 'none',
                               }} />
                             )}
                           </div>
@@ -624,7 +624,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             {/* User avatar */}
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               {avatarInitial(user.full_name)}
             </div>
@@ -687,7 +687,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                     inset: 0,
                     borderRadius: 14,
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(99,102,241,0.18)',
+                    border: '1px solid rgba(207,247,35,0.18)',
                   }}
                 />
               )}
@@ -734,7 +734,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           {unreadCount > 0 && (
             <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
               <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount} unread</span>
-              <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+              <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
                 Mark all read
               </button>
             </div>
@@ -743,7 +743,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             <div className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-faint)' }}>No notifications</div>
           ) : (
             notifications.map(n => (
-              <div key={n.id} className="flex items-start gap-3 px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(99,102,241,0.04)' }}>
+              <div key={n.id} className="flex items-start gap-3 px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.04)' }}>
                 <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
@@ -764,13 +764,13 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
         <div className="px-5 py-4 flex flex-col gap-4" style={{ flex: 1, overflowY: 'auto' }}>
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
-              style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}>
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
               {avatarInitial(user.full_name)}
             </div>
             <div>
               <div className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>{user.full_name}</div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>{user.email}</div>
-              <div className="text-[10px] uppercase tracking-wide mt-1 font-bold px-2 py-0.5 rounded-full inline-block" style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}>
+              <div className="text-[10px] uppercase tracking-wide mt-1 font-bold px-2 py-0.5 rounded-full inline-block" style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
                 {getRoleLabel(user.role)}
               </div>
             </div>
@@ -789,7 +789,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           <button
             onClick={() => { setProfileOpen(false); onLogout(); }}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: 'var(--danger)' }}
+            style={{ background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.2)', color: 'var(--danger)' }}
           >
             <LogOut size={14} strokeWidth={1.8} />
             Sign Out
@@ -810,7 +810,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
         >
           <div
             className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-            style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+            style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
           >
             {avatarInitial(user.full_name)}
           </div>
@@ -861,7 +861,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         <div
                           className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                           style={{
-                            background: isActive ? 'rgba(99,102,241,0.2)' : 'var(--bg-elevated)',
+                            background: isActive ? 'rgba(207,247,35,0.2)' : 'var(--bg-elevated)',
                           }}
                         >
                           <Icon
@@ -906,7 +906,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           >
             <div
               className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: 'rgba(239,68,68,0.1)' }}
+              style={{ background: 'rgba(240,68,56,0.1)' }}
             >
               <LogOut size={16} strokeWidth={1.8} style={{ color: 'var(--danger)' }} />
             </div>

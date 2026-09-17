@@ -39,12 +39,12 @@ const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
   borderRadius: 20,
-  boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+  boxShadow: '0 1px 2px var(--text-faint)',
 };
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
-  green:   { bg: 'rgba(16,185,129,0.10)', fg: 'var(--success)' },
-  amber:   { bg: 'rgba(245,158,11,0.12)', fg: 'var(--warning)' },
+  green:   { bg: 'rgba(62,207,142,0.10)', fg: 'var(--success)' },
+  amber:   { bg: 'rgba(245,165,36,0.12)', fg: 'var(--warning)' },
   accent:  { bg: 'var(--accent-dim)',     fg: 'var(--accent)' },
   neutral: { bg: 'var(--bg-elevated)',    fg: 'var(--text-secondary)' },
 };
@@ -193,7 +193,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
           <span className="truncate" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
             {prov?.short ?? ' '}
           </span>
-          <span className="flex items-center gap-1" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', flexShrink: 0 }}>
+          <span className="flex items-center gap-1" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent-text)', flexShrink: 0 }}>
             View opportunity
             <ChevronRight size={13} strokeWidth={2.4} aria-hidden />
           </span>
@@ -357,7 +357,7 @@ export default function Opportunities({ user, onNavigate }: Props) {
   const styleTag = (
     <style>{`
       .opp-card { transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
-      @media (hover:hover) { .opp-card:hover { box-shadow: 0 6px 24px rgba(15,23,42,0.07); transform: translateY(-1px); border-color: var(--border-hi); } }
+      @media (hover:hover) { .opp-card:hover { box-shadow: 0 6px 24px var(--text-faint); transform: translateY(-1px); border-color: var(--border-hi); } }
       .opp-focus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
       .opp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) { .opp-card { transition: none; } }
@@ -399,7 +399,7 @@ export default function Opportunities({ user, onNavigate }: Props) {
             action={
               <button type="button" onClick={closeOpportunity} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
-                background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700,
+                background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
               }}>
                 Back to opportunities
               </button>
@@ -539,7 +539,7 @@ export default function Opportunities({ user, onNavigate }: Props) {
           action={
             <button type="button" onClick={() => void load()} className="opp-focus" style={{
               height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
-              background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700,
+              background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
             }}>
               Try again
             </button>
@@ -580,7 +580,7 @@ export default function Opportunities({ user, onNavigate }: Props) {
           {invited.length > 0 && (
             <section aria-label="Invited for you" style={{ marginBottom: 26 }}>
               <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
-                <Sparkles size={14} strokeWidth={2.2} aria-hidden style={{ color: 'var(--accent)' }} />
+                <Sparkles size={14} strokeWidth={2.2} aria-hidden style={{ color: 'var(--accent-text)' }} />
                 <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Invited for you</h2>
                 <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
                   You were selected for {invited.length === 1 ? 'this campaign' : 'these campaigns'}
@@ -693,7 +693,7 @@ function DetailBody({
         {actionError && (
           <div role="alert" style={{
             padding: '11px 14px', borderRadius: 12, marginBottom: 14,
-            background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)',
+            background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.22)',
             fontSize: 12.5, color: 'var(--danger)', lineHeight: 1.5,
           }}>
             {actionError}
@@ -758,7 +758,7 @@ function DetailBody({
                 fontSize: 14, fontWeight: 700,
                 cursor: !cta.enabled ? 'default' : submitting ? 'wait' : 'pointer',
                 display: 'inline-flex', alignItems: 'center', gap: 8,
-                boxShadow: cta.enabled ? '0 4px 14px rgba(16,185,129,0.25)' : 'none',
+                boxShadow: cta.enabled ? '0 4px 14px rgba(62,207,142,0.25)' : 'none',
               }}
             >
               {submitting ? (
@@ -826,7 +826,7 @@ function DetailBody({
               <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-primary)' }}>
                 <span aria-hidden style={{
                   width: 20, height: 20, borderRadius: 6, flexShrink: 0, marginTop: 1,
-                  background: 'var(--accent-dim)', color: 'var(--accent)',
+                  background: 'var(--accent-dim)', color: 'var(--accent-text)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 10.5, fontWeight: 800,
                 }}>

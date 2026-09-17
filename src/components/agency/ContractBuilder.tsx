@@ -76,16 +76,16 @@ function getStageLabel(stage: string): string {
 
 function getStageColor(stage: string): { text: string; bg: string } {
   const map: Record<string, { text: string; bg: string }> = {
-    prospecting:     { text: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+    prospecting:     { text: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.12)' },
     pitched:         { text: '#60a5fa', bg: 'rgba(96,165,250,0.12)'  },
-    negotiating:     { text: '#fbbf24', bg: 'rgba(251,191,36,0.12)'  },
-    contracted:      { text: '#818cf8', bg: 'rgba(129,140,248,0.12)' },
-    brief_delivered: { text: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
-    content_live:    { text: '#34d399', bg: 'rgba(52,211,153,0.12)'  },
+    negotiating:     { text: 'var(--warning)', bg: 'rgba(245,165,36,0.12)'  },
+    contracted:      { text: 'var(--accent)', bg: 'rgba(207,247,35,0.12)' },
+    brief_delivered: { text: 'var(--accent)', bg: 'rgba(207,247,35,0.12)' },
+    content_live:    { text: 'var(--success)', bg: 'rgba(62,207,142,0.12)'  },
     payment_pending: { text: '#fb923c', bg: 'rgba(251,146,60,0.12)'  },
     closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.12)' },
   };
-  return map[stage] ?? { text: '#94a3b8', bg: 'rgba(148,163,184,0.12)' };
+  return map[stage] ?? { text: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.12)' };
 }
 
 function getCreatorEmail(name: string): string {
@@ -280,8 +280,8 @@ function ContractDocument({ fields }: { fields: ContractFields }) {
                     padding: '3px 9px',
                     borderRadius: 4,
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(99,102,241,0.25)',
-                    color: 'var(--accent)',
+                    border: '1px solid rgba(207,247,35,0.25)',
+                    color: 'var(--accent-text)',
                     fontFamily: 'system-ui, sans-serif',
                     letterSpacing: '0.04em',
                   }}
@@ -381,7 +381,7 @@ function FieldRow({
           marginBottom: 5,
         }}
       >
-        {icon && <span style={{ color: 'var(--accent)' }}>{icon}</span>}
+        {icon && <span style={{ color: 'var(--accent-text)' }}>{icon}</span>}
         {label}
       </label>
       {children}
@@ -550,7 +550,7 @@ export default function ContractBuilder({ user: _user }: Props) {
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 600,
-            border: mobilePane === 'config' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            border: mobilePane === 'config' ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
             background: mobilePane === 'config' ? 'var(--accent-dim)' : 'transparent',
             color: mobilePane === 'config' ? 'var(--accent)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -566,7 +566,7 @@ export default function ContractBuilder({ user: _user }: Props) {
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 600,
-            border: mobilePane === 'preview' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            border: mobilePane === 'preview' ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
             background: mobilePane === 'preview' ? 'var(--accent-dim)' : 'transparent',
             color: mobilePane === 'preview' ? 'var(--accent)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -610,7 +610,7 @@ export default function ContractBuilder({ user: _user }: Props) {
                     padding: '11px 13px',
                     borderRadius: 9,
                     border: isSelected
-                      ? '1px solid rgba(99,102,241,0.5)'
+                      ? '1px solid rgba(207,247,35,0.5)'
                       : '1px solid var(--border)',
                     background: isSelected ? 'var(--accent-dim)' : 'rgba(255,255,255,0.02)',
                     cursor: 'pointer',
@@ -840,8 +840,8 @@ export default function ContractBuilder({ user: _user }: Props) {
               gap: 7,
               padding: '9px 16px',
               borderRadius: 8,
-              background: downloadDone ? 'rgba(16,185,129,0.15)' : 'var(--accent-dim)',
-              border: `1px solid ${downloadDone ? 'rgba(16,185,129,0.3)' : 'rgba(99,102,241,0.3)'}`,
+              background: downloadDone ? 'rgba(62,207,142,0.15)' : 'var(--accent-dim)',
+              border: `1px solid ${downloadDone ? 'rgba(62,207,142,0.3)' : 'rgba(207,247,35,0.3)'}`,
               color: downloadDone ? 'var(--success)' : 'var(--accent)',
               fontSize: 13,
               fontWeight: 600,
@@ -870,12 +870,12 @@ export default function ContractBuilder({ user: _user }: Props) {
               padding: '9px 16px',
               borderRadius: 8,
               background: sendDone
-                ? 'rgba(16,185,129,0.15)'
+                ? 'rgba(62,207,142,0.15)'
                 : fields.partyB
-                ? 'linear-gradient(135deg, var(--accent), #8b5cf6)'
+                ? 'var(--accent)'
                 : 'rgba(255,255,255,0.04)',
               border: sendDone
-                ? '1px solid rgba(16,185,129,0.3)'
+                ? '1px solid rgba(62,207,142,0.3)'
                 : '1px solid transparent',
               color: sendDone ? 'var(--success)' : '#fff',
               fontSize: 13,

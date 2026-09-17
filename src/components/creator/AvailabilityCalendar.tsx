@@ -281,7 +281,7 @@ export default function AvailabilityCalendar({ user }: Props) {
             let borderColor = 'transparent';
 
             if (isBlocked) {
-              bg = 'rgba(239,68,68,0.15)';
+              bg = 'rgba(240,68,56,0.15)';
               textColor = 'var(--danger)';
             } else if (isDealDay) {
               bg = 'var(--accent-dim)';
@@ -326,8 +326,8 @@ export default function AvailabilityCalendar({ user }: Props) {
         >
           {[
             { color: 'var(--text-faint)', label: 'Available', bg: 'var(--bg-elevated)' },
-            { color: 'var(--danger)', label: 'Blocked', bg: 'rgba(239,68,68,0.15)' },
-            { color: 'var(--accent)', label: 'Deal deadline', bg: 'var(--accent-dim)' },
+            { color: 'var(--danger)', label: 'Blocked', bg: 'rgba(240,68,56,0.15)' },
+            { color: 'var(--accent-text)', label: 'Deal deadline', bg: 'var(--accent-dim)' },
           ].map(item => (
             <div key={item.label} className="flex items-center gap-1.5">
               <span
@@ -461,9 +461,9 @@ export default function AvailabilityCalendar({ user }: Props) {
                           className="pressable pill text-xs font-semibold"
                           style={{
                             minWidth: 40,
-                            background: selected ? 'rgba(239,68,68,0.18)' : 'var(--bg-elevated)',
+                            background: selected ? 'rgba(240,68,56,0.18)' : 'var(--bg-elevated)',
                             color: selected ? 'var(--danger)' : 'var(--text-secondary)',
-                            border: `1px solid ${selected ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
+                            border: `1px solid ${selected ? 'rgba(240,68,56,0.4)' : 'var(--border)'}`,
                           }}
                         >
                           {label}
@@ -531,9 +531,9 @@ export default function AvailabilityCalendar({ user }: Props) {
                   className="pressable w-full flex items-center justify-center rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
                   style={{
                     height: 44,
-                    background: 'rgba(239,68,68,0.1)',
+                    background: 'rgba(240,68,56,0.1)',
                     color: 'var(--danger)',
-                    border: '1px solid rgba(239,68,68,0.3)',
+                    border: '1px solid rgba(240,68,56,0.3)',
                   }}
                 >
                   Apply Recurring Block
@@ -596,7 +596,7 @@ export default function AvailabilityCalendar({ user }: Props) {
                 >
                   <div
                     className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ background: 'rgba(239,68,68,0.12)' }}
+                    style={{ background: 'rgba(240,68,56,0.12)' }}
                   >
                     <XCircle size={15} strokeWidth={2} style={{ color: 'var(--danger)' }} />
                   </div>
@@ -630,9 +630,9 @@ export default function AvailabilityCalendar({ user }: Props) {
                     }}
                     className="pressable text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0"
                     style={{
-                      background: 'rgba(239,68,68,0.1)',
+                      background: 'rgba(240,68,56,0.1)',
                       color: 'var(--danger)',
-                      border: '1px solid rgba(239,68,68,0.2)',
+                      border: '1px solid rgba(240,68,56,0.2)',
                     }}
                   >
                     Remove

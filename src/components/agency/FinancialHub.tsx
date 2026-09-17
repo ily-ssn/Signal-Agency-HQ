@@ -136,7 +136,7 @@ function CustomTooltip({ active, payload, label }: {
     >
       <div className="font-bold mb-0.5">{label}</div>
       <div className="flex items-center gap-1.5">
-        <div className="w-2 h-2 rounded-full" style={{ background: payload[0]?.payload.projected ? 'rgba(99,102,241,0.5)' : '#6366f1' }} />
+        <div className="w-2 h-2 rounded-full" style={{ background: payload[0]?.payload.projected ? 'rgba(207,247,35,0.5)' : 'var(--accent)' }} />
         <span style={{ color: 'var(--text-secondary)' }}>
           {payload[0]?.payload.projected ? 'Projected: ' : 'Revenue: '}
         </span>
@@ -224,7 +224,7 @@ export default function FinancialHub({ user }: Props) {
           sub={`+${changeVsLast}% vs last month`}
           subUp
           icon={TrendingUp}
-          accent="#6366f1"
+          accent="var(--accent)"
           delay={0}
         />
         <KPICard
@@ -232,7 +232,7 @@ export default function FinancialHub({ user }: Props) {
           value={fmt(fin.commission_earned)}
           sub="20% agency split"
           icon={DollarSign}
-          accent="#10b981"
+          accent="var(--success)"
           delay={0.06}
         />
         <KPICard
@@ -240,7 +240,7 @@ export default function FinancialHub({ user }: Props) {
           value={fmt(fin.outstanding_payments)}
           sub="3 invoices pending"
           icon={Clock}
-          accent="#f59e0b"
+          accent="var(--warning)"
           delay={0.12}
         />
         <KPICard
@@ -248,7 +248,7 @@ export default function FinancialHub({ user }: Props) {
           value={fmt(fin.pipeline_value)}
           sub="Active opportunities"
           icon={ArrowUpRight}
-          accent="#8b5cf6"
+          accent="var(--accent)"
           delay={0.18}
         />
       </div>
@@ -282,13 +282,13 @@ export default function FinancialHub({ user }: Props) {
             <Bar
               dataKey="revenue"
               radius={[6, 6, 0, 0]}
-              fill="#6366f1"
+              fill="var(--accent)"
               fillOpacity={0.9}
             />
           </BarChart>
         </ResponsiveContainer>
         <div className="flex items-center gap-2 mt-2">
-          <div className="w-2 h-2 rounded-full" style={{ background: '#6366f1' }} />
+          <div className="w-2 h-2 rounded-full" style={{ background: 'var(--accent)' }} />
           <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
             Actual revenue — Jun is projected
           </span>
@@ -335,7 +335,7 @@ export default function FinancialHub({ user }: Props) {
                     <td className="px-4 py-3 font-medium whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
                       {p.creator_name}
                     </td>
-                    <td className="px-4 py-3 num whitespace-nowrap" style={{ color: 'var(--accent)' }}>
+                    <td className="px-4 py-3 num whitespace-nowrap" style={{ color: 'var(--accent-text)' }}>
                       {fmt(p.total_earned)}
                     </td>
                     <td className="px-4 py-3 num whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
@@ -344,7 +344,7 @@ export default function FinancialHub({ user }: Props) {
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                        style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                       >
                         {p.commission_split}
                       </span>
@@ -352,7 +352,7 @@ export default function FinancialHub({ user }: Props) {
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className="text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full"
-                        style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}
+                        style={{ background: 'rgba(62,207,142,0.1)', color: 'var(--success)' }}
                       >
                         Active
                       </span>
@@ -394,9 +394,9 @@ export default function FinancialHub({ user }: Props) {
               >
                 <div
                   className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: 'rgba(245,158,11,0.1)' }}
+                  style={{ background: 'rgba(245,165,36,0.1)' }}
                 >
-                  <AlertCircle size={14} style={{ color: '#f59e0b' }} />
+                  <AlertCircle size={14} style={{ color: 'var(--warning)' }} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
@@ -414,7 +414,7 @@ export default function FinancialHub({ user }: Props) {
                     className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wide transition-colors"
                     style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.background = 'rgba(99,102,241,0.12)';
+                      e.currentTarget.style.background = 'rgba(207,247,35,0.12)';
                       e.currentTarget.style.color = 'var(--accent)';
                     }}
                     onMouseLeave={e => {

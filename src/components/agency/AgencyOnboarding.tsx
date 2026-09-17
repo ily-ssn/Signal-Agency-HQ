@@ -110,7 +110,7 @@ function ProgressBar({ count, total }: { count: number; total: number }) {
         </span>
         <span
           className="syne num text-sm font-black"
-          style={{ color: 'var(--accent)' }}
+          style={{ color: 'var(--accent-text)' }}
         >
           {Math.round(pct)}% complete
         </span>
@@ -121,7 +121,7 @@ function ProgressBar({ count, total }: { count: number; total: number }) {
       >
         <motion.div
           className="h-full rounded-full"
-          style={{ background: 'linear-gradient(90deg, #6366f1, #a78bfa)' }}
+          style={{ background: 'var(--accent)' }}
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
           transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
@@ -148,7 +148,7 @@ function StepRow({ step, status, index, onStart }: StepRowProps) {
   const isLocked = status === 'locked';
 
   const iconBg = isComplete
-    ? 'rgba(16,185,129,0.15)'
+    ? 'rgba(62,207,142,0.15)'
     : isCurrent
     ? 'var(--accent-dim)'
     : 'rgba(71,85,105,0.12)';
@@ -160,9 +160,9 @@ function StepRow({ step, status, index, onStart }: StepRowProps) {
     : 'var(--text-faint)';
 
   const iconBorder = isComplete
-    ? '1px solid rgba(16,185,129,0.25)'
+    ? '1px solid rgba(62,207,142,0.25)'
     : isCurrent
-    ? '1px solid rgba(99,102,241,0.25)'
+    ? '1px solid rgba(207,247,35,0.25)'
     : '1px solid var(--border)';
 
   return (
@@ -206,7 +206,7 @@ function StepRow({ step, status, index, onStart }: StepRowProps) {
       {isComplete && (
         <span
           className="pill text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0"
-          style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}
+          style={{ background: 'rgba(62,207,142,0.12)', color: 'var(--success)' }}
         >
           Done
         </span>
@@ -215,7 +215,7 @@ function StepRow({ step, status, index, onStart }: StepRowProps) {
         <button
           onClick={e => { e.stopPropagation(); onStart(step); }}
           className="text-xs font-bold px-3 py-1.5 rounded-lg shrink-0 transition-opacity hover:opacity-80"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
           Start
         </button>
@@ -236,8 +236,8 @@ function CelebrationCard() {
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       className="rounded-2xl p-8 text-center"
       style={{
-        background: 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(99,102,241,0.12) 100%)',
-        border: '1px solid rgba(16,185,129,0.25)',
+        background: 'linear-gradient(135deg, rgba(62,207,142,0.12) 0%, rgba(207,247,35,0.12) 100%)',
+        border: '1px solid rgba(62,207,142,0.25)',
       }}
     >
       <motion.div
@@ -246,8 +246,8 @@ function CelebrationCard() {
         transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
         className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-5"
         style={{
-          background: 'rgba(16,185,129,0.15)',
-          border: '1px solid rgba(16,185,129,0.3)',
+          background: 'rgba(62,207,142,0.15)',
+          border: '1px solid rgba(62,207,142,0.3)',
         }}
       >
         <CheckCircle size={32} strokeWidth={1.8} style={{ color: 'var(--success)' }} />
@@ -263,8 +263,8 @@ function CelebrationCard() {
       <div
         className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
         style={{
-          background: 'rgba(16,185,129,0.12)',
-          border: '1px solid rgba(16,185,129,0.25)',
+          background: 'rgba(62,207,142,0.12)',
+          border: '1px solid rgba(62,207,142,0.25)',
           color: 'var(--success)',
         }}
       >
@@ -362,10 +362,10 @@ export default function AgencyOnboarding({ user: _user }: Props) {
                   width: 48,
                   height: 48,
                   background: 'var(--accent-dim)',
-                  border: '1px solid rgba(99,102,241,0.25)',
+                  border: '1px solid rgba(207,247,35,0.25)',
                 }}
               >
-                <activeStep.icon size={22} strokeWidth={1.8} style={{ color: 'var(--accent)' }} />
+                <activeStep.icon size={22} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
               </div>
               <div>
                 <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>

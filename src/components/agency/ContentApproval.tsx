@@ -70,10 +70,10 @@ function PlatformIcon({ platform }: { platform: string }) {
 }
 
 function stageBadgeStyle(stage: Stage): React.CSSProperties {
-  if (stage === 'approved') return { background: 'rgba(16,185,129,0.15)', color: 'var(--success)' };
-  if (stage === 'needs_revision') return { background: 'rgba(239,68,68,0.15)', color: 'var(--danger)' };
-  if (stage === 'brand_review') return { background: 'rgba(99,102,241,0.15)', color: 'var(--accent)' };
-  return { background: 'rgba(245,158,11,0.15)', color: 'var(--warning)' };
+  if (stage === 'approved') return { background: 'rgba(62,207,142,0.15)', color: 'var(--success)' };
+  if (stage === 'needs_revision') return { background: 'rgba(240,68,56,0.15)', color: 'var(--danger)' };
+  if (stage === 'brand_review') return { background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)' };
+  return { background: 'rgba(245,165,36,0.15)', color: 'var(--warning)' };
 }
 
 function stageBadgeLabel(stage: Stage): string {
@@ -509,8 +509,8 @@ function DetailView({
           <p className="ios-section-header">Revision Required</p>
           <div
             style={{
-              background: 'rgba(239,68,68,0.1)',
-              border: '1px solid rgba(239,68,68,0.25)',
+              background: 'rgba(240,68,56,0.1)',
+              border: '1px solid rgba(240,68,56,0.25)',
               borderRadius: 12,
               padding: '10px 12px',
               display: 'flex',
@@ -530,7 +530,7 @@ function DetailView({
         <div style={{ borderRadius: 14, padding: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+              <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
               <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-faint)' }}>AI Pre-check</span>
             </div>
             <button
@@ -539,8 +539,8 @@ function DetailView({
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
                 padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
-                background: 'rgba(99,102,241,0.15)', color: '#6366f1',
-                border: '1px solid rgba(99,102,241,0.25)',
+                background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)',
+                border: '1px solid rgba(207,247,35,0.25)',
                 cursor: 'pointer', opacity: checkLoading ? 0.6 : 1,
                 fontFamily: 'inherit',
               }}
@@ -556,7 +556,7 @@ function DetailView({
           {checkText ? (
             <div style={{ borderRadius: 10, padding: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                <div style={{ width: 16, height: 16, borderRadius: 4, background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, fontWeight: 700, color: '#fff' }}>S</div>
+                <div style={{ width: 16, height: 16, borderRadius: 4, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, fontWeight: 700, color: 'var(--on-accent)' }}>S</div>
                 <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)' }}>Signal AI</span>
               </div>
               <p style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', margin: 0 }}>{checkText}</p>
@@ -588,8 +588,8 @@ function DetailView({
               justifyContent: 'center',
               gap: 8,
               padding: '14px',
-              background: 'rgba(16,185,129,0.12)',
-              border: '1px solid rgba(16,185,129,0.3)',
+              background: 'rgba(62,207,142,0.12)',
+              border: '1px solid rgba(62,207,142,0.3)',
               borderRadius: 12,
             }}
           >
@@ -628,7 +628,7 @@ function DetailView({
                 borderRadius: 12,
                 border: 'none',
                 background: 'var(--accent)',
-                color: '#fff',
+                color: 'var(--on-accent)',
                 fontWeight: 700,
                 fontSize: 14,
                 cursor: 'pointer',
@@ -711,8 +711,8 @@ function DetailView({
               justifyContent: 'center',
               gap: 8,
               padding: '14px',
-              background: 'rgba(245,158,11,0.1)',
-              border: '1px solid rgba(245,158,11,0.25)',
+              background: 'rgba(245,165,36,0.1)',
+              border: '1px solid rgba(245,165,36,0.25)',
               borderRadius: 12,
             }}
           >

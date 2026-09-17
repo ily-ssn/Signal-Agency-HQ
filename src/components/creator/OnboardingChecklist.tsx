@@ -96,7 +96,7 @@ function ProgressBar({ pct, count, total }: ProgressBarProps) {
       >
         <motion.div
           className="h-full rounded-full"
-          style={{ background: 'linear-gradient(90deg, #6366f1, #a78bfa)' }}
+          style={{ background: 'var(--accent)' }}
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
           transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
@@ -178,8 +178,8 @@ function StepRow({ step, done, index, onNavigate }: StepRowProps) {
           className="shrink-0 flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg transition-opacity hover:opacity-80 mt-0.5"
           style={{
             background: 'var(--accent-dim)',
-            color: 'var(--accent)',
-            border: '1px solid rgba(99,102,241,0.2)',
+            color: 'var(--accent-text)',
+            border: '1px solid rgba(207,247,35,0.2)',
           }}
         >
           Go
@@ -199,8 +199,8 @@ function CelebrationCard() {
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="rounded-2xl p-6 text-center"
       style={{
-        background: 'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(16,185,129,0.12) 100%)',
-        border: '1px solid rgba(99,102,241,0.25)',
+        background: 'linear-gradient(135deg, rgba(207,247,35,0.15) 0%, rgba(62,207,142,0.12) 100%)',
+        border: '1px solid rgba(207,247,35,0.25)',
       }}
     >
       <motion.div
@@ -208,7 +208,7 @@ function CelebrationCard() {
         animate={{ scale: 1, rotate: 0 }}
         transition={{ duration: 0.5, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
         className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4"
-        style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.25)' }}
+        style={{ background: 'rgba(245,165,36,0.15)', border: '1px solid rgba(245,165,36,0.25)' }}
       >
         <Award size={28} strokeWidth={1.5} style={{ color: 'var(--warning)' }} />
       </motion.div>
@@ -226,8 +226,8 @@ function CelebrationCard() {
       <div
         className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
         style={{
-          background: 'rgba(16,185,129,0.15)',
-          border: '1px solid rgba(16,185,129,0.25)',
+          background: 'rgba(62,207,142,0.15)',
+          border: '1px solid rgba(62,207,142,0.25)',
           color: 'var(--success)',
         }}
       >

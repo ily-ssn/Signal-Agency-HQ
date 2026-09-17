@@ -170,7 +170,7 @@ function PitchDocument({ data }: { data: PitchData }) {
       {/* Document header */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.12))',
+          background: 'linear-gradient(135deg, rgba(207,247,35,0.2), rgba(207,247,35,0.12))',
           borderBottom: '1px solid var(--border-hi)',
           padding: 'clamp(16px, 4vw, 28px) clamp(16px, 4vw, 32px)',
           display: 'flex',
@@ -180,14 +180,14 @@ function PitchDocument({ data }: { data: PitchData }) {
       >
         <div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            Signal<span style={{ color: 'var(--accent)' }}>.</span>
+            Signal<span style={{ color: 'var(--accent-text)' }}>.</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-faint)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 2 }}>
             Signal Agency HQ
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent)', background: 'rgba(99,102,241,0.15)', padding: '4px 10px', borderRadius: 4, border: '1px solid rgba(99,102,241,0.3)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent-text)', background: 'rgba(207,247,35,0.15)', padding: '4px 10px', borderRadius: 4, border: '1px solid rgba(207,247,35,0.3)' }}>
             Confidential Pitch Deck
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 6 }}>
@@ -218,13 +218,13 @@ function PitchDocument({ data }: { data: PitchData }) {
                 width: 52,
                 height: 52,
                 borderRadius: 14,
-                background: 'linear-gradient(135deg, var(--accent), #8b5cf6)',
+                background: 'var(--accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: 18,
                 fontWeight: 800,
-                color: '#fff',
+                color: 'var(--on-accent)',
                 flexShrink: 0,
               }}
             >
@@ -253,8 +253,8 @@ function PitchDocument({ data }: { data: PitchData }) {
               <div
                 style={{
                   marginTop: 12,
-                  background: 'rgba(16,185,129,0.1)',
-                  border: '1px solid rgba(16,185,129,0.2)',
+                  background: 'rgba(62,207,142,0.1)',
+                  border: '1px solid rgba(62,207,142,0.2)',
                   borderRadius: 8,
                   padding: '7px 12px',
                   display: 'inline-flex',
@@ -308,7 +308,7 @@ function PitchDocument({ data }: { data: PitchData }) {
                   padding: '10px 14px',
                 }}
               >
-                <CheckCircle2 size={13} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+                <CheckCircle2 size={13} style={{ color: 'var(--accent-text)', flexShrink: 0, marginTop: 2 }} />
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>{d}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 2 }}>{DELIVERABLE_FORMATS[d]}</div>
@@ -323,7 +323,7 @@ function PitchDocument({ data }: { data: PitchData }) {
           <SectionLabel icon={<BarChart2 size={13} />} label="Investment & Projected ROI" />
           <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
             {[
-              { label: 'Campaign Budget', value: `${fmtGBP(budgetMin)} – ${fmtGBP(budgetMax)}`, color: 'var(--accent)' },
+              { label: 'Campaign Budget', value: `${fmtGBP(budgetMin)} – ${fmtGBP(budgetMax)}`, color: 'var(--accent-text)' },
               { label: 'Projected Reach', value: fmtNum(projectedReach), color: '#60a5fa' },
               { label: 'Projected Engagements', value: fmtNum(projectedEng), color: 'var(--success)' },
             ].map((stat) => (
@@ -365,13 +365,13 @@ function PitchDocument({ data }: { data: PitchData }) {
                     height: 20,
                     borderRadius: '50%',
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(99,102,241,0.3)',
+                    border: '1px solid rgba(207,247,35,0.3)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: 10,
                     fontWeight: 700,
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     flexShrink: 0,
                     marginTop: 1,
                   }}
@@ -405,7 +405,7 @@ function PitchDocument({ data }: { data: PitchData }) {
 function SectionLabel({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ color: 'var(--accent)' }}>{icon}</span>
+      <span style={{ color: 'var(--accent-text)' }}>{icon}</span>
       <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
         {label}
       </span>
@@ -511,7 +511,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 600,
-            border: mobilePane === 'config' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            border: mobilePane === 'config' ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
             background: mobilePane === 'config' ? 'var(--accent-dim)' : 'transparent',
             color: mobilePane === 'config' ? 'var(--accent)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -527,7 +527,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
             borderRadius: 10,
             fontSize: 13,
             fontWeight: 600,
-            border: mobilePane === 'preview' ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+            border: mobilePane === 'preview' ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
             background: mobilePane === 'preview' ? 'var(--accent-dim)' : 'transparent',
             color: mobilePane === 'preview' ? 'var(--accent)' : 'var(--text-secondary)',
             cursor: 'pointer',
@@ -569,7 +569,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                     gap: 10,
                     padding: '10px 12px',
                     borderRadius: 8,
-                    border: isSelected ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+                    border: isSelected ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
                     background: isSelected ? 'var(--accent-dim)' : 'rgba(255,255,255,0.02)',
                     cursor: 'pointer',
                     textAlign: 'left',
@@ -583,7 +583,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                       height: 32,
                       borderRadius: 8,
                       background: isSelected
-                        ? 'linear-gradient(135deg, var(--accent), #8b5cf6)'
+                        ? 'var(--accent)'
                         : 'rgba(255,255,255,0.07)',
                       display: 'flex',
                       alignItems: 'center',
@@ -638,7 +638,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                     gap: 10,
                     padding: '10px 12px',
                     borderRadius: 8,
-                    border: isSelected ? '1px solid rgba(99,102,241,0.5)' : '1px solid var(--border)',
+                    border: isSelected ? '1px solid rgba(207,247,35,0.5)' : '1px solid var(--border)',
                     background: isSelected ? 'var(--accent-dim)' : 'rgba(255,255,255,0.02)',
                     cursor: 'pointer',
                     textAlign: 'left',
@@ -788,7 +788,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
             padding: '13px 0',
             borderRadius: 10,
             background: canGenerate && !loading
-              ? 'linear-gradient(135deg, var(--accent), #8b5cf6)'
+              ? 'var(--accent)'
               : 'rgba(255,255,255,0.05)',
             border: 'none',
             color: canGenerate ? '#fff' : 'var(--text-faint)',
@@ -876,8 +876,8 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                     gap: 7,
                     padding: '9px 16px',
                     borderRadius: 8,
-                    background: pdfReady ? 'rgba(16,185,129,0.15)' : 'var(--accent-dim)',
-                    border: `1px solid ${pdfReady ? 'rgba(16,185,129,0.3)' : 'rgba(99,102,241,0.3)'}`,
+                    background: pdfReady ? 'rgba(62,207,142,0.15)' : 'var(--accent-dim)',
+                    border: `1px solid ${pdfReady ? 'rgba(62,207,142,0.3)' : 'rgba(207,247,35,0.3)'}`,
                     color: pdfReady ? 'var(--success)' : 'var(--accent)',
                     fontSize: 13,
                     fontWeight: 600,
@@ -904,8 +904,8 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                     gap: 7,
                     padding: '9px 16px',
                     borderRadius: 8,
-                    background: copied ? 'rgba(16,185,129,0.12)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${copied ? 'rgba(16,185,129,0.25)' : 'var(--border)'}`,
+                    background: copied ? 'rgba(62,207,142,0.12)' : 'rgba(255,255,255,0.04)',
+                    border: `1px solid ${copied ? 'rgba(62,207,142,0.25)' : 'var(--border)'}`,
                     color: copied ? 'var(--success)' : 'var(--text-secondary)',
                     fontSize: 13,
                     fontWeight: 600,
@@ -950,7 +950,7 @@ export default function PitchBuilder({ user: _user, runAI }: Props) {
                   justifyContent: 'center',
                 }}
               >
-                <Presentation size={24} style={{ color: 'var(--accent)' }} />
+                <Presentation size={24} style={{ color: 'var(--accent-text)' }} />
               </div>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>

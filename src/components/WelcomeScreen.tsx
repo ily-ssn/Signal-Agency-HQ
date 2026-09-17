@@ -13,16 +13,16 @@ interface Props {
 }
 
 const AGENCY_FEATURES = [
-  { icon: Zap,           color: '#6366f1', bg: 'rgba(99,102,241,0.15)',   title: 'AI Command Centre',  desc: 'Live pipeline intelligence and AI-generated daily priorities.' },
-  { icon: Users,         color: '#10b981', bg: 'rgba(16,185,129,0.15)',   title: 'Creator Roster',     desc: 'Health scores, deal history, and one-tap AI pitch generation.' },
-  { icon: Layers,        color: '#f59e0b', bg: 'rgba(245,158,11,0.15)',   title: 'Deal Pipeline',      desc: 'Kanban board with stage tracking and contract generation.' },
+  { icon: Zap,           color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)',   title: 'AI Command Centre',  desc: 'Live pipeline intelligence and AI-generated daily priorities.' },
+  { icon: Users,         color: 'var(--success)', bg: 'rgba(62,207,142,0.15)',   title: 'Creator Roster',     desc: 'Health scores, deal history, and one-tap AI pitch generation.' },
+  { icon: Layers,        color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)',   title: 'Deal Pipeline',      desc: 'Kanban board with stage tracking and contract generation.' },
   { icon: Target,        color: '#38bdf8', bg: 'rgba(56,189,248,0.15)',   title: 'Smart Match',        desc: 'AI matches creators to brand opportunities with fit scoring.' },
 ];
 
 const CREATOR_FEATURES = [
-  { icon: TrendingUp,    color: '#6366f1', bg: 'rgba(99,102,241,0.15)',   title: 'Deals & Earnings',   desc: 'Track every deal from pitch to payment with AI forecasts.' },
-  { icon: BarChart2,     color: '#10b981', bg: 'rgba(16,185,129,0.15)',   title: 'Growth Analytics',   desc: 'Platform breakdowns and AI diagnosis for stagnation.' },
-  { icon: BookOpen,      color: '#f59e0b', bg: 'rgba(245,158,11,0.15)',   title: 'Training Academy',   desc: 'Level up your content and brand partnership skills.' },
+  { icon: TrendingUp,    color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)',   title: 'Deals & Earnings',   desc: 'Track every deal from pitch to payment with AI forecasts.' },
+  { icon: BarChart2,     color: 'var(--success)', bg: 'rgba(62,207,142,0.15)',   title: 'Growth Analytics',   desc: 'Platform breakdowns and AI diagnosis for stagnation.' },
+  { icon: BookOpen,      color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)',   title: 'Training Academy',   desc: 'Level up your content and brand partnership skills.' },
   { icon: MessageCircle, color: '#38bdf8', bg: 'rgba(56,189,248,0.15)',   title: 'Direct Comms',       desc: 'Message your manager with AI-suggested professional replies.' },
 ];
 
@@ -42,7 +42,7 @@ const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
   duration: 5 + (i * 0.4) % 6,
   x: (i * 17 + 3) % 100,
   size: 3 + (i % 4) * 2,
-  color: ['rgba(99,102,241,0.5)', 'rgba(139,92,246,0.4)', 'rgba(56,189,248,0.3)', 'rgba(16,185,129,0.3)'][i % 4],
+  color: ['rgba(207,247,35,0.5)', 'rgba(207,247,35,0.4)', 'rgba(56,189,248,0.3)', 'rgba(62,207,142,0.3)'][i % 4],
 }));
 
 export default function WelcomeScreen({ user, onDismiss }: Props) {
@@ -71,13 +71,13 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                 position: 'absolute',
                 inset: -12,
                 borderRadius: 36,
-                background: 'radial-gradient(circle, rgba(99,102,241,0.35) 0%, transparent 70%)',
+                background: 'radial-gradient(circle, rgba(207,247,35,0.35) 0%, transparent 70%)',
                 pointerEvents: 'none',
               }}
             />
             <div
               className="w-24 h-24 rounded-3xl flex items-center justify-center relative"
-              style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #38bdf8 100%)' }}
+              style={{ background: 'var(--accent)' }}
             >
               <Sparkles size={42} color="#fff" strokeWidth={1.5} />
             </div>
@@ -88,13 +88,13 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.5 }}
           >
-            <div className="text-[11px] font-black uppercase tracking-[0.3em] mb-2" style={{ color: 'var(--accent)' }}>
+            <div className="text-[11px] font-black uppercase tracking-[0.3em] mb-2" style={{ color: 'var(--accent-text)' }}>
               Signal Agency HQ
             </div>
             <h1
               className="syne text-4xl font-black leading-tight mb-4"
               style={{
-                background: 'linear-gradient(135deg, #f1f5f9 30%, #a5b4fc 70%, #818cf8)',
+                background: 'linear-gradient(135deg, var(--text-primary) 30%, #a5b4fc 70%, var(--accent))',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
@@ -115,8 +115,8 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
               transition={{ delay: 0.5, type: 'spring' }}
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold"
               style={{
-                background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.15))',
-                border: '1px solid rgba(99,102,241,0.35)',
+                background: 'linear-gradient(135deg, rgba(207,247,35,0.2), rgba(207,247,35,0.15))',
+                border: '1px solid rgba(207,247,35,0.35)',
                 color: '#a5b4fc',
               }}
             >
@@ -145,7 +145,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             <h2
               className="syne text-2xl font-black"
               style={{
-                background: 'linear-gradient(135deg, #f1f5f9 40%, #a5b4fc)',
+                background: 'linear-gradient(135deg, var(--text-primary) 40%, #a5b4fc)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
@@ -198,7 +198,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
   ];
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: '#0a0a0f', zIndex: 100 }}>
+    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)', zIndex: 100 }}>
 
       {/* Aurora background */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -209,7 +209,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             position: 'absolute',
             top: '-20%', left: '-10%',
             width: '70%', height: '60%',
-            background: 'radial-gradient(ellipse, rgba(99,102,241,0.22) 0%, transparent 70%)',
+            background: 'radial-gradient(ellipse, rgba(207,247,35,0.22) 0%, transparent 70%)',
             borderRadius: '50%',
           }}
         />
@@ -281,9 +281,9 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
           onClick={step < STEPS.length - 1 ? () => setStep(s => s + 1) : onDismiss}
           className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-sm font-bold"
           style={{
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-            color: '#fff',
-            boxShadow: '0 8px 32px rgba(99,102,241,0.35)',
+            background: 'var(--accent)',
+            color: 'var(--on-accent)',
+            boxShadow: 'none',
           }}
         >
           {step < STEPS.length - 1 ? 'Next' : "Let's Go"}

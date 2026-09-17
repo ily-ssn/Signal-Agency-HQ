@@ -48,11 +48,11 @@ function ProgressRing({ pct, size = 56 }: { pct: number; size?: number }) {
 // ── Lesson type badge ─────────────────────────────────────────
 function LessonTypeBadge({ type }: { type: string }) {
   const map: Record<string, { bg: string; color: string; label: string }> = {
-    video:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Video'      },
+    video:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Video'      },
     written:    { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Reading'    },
-    assignment: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Assignment' },
-    quiz:       { bg: 'rgba(16,185,129,0.15)',  color: '#34d399', label: 'Quiz'       },
-    download:   { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Download'   },
+    assignment: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: 'Assignment' },
+    quiz:       { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: 'Quiz'       },
+    download:   { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Download'   },
   };
   const cfg = map[type] ?? map.written;
   return (
@@ -117,7 +117,7 @@ function XPToast({ xp, onDone }: { xp: number; onDone: () => void }) {
     >
       <div
         className="flex items-center gap-2 px-4 py-2.5 rounded-xl"
-        style={{ background: 'var(--accent)', color: '#fff' }}
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
       >
         <Star size={14} strokeWidth={2} />
         <span className="text-sm font-bold">+{xp} XP earned</span>
@@ -332,14 +332,14 @@ export default function MyTraining({ user }: MyTrainingProps) {
       lite: i === 3,
     }));
     const TAG_STYLES = [
-      { bg: 'rgba(16,185,129,0.12)',  color: '#10b981' },
-      { bg: 'rgba(99,102,241,0.12)',  color: '#6366f1' },
-      { bg: 'rgba(236,72,153,0.12)',  color: '#ec4899' },
-      { bg: 'rgba(245,158,11,0.12)',  color: '#f59e0b' },
+      { bg: 'rgba(62,207,142,0.12)',  color: 'var(--success)' },
+      { bg: 'rgba(207,247,35,0.12)',  color: 'var(--accent-text)' },
+      { bg: 'rgba(236,72,153,0.12)',  color: 'var(--accent-text)' },
+      { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
     ];
     const CAT_ICONS = [
-      { bg: 'rgba(99,102,241,0.12)', color: '#6366f1' },
-      { bg: 'rgba(236,72,153,0.12)', color: '#ec4899' },
+      { bg: 'rgba(207,247,35,0.12)', color: 'var(--accent-text)' },
+      { bg: 'rgba(236,72,153,0.12)', color: 'var(--accent-text)' },
       { bg: 'rgba(56,189,248,0.12)', color: '#0ea5e9' },
     ];
 
@@ -391,7 +391,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 disabled={loungeLoading}
                 style={{
                   height: 44, borderRadius: 14, paddingInline: 18,
-                  background: 'var(--accent)', color: '#fff',
+                  background: 'var(--accent)', color: 'var(--on-accent)',
                   border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
                   opacity: loungeLoading ? 0.6 : 1,
                 }}
@@ -403,7 +403,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
             {/* Niche chip hint */}
             {!loungeQuery && loungeNiche && (
               <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
-                Showing <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{loungeNiche}</span> content — search above to explore any niche
+                Showing <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{loungeNiche}</span> content — search above to explore any niche
               </p>
             )}
 
@@ -538,7 +538,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 10,
                   height: 42, padding: '0 8px 0 20px', borderRadius: 999,
-                  background: '#15161a', color: '#fff', border: 'none', cursor: 'pointer',
+                  background: '#141414', color: '#fff', border: 'none', cursor: 'pointer',
                   fontSize: 13, fontWeight: 700,
                 }}
               >
@@ -547,7 +547,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   width: 28, height: 28, borderRadius: '50%', background: '#fff',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <Play size={11} fill="#15161a" color="#15161a" />
+                  <Play size={11} fill="#141414" color="#141414" />
                 </span>
               </button>
             </div>
@@ -644,7 +644,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                             }}
                           >
-                            <Heart size={13} style={{ color: '#15161a' }} />
+                            <Heart size={13} style={{ color: '#141414' }} />
                           </button>
                         </div>
                         {/* Tag pill */}
@@ -667,9 +667,9 @@ export default function MyTraining({ user }: MyTrainingProps) {
                         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, display: 'flex', alignItems: 'center', gap: 9 }}>
                           <div style={{
                             width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-                            background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                            background: 'var(--accent)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            color: '#fff', fontSize: 11, fontWeight: 800,
+                            color: 'var(--on-accent)', fontSize: 11, fontWeight: 800,
                           }}>S</div>
                           <div>
                             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>Signal Academy</div>
@@ -687,7 +687,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
             <div>
               <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
                 <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Your Lesson</h3>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer' }}>See all</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-text)', cursor: 'pointer' }}>See all</span>
               </div>
               <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden' }}>
                 {/* Table header */}
@@ -714,9 +714,9 @@ export default function MyTraining({ user }: MyTrainingProps) {
                       <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
                         <div style={{
                           width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                          background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                          background: 'var(--accent)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          color: '#fff', fontSize: 11, fontWeight: 800,
+                          color: 'var(--on-accent)', fontSize: 11, fontWeight: 800,
                         }}>S</div>
                         <div style={{ minWidth: 0 }}>
                           <div className="truncate" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Signal Academy</div>
@@ -780,15 +780,15 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   </svg>
                   <div style={{
                     position: 'absolute', inset: 14, borderRadius: '50%',
-                    background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                    background: 'var(--accent)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#fff', fontSize: 26, fontWeight: 800,
+                    color: 'var(--on-accent)', fontSize: 26, fontWeight: 800,
                   }}>
                     {initials}
                   </div>
                   <span style={{
                     position: 'absolute', top: 0, right: -4,
-                    background: 'var(--accent)', color: '#fff',
+                    background: 'var(--accent)', color: 'var(--on-accent)',
                     fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 999,
                   }}>
                     {overallPct}%
@@ -853,7 +853,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
                     <div style={{
                       width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                      background: 'linear-gradient(135deg,#f59e0b,#ec4899)',
+                      background: 'linear-gradient(135deg,var(--warning),var(--accent))',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       color: '#fff', fontSize: 13, fontWeight: 800,
                     }}>
@@ -884,7 +884,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
               <button style={{
                 width: '100%', height: 38, borderRadius: 10,
                 background: 'var(--accent-dim)', border: 'none',
-                color: 'var(--accent)', cursor: 'pointer',
+                color: 'var(--accent-text)', cursor: 'pointer',
                 fontSize: 12.5, fontWeight: 700,
               }}>
                 See All
@@ -922,7 +922,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 <div className="glass-card rounded-xl p-4">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Progress</span>
-                    <span className="text-xs font-bold num" style={{ color: 'var(--accent)' }}>
+                    <span className="text-xs font-bold num" style={{ color: 'var(--accent-text)' }}>
                       {sheetProgram.progress_pct ?? 0}%
                     </span>
                   </div>
@@ -995,9 +995,9 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   <button
                     className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
                     style={{
-                      background: 'rgba(16,185,129,0.12)',
+                      background: 'rgba(62,207,142,0.12)',
                       color: 'var(--success)',
-                      border: '1px solid rgba(16,185,129,0.25)',
+                      border: '1px solid rgba(62,207,142,0.25)',
                       height: 52,
                     }}
                   >
@@ -1009,7 +1009,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                     onClick={() => { setSheetProgram(null); openProgram(sheetProgram); }}
                     disabled={!sheetProgram.is_enrolled}
                     className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-40"
-                    style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)', height: 52 }}
                   >
                     <Play size={16} strokeWidth={2} fill="currentColor" />
                     {sheetProgram.progress_pct && sheetProgram.progress_pct > 0 ? 'Continue Program' : 'Start Program'}
@@ -1098,7 +1098,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   </span>
                   <span
                     className="text-[10px] font-bold px-1.5 py-0.5 rounded"
-                    style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                    style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                   >
                     +{mod.xp_reward} XP
                   </span>
@@ -1154,7 +1154,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
             )}
             <span
               className="text-[10px] font-bold px-1.5 py-0.5 rounded"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
             >
               +{selectedLesson.xp_reward} XP
             </span>
@@ -1282,7 +1282,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
             {submitted ? (
               <div
                 className="flex items-center gap-3 p-4 rounded-xl"
-                style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}
+                style={{ background: 'rgba(62,207,142,0.08)', border: '1px solid rgba(62,207,142,0.2)' }}
               >
                 <CheckCircle size={18} style={{ color: 'var(--success)' }} />
                 <div>
@@ -1293,7 +1293,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 </div>
                 <span
                   className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full"
-                  style={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24' }}
+                  style={{ background: 'rgba(245,165,36,0.15)', color: 'var(--warning)' }}
                 >
                   Pending
                 </span>
@@ -1338,7 +1338,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                   onClick={() => { setSubmitted(true); markComplete(); }}
                   disabled={!assignmentText.trim()}
                   className="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80 disabled:opacity-40"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                 >
                   <Upload size={14} strokeWidth={2} />
                   Submit Assignment
@@ -1359,7 +1359,7 @@ export default function MyTraining({ user }: MyTrainingProps) {
                 setAssignmentFile('');
               }}
               className="flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-              style={{ color: 'var(--accent)' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               Next: {nextLesson.title}
               <ChevronRight size={14} strokeWidth={2} />
@@ -1422,7 +1422,7 @@ function StickyMarkComplete({
           <button
             onClick={onMark}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-opacity"
-            style={{ background: '#10b981', color: '#fff' }}
+            style={{ background: 'var(--success)', color: '#fff' }}
           >
             <CheckCircle size={16} strokeWidth={2.5} />
             Mark Complete
@@ -1446,7 +1446,7 @@ function StickyMarkComplete({
           <button
             onClick={onNext}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-opacity"
-            style={{ background: 'var(--accent)', color: '#fff' }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
           >
             Next: {nextLesson.title}
             <ChevronRight size={16} strokeWidth={2.5} />

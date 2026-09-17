@@ -1,33 +1,103 @@
 @import "tailwindcss";
 
-/* ── Design tokens ─────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   Signal — product design tokens
+
+   ONE system, shared with the public site. The app used to run on its own
+   indigo-on-blue-black palette while the site ran on ink/paper/acid, which
+   made them read as two different products bolted together. The values
+   below are the site's, so a token change in either place means the same
+   thing in both.
+
+   The names are deliberately unchanged (--accent, --bg-surface, …). There
+   are ~460 var(--accent) references across 45 files; renaming would have
+   meant touching all of them to achieve what redefining achieves for free.
+
+   DIRECTION MATTERS for the accent. Acid on ink measures ~15.8:1 and ink on
+   acid the same, so it works as a fill with DARK text on it. Light text on
+   acid is ~1.2:1 — unreadable. Anything sitting on an accent fill must use
+   --on-accent, never --text-primary.
+   ═══════════════════════════════════════════════════════════════ */
 :root {
-  --bg-base:     #0a0a0f;
+  /* ── Ground ── ink ramp, matching --pub-ink on the site.
+     Was #0a0a0f: a blue-black that quietly tinted every neutral above it. */
+  --bg-base:     #0a0a0a;
   --bg-surface:  rgba(255,255,255,0.04);
   --bg-elevated: rgba(255,255,255,0.07);
-  --border:      rgba(255,255,255,0.07);
-  --border-hi:   rgba(255,255,255,0.12);
-  --accent:      #6366f1;
-  --accent-dim:  rgba(99,102,241,0.15);
-  --accent-glow: rgba(99,102,241,0.25);
-  --text-primary:   #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-faint:     #475569;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger:  #ef4444;
+  --border:      rgba(255,255,255,0.08);
+  --border-hi:   rgba(255,255,255,0.14);
 
-  /* iOS-style spacing */
+  /* ── Ink text ── alphas carried over from the site, where they were set
+     by measured contrast rather than by eye: secondary ~9.6:1 on the
+     ground, faint ~5.9:1. Both clear 4.5:1 at the 10-11px label sizes the
+     product actually uses. */
+  --text-primary:   #f7f7f5;
+  --text-secondary: rgba(247,247,245,0.72);
+  --text-faint:     rgba(247,247,245,0.55);
+
+  /* ── The one accent ── sampled from the Signal mark.
+     Rationed on purpose: primary action, active navigation, focus. When
+     everything is the accent, nothing is. */
+  --accent:     #cff723;
+  --accent-dim: rgba(207,247,35,0.12);
+  /* Text/icons sitting ON an accent fill. */
+  --on-accent:  #0a0a0a;
+  /* Accent used AS text. On ink the acid itself is 15.8:1, so these are the
+     same value here — but they must stay separate tokens, because on paper
+     acid measures ~1.1:1 and the light theme has to override this one alone. */
+  --accent-text: var(--accent);
+
+  /* ── Status ── semantic, and deliberately NOT green-yellow: the accent
+     already owns that region, and a success green sitting next to acid
+     reads as a second brand colour rather than a state. Never the only
+     carrier of meaning — every status pairs with a label or an icon. */
+  --success: #3ecf8e;
+  --warning: #f5a524;
+  --danger:  #f04438;
+
+  /* ── Radius ── the site is editorial: tight corners, hairline rules.
+     A 20px radius on a data card reads consumer-app, not agency. */
+  --r-xs: 2px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-pill: 9999px;
+
+  /* ── Space ── 4px base. Proximity is meaning: the gap inside a group must
+     stay visibly smaller than the gap between groups. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* ── Type ── the display face is what makes a screen read as Signal;
+     Montserrat alone reads as any competent dashboard. */
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', system-ui, sans-serif;
+  --font-ui:      'Syne', system-ui, -apple-system, sans-serif;
+  --font-body:    'Montserrat', system-ui, -apple-system, sans-serif;
+
+  /* ── Motion ── press/hover is near-instant; things that travel take
+     longer. Entering eases out, leaving eases in. */
+  --dur-press: 120ms;
+  --dur:       200ms;
+  --dur-slow:  320ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in:  cubic-bezier(0.4, 0, 1, 1);
+
+  /* Device chrome */
   --tab-bar-height: 64px;
   --header-height:  52px;
   --safe-bottom:    env(safe-area-inset-bottom, 0px);
   --safe-top:       env(safe-area-inset-top, 0px);
   --safe-left:      env(safe-area-inset-left, 0px);
   --safe-right:     env(safe-area-inset-right, 0px);
-
-  /* iOS spring feel */
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Base ───────────────────────────────────────────────────── */
@@ -48,11 +118,11 @@ html {
 body, #root {
   height: 100%;
   background: var(--bg-base);
-  /* Subtle purple/blue ambient glow */
-  background-image: radial-gradient(ellipse at 20% 0%, rgba(99,102,241,0.08) 0%, transparent 50%),
-                    radial-gradient(ellipse at 80% 100%, rgba(59,130,246,0.06) 0%, transparent 50%);
+  /* No ambient wash. Two radial gradients used to tint the whole product
+     indigo — the default move when a colour decision has not been made. The
+     ground is flat ink now; depth comes from surface steps and hairlines. */
   color: var(--text-primary);
-  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Prevent text size adjustment on orientation change */
@@ -105,25 +175,34 @@ button, a, [role="button"] {
 }
 
 /* ── Light mode ─────────────────────────────────────────────── */
+/* Paper, matching --pub-paper on the site. Was #f0f2f8, a cool blue-grey
+   that belonged to the old indigo palette and clashed with the warm paper
+   the marketing site and the portal already use. */
 [data-theme="light"] {
-  --bg-base:        #f0f2f8;
-  --bg-surface:     rgba(255,255,255,0.85);
-  --bg-elevated:    rgba(255,255,255,0.95);
-  --border:         rgba(0,0,0,0.08);
-  --border-hi:      rgba(0,0,0,0.14);
-  --text-primary:   #0f172a;
-  --text-secondary: #475569;
-  --text-faint:     #94a3b8;
-  --success: #059669;
-  --warning: #d97706;
-  --danger:  #dc2626;
+  --bg-base:        #f4f3ef;
+  --bg-surface:     #ffffff;
+  --bg-elevated:    #ffffff;
+  --border:         rgba(10,10,10,0.08);
+  --border-hi:      rgba(10,10,10,0.14);
+  --text-primary:   #0a0a0a;
+  --text-secondary: rgba(10,10,10,0.72);
+  --text-faint:     rgba(10,10,10,0.6);
+
+  /* The accent stays a FILL here — acid on paper measures ~1.1:1, and the
+     site's own rule is never to set it as a colour on a light spread. Where
+     the accent has to carry emphasis AS TEXT, it drops to the same hue at a
+     legible lightness (~8:1 on paper) rather than reverting to plain ink, so
+     the emphasis survives the theme switch. Status colours darken likewise. */
+  --accent-dim: rgba(207,247,35,0.22);
+  --accent-text: #4a5600;
+  --success: #12805c;
+  --warning: #a35c00;
+  --danger:  #b42318;
 }
 
 [data-theme="light"] body,
 [data-theme="light"] #root {
   background: var(--bg-base);
-  background-image: radial-gradient(ellipse at 20% 0%, rgba(99,102,241,0.06) 0%, transparent 50%),
-                    radial-gradient(ellipse at 80% 100%, rgba(59,130,246,0.04) 0%, transparent 50%);
 }
 
 [data-theme="light"] .bottom-sheet { background: #fff; }
@@ -230,9 +309,9 @@ button, a, [role="button"] {
 
 /* ── Accent utilities ───────────────────────────────────────── */
 .accent-bg { background: var(--accent); }
-.accent-text { color: var(--accent); }
+.accent-text { color: var(--accent-text); }
 .accent-dim { background: var(--accent-dim); }
-.accent-border { border-color: rgba(99,102,241,0.3); }
+.accent-border { border-color: rgba(207,247,35,0.32); }
 
 /* ── XP bar ─────────────────────────────────────────────────── */
 .xp-bar {
@@ -244,8 +323,10 @@ button, a, [role="button"] {
 .xp-bar-fill {
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #6366f1, #a78bfa);
-  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Flat, not a fade: a gradient here was decoration standing in for a
+     colour decision, and it hardcoded the old indigo/violet pair. */
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-out);
 }
 
 /* ── iOS Tab bar ────────────────────────────────────────────── */

@@ -147,7 +147,7 @@ function MetricItem({ label, value, sub }: { label: string; value: string; sub?:
       style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
     >
       <div className="syne num text-base font-black" style={{ color: 'var(--text-primary)' }}>{value}</div>
-      {sub && <div className="text-[10px]" style={{ color: 'var(--accent)' }}>{sub}</div>}
+      {sub && <div className="text-[10px]" style={{ color: 'var(--accent-text)' }}>{sub}</div>}
       <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>{label}</div>
     </div>
   );
@@ -189,7 +189,7 @@ function LogForm({ onClose }: LogFormProps) {
       <div className="flex flex-col items-center gap-4 px-5 py-10">
         <div
           className="w-16 h-16 rounded-full flex items-center justify-center"
-          style={{ background: 'rgba(16,185,129,0.15)' }}
+          style={{ background: 'rgba(62,207,142,0.15)' }}
         >
           <CheckCircle size={30} style={{ color: 'var(--success)' }} />
         </div>
@@ -200,7 +200,7 @@ function LogForm({ onClose }: LogFormProps) {
         <button
           onClick={onClose}
           className="pressable px-8 py-3 rounded-xl text-sm font-semibold"
-          style={{ background: 'var(--accent)', color: '#fff' }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
           Done
         </button>
@@ -227,7 +227,7 @@ function LogForm({ onClose }: LogFormProps) {
         onClick={() => setSubmitted(true)}
         disabled={!vals.brand.trim() || !vals.views}
         className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40"
-        style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)', height: 52 }}
       >
         <Plus size={15} strokeWidth={2} />
         Log Campaign
@@ -257,7 +257,7 @@ function CampaignDetailContent({ campaign: c, onLog }: DetailProps) {
         <div className="flex items-center gap-3 pt-2">
           <div
             className="w-12 h-12 rounded-2xl flex items-center justify-center syne font-black text-lg shrink-0"
-            style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+            style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
           >
             {c.brand.charAt(0)}
           </div>
@@ -328,7 +328,7 @@ function CampaignDetailContent({ campaign: c, onLog }: DetailProps) {
         <button
           onClick={onLog}
           className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
-          style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
+          style={{ background: 'var(--accent)', color: 'var(--on-accent)', height: 52 }}
         >
           <Plus size={15} strokeWidth={2} />
           Log New Campaign
@@ -418,7 +418,7 @@ export default function CampaignPerformance({ user: _user }: Props) {
               tickLine={false}
               width={36}
             />
-            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(99,102,241,0.06)' }} />
+            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(207,247,35,0.06)' }} />
             <Bar dataKey="views" fill="var(--accent)" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
@@ -447,7 +447,7 @@ export default function CampaignPerformance({ user: _user }: Props) {
                 <div className="flex items-center gap-3">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center syne font-black text-base shrink-0"
-                    style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                    style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                   >
                     {c.brand.charAt(0)}
                   </div>
@@ -478,9 +478,9 @@ export default function CampaignPerformance({ user: _user }: Props) {
                   <span
                     className="pill text-[11px] font-bold"
                     style={{
-                      background: isSubmitted ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)',
+                      background: isSubmitted ? 'rgba(62,207,142,0.12)' : 'rgba(245,165,36,0.12)',
                       color: isSubmitted ? 'var(--success)' : 'var(--warning)',
-                      border: `1px solid ${isSubmitted ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)'}`,
+                      border: `1px solid ${isSubmitted ? 'rgba(62,207,142,0.2)' : 'rgba(245,165,36,0.2)'}`,
                     }}
                   >
                     {isSubmitted ? (

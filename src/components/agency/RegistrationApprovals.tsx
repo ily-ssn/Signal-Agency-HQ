@@ -18,9 +18,9 @@ function timeAgo(iso: string): string {
 }
 
 const STATUS_CONFIG = {
-  pending:  { label: 'Pending',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)',  border: 'rgba(245,158,11,0.2)'  },
-  approved: { label: 'Approved', color: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.2)' },
-  rejected: { label: 'Rejected', color: '#ef4444', bg: 'rgba(239,68,68,0.10)',   border: 'rgba(239,68,68,0.2)'  },
+  pending:  { label: 'Pending',  color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)',  border: 'rgba(245,165,36,0.2)'  },
+  approved: { label: 'Approved', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)', border: 'rgba(62,207,142,0.2)' },
+  rejected: { label: 'Rejected', color: 'var(--danger)', bg: 'rgba(240,68,56,0.10)',   border: 'rgba(240,68,56,0.2)'  },
 };
 
 type FilterTab = 'pending' | 'approved' | 'rejected' | 'all';
@@ -125,7 +125,7 @@ export default function RegistrationApprovals({ user }: Props) {
           style={{
             display: 'flex', alignItems: 'flex-start', gap: 10,
             padding: '12px 14px', marginBottom: 16, borderRadius: 12,
-            background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)',
+            background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.22)',
           }}
         >
           <span style={{ flex: 1, fontSize: 12.5, lineHeight: 1.55, color: 'var(--danger)' }}>
@@ -150,9 +150,9 @@ export default function RegistrationApprovals({ user }: Props) {
         className="grid grid-cols-3 gap-3 mb-6"
       >
         {[
-          { label: 'Pending', val: registrations.filter(r => r.status === 'pending').length, color: '#f59e0b' },
-          { label: 'Approved', val: registrations.filter(r => r.status === 'approved').length, color: '#10b981' },
-          { label: 'Rejected', val: registrations.filter(r => r.status === 'rejected').length, color: '#ef4444' },
+          { label: 'Pending', val: registrations.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
+          { label: 'Approved', val: registrations.filter(r => r.status === 'approved').length, color: 'var(--success)' },
+          { label: 'Rejected', val: registrations.filter(r => r.status === 'rejected').length, color: 'var(--danger)' },
         ].map(s => (
           <div
             key={s.label}
@@ -238,8 +238,8 @@ export default function RegistrationApprovals({ user }: Props) {
                 <div className="flex items-center gap-3 p-4">
                   {/* Avatar */}
                   <div
-                    className="w-11 h-11 rounded-full flex items-center justify-center syne font-black text-sm shrink-0 text-white"
-                    style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', boxShadow: '0 0 12px rgba(99,102,241,0.3)' }}
+                    className="w-11 h-11 rounded-full flex items-center justify-center syne font-black text-sm shrink-0"
+                    style={{ color: 'var(--on-accent)',  background: 'var(--accent)', boxShadow: 'none' }}
                   >
                     {initials}
                   </div>
@@ -259,7 +259,7 @@ export default function RegistrationApprovals({ user }: Props) {
                     {handle && (
                       <div className="flex items-center gap-1 mt-1">
                         <Globe size={10} style={{ color: 'var(--text-faint)' }} />
-                        <span className="text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>@{handle}</span>
+                        <span className="text-[11px] font-semibold" style={{ color: 'var(--accent-text)' }}>@{handle}</span>
                         <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>· {platform}</span>
                       </div>
                     )}
@@ -289,9 +289,9 @@ export default function RegistrationApprovals({ user }: Props) {
                       disabled={actioning === reg.id || !reg.user_id}
                       className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
                       style={{
-                        background: 'rgba(16,185,129,0.12)',
-                        color: '#10b981',
-                        border: '1px solid rgba(16,185,129,0.25)',
+                        background: 'rgba(62,207,142,0.12)',
+                        color: 'var(--success)',
+                        border: '1px solid rgba(62,207,142,0.25)',
                         cursor: reg.user_id ? 'pointer' : 'not-allowed',
                         opacity: actioning === reg.id ? 0.6 : 1,
                       }}
@@ -305,9 +305,9 @@ export default function RegistrationApprovals({ user }: Props) {
                       disabled={actioning === reg.id || !reg.user_id}
                       className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
                       style={{
-                        background: 'rgba(239,68,68,0.08)',
-                        color: '#f87171',
-                        border: '1px solid rgba(239,68,68,0.2)',
+                        background: 'rgba(240,68,56,0.08)',
+                        color: 'var(--danger)',
+                        border: '1px solid rgba(240,68,56,0.2)',
                         cursor: reg.user_id ? 'pointer' : 'not-allowed',
                         opacity: actioning === reg.id ? 0.6 : 1,
                       }}
@@ -383,7 +383,7 @@ export default function RegistrationApprovals({ user }: Props) {
                     if (reg) handleReject(reg);
                   }}
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold"
-                  style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', cursor: 'pointer' }}
+                  style={{ background: 'rgba(240,68,56,0.15)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.3)', cursor: 'pointer' }}
                 >
                   Confirm Reject
                 </motion.button>

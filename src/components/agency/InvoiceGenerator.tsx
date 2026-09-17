@@ -99,9 +99,9 @@ function formatGBP(n: number): string {
 
 function StatusPill({ status }: { status: InvoiceStatus }) {
   const cfg: Record<InvoiceStatus, { label: string; color: string; bg: string }> = {
-    paid: { label: 'Paid', color: 'var(--success)', bg: 'rgba(16,185,129,0.12)' },
-    outstanding: { label: 'Outstanding', color: 'var(--warning)', bg: 'rgba(245,158,11,0.12)' },
-    overdue: { label: 'Overdue', color: 'var(--danger)', bg: 'rgba(239,68,68,0.12)' },
+    paid: { label: 'Paid', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)' },
+    outstanding: { label: 'Outstanding', color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)' },
+    overdue: { label: 'Overdue', color: 'var(--danger)', bg: 'rgba(240,68,56,0.12)' },
   };
   const c = cfg[status];
   return (
@@ -231,7 +231,7 @@ export default function InvoiceGenerator({ user: _user }: Props) {
           width: '100%',
           height: 48,
           background: 'var(--accent)',
-          color: '#fff',
+          color: 'var(--on-accent)',
           border: 'none',
           borderRadius: 14,
           fontSize: 15,
@@ -387,7 +387,7 @@ export default function InvoiceGenerator({ user: _user }: Props) {
                       width: 32,
                       height: 32,
                       borderRadius: 10,
-                      background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                      background: 'var(--accent)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -752,7 +752,7 @@ export default function InvoiceGenerator({ user: _user }: Props) {
               width: '100%',
               height: 52,
               background: 'var(--accent)',
-              color: '#fff',
+              color: 'var(--on-accent)',
               border: 'none',
               borderRadius: 16,
               fontSize: 16,

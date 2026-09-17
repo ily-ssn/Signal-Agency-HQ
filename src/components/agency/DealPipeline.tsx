@@ -42,7 +42,7 @@ function AIAlertText({ text }: { text: string }) {
       )}
       {bulletLines.map((line, i) => (
         <div key={i} className="flex items-start gap-2">
-          <span className="mt-0.5 shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: 'rgba(239,68,68,0.7)', marginTop: 5 }} />
+          <span className="mt-0.5 shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: 'rgba(240,68,56,0.7)', marginTop: 5 }} />
           <span>{renderInline(stripBullet(line))}</span>
         </div>
       ))}
@@ -93,19 +93,19 @@ function useIsMobile(): boolean {
 // ── Stage color config ────────────────────────────────────────────────────────
 
 const STAGE_COLOR: Record<DealStage, { text: string; bg: string; border: string; topBar: string }> = {
-  prospecting:     { text: '#94a3b8', bg: 'rgba(148,163,184,0.1)',  border: 'rgba(148,163,184,0.2)', topBar: '#475569' },
+  prospecting:     { text: 'var(--text-secondary)', bg: 'rgba(148,163,184,0.1)',  border: 'rgba(148,163,184,0.2)', topBar: 'var(--text-faint)' },
   pitched:         { text: '#60a5fa', bg: 'rgba(96,165,250,0.1)',   border: 'rgba(96,165,250,0.2)',  topBar: '#3b82f6' },
-  negotiating:     { text: '#fbbf24', bg: 'rgba(251,191,36,0.1)',   border: 'rgba(251,191,36,0.2)',  topBar: '#f59e0b' },
-  contracted:      { text: '#818cf8', bg: 'rgba(129,140,248,0.1)',  border: 'rgba(129,140,248,0.2)', topBar: '#6366f1' },
-  brief_delivered: { text: '#a78bfa', bg: 'rgba(167,139,250,0.1)', border: 'rgba(167,139,250,0.2)', topBar: '#8b5cf6' },
-  content_live:    { text: '#34d399', bg: 'rgba(52,211,153,0.1)',   border: 'rgba(52,211,153,0.2)',  topBar: '#10b981' },
+  negotiating:     { text: 'var(--warning)', bg: 'rgba(245,165,36,0.1)',   border: 'rgba(245,165,36,0.2)',  topBar: 'var(--warning)' },
+  contracted:      { text: 'var(--accent)', bg: 'rgba(207,247,35,0.1)',  border: 'rgba(207,247,35,0.2)', topBar: 'var(--accent)' },
+  brief_delivered: { text: 'var(--accent)', bg: 'rgba(207,247,35,0.1)', border: 'rgba(207,247,35,0.2)', topBar: 'var(--accent)' },
+  content_live:    { text: 'var(--success)', bg: 'rgba(62,207,142,0.1)',   border: 'rgba(62,207,142,0.2)',  topBar: 'var(--success)' },
   payment_pending: { text: '#fb923c', bg: 'rgba(251,146,60,0.1)',   border: 'rgba(251,146,60,0.2)',  topBar: '#f97316' },
-  closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.1)',  border: 'rgba(110,231,183,0.2)', topBar: '#10b981' },
+  closed:          { text: '#6ee7b7', bg: 'rgba(110,231,183,0.1)',  border: 'rgba(110,231,183,0.2)', topBar: 'var(--success)' },
 };
 
 // ── Confetti burst ────────────────────────────────────────────────────────────
 function fireConfetti() {
-  const colors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#38bdf8', '#a78bfa'];
+  const colors = ['var(--accent)', 'var(--success)', 'var(--warning)', 'var(--accent)', '#38bdf8', 'var(--accent)'];
   for (let i = 0; i < 60; i++) {
     const el = document.createElement('div');
     el.className = 'confetti-particle';
@@ -141,12 +141,12 @@ function CreatorAvatarStack({ names }: { names: string[] }) {
           style={{
             width: 22,
             height: 22,
-            background: 'linear-gradient(135deg,#6366f1,#7c3aed)',
+            background: 'var(--accent)',
             border: '1.5px solid var(--bg-base)',
             marginLeft: i > 0 ? -6 : 0,
             fontSize: 8,
             fontWeight: 700,
-            color: '#fff',
+            color: 'var(--on-accent)',
             fontFamily: 'Syne, sans-serif',
             zIndex: names.length - i,
           }}
@@ -264,14 +264,14 @@ function DealCard({
       {/* Creators + value */}
       <div className="flex items-center justify-between mb-2">
         {!isMobile && <CreatorAvatarStack names={deal.creator_names} />}
-        <div className={`syne font-black text-sm num ${isMobile ? '' : ''}`} style={{ color: '#6366f1' }}>
+        <div className={`syne font-black text-sm num ${isMobile ? '' : ''}`} style={{ color: 'var(--accent-text)' }}>
           {fmtGBP(deal.deal_value)}
         </div>
         {/* Deadline compact on mobile */}
         {isMobile && deal.deadline && (
           <div
             className="flex items-center gap-1 text-[10px]"
-            style={{ color: isUrgent ? '#ef4444' : 'var(--text-faint)' }}
+            style={{ color: isUrgent ? 'var(--danger)' : 'var(--text-faint)' }}
           >
             {isUrgent && <AlertCircle size={9} />}
             <Calendar size={9} />
@@ -289,7 +289,7 @@ function DealCard({
       {!isMobile && deal.deadline && (
         <div
           className="flex items-center gap-1 text-[10px] mb-2"
-          style={{ color: isUrgent ? '#ef4444' : 'var(--text-faint)' }}
+          style={{ color: isUrgent ? 'var(--danger)' : 'var(--text-faint)' }}
         >
           {isUrgent && <AlertCircle size={10} />}
           <Calendar size={10} />
@@ -476,7 +476,7 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
               <option
                 key={s.key}
                 value={s.key}
-                style={{ background: '#11111a', color: 'var(--text-primary)' }}
+                style={{ background: '#111111', color: 'var(--text-primary)' }}
               >
                 {s.label}
               </option>
@@ -488,9 +488,9 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
       {/* Financials */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Deal Value', val: fmtGBP(deal.deal_value), color: '#6366f1' },
-          { label: 'Commission', val: `${deal.agency_commission_pct}%`, color: '#a78bfa' },
-          { label: 'Creator Payout', val: fmtGBP(deal.creator_payout), color: '#10b981' },
+          { label: 'Deal Value', val: fmtGBP(deal.deal_value), color: 'var(--accent-text)' },
+          { label: 'Commission', val: `${deal.agency_commission_pct}%`, color: 'var(--accent-text)' },
+          { label: 'Creator Payout', val: fmtGBP(deal.creator_payout), color: 'var(--success)' },
         ].map((f) => (
           <div
             key={f.label}
@@ -538,7 +538,7 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
             </div>
             <div
               className="flex items-center gap-1.5 text-sm"
-              style={{ color: isUrgent ? '#ef4444' : 'var(--text-primary)' }}
+              style={{ color: isUrgent ? 'var(--danger)' : 'var(--text-primary)' }}
             >
               {isUrgent && <AlertCircle size={13} />}
               {deal.deadline
@@ -569,9 +569,9 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
                 key={name}
                 className="text-xs px-2.5 py-1 rounded-full font-medium"
                 style={{
-                  background: 'rgba(99,102,241,0.12)',
-                  color: '#818cf8',
-                  border: '1px solid rgba(99,102,241,0.2)',
+                  background: 'rgba(207,247,35,0.12)',
+                  color: 'var(--accent-text)',
+                  border: '1px solid rgba(207,247,35,0.2)',
                 }}
               >
                 {name}
@@ -634,13 +634,13 @@ Include: campaign objective, content pillars, visual direction, do's and don'ts,
             exit={{ opacity: 0, height: 0 }}
             className="rounded-xl p-4"
             style={{
-              background: 'rgba(99,102,241,0.06)',
-              border: '1px solid rgba(99,102,241,0.2)',
+              background: 'rgba(207,247,35,0.06)',
+              border: '1px solid rgba(207,247,35,0.2)',
             }}
           >
             <div
               className="text-[10px] font-black uppercase tracking-[0.2em] mb-3"
-              style={{ color: '#6366f1' }}
+              style={{ color: 'var(--accent-text)' }}
             >
               AI-Generated Brief
             </div>
@@ -693,7 +693,7 @@ function DealDetailModal({
       <div
         className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl"
         style={{
-          background: '#11111a',
+          background: '#111111',
           border: '1px solid var(--border-hi)',
           boxShadow: '0 32px 80px rgba(0,0,0,0.6)',
         }}
@@ -824,7 +824,7 @@ function NewDealModal({
       <div
         className="relative w-full max-w-lg rounded-2xl"
         style={{
-          background: '#11111a',
+          background: '#111111',
           border: '1px solid var(--border-hi)',
           boxShadow: '0 32px 80px rgba(0,0,0,0.6)',
         }}
@@ -866,7 +866,7 @@ function NewDealModal({
                 onChange={(e) => setForm({ ...form, brand_name: e.target.value })}
               />
               {errors.brand_name && (
-                <span className="text-[10px]" style={{ color: '#ef4444' }}>{errors.brand_name}</span>
+                <span className="text-[10px]" style={{ color: 'var(--danger)' }}>{errors.brand_name}</span>
               )}
             </div>
 
@@ -880,7 +880,7 @@ function NewDealModal({
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
               />
               {errors.title && (
-                <span className="text-[10px]" style={{ color: '#ef4444' }}>{errors.title}</span>
+                <span className="text-[10px]" style={{ color: 'var(--danger)' }}>{errors.title}</span>
               )}
             </div>
 
@@ -897,7 +897,7 @@ function NewDealModal({
                   onChange={(e) => setForm({ ...form, deal_value: e.target.value })}
                 />
                 {errors.deal_value && (
-                  <span className="text-[10px]" style={{ color: '#ef4444' }}>{errors.deal_value}</span>
+                  <span className="text-[10px]" style={{ color: 'var(--danger)' }}>{errors.deal_value}</span>
                 )}
               </div>
               <div>
@@ -908,7 +908,7 @@ function NewDealModal({
                   onChange={(e) => setForm({ ...form, platform: e.target.value })}
                 >
                   {Object.entries(PLATFORM_CONFIG).map(([key, cfg]) => (
-                    <option key={key} value={key} style={{ background: '#11111a' }}>
+                    <option key={key} value={key} style={{ background: '#111111' }}>
                       {cfg.label}
                     </option>
                   ))}
@@ -927,7 +927,7 @@ function NewDealModal({
                 onChange={(e) => setForm({ ...form, deliverables: e.target.value })}
               />
               {errors.deliverables && (
-                <span className="text-[10px]" style={{ color: '#ef4444' }}>{errors.deliverables}</span>
+                <span className="text-[10px]" style={{ color: 'var(--danger)' }}>{errors.deliverables}</span>
               )}
             </div>
 
@@ -950,7 +950,7 @@ function NewDealModal({
                   onChange={(e) => setForm({ ...form, stage: e.target.value as DealStage })}
                 >
                   {DEAL_STAGES.map((s) => (
-                    <option key={s.key} value={s.key} style={{ background: '#11111a' }}>
+                    <option key={s.key} value={s.key} style={{ background: '#111111' }}>
                       {s.label}
                     </option>
                   ))}
@@ -1071,7 +1071,7 @@ export default function DealPipeline({
           </h1>
           <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>
             8 stages ·{' '}
-            <span className="num font-semibold" style={{ color: '#6366f1' }}>
+            <span className="num font-semibold" style={{ color: 'var(--accent-text)' }}>
               {fmtGBP(totalPipeline)}
             </span>{' '}
             pipeline value
@@ -1096,13 +1096,13 @@ export default function DealPipeline({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             className="flex items-start gap-3 px-4 md:px-6 py-3"
-            style={{ background: 'rgba(99,102,241,0.07)', borderBottom: '1px solid rgba(99,102,241,0.2)' }}
+            style={{ background: 'rgba(207,247,35,0.07)', borderBottom: '1px solid rgba(207,247,35,0.2)' }}
           >
-            <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white shrink-0 mt-0.5" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+            <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 mt-0.5" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 mb-0.5">
-                <Sparkles size={11} style={{ color: 'var(--accent)' }} />
-                <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Pipeline Alert</span>
+                <Sparkles size={11} style={{ color: 'var(--accent-text)' }} />
+                <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: 'var(--accent-text)' }}>Pipeline Alert</span>
               </div>
               <AIAlertText text={bottleneckText} />
             </div>
@@ -1139,7 +1139,7 @@ export default function DealPipeline({
         style={{
           width: 56,
           height: 56,
-          boxShadow: '0 8px 32px rgba(99,102,241,0.45)',
+          boxShadow: 'none',
           cursor: 'pointer',
         }}
         aria-label="New Deal"

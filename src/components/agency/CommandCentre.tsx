@@ -38,16 +38,16 @@ function formatFollowers(n: number): string {
 
 function stageBadgeStyle(stage: string): React.CSSProperties {
   const map: Record<string, React.CSSProperties> = {
-    prospecting:     { background: 'rgba(148,163,184,0.12)', color: '#94a3b8' },
+    prospecting:     { background: 'rgba(148,163,184,0.12)', color: 'var(--text-secondary)' },
     pitched:         { background: 'rgba(96,165,250,0.12)',  color: '#60a5fa' },
-    negotiating:     { background: 'rgba(251,191,36,0.12)',  color: '#fbbf24' },
-    contracted:      { background: 'rgba(99,102,241,0.15)',  color: '#818cf8' },
-    brief_delivered: { background: 'rgba(167,139,250,0.12)', color: '#a78bfa' },
-    content_live:    { background: 'rgba(16,185,129,0.12)',  color: '#10b981' },
-    payment_pending: { background: 'rgba(245,158,11,0.12)',  color: '#f59e0b' },
-    closed:          { background: 'rgba(148,163,184,0.08)', color: '#64748b' },
+    negotiating:     { background: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
+    contracted:      { background: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)' },
+    brief_delivered: { background: 'rgba(207,247,35,0.12)', color: 'var(--accent-text)' },
+    content_live:    { background: 'rgba(62,207,142,0.12)',  color: 'var(--success)' },
+    payment_pending: { background: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
+    closed:          { background: 'rgba(148,163,184,0.08)', color: 'var(--text-secondary)' },
   };
-  return map[stage] ?? { background: 'rgba(148,163,184,0.1)', color: '#94a3b8' };
+  return map[stage] ?? { background: 'rgba(148,163,184,0.1)', color: 'var(--text-secondary)' };
 }
 
 function stageLabel(stage: string): string {
@@ -87,18 +87,18 @@ function brandInitials(name: string): string {
 
 // ── Avatar gradient ───────────────────────────────────────────
 const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg,#6366f1,#8b5cf6)',
-  'linear-gradient(135deg,#0ea5e9,#6366f1)',
-  'linear-gradient(135deg,#ec4899,#8b5cf6)',
-  'linear-gradient(135deg,#10b981,#0ea5e9)',
+  'var(--accent)',
+  'linear-gradient(135deg,#0ea5e9,var(--accent))',
+  'var(--accent)',
+  'linear-gradient(135deg,var(--success),#0ea5e9)',
 ];
 
 const BRAND_GRADIENTS = [
-  'linear-gradient(135deg,#6366f1,#818cf8)',
+  'var(--accent)',
   'linear-gradient(135deg,#0ea5e9,#38bdf8)',
-  'linear-gradient(135deg,#ec4899,#f472b6)',
-  'linear-gradient(135deg,#f59e0b,#fbbf24)',
-  'linear-gradient(135deg,#10b981,#34d399)',
+  'linear-gradient(135deg,var(--accent),#f472b6)',
+  'var(--warning)',
+  'var(--success)',
 ];
 
 function avatarInitial(name: string): string {
@@ -181,36 +181,36 @@ function buildTickerItems(): { dot: string; text: string }[] {
     const creator = deal.creator_names[0] ?? 'creator';
     const value = `£${deal.deal_value.toLocaleString('en-GB')}`;
     if (deal.stage === 'closed') {
-      items.push({ dot: '#10b981', text: `${deal.brand_name} × ${creator} — closed · ${value} earned` });
+      items.push({ dot: 'var(--success)', text: `${deal.brand_name} × ${creator} — closed · ${value} earned` });
     } else if (deal.stage === 'content_live') {
-      items.push({ dot: '#6366f1', text: `${creator}'s ${deal.brand_name} content is live` });
+      items.push({ dot: 'var(--accent)', text: `${creator}'s ${deal.brand_name} content is live` });
     } else if (deal.stage === 'brief_delivered') {
-      items.push({ dot: '#a78bfa', text: `${deal.brand_name} brief delivered to ${creator}` });
+      items.push({ dot: 'var(--accent)', text: `${deal.brand_name} brief delivered to ${creator}` });
     } else if (deal.stage === 'contracted') {
-      items.push({ dot: '#6366f1', text: `Contract signed: ${deal.brand_name} × ${creator} · ${value}` });
+      items.push({ dot: 'var(--accent)', text: `Contract signed: ${deal.brand_name} × ${creator} · ${value}` });
     } else if (deal.stage === 'negotiating') {
-      items.push({ dot: '#f59e0b', text: `${deal.brand_name} × ${creator} in negotiation · ${value}` });
+      items.push({ dot: 'var(--warning)', text: `${deal.brand_name} × ${creator} in negotiation · ${value}` });
     } else if (deal.stage === 'pitched') {
       items.push({ dot: '#38bdf8', text: `${deal.brand_name} pitched to ${creator}` });
     }
     if (deal.deadline) {
       const days = Math.ceil((new Date(deal.deadline).getTime() - Date.now()) / 86400000);
       if (days >= 0 && days <= 5) {
-        items.push({ dot: '#f59e0b', text: `${deal.brand_name} deadline ${days === 0 ? 'today' : `in ${days}d`} — ${creator}` });
+        items.push({ dot: 'var(--warning)', text: `${deal.brand_name} deadline ${days === 0 ? 'today' : `in ${days}d`} — ${creator}` });
       }
     }
   }
 
   for (const flag of DEMO_HEALTH_FLAGS) {
     items.push({
-      dot: flag.severity === 'critical' ? '#ef4444' : '#f59e0b',
+      dot: flag.severity === 'critical' ? 'var(--danger)' : 'var(--warning)',
       text: `${flag.creator_name}: ${flag.flag.split('—')[0].trim()}`,
     });
   }
 
   if (DEMO_CREATORS.length > 0) {
     const avgHealth = Math.round(DEMO_CREATORS.reduce((s, c) => s + (c.health_score ?? 70), 0) / DEMO_CREATORS.length);
-    items.push({ dot: '#10b981', text: `Roster avg health score: ${avgHealth}/100 · ${DEMO_CREATORS.length} active creators` });
+    items.push({ dot: 'var(--success)', text: `Roster avg health score: ${avgHealth}/100 · ${DEMO_CREATORS.length} active creators` });
   }
 
   return items;
@@ -372,7 +372,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
           numValue={kpiRevenue} prefix="£"
           sub={`${closedDeals.length} deal${closedDeals.length !== 1 ? 's' : ''} closed`}
           icon={TrendingUp}
-          iconColor="#10b981" iconBg="rgba(16,185,129,0.12)"
+          iconColor="var(--success)" iconBg="rgba(62,207,142,0.12)"
           delay={0.04}
         />
         <KpiCard
@@ -395,7 +395,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
           numValue={kpiCommission} prefix="£"
           sub={`20% avg commission`}
           icon={CheckCircle2}
-          iconColor="#f59e0b" iconBg="rgba(245,158,11,0.12)"
+          iconColor="var(--warning)" iconBg="rgba(245,165,36,0.12)"
           delay={0.16}
         />
       </div>
@@ -421,7 +421,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
           </span>
           <span
             className="ml-auto text-xs font-bold num px-2 py-0.5 rounded-full"
-            style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }}
+            style={{ background: 'rgba(245,165,36,0.12)', color: 'var(--warning)' }}
           >
             {DEMO_HEALTH_FLAGS.length}
           </span>
@@ -465,8 +465,8 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
                   className="shrink-0 text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full"
                   style={
                     isCritical
-                      ? { background: 'rgba(239,68,68,0.12)', color: 'var(--danger)' }
-                      : { background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }
+                      ? { background: 'rgba(240,68,56,0.12)', color: 'var(--danger)' }
+                      : { background: 'rgba(245,165,36,0.12)', color: 'var(--warning)' }
                   }
                 >
                   {flag.severity}
@@ -503,7 +503,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
             className="flex items-center gap-1.5 rounded-lg transition-colors pressable"
             style={{
               background: 'var(--accent-dim)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               opacity: aiLoading ? 0.5 : 1,
               padding: '6px 8px',
             }}
@@ -565,7 +565,7 @@ export default function CommandCentre({ user, runAI }: CommandCentreProps) {
                     <li className="flex items-start gap-3 py-3">
                       <span
                         className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black num mt-0.5"
-                        style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                        style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                       >
                         {i + 1}
                       </span>

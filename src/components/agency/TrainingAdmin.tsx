@@ -26,15 +26,15 @@ function SparkleStar({ size, style }: { size: number; style?: React.CSSPropertie
 }
 
 const CAT_ICONS = [
-  { bg: 'rgba(99,102,241,0.12)', color: '#6366f1' },
-  { bg: 'rgba(236,72,153,0.12)', color: '#ec4899' },
+  { bg: 'rgba(207,247,35,0.12)', color: 'var(--accent-text)' },
+  { bg: 'rgba(236,72,153,0.12)', color: 'var(--accent-text)' },
   { bg: 'rgba(56,189,248,0.12)', color: '#0ea5e9' },
 ];
 const TAG_STYLES = [
-  { bg: 'rgba(16,185,129,0.12)',  color: '#10b981' },
-  { bg: 'rgba(99,102,241,0.12)',  color: '#6366f1' },
-  { bg: 'rgba(236,72,153,0.12)',  color: '#ec4899' },
-  { bg: 'rgba(245,158,11,0.12)',  color: '#f59e0b' },
+  { bg: 'rgba(62,207,142,0.12)',  color: 'var(--success)' },
+  { bg: 'rgba(207,247,35,0.12)',  color: 'var(--accent-text)' },
+  { bg: 'rgba(236,72,153,0.12)',  color: 'var(--accent-text)' },
+  { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)' },
 ];
 
 function timeAgo(iso: string) {
@@ -50,11 +50,11 @@ function timeAgo(iso: string) {
 function statusBadge(status: string) {
   switch (status) {
     case 'approved':
-      return { label: 'Approved', color: '#10b981', bg: 'rgba(16,185,129,0.12)' };
+      return { label: 'Approved', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)' };
     case 'needs_revision':
-      return { label: 'Needs Revision', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' };
+      return { label: 'Needs Revision', color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)' };
     default:
-      return { label: 'Submitted', color: '#6366f1', bg: 'rgba(99,102,241,0.12)' };
+      return { label: 'Submitted', color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.12)' };
   }
 }
 
@@ -198,7 +198,7 @@ export default function TrainingAdmin({ user }: Props) {
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 10,
                       height: 42, padding: '0 8px 0 20px', borderRadius: 999,
-                      background: '#15161a', color: '#fff', border: 'none', cursor: 'pointer',
+                      background: '#141414', color: '#fff', border: 'none', cursor: 'pointer',
                       fontSize: 13, fontWeight: 700,
                     }}
                   >
@@ -207,7 +207,7 @@ export default function TrainingAdmin({ user }: Props) {
                       width: 28, height: 28, borderRadius: '50%', background: '#fff',
                       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     }}>
-                      <Plus size={13} color="#15161a" strokeWidth={2.5} />
+                      <Plus size={13} color="#141414" strokeWidth={2.5} />
                     </span>
                   </button>
                 </div>
@@ -293,7 +293,7 @@ export default function TrainingAdmin({ user }: Props) {
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                               }}
                             >
-                              <Edit3 size={12} style={{ color: '#15161a' }} />
+                              <Edit3 size={12} style={{ color: '#141414' }} />
                             </button>
                           </div>
                           {/* Tag pill */}
@@ -328,7 +328,7 @@ export default function TrainingAdmin({ user }: Props) {
                               width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                               borderTop: '1px solid var(--border)', paddingTop: 10,
                               background: 'transparent', border: 'none', cursor: 'pointer',
-                              fontSize: 12, fontWeight: 700, color: 'var(--accent)',
+                              fontSize: 12, fontWeight: 700, color: 'var(--accent-text)',
                             }}
                           >
                             <Eye size={13} />
@@ -359,7 +359,7 @@ export default function TrainingAdmin({ user }: Props) {
                                       >
                                         <div
                                           className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0"
-                                          style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                                          style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                                         >
                                           {mod.order_index}
                                         </div>
@@ -368,13 +368,13 @@ export default function TrainingAdmin({ user }: Props) {
                                             {mod.title}
                                           </div>
                                         </div>
-                                        <span className="flex items-center gap-1 text-[9.5px] font-semibold shrink-0" style={{ color: '#f59e0b' }}>
+                                        <span className="flex items-center gap-1 text-[9.5px] font-semibold shrink-0" style={{ color: 'var(--warning)' }}>
                                           <Star size={9} />
                                           {mod.xp_reward}
                                         </span>
                                         {mod.is_locked
                                           ? <Lock size={11} style={{ color: 'var(--text-faint)' }} />
-                                          : <Unlock size={11} style={{ color: '#10b981' }} />}
+                                          : <Unlock size={11} style={{ color: 'var(--success)' }} />}
                                       </div>
                                     ))
                                   ) : (
@@ -384,7 +384,7 @@ export default function TrainingAdmin({ user }: Props) {
                                   )}
                                   <button
                                     className="w-full flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-semibold"
-                                    style={{ background: 'var(--bg-elevated)', color: 'var(--accent)', borderTop: '1px solid var(--border)' }}
+                                    style={{ background: 'var(--bg-elevated)', color: 'var(--accent-text)', borderTop: '1px solid var(--border)' }}
                                   >
                                     <Plus size={11} />
                                     Add Module
@@ -405,7 +405,7 @@ export default function TrainingAdmin({ user }: Props) {
                     <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Recent Submissions</h3>
                     <span
                       onClick={() => setTab('reviews')}
-                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent)', cursor: 'pointer' }}
+                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--accent-text)', cursor: 'pointer' }}
                     >
                       See all
                     </span>
@@ -435,9 +435,9 @@ export default function TrainingAdmin({ user }: Props) {
                           <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
                             <div style={{
                               width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-                              background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                              background: 'var(--accent)',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              color: '#fff', fontSize: 11, fontWeight: 800,
+                              color: 'var(--on-accent)', fontSize: 11, fontWeight: 800,
                             }}>{initials}</div>
                             <div className="truncate" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{a.creator_name}</div>
                           </div>
@@ -543,7 +543,7 @@ export default function TrainingAdmin({ user }: Props) {
                   <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
                     <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Pending Reviews</h3>
                     <span style={{
-                      fontSize: 11, fontWeight: 800, color: '#fff',
+                      fontSize: 11, fontWeight: 800, color: 'var(--on-accent)',
                       background: 'var(--accent)', padding: '2px 9px', borderRadius: 999,
                     }}>{pendingCount}</span>
                   </div>
@@ -559,7 +559,7 @@ export default function TrainingAdmin({ user }: Props) {
                         <div className="flex items-center gap-2.5" style={{ minWidth: 0 }}>
                           <div style={{
                             width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                            background: 'linear-gradient(135deg,#f59e0b,#ec4899)',
+                            background: 'linear-gradient(135deg,var(--warning),var(--accent))',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             color: '#fff', fontSize: 13, fontWeight: 800,
                           }}>{initials}</div>
@@ -589,7 +589,7 @@ export default function TrainingAdmin({ user }: Props) {
                     style={{
                       width: '100%', height: 38, borderRadius: 10,
                       background: 'var(--accent-dim)', border: 'none',
-                      color: 'var(--accent)', cursor: 'pointer',
+                      color: 'var(--accent-text)', cursor: 'pointer',
                       fontSize: 12.5, fontWeight: 700,
                     }}
                   >
@@ -627,9 +627,9 @@ export default function TrainingAdmin({ user }: Props) {
                   className="card-border p-5 overflow-hidden"
                   style={{
                     borderLeft: a.status === 'needs_revision'
-                      ? '3px solid #ef4444'
+                      ? '3px solid var(--danger)'
                       : a.status === 'approved'
-                        ? '3px solid #10b981'
+                        ? '3px solid var(--success)'
                         : '3px solid var(--accent)',
                   }}
                 >
@@ -668,7 +668,7 @@ export default function TrainingAdmin({ user }: Props) {
                         <button
                           onClick={() => toggleContentExpand(a.id)}
                           className="ml-1 font-semibold"
-                          style={{ color: 'var(--accent)' }}
+                          style={{ color: 'var(--accent-text)' }}
                         >
                           {isExpanded ? ' Show less' : '... Read more'}
                         </button>
@@ -680,11 +680,11 @@ export default function TrainingAdmin({ user }: Props) {
                   {a.status === 'needs_revision' && a.feedback && (
                     <div
                       className="rounded-xl p-3 mb-4 flex gap-2"
-                      style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}
+                      style={{ background: 'rgba(245,165,36,0.08)', border: '1px solid rgba(245,165,36,0.2)' }}
                     >
-                      <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: '#f59e0b' }} />
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--warning)' }} />
                       <div>
-                        <div className="text-[10px] font-black uppercase tracking-[0.15em] mb-1" style={{ color: '#f59e0b' }}>
+                        <div className="text-[10px] font-black uppercase tracking-[0.15em] mb-1" style={{ color: 'var(--warning)' }}>
                           Feedback Sent
                         </div>
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -698,7 +698,7 @@ export default function TrainingAdmin({ user }: Props) {
                   {a.status === 'needs_revision' && (
                     <div
                       className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide px-3 py-1.5 rounded-full mb-4"
-                      style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b' }}
+                      style={{ background: 'rgba(245,165,36,0.1)', color: 'var(--warning)' }}
                     >
                       <Circle size={8} />
                       Pending Resubmission
@@ -709,7 +709,7 @@ export default function TrainingAdmin({ user }: Props) {
                   {a.status === 'approved' && (
                     <div
                       className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide px-3 py-1.5 rounded-full mb-4"
-                      style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}
+                      style={{ background: 'rgba(62,207,142,0.1)', color: 'var(--success)' }}
                     >
                       <CheckCircle size={12} />
                       Approved
@@ -723,9 +723,9 @@ export default function TrainingAdmin({ user }: Props) {
                         <button
                           onClick={() => approveAssignment(a.id)}
                           className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all"
-                          style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(16,185,129,0.25)')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'rgba(16,185,129,0.15)')}
+                          style={{ background: 'rgba(62,207,142,0.15)', color: 'var(--success)' }}
+                          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(62,207,142,0.25)')}
+                          onMouseLeave={e => (e.currentTarget.style.background = 'rgba(62,207,142,0.15)')}
                         >
                           <CheckCircle size={13} />
                           Approve
@@ -733,9 +733,9 @@ export default function TrainingAdmin({ user }: Props) {
                         <button
                           onClick={() => showFeedbackFor(a.id)}
                           className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all"
-                          style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(245,158,11,0.22)')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'rgba(245,158,11,0.12)')}
+                          style={{ background: 'rgba(245,165,36,0.12)', color: 'var(--warning)' }}
+                          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(245,165,36,0.22)')}
+                          onMouseLeave={e => (e.currentTarget.style.background = 'rgba(245,165,36,0.12)')}
                         >
                           <AlertTriangle size={13} />
                           Request Revision
@@ -762,7 +762,7 @@ export default function TrainingAdmin({ user }: Props) {
                                   border: '1px solid var(--border)',
                                   color: 'var(--text-primary)',
                                 }}
-                                onFocus={e => (e.currentTarget.style.borderColor = 'rgba(245,158,11,0.4)')}
+                                onFocus={e => (e.currentTarget.style.borderColor = 'rgba(245,165,36,0.4)')}
                                 onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
                               />
                               <div className="flex gap-2">
@@ -778,8 +778,8 @@ export default function TrainingAdmin({ user }: Props) {
                                   disabled={!feedbackTexts[a.id]?.trim()}
                                   className="px-4 py-1.5 rounded-lg text-xs font-bold transition-all"
                                   style={{
-                                    background: 'rgba(245,158,11,0.15)',
-                                    color: '#f59e0b',
+                                    background: 'rgba(245,165,36,0.15)',
+                                    color: 'var(--warning)',
                                     opacity: feedbackTexts[a.id]?.trim() ? 1 : 0.5,
                                   }}
                                 >
@@ -863,7 +863,7 @@ export default function TrainingAdmin({ user }: Props) {
                         border: '1px solid var(--border)',
                         color: 'var(--text-primary)',
                       }}
-                      onFocus={e => (e.currentTarget.style.borderColor = 'rgba(99,102,241,0.5)')}
+                      onFocus={e => (e.currentTarget.style.borderColor = 'rgba(207,247,35,0.5)')}
                       onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
                     />
                   </div>
@@ -882,7 +882,7 @@ export default function TrainingAdmin({ user }: Props) {
                         border: '1px solid var(--border)',
                         color: 'var(--text-primary)',
                       }}
-                      onFocus={e => (e.currentTarget.style.borderColor = 'rgba(99,102,241,0.5)')}
+                      onFocus={e => (e.currentTarget.style.borderColor = 'rgba(207,247,35,0.5)')}
                       onBlur={e => (e.currentTarget.style.borderColor = 'var(--border)')}
                     />
                   </div>
@@ -926,7 +926,7 @@ export default function TrainingAdmin({ user }: Props) {
                     className="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all"
                     style={{
                       background: 'var(--accent)',
-                      color: '#fff',
+                      color: 'var(--on-accent)',
                       opacity: newProgram.title.trim() ? 1 : 0.5,
                     }}
                     onMouseEnter={e => { if (newProgram.title.trim()) e.currentTarget.style.opacity = '0.85'; }}

@@ -159,9 +159,9 @@ const BRIEFS: ContentBrief[] = [
 // ── Helpers ───────────────────────────────────────────────────
 
 const STATUS_CFG: Record<BriefStatus, { label: string; color: string; bg: string }> = {
-  new:       { label: 'New',       color: '#818cf8', bg: 'rgba(99,102,241,0.18)' },
-  in_review: { label: 'In Review', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
-  approved:  { label: 'Approved',  color: '#10b981', bg: 'rgba(16,185,129,0.15)' },
+  new:       { label: 'New',       color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.18)' },
+  in_review: { label: 'In Review', color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)' },
+  approved:  { label: 'Approved',  color: 'var(--success)', bg: 'rgba(62,207,142,0.15)' },
 };
 
 function PlatformBadge({ platform }: { platform: Platform }) {
@@ -293,7 +293,7 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Mood Board ─────────────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+                <Sparkles size={14} style={{ color: 'var(--accent-text)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Mood Board
                 </p>
@@ -323,7 +323,7 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Brand Voice ────────────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <FileText size={14} style={{ color: 'var(--accent)' }} />
+                <FileText size={14} style={{ color: 'var(--accent-text)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Brand Voice
                 </p>
@@ -356,25 +356,25 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Dos ────────────────────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <CheckCircle2 size={14} style={{ color: '#10b981' }} />
+                <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Dos
                 </p>
               </div>
               <div
                 className="rounded-xl overflow-hidden"
-                style={{ border: '1px solid rgba(16,185,129,0.2)' }}
+                style={{ border: '1px solid rgba(62,207,142,0.2)' }}
               >
                 {activeBrief.dos.map((item, idx) => (
                   <div
                     key={idx}
                     className="flex items-start gap-3 px-4 py-3"
                     style={{
-                      background: 'rgba(16,185,129,0.05)',
-                      borderBottom: idx < activeBrief.dos.length - 1 ? '1px solid rgba(16,185,129,0.12)' : 'none',
+                      background: 'rgba(62,207,142,0.05)',
+                      borderBottom: idx < activeBrief.dos.length - 1 ? '1px solid rgba(62,207,142,0.12)' : 'none',
                     }}
                   >
-                    <CheckCircle2 size={14} style={{ color: '#10b981', flexShrink: 0, marginTop: 1 }} />
+                    <CheckCircle2 size={14} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 1 }} />
                     <span className="text-sm" style={{ color: 'var(--text-primary)' }}>
                       {item}
                     </span>
@@ -386,25 +386,25 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Don'ts ─────────────────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <XCircle size={14} style={{ color: '#ef4444' }} />
+                <XCircle size={14} style={{ color: 'var(--danger)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Don'ts
                 </p>
               </div>
               <div
                 className="rounded-xl overflow-hidden"
-                style={{ border: '1px solid rgba(239,68,68,0.2)' }}
+                style={{ border: '1px solid rgba(240,68,56,0.2)' }}
               >
                 {activeBrief.donts.map((item, idx) => (
                   <div
                     key={idx}
                     className="flex items-start gap-3 px-4 py-3"
                     style={{
-                      background: 'rgba(239,68,68,0.05)',
-                      borderBottom: idx < activeBrief.donts.length - 1 ? '1px solid rgba(239,68,68,0.12)' : 'none',
+                      background: 'rgba(240,68,56,0.05)',
+                      borderBottom: idx < activeBrief.donts.length - 1 ? '1px solid rgba(240,68,56,0.12)' : 'none',
                     }}
                   >
-                    <XCircle size={14} style={{ color: '#ef4444', flexShrink: 0, marginTop: 1 }} />
+                    <XCircle size={14} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
                     <span className="text-sm" style={{ color: 'var(--text-primary)' }}>
                       {item}
                     </span>
@@ -416,7 +416,7 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Deliverables ───────────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <Package size={14} style={{ color: 'var(--accent)' }} />
+                <Package size={14} style={{ color: 'var(--accent-text)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Deliverables
                 </p>
@@ -436,7 +436,7 @@ export default function ContentBriefViewer({ user }: Props) {
                   >
                     <span
                       className="num text-xs font-bold flex-shrink-0 mt-0.5 w-5 text-center"
-                      style={{ color: 'var(--accent)' }}
+                      style={{ color: 'var(--accent-text)' }}
                     >
                       {idx + 1}
                     </span>
@@ -451,7 +451,7 @@ export default function ContentBriefViewer({ user }: Props) {
             {/* ── Hashtags & Mentions ────────────────────────── */}
             <section>
               <div className="flex items-center gap-2 mb-3">
-                <Hash size={14} style={{ color: 'var(--accent)' }} />
+                <Hash size={14} style={{ color: 'var(--accent-text)' }} />
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                   Hashtags &amp; Mentions
                 </p>
@@ -463,8 +463,8 @@ export default function ContentBriefViewer({ user }: Props) {
                     className="pill text-xs font-medium"
                     style={{
                       background: 'var(--accent-dim)',
-                      color: '#818cf8',
-                      border: '1px solid rgba(99,102,241,0.2)',
+                      color: 'var(--accent-text)',
+                      border: '1px solid rgba(207,247,35,0.2)',
                     }}
                   >
                     {tag}
@@ -490,7 +490,7 @@ export default function ContentBriefViewer({ user }: Props) {
             <section>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={14} style={{ color: 'var(--accent)' }} />
+                  <Sparkles size={14} style={{ color: 'var(--accent-text)' }} />
                   <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
                     Content Hooks
                   </p>
@@ -499,7 +499,7 @@ export default function ContentBriefViewer({ user }: Props) {
                   onClick={() => handleGenerateHooks(activeBrief)}
                   disabled={hooksLoading[activeBrief.id]}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-                  style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+                  style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
                 >
                   <span>✦</span> {hooksLoading[activeBrief.id] ? 'Thinking…' : hooksForBriefId === activeBrief.id ? 'Hide' : 'Generate Hooks'}
                 </button>
@@ -507,7 +507,7 @@ export default function ContentBriefViewer({ user }: Props) {
               {hooksForBriefId === activeBrief.id && (
                 <div className="rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                    <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
                     <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
                     {hooksLoading[activeBrief.id] && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
                   </div>
@@ -532,7 +532,7 @@ export default function ContentBriefViewer({ user }: Props) {
               style={{
                 height: 52,
                 background: 'var(--accent)',
-                color: '#fff',
+                color: 'var(--on-accent)',
               }}
               onClick={() => {/* demo — no-op */}}
             >

@@ -63,15 +63,15 @@ function isThisWeek(isoString: string): boolean {
 
 function AvatarCircle({ title, type }: { title: string; type: AppNotification['type'] }) {
   const GRADIENTS: Record<string, string> = {
-    deal:        'linear-gradient(135deg, #6366f1, #8b5cf6)',
-    payment:     'linear-gradient(135deg, #10b981, #059669)',
-    content:     'linear-gradient(135deg, #a855f7, #7c3aed)',
-    training:    'linear-gradient(135deg, #f59e0b, #d97706)',
+    deal:        'var(--accent)',
+    payment:     'linear-gradient(135deg, var(--success), #059669)',
+    content:     'linear-gradient(135deg, #a855f7, var(--accent))',
+    training:    'linear-gradient(135deg, var(--warning), #d97706)',
     growth:      'linear-gradient(135deg, #14b8a6, #0d9488)',
     negotiation: 'linear-gradient(135deg, #f97316, #ea580c)',
-    warning:     'linear-gradient(135deg, #ef4444, #dc2626)',
-    success:     'linear-gradient(135deg, #10b981, #047857)',
-    info:        'linear-gradient(135deg, #6366f1, #4f46e5)',
+    warning:     'linear-gradient(135deg, var(--danger), #dc2626)',
+    success:     'linear-gradient(135deg, var(--success), #047857)',
+    info:        'linear-gradient(135deg, var(--accent), #4f46e5)',
   };
   return (
     <div style={{
@@ -122,7 +122,7 @@ function NotificationRow({
         gap: 16,
         padding: '18px 24px',
         cursor: 'pointer',
-        background: !is_read ? 'rgba(99,102,241,0.03)' : 'transparent',
+        background: !is_read ? 'rgba(207,247,35,0.03)' : 'transparent',
         borderBottom: isLast ? 'none' : '1px solid var(--border)',
         position: 'relative',
         transition: 'background 0.12s',
@@ -139,8 +139,8 @@ function NotificationRow({
           {priority === 'urgent' && (
             <span style={{
               fontSize: 9, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase',
-              color: '#ef4444', background: 'rgba(239,68,68,0.12)',
-              border: '1px solid rgba(239,68,68,0.22)', borderRadius: 99,
+              color: 'var(--danger)', background: 'rgba(240,68,56,0.12)',
+              border: '1px solid rgba(240,68,56,0.22)', borderRadius: 99,
               padding: '1px 7px', flexShrink: 0,
             }}>
               URGENT
@@ -185,8 +185,8 @@ function NotificationRow({
             style={{
               marginTop: 7, padding: '3px 12px', borderRadius: 99,
               fontSize: 12, fontWeight: 600,
-              background: 'var(--accent-dim)', color: 'var(--accent)',
-              border: '1px solid rgba(99,102,241,0.28)', cursor: 'pointer',
+              background: 'var(--accent-dim)', color: 'var(--accent-text)',
+              border: '1px solid rgba(207,247,35,0.28)', cursor: 'pointer',
             }}
           >
             {action_label} →
@@ -201,7 +201,7 @@ function NotificationRow({
             <div style={{
               width: 10, height: 10, borderRadius: '50%',
               background: 'var(--accent)',
-              boxShadow: '0 0 6px rgba(99,102,241,0.5)',
+              boxShadow: 'none',
             }} />
           )}
         </div>

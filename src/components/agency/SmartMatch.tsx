@@ -67,10 +67,10 @@ function formatFollowers(n?: number): string {
 }
 
 const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg,#6366f1,#8b5cf6)',
-  'linear-gradient(135deg,#ec4899,#f97316)',
-  'linear-gradient(135deg,#10b981,#06b6d4)',
-  'linear-gradient(135deg,#f59e0b,#ef4444)',
+  'var(--accent)',
+  'linear-gradient(135deg,var(--accent),#f97316)',
+  'linear-gradient(135deg,var(--success),#06b6d4)',
+  'linear-gradient(135deg,var(--warning),var(--danger))',
 ];
 
 function avatarGradient(id: string): string {
@@ -80,7 +80,7 @@ function avatarGradient(id: string): string {
 
 function ScorePill({ score }: { score: number }) {
   const color = score >= 80 ? 'var(--success)' : score >= 60 ? 'var(--warning)' : 'var(--text-faint)';
-  const bg = score >= 80 ? 'rgba(16,185,129,0.12)' : score >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(71,85,105,0.18)';
+  const bg = score >= 80 ? 'rgba(62,207,142,0.12)' : score >= 60 ? 'rgba(245,165,36,0.12)' : 'rgba(71,85,105,0.18)';
   return (
     <span
       className="pill"
@@ -193,7 +193,7 @@ export default function SmartMatch({ user }: Props) {
             width: '100%',
             height: 48,
             background: 'var(--accent)',
-            color: '#fff',
+            color: 'var(--on-accent)',
             border: 'none',
             borderRadius: 14,
             fontSize: 15,
@@ -359,10 +359,10 @@ export default function SmartMatch({ user }: Props) {
                                         style={{
                                           height: 28,
                                           paddingInline: 8,
-                                          background: aiFitKey === `${mr.creator.id}-${opp.id}` ? 'rgba(99,102,241,0.15)' : 'transparent',
-                                          border: '1px solid rgba(99,102,241,0.4)',
+                                          background: aiFitKey === `${mr.creator.id}-${opp.id}` ? 'rgba(207,247,35,0.15)' : 'transparent',
+                                          border: '1px solid rgba(207,247,35,0.4)',
                                           borderRadius: 8,
-                                          color: '#6366f1',
+                                          color: 'var(--accent-text)',
                                           fontSize: 11,
                                           fontWeight: 700,
                                           cursor: 'pointer',
@@ -374,7 +374,7 @@ export default function SmartMatch({ user }: Props) {
                                         <Sparkles size={9} />✦ Fit
                                       </motion.button>
                                       {isPitched ? (
-                                        <span style={{ height: 28, paddingInline: 10, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--success)', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: 8 }}>
+                                        <span style={{ height: 28, paddingInline: 10, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--success)', background: 'rgba(62,207,142,0.1)', border: '1px solid rgba(62,207,142,0.25)', borderRadius: 8 }}>
                                           <CheckCircle size={10} strokeWidth={2.5} /> Pitched
                                         </span>
                                       ) : (
@@ -387,7 +387,7 @@ export default function SmartMatch({ user }: Props) {
                                             background: 'transparent',
                                             border: '1px solid var(--accent)',
                                             borderRadius: 8,
-                                            color: 'var(--accent)',
+                                            color: 'var(--accent-text)',
                                             fontSize: 11,
                                             fontWeight: 700,
                                             cursor: 'pointer',
@@ -411,14 +411,14 @@ export default function SmartMatch({ user }: Props) {
                                   animate={{ opacity: 1, height: 'auto' }}
                                   style={{ padding: '0 16px 12px', overflow: 'hidden' }}
                                 >
-                                  <div className="rounded-xl p-3" style={{ background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.18)' }}>
+                                  <div className="rounded-xl p-3" style={{ background: 'rgba(207,247,35,0.06)', border: '1px solid rgba(207,247,35,0.18)' }}>
                                     <div className="flex items-center gap-2 mb-1.5">
-                                      <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                                      <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
                                       <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>AI Fit Analysis</span>
                                     </div>
                                     {aiFitLoading[`${mr.creator.id}-${opp.id}`] && (
                                       <div className="space-y-1.5">
-                                        {[1,2].map(i => <div key={i} className="animate-pulse" style={{ height: 11, borderRadius: 5, background: 'rgba(99,102,241,0.15)', width: `${80-i*15}%` }} />)}
+                                        {[1,2].map(i => <div key={i} className="animate-pulse" style={{ height: 11, borderRadius: 5, background: 'rgba(207,247,35,0.15)', width: `${80-i*15}%` }} />)}
                                       </div>
                                     )}
                                     {aiFitTexts[`${mr.creator.id}-${opp.id}`] && (
@@ -649,9 +649,9 @@ export default function SmartMatch({ user }: Props) {
                     style={{
                       width: '100%',
                       height: 52,
-                      background: isPitched ? 'rgba(16,185,129,0.12)' : 'var(--accent)',
+                      background: isPitched ? 'rgba(62,207,142,0.12)' : 'var(--accent)',
                       color: isPitched ? 'var(--success)' : '#fff',
-                      border: isPitched ? '1px solid rgba(16,185,129,0.3)' : 'none',
+                      border: isPitched ? '1px solid rgba(62,207,142,0.3)' : 'none',
                       borderRadius: 16,
                       fontSize: 16,
                       fontWeight: 700,

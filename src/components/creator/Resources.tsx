@@ -26,7 +26,7 @@ const FILE_ICONS: Record<string, React.ElementType> = {
 };
 
 const FILE_COLORS: Record<string, string> = {
-  pdf: '#ef4444', doc: '#3b82f6', xlsx: '#10b981', zip: '#f59e0b',
+  pdf: 'var(--danger)', doc: '#3b82f6', xlsx: 'var(--success)', zip: 'var(--warning)',
 };
 
 const NEW_THRESHOLD = '2026-03-01T00:00:00Z';
@@ -97,7 +97,7 @@ function PreviewModal({ resource, downloading, downloaded, onDownload, onClose }
                 {isNew(resource.created_at) && (
                   <span
                     className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md shrink-0"
-                    style={{ background: 'rgba(99,102,241,0.2)', color: 'var(--accent)' }}
+                    style={{ background: 'rgba(207,247,35,0.2)', color: 'var(--accent-text)' }}
                   >
                     NEW
                   </span>
@@ -136,7 +136,7 @@ function PreviewModal({ resource, downloading, downloaded, onDownload, onClose }
             {resource.visible_to !== 'all' && (
               <span
                 className="text-[10px] font-black uppercase px-2 py-1 rounded-lg"
-                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
               >
                 {resource.visible_to}+
               </span>
@@ -207,8 +207,8 @@ function FeaturedCard({ resource, onOpen }: FeaturedCardProps) {
       animate={{ opacity: 1, y: 0 }}
       className="text-left rounded-2xl p-5 flex flex-col gap-3 shrink-0 w-[260px] sm:w-auto transition-transform"
       style={{
-        background: 'linear-gradient(135deg, rgba(99,102,241,0.18) 0%, rgba(139,92,246,0.10) 100%)',
-        border: '1px solid rgba(99,102,241,0.3)',
+        background: 'linear-gradient(135deg, rgba(207,247,35,0.18) 0%, rgba(207,247,35,0.10) 100%)',
+        border: '1px solid rgba(207,247,35,0.3)',
         minHeight: 160,
       }}
       whileHover={{ scale: 1.015 }}
@@ -222,8 +222,8 @@ function FeaturedCard({ resource, onOpen }: FeaturedCardProps) {
           <Icon size={18} style={{ color: fileColor }} strokeWidth={1.5} />
         </div>
         <div className="flex items-center gap-1.5">
-          <Star size={11} style={{ color: 'var(--accent)' }} fill="var(--accent)" />
-          <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Featured</span>
+          <Star size={11} style={{ color: 'var(--accent-text)' }} fill="var(--accent)" />
+          <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: 'var(--accent-text)' }}>Featured</span>
         </div>
       </div>
       <div className="flex-1">
@@ -244,7 +244,7 @@ function FeaturedCard({ resource, onOpen }: FeaturedCardProps) {
         {isNew(resource.created_at) && (
           <span
             className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md"
-            style={{ background: 'rgba(99,102,241,0.2)', color: 'var(--accent)' }}
+            style={{ background: 'rgba(207,247,35,0.2)', color: 'var(--accent-text)' }}
           >
             NEW
           </span>
@@ -432,7 +432,7 @@ export default function Resources({ user }: Props) {
                       {isNew(r.created_at) && (
                         <span
                           className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md"
-                          style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent)', border: '1px solid rgba(99,102,241,0.3)' }}
+                          style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.3)' }}
                         >
                           NEW
                         </span>
@@ -440,7 +440,7 @@ export default function Resources({ user }: Props) {
                       {r.visible_to !== 'all' && (
                         <span
                           className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md"
-                          style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                          style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                         >
                           {r.visible_to}+
                         </span>
@@ -472,7 +472,7 @@ export default function Resources({ user }: Props) {
                     style={{
                       background: isDone ? 'var(--success)' : isDl ? 'var(--bg-elevated)' : 'var(--accent-dim)',
                       color: isDone ? '#fff' : isDl ? 'var(--text-faint)' : 'var(--accent)',
-                      border: isDone ? 'none' : '1px solid rgba(99,102,241,0.2)',
+                      border: isDone ? 'none' : '1px solid rgba(207,247,35,0.2)',
                     }}
                   >
                     {isDone ? (

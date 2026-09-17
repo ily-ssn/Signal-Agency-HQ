@@ -140,7 +140,7 @@ export default function CommsHub({ user }: Props) {
           <div className="flex items-center gap-4 text-xs" style={{ color: 'var(--text-faint)' }}>
             <span className="flex items-center gap-1"><Users size={11} />{contacts.length} contacts</span>
             {totalUnread > 0 && (
-              <span className="flex items-center gap-1 font-semibold" style={{ color: 'var(--accent)' }}>
+              <span className="flex items-center gap-1 font-semibold" style={{ color: 'var(--accent-text)' }}>
                 <MessageCircle size={11} />{totalUnread} unread
               </span>
             )}
@@ -155,7 +155,7 @@ export default function CommsHub({ user }: Props) {
             style={{
               background: showBroadcast ? 'var(--accent)' : 'var(--accent-dim)',
               color: showBroadcast ? '#fff' : 'var(--accent)',
-              border: '1px solid rgba(99,102,241,0.3)',
+              border: '1px solid rgba(207,247,35,0.3)',
             }}
           >
             <Megaphone size={13} strokeWidth={2} />
@@ -217,7 +217,7 @@ export default function CommsHub({ user }: Props) {
               >
                 <div
                   className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                  style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}
+                  style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
                 >
                   {initials(c.full_name)}
                 </div>
@@ -235,7 +235,7 @@ export default function CommsHub({ user }: Props) {
                     {c.unreadCount > 0 && (
                       <span
                         className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black shrink-0"
-                        style={{ background: 'var(--accent)', color: '#fff' }}
+                        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                       >
                         {c.unreadCount}
                       </span>
@@ -265,7 +265,7 @@ export default function CommsHub({ user }: Props) {
                 <ChevronLeft size={18} />
               </button>
               <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                style={{ background: 'var(--accent-dim)', color: 'var(--accent)' }}>
+                style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
                 {initials(selected.full_name)}
               </div>
               <div>
@@ -325,7 +325,7 @@ export default function CommsHub({ user }: Props) {
                         <button
                           onClick={() => handleAIReply(m)}
                           className="flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-all"
-                          style={{ color: aiReplyForId === m.id ? '#6366f1' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(99,102,241,0.1)' : 'transparent' }}
+                          style={{ color: aiReplyForId === m.id ? 'var(--accent)' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(207,247,35,0.1)' : 'transparent' }}
                         >
                           <Sparkles size={9} />✦ AI Reply
                         </button>
@@ -336,22 +336,22 @@ export default function CommsHub({ user }: Props) {
                         initial={{ opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
                         className="mt-2 ml-1 max-w-[75%] rounded-xl p-2.5"
-                        style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}
+                        style={{ background: 'rgba(207,247,35,0.08)', border: '1px solid rgba(207,247,35,0.2)' }}
                       >
                         <div className="flex items-center gap-1.5 mb-1.5">
-                          <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                          <div className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
                           <span className="text-[10px] font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
                         </div>
                         {aiReplyLoading[m.id] && (
                           <div className="space-y-1.5">
-                            {[1,2].map(i => <div key={i} className="h-2.5 rounded animate-pulse" style={{ background: 'rgba(99,102,241,0.2)', width: `${80-i*15}%` }} />)}
+                            {[1,2].map(i => <div key={i} className="h-2.5 rounded animate-pulse" style={{ background: 'rgba(207,247,35,0.2)', width: `${80-i*15}%` }} />)}
                           </div>
                         )}
                         {aiReplies[m.id] && !aiReplyLoading[m.id] && (
                           <>
                             <p className="text-xs leading-relaxed mb-2" style={{ color: 'var(--text-primary)' }}>{aiReplies[m.id]}</p>
                             <div className="flex gap-1.5">
-                              <button onClick={() => useAIReply(m)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold" style={{ background: 'var(--accent)', color: '#fff' }}>
+                              <button onClick={() => useAIReply(m)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
                                 Use
                               </button>
                               <button onClick={() => copyAIReply(m.id)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold" style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}>

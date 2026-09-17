@@ -31,8 +31,8 @@ function Toast({ message, onDone }: ToastProps) {
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
       className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl"
       style={{
-        background: 'rgba(16,185,129,0.15)',
-        border: '1px solid rgba(16,185,129,0.35)',
+        background: 'rgba(62,207,142,0.15)',
+        border: '1px solid rgba(62,207,142,0.35)',
         backdropFilter: 'blur(20px)',
         color: 'var(--success)',
         whiteSpace: 'nowrap',
@@ -268,9 +268,9 @@ function ProfileStrengthCard({
   const incomplete = items.filter(i => !i.done);
 
   const barColor =
-    score < 40 ? '#ef4444' :
-    score < 70 ? '#f59e0b' :
-    '#10b981';
+    score < 40 ? 'var(--danger)' :
+    score < 70 ? 'var(--warning)' :
+    'var(--success)';
 
   return (
     <motion.div
@@ -321,7 +321,7 @@ function ProfileStrengthCard({
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                   {item.label}
                 </span>
-                <span className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                <span className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
                   {item.hint}
                 </span>
               </div>
@@ -332,10 +332,10 @@ function ProfileStrengthCard({
         {incomplete.length === 0 && (
           <div
             className="flex items-center gap-2 px-3 py-2 rounded-xl"
-            style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}
+            style={{ background: 'rgba(62,207,142,0.1)', border: '1px solid rgba(62,207,142,0.25)' }}
           >
-            <Check size={14} style={{ color: '#10b981' }} />
-            <span className="text-xs font-semibold" style={{ color: '#10b981' }}>
+            <Check size={14} style={{ color: 'var(--success)' }} />
+            <span className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
               Profile complete — great job!
             </span>
           </div>
@@ -527,8 +527,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           <div
             className="w-full h-full rounded-full flex items-center justify-center syne font-black text-2xl"
             style={{
-              background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
             }}
           >
             {avatarLoading ? (
@@ -560,7 +560,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           <button
             onClick={handleAvatarClick}
             className="text-xs mt-0.5"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--accent-text)' }}
           >
             Change photo
           </button>
@@ -663,9 +663,9 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           icon={
             <div
               className="w-[22px] h-[22px] rounded-md flex items-center justify-center"
-              style={{ background: 'rgba(99,102,241,0.18)' }}
+              style={{ background: 'rgba(207,247,35,0.18)' }}
             >
-              <Globe size={13} style={{ color: 'var(--accent)' }} />
+              <Globe size={13} style={{ color: 'var(--accent-text)' }} />
             </div>
           }
         />
@@ -752,7 +752,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   <button
                     onClick={handleSavePassword}
                     className="flex-1 text-center text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
+                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                   >
                     Save
                   </button>
@@ -786,7 +786,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             {mfaFactors.length > 0 && (
               <span
                 className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
-                style={{ background: 'rgba(16,185,129,0.12)', color: '#10b981', border: '1px solid rgba(16,185,129,0.25)' }}
+                style={{ background: 'rgba(62,207,142,0.12)', color: 'var(--success)', border: '1px solid rgba(62,207,142,0.25)' }}
               >
                 <ShieldCheck size={11} strokeWidth={2.5} />
                 2FA Enabled
@@ -800,7 +800,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               {mfaFactors.map(factor => (
                 <div key={factor.id} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
                   <div className="flex items-center gap-2">
-                    <ShieldCheck size={14} style={{ color: '#10b981' }} />
+                    <ShieldCheck size={14} style={{ color: 'var(--success)' }} />
                     <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       Authenticator App
                     </span>
@@ -808,7 +808,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   <button
                     onClick={() => unenroll(factor.id)}
                     className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-opacity hover:opacity-80"
-                    style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)' }}
+                    style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)' }}
                   >
                     <ShieldOff size={11} strokeWidth={2.5} />
                     Remove
@@ -823,7 +823,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             <button
               onClick={startEnroll}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid rgba(99,102,241,0.3)' }}
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.3)' }}
             >
               <ShieldCheck size={14} strokeWidth={2} />
               Enable 2FA
@@ -865,7 +865,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       onClick={verifyEnroll}
                       disabled={verifyCode.length !== 6}
                       className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-50"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
+                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     >
                       <Check size={14} strokeWidth={2.5} />
                       Verify &amp; Activate
@@ -926,9 +926,9 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             onClick={onLogout}
             className="text-sm font-semibold px-4 py-2 rounded-xl transition-opacity hover:opacity-80"
             style={{
-              background: 'rgba(239,68,68,0.12)',
+              background: 'rgba(240,68,56,0.12)',
               color: 'var(--danger)',
-              border: '1px solid rgba(239,68,68,0.25)',
+              border: '1px solid rgba(240,68,56,0.25)',
             }}
           >
             Sign Out
@@ -945,8 +945,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           className="flex items-center gap-2 px-6 py-3 rounded-2xl shadow-xl text-sm font-bold transition-opacity disabled:opacity-60"
           style={{
             background: 'var(--accent)',
-            color: '#fff',
-            boxShadow: '0 4px 24px rgba(99,102,241,0.35)',
+            color: 'var(--on-accent)',
+            boxShadow: 'none',
           }}
         >
           {saving ? (

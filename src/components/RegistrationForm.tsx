@@ -32,7 +32,7 @@ function PillField({
     <div style={{ position: 'relative' }}>
       <span style={{
         position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)',
-        color: focused ? '#818cf8' : 'rgba(255,255,255,0.30)',
+        color: focused ? 'var(--accent)' : 'rgba(255,255,255,0.30)',
         pointerEvents: 'none', display: 'flex', alignItems: 'center',
         transition: 'color 0.15s',
       }}>
@@ -45,11 +45,11 @@ function PillField({
         style={{
           width: '100%', height: 52,
           background: 'rgba(255,255,255,0.06)',
-          border: `1px solid ${error ? 'rgba(239,68,68,0.55)' : focused ? 'rgba(99,102,241,0.65)' : 'rgba(255,255,255,0.10)'}`,
-          boxShadow: focused ? '0 0 0 4px rgba(99,102,241,0.12)' : 'none',
+          border: `1px solid ${error ? 'rgba(240,68,56,0.55)' : focused ? 'rgba(207,247,35,0.65)' : 'rgba(255,255,255,0.10)'}`,
+          boxShadow: focused ? '0 0 0 4px rgba(207,247,35,0.12)' : 'none',
           borderRadius: 999,
           paddingLeft: 46, paddingRight: 18,
-          fontSize: 15, color: '#f1f5f9',
+          fontSize: 15, color: 'var(--text-primary)',
           outline: 'none',
           transition: 'border-color 0.15s, box-shadow 0.15s',
           ...props.style,
@@ -178,13 +178,13 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       <div style={{
         position: 'fixed', top: '-10%', right: '-8%',
         width: 520, height: 520, borderRadius: '50%',
-        background: 'radial-gradient(circle at 40% 40%, rgba(139,92,246,0.28) 0%, rgba(99,102,241,0.16) 45%, transparent 70%)',
+        background: 'radial-gradient(circle at 40% 40%, rgba(207,247,35,0.28) 0%, rgba(207,247,35,0.16) 45%, transparent 70%)',
         filter: 'blur(70px)', pointerEvents: 'none',
       }} />
       <div style={{
         position: 'fixed', bottom: '-12%', left: '-6%',
         width: 420, height: 420, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)',
+        background: 'radial-gradient(circle, rgba(207,247,35,0.12) 0%, transparent 70%)',
         filter: 'blur(80px)', pointerEvents: 'none',
       }} />
 
@@ -209,8 +209,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
         >
           {/* Header */}
           <div style={{ marginBottom: 26 }}>
-            <span className="syne font-black" style={{ fontSize: 17, color: '#f1f5f9', letterSpacing: '-0.03em' }}>Signal.</span>
-            <h1 style={{ fontSize: 30, fontWeight: 800, color: '#f1f5f9', letterSpacing: '-0.03em', margin: '14px 0 6px', lineHeight: 1.1 }}>
+            <span className="syne font-black" style={{ fontSize: 17, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>Signal.</span>
+            <h1 style={{ fontSize: 30, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em', margin: '14px 0 6px', lineHeight: 1.1 }}>
               Almost there.
             </h1>
             <p style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.42)', lineHeight: 1.6, margin: 0 }}>
@@ -229,13 +229,13 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             }}>
               <img src={googleAvatar} alt="" style={{ width: 34, height: 34, borderRadius: '50%' }} referrerPolicy="no-referrer" />
               <div style={{ minWidth: 0 }}>
-                <div className="truncate" style={{ fontSize: 13, fontWeight: 700, color: '#f1f5f9' }}>{googleName || authUser.email}</div>
+                <div className="truncate" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{googleName || authUser.email}</div>
                 <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>Signed in with Google</div>
               </div>
               <span style={{
                 marginLeft: 'auto', flexShrink: 0,
                 fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
-                color: '#34d399', background: 'rgba(16,185,129,0.10)',
+                color: 'var(--success)', background: 'rgba(62,207,142,0.10)',
                 padding: '4px 10px', borderRadius: 999,
               }}>
                 Verified
@@ -262,7 +262,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                   {inviteError && (
                     <motion.p
                       initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                      style={{ margin: '8px 0 0 18px', fontSize: 12.5, color: '#f87171' }}
+                      style={{ margin: '8px 0 0 18px', fontSize: 12.5, color: 'var(--danger)' }}
                     >
                       {inviteError}
                     </motion.p>
@@ -303,11 +303,11 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         flex: 1, height: 40, borderRadius: 999,
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                         border: 'none', cursor: 'pointer',
-                        background: active ? '#6366f1' : 'transparent',
+                        background: active ? 'var(--accent)' : 'transparent',
                         color: active ? '#fff' : 'rgba(255,255,255,0.42)',
                         fontSize: 12.5, fontWeight: 700,
                         transition: 'all 0.15s',
-                        boxShadow: active ? '0 2px 12px rgba(99,102,241,0.35)' : 'none',
+                        boxShadow: active ? '0 2px 12px rgba(207,247,35,0.35)' : 'none',
                       }}
                     >
                       <Icon size={14} strokeWidth={2} />
@@ -347,9 +347,9 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         fontSize: 12, fontWeight: 600, cursor: 'pointer',
                         transition: 'all 0.15s',
                         border: `1px solid ${active ? 'transparent' : 'rgba(255,255,255,0.10)'}`,
-                        background: active ? '#6366f1' : 'rgba(255,255,255,0.04)',
+                        background: active ? 'var(--accent)' : 'rgba(255,255,255,0.04)',
                         color: active ? '#fff' : 'rgba(255,255,255,0.45)',
-                        boxShadow: active ? '0 2px 10px rgba(99,102,241,0.30)' : 'none',
+                        boxShadow: active ? '0 2px 10px rgba(207,247,35,0.30)' : 'none',
                       }}
                     >
                       {n}
@@ -366,8 +366,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                   initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                   style={{
                     padding: '11px 16px', borderRadius: 14,
-                    background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)',
-                    color: '#f87171', fontSize: 13,
+                    background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.22)',
+                    color: 'var(--danger)', fontSize: 13,
                   }}
                 >
                   {error}
@@ -384,12 +384,12 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             disabled={!canSubmit || busy}
             style={{
               width: '100%', height: 54, marginTop: 26, borderRadius: 999,
-              background: canSubmit ? 'linear-gradient(135deg, #6366f1, #7c3aed)' : 'rgba(99,102,241,0.25)',
+              background: canSubmit ? 'var(--accent)' : 'rgba(207,247,35,0.25)',
               color: canSubmit ? '#fff' : 'rgba(255,255,255,0.45)',
               fontSize: 15, fontWeight: 700, border: 'none',
               cursor: canSubmit && !busy ? 'pointer' : 'not-allowed',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              boxShadow: canSubmit ? '0 6px 24px rgba(99,102,241,0.35)' : 'none',
+              boxShadow: canSubmit ? '0 6px 24px rgba(207,247,35,0.35)' : 'none',
               transition: 'background 0.2s, box-shadow 0.2s',
             }}
           >

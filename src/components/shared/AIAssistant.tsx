@@ -116,7 +116,7 @@ function renderMarkdown(text: string): React.ReactNode {
       if (/^[•\-*]\s/.test(line.trim())) {
         return (
           <div key={lIdx} style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginBottom: 2 }}>
-            <span style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 1 }}>•</span>
+            <span style={{ color: 'var(--accent-text)', flexShrink: 0, marginTop: 1 }}>•</span>
             <span>{renderInline(line.replace(/^[•\-*]\s/, ''))}</span>
           </div>
         );
@@ -277,8 +277,8 @@ function ReactionRow({
             onClick={() => onReact(msgId, emoji)}
             whileTap={{ scale: 0.8 }}
             style={{
-              background: isSelected ? 'rgba(99,102,241,0.15)' : 'transparent',
-              border: isSelected ? '1px solid rgba(99,102,241,0.4)' : '1px solid transparent',
+              background: isSelected ? 'rgba(207,247,35,0.15)' : 'transparent',
+              border: isSelected ? '1px solid rgba(207,247,35,0.4)' : '1px solid transparent',
               borderRadius: 8,
               padding: '2px 6px',
               cursor: 'pointer',
@@ -331,8 +331,8 @@ function FollowUpChips({
           className="pressable"
           style={{
             flexShrink: 0,
-            background: 'rgba(99,102,241,0.08)',
-            border: '1px solid rgba(99,102,241,0.2)',
+            background: 'rgba(207,247,35,0.08)',
+            border: '1px solid rgba(207,247,35,0.2)',
             borderRadius: 20,
             padding: '5px 12px',
             fontSize: 12,
@@ -536,7 +536,7 @@ export default function AIAssistant({ user }: Props) {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <Brain size={18} style={{ color: 'var(--accent)' }} />
+            <Brain size={18} style={{ color: 'var(--accent-text)' }} />
             <motion.span
               style={{
                 position: 'absolute',
@@ -577,7 +577,7 @@ export default function AIAssistant({ user }: Props) {
             className="pill"
             style={{
               background: 'var(--accent-dim)',
-              color: 'var(--accent)',
+              color: 'var(--accent-text)',
               fontSize: 11,
               fontWeight: 600,
               padding: '3px 10px',
@@ -649,7 +649,7 @@ export default function AIAssistant({ user }: Props) {
                       paddingLeft: 2,
                     }}
                   >
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.03em' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-text)', letterSpacing: '0.03em' }}>
                       Signal AI
                     </span>
                     {msg.moduleUsed && (
@@ -714,7 +714,7 @@ export default function AIAssistant({ user }: Props) {
                         <span
                           style={{
                             opacity: cursorVisible ? 1 : 0,
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                             transition: 'opacity 0.1s',
                           }}
                         >▍</span>
@@ -917,7 +917,7 @@ export default function AIAssistant({ user }: Props) {
                 animate={{ rotate: 360 }}
                 transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
               >
-                <Brain size={16} style={{ color: 'var(--accent)' }} />
+                <Brain size={16} style={{ color: 'var(--accent-text)' }} />
               </motion.div>
             ) : (
               <Send

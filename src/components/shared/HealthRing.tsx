@@ -7,9 +7,9 @@ interface Props {
 }
 
 function scoreColor(score: number): string {
-  if (score >= 70) return '#10b981';
-  if (score >= 50) return '#f59e0b';
-  return '#ef4444';
+  if (score >= 70) return 'var(--success)';
+  if (score >= 50) return 'var(--warning)';
+  return 'var(--danger)';
 }
 
 export default function HealthRing({ score, size = 52, strokeWidth = 4 }: Props) {

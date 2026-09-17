@@ -186,7 +186,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
           transform: 'translateX(-50%)',
           width: 600,
           height: 400,
-          background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(207,247,35,0.12) 0%, transparent 70%)',
           pointerEvents: 'none',
         }}
       />
@@ -202,7 +202,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em',
-                color: i === step ? 'var(--accent)' : i < step ? 'rgba(99,102,241,0.5)' : 'var(--text-faint)',
+                color: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.5)' : 'var(--text-faint)',
                 transition: 'color 0.3s',
               }}
             >
@@ -216,8 +216,8 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
             transition={spring}
             style={{
               position: 'absolute', left: 0, top: 0, height: '100%', borderRadius: 999,
-              background: 'linear-gradient(90deg, #6366f1, #8b5cf6)',
-              boxShadow: '0 0 8px rgba(99,102,241,0.6)',
+              background: 'var(--accent)',
+              boxShadow: 'none',
             }}
           />
         </div>
@@ -227,7 +227,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
               key={i}
               animate={{
                 scale: i === step ? 1.3 : i < step ? 1 : 0.85,
-                background: i === step ? '#6366f1' : i < step ? 'rgba(99,102,241,0.6)' : 'rgba(255,255,255,0.15)',
+                background: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.6)' : 'rgba(255,255,255,0.15)',
               }}
               transition={spring}
               style={{ width: 8, height: 8, borderRadius: '50%' }}
@@ -299,10 +299,10 @@ function StepIcon({ children }: { children: React.ReactNode }) {
         transition={{ type: 'spring', stiffness: 500, damping: 24, delay: 0.05 }}
         style={{
           width: 72, height: 72, borderRadius: 24,
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.15))',
-          border: '1px solid rgba(99,102,241,0.3)',
+          background: 'linear-gradient(135deg, rgba(207,247,35,0.2), rgba(207,247,35,0.15))',
+          border: '1px solid rgba(207,247,35,0.3)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 0 32px rgba(99,102,241,0.2)',
+          boxShadow: 'none',
         }}
       >
         {children}
@@ -340,11 +340,11 @@ function NextBtn({ onClick, disabled, label = 'Continue', icon }: { onClick: () 
       onClick={onClick} disabled={disabled}
       style={{
         width: '100%', minHeight: 52, marginTop: 28, borderRadius: 16,
-        background: disabled ? 'rgba(99,102,241,0.3)' : 'linear-gradient(135deg, #6366f1, #7c3aed)',
+        background: disabled ? 'rgba(207,247,35,0.3)' : 'var(--accent)',
         color: '#fff', fontSize: 15, fontWeight: 700, border: 'none',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-        boxShadow: disabled ? 'none' : '0 4px 20px rgba(99,102,241,0.35)',
+        boxShadow: disabled ? 'none' : '0 4px 20px rgba(207,247,35,0.35)',
       }}
     >
       {label} {icon ?? <ArrowRight size={16} />}
@@ -398,10 +398,10 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
         <motion.div
           animate={{
             scale: [1, 1.07, 1],
-            boxShadow: ['0 0 30px rgba(99,102,241,0.35)', '0 0 50px rgba(99,102,241,0.55)', '0 0 30px rgba(99,102,241,0.35)'],
+            boxShadow: ['0 0 30px rgba(207,247,35,0.35)', '0 0 50px rgba(207,247,35,0.55)', '0 0 30px rgba(207,247,35,0.35)'],
           }}
           transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ width: 80, height: 80, borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #818cf8, #6366f1, #4338ca)' }}
+          style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--accent)' }}
         />
       </div>
 
@@ -435,7 +435,7 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
                   style={{
                     padding: '10px 8px', borderRadius: 12,
                     border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    background: active ? 'rgba(99,102,241,0.14)' : 'var(--bg-surface)',
+                    background: active ? 'rgba(207,247,35,0.14)' : 'var(--bg-surface)',
                     color: active ? 'var(--accent)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
@@ -463,7 +463,7 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
                   style={{
                     padding: '6px 14px', borderRadius: 999,
                     border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    background: active ? 'rgba(99,102,241,0.15)' : 'var(--bg-surface)',
+                    background: active ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
                     color: active ? 'var(--accent)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                   }}
@@ -589,7 +589,7 @@ function HandleInput({ platform, value, onChange, required }: {
     <div
       style={{
         borderRadius: 14, overflow: 'hidden',
-        border: `1.5px solid ${value ? 'rgba(99,102,241,0.4)' : 'var(--border)'}`,
+        border: `1.5px solid ${value ? 'rgba(207,247,35,0.4)' : 'var(--border)'}`,
         background: 'var(--bg-surface)',
         transition: 'border-color 0.2s',
       }}
@@ -603,7 +603,7 @@ function HandleInput({ platform, value, onChange, required }: {
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
           {cfg.label}
-          {required && <span style={{ color: 'var(--accent)', marginLeft: 4 }}>*</span>}
+          {required && <span style={{ color: 'var(--accent-text)', marginLeft: 4 }}>*</span>}
         </span>
         {value && (
           <motion.span
@@ -611,8 +611,8 @@ function HandleInput({ platform, value, onChange, required }: {
             animate={{ opacity: 1, scale: 1 }}
             style={{
               marginLeft: 'auto', fontSize: 10, fontWeight: 700,
-              color: '#10b981', background: 'rgba(16,185,129,0.12)',
-              border: '1px solid rgba(16,185,129,0.2)',
+              color: 'var(--success)', background: 'rgba(62,207,142,0.12)',
+              border: '1px solid rgba(62,207,142,0.2)',
               padding: '2px 8px', borderRadius: 999,
             }}
           >
@@ -654,7 +654,7 @@ function StepSocial({
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><Globe size={26} strokeWidth={1.6} style={{ color: 'var(--accent)' }} /></StepIcon>
+      <StepIcon><Globe size={26} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
       <StepTitle
         title="Your social presence"
         sub="Select your main platform and add your handles — we'll use these to track growth and match you with the right brands."
@@ -676,7 +676,7 @@ function StepSocial({
         {/* Primary handle */}
         <div>
           <label className="input-label" style={{ marginBottom: 8, display: 'block' }}>
-            Your {primaryPlatform} handle <span style={{ color: 'var(--accent)', fontSize: 10 }}>required</span>
+            Your {primaryPlatform} handle <span style={{ color: 'var(--accent-text)', fontSize: 10 }}>required</span>
           </label>
           <HandleInput
             platform={primaryPlatform}
@@ -709,7 +709,7 @@ function StepSocial({
             <div
               style={{
                 borderRadius: 14, overflow: 'hidden',
-                border: `1.5px solid ${twitterHandle ? 'rgba(99,102,241,0.4)' : 'var(--border)'}`,
+                border: `1.5px solid ${twitterHandle ? 'rgba(207,247,35,0.4)' : 'var(--border)'}`,
                 background: 'var(--bg-surface)',
               }}
             >
@@ -723,7 +723,7 @@ function StepSocial({
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Twitter / X</span>
                 {twitterHandle && (
                   <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
-                    style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: '#10b981', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.2)', padding: '2px 8px', borderRadius: 999 }}>
+                    style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: 'var(--success)', background: 'rgba(62,207,142,0.12)', border: '1px solid rgba(62,207,142,0.2)', padding: '2px 8px', borderRadius: 999 }}>
                     ✓ Added
                   </motion.span>
                 )}
@@ -763,7 +763,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><Briefcase size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} /></StepIcon>
+      <StepIcon><Briefcase size={28} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
       <StepTitle
         title="Your creator career"
         sub="Tell us about your journey. This helps us personalise your experience and find the best opportunities."
@@ -780,7 +780,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                 style={{
                   padding: '11px 16px', borderRadius: 12,
                   border: `1.5px solid ${tenure === t ? 'var(--accent)' : 'var(--border)'}`,
-                  background: tenure === t ? 'rgba(99,102,241,0.1)' : 'var(--bg-surface)',
+                  background: tenure === t ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
                   color: tenure === t ? 'var(--accent)' : 'var(--text-secondary)',
                   fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -805,7 +805,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                   style={{
                     padding: '7px 14px', borderRadius: 999,
                     border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-                    background: selected ? 'rgba(99,102,241,0.15)' : 'var(--bg-surface)',
+                    background: selected ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
                     color: selected ? 'var(--accent)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                   }}
@@ -827,7 +827,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                 style={{
                   flex: 1, minHeight: 46, borderRadius: 12,
                   border: `1.5px solid ${workedWithBrands === v ? 'var(--accent)' : 'var(--border)'}`,
-                  background: workedWithBrands === v ? 'rgba(99,102,241,0.12)' : 'var(--bg-surface)',
+                  background: workedWithBrands === v ? 'rgba(207,247,35,0.12)' : 'var(--bg-surface)',
                   color: workedWithBrands === v ? 'var(--accent)' : 'var(--text-secondary)',
                   fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
                 }}
@@ -848,7 +848,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                 style={{
                   padding: '11px 16px', borderRadius: 12,
                   border: `1.5px solid ${goal === g ? 'var(--accent)' : 'var(--border)'}`,
-                  background: goal === g ? 'rgba(99,102,241,0.1)' : 'var(--bg-surface)',
+                  background: goal === g ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
                   color: goal === g ? 'var(--accent)' : 'var(--text-secondary)',
                   fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -883,7 +883,7 @@ function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEng
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><BarChart2 size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} /></StepIcon>
+      <StepIcon><BarChart2 size={28} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
       <StepTitle
         title="Audience & rates"
         sub="Private to you and your manager only. We'll help you negotiate the best deals."
@@ -924,8 +924,8 @@ function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEng
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               style={{
                 padding: 20, borderRadius: 16,
-                background: 'linear-gradient(135deg, rgba(99,102,241,0.1), rgba(139,92,246,0.08))',
-                border: '1px solid rgba(99,102,241,0.25)',
+                background: 'linear-gradient(135deg, rgba(207,247,35,0.1), rgba(207,247,35,0.08))',
+                border: '1px solid rgba(207,247,35,0.25)',
               }}
             >
               <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 4 }}>💡 Signal Rate Estimate</div>
@@ -938,7 +938,7 @@ function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEng
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 28 }}
                 className="syne"
-                style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent)', margin: '6px 0 2px' }}
+                style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent-text)', margin: '6px 0 2px' }}
               >
                 {rateRange}
               </motion.div>
@@ -953,8 +953,8 @@ function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEng
           transition={{ delay: 0.3 }}
           style={{
             padding: '14px 16px', borderRadius: 14,
-            background: 'rgba(16,185,129,0.07)',
-            border: '1px solid rgba(16,185,129,0.2)',
+            background: 'rgba(62,207,142,0.07)',
+            border: '1px solid rgba(62,207,142,0.2)',
           }}
         >
           <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600, marginBottom: 2 }}>

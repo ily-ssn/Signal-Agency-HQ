@@ -10,20 +10,20 @@ interface Props {
 type FontOption = 'syne' | 'dm-sans' | 'inter';
 
 const PRESET_COLORS = [
-  { hex: '#6366f1', label: 'Indigo' },
-  { hex: '#8b5cf6', label: 'Violet' },
-  { hex: '#ec4899', label: 'Pink' },
-  { hex: '#f59e0b', label: 'Amber' },
-  { hex: '#10b981', label: 'Emerald' },
+  { hex: 'var(--accent)', label: 'Indigo' },
+  { hex: 'var(--accent)', label: 'Violet' },
+  { hex: 'var(--accent)', label: 'Pink' },
+  { hex: 'var(--warning)', label: 'Amber' },
+  { hex: 'var(--success)', label: 'Emerald' },
   { hex: '#3b82f6', label: 'Blue' },
-  { hex: '#ef4444', label: 'Red' },
-  { hex: '#64748b', label: 'Slate' },
+  { hex: 'var(--danger)', label: 'Red' },
+  { hex: 'var(--text-secondary)', label: 'Slate' },
 ];
 
 const DEFAULTS = {
   agencyName: 'Signal Agency',
   tagline: 'Influencer Management Platform',
-  accentColor: '#6366f1',
+  accentColor: 'var(--accent)',
   logoInitials: 'SA',
   primaryFont: 'syne' as FontOption,
 };

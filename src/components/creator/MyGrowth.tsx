@@ -108,7 +108,7 @@ function BestPostingTimes() {
                     className="rounded"
                     style={{
                       height: 22,
-                      background: `rgba(99,102,241,${opacity.toFixed(2)})`,
+                      background: `rgba(207,247,35,${opacity.toFixed(2)})`,
                     }}
                   />
                 );
@@ -123,7 +123,7 @@ function BestPostingTimes() {
         <div className="flex items-center gap-1.5">
           <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>Low</span>
           {[0.1, 0.3, 0.5, 0.7, 0.9].map(o => (
-            <div key={o} className="rounded" style={{ width: 14, height: 10, background: `rgba(99,102,241,${o})` }} />
+            <div key={o} className="rounded" style={{ width: 14, height: 10, background: `rgba(207,247,35,${o})` }} />
           ))}
           <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>High</span>
         </div>
@@ -144,10 +144,10 @@ interface ScorecardMetric {
 }
 
 const SCORECARD_METRICS: ScorecardMetric[] = [
-  { label: 'Reach Rate',         value: '68%',  pct: 68,  color: '#6366f1' },
-  { label: 'Save Rate',          value: '4.2%', pct: 42,  color: '#10b981' },
+  { label: 'Reach Rate',         value: '68%',  pct: 68,  color: 'var(--accent-text)' },
+  { label: 'Save Rate',          value: '4.2%', pct: 42,  color: 'var(--success)' },
   { label: 'Share Rate',         value: '2.8%', pct: 28,  color: '#0ea5e9' },
-  { label: 'Profile Visit Rate', value: '12%',  pct: 60,  color: '#f59e0b' },
+  { label: 'Profile Visit Rate', value: '12%',  pct: 60,  color: 'var(--warning)' },
 ];
 
 function ContentScorecard() {
@@ -260,8 +260,8 @@ export default function MyGrowth({ user, runAI }: Props) {
 
   const goals = [
     { label: 'Instagram followers', current: user.instagram_followers ?? 0, target: 100000, color: '#e1306c' },
-    { label: 'TikTok followers', current: user.tiktok_followers ?? 0, target: 50000, color: '#6366f1' },
-    { label: 'Engagement rate', current: engRate, target: 5, suffix: '%', color: '#10b981' },
+    { label: 'TikTok followers', current: user.tiktok_followers ?? 0, target: 50000, color: 'var(--accent-text)' },
+    { label: 'Engagement rate', current: engRate, target: 5, suffix: '%', color: 'var(--success)' },
   ];
 
   const xAxisInterval = points > 20 ? 6 : 3;
@@ -308,7 +308,7 @@ export default function MyGrowth({ user, runAI }: Props) {
       {!hasRealData && (
         <div style={{
           padding: '10px 14px', borderRadius: 12,
-          background: 'rgba(99,102,241,0.06)', border: '1px solid rgba(99,102,241,0.15)',
+          background: 'rgba(207,247,35,0.06)', border: '1px solid rgba(207,247,35,0.15)',
           fontSize: 12, color: 'var(--text-faint)',
         }}>
           📊 Charts will show real trends once your account has a few days of history. Currently showing your current follower counts as a baseline.
@@ -421,8 +421,8 @@ export default function MyGrowth({ user, runAI }: Props) {
                   <stop offset="95%" stopColor="#e1306c" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="ttG" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="twG" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#888888" stopOpacity={0.2} />
@@ -438,7 +438,7 @@ export default function MyGrowth({ user, runAI }: Props) {
               <YAxis tick={{ fontSize: 9, fill: 'var(--text-faint)' }} tickLine={false} axisLine={false} tickFormatter={fmt} />
               <Tooltip content={<CustomTooltip />} />
               <Area type="monotone" dataKey="ig_followers" stroke="#e1306c" strokeWidth={1.5} fill="url(#igG)" dot={false} />
-              <Area type="monotone" dataKey="tt_followers" stroke="#6366f1" strokeWidth={1.5} fill="url(#ttG)" dot={false} />
+              <Area type="monotone" dataKey="tt_followers" stroke="var(--accent)" strokeWidth={1.5} fill="url(#ttG)" dot={false} />
               <Area type="monotone" dataKey="tw_followers" stroke="#888888" strokeWidth={1.5} fill="url(#twG)" dot={false} />
               <Area type="monotone" dataKey="th_followers" stroke="#aaaaaa" strokeWidth={1} fill="url(#thG)" dot={false} />
             </AreaChart>
@@ -448,7 +448,7 @@ export default function MyGrowth({ user, runAI }: Props) {
           <div className="flex flex-wrap gap-3 mt-2">
             {[
               { platform: 'instagram', label: 'Instagram', color: '#e1306c' },
-              { platform: 'tiktok',   label: 'TikTok',    color: '#6366f1' },
+              { platform: 'tiktok',   label: 'TikTok',    color: 'var(--accent-text)' },
               { platform: 'x',        label: 'Twitter/X', color: '#888888' },
               { platform: 'threads',  label: 'Threads',   color: '#aaaaaa' },
             ].map(l => (
@@ -490,7 +490,7 @@ export default function MyGrowth({ user, runAI }: Props) {
         className="card-border rounded-2xl p-4"
       >
         <div className="flex items-center gap-2 mb-4">
-          <Target size={15} style={{ color: 'var(--accent)' }} />
+          <Target size={15} style={{ color: 'var(--accent-text)' }} />
           <h2 className="text-xs font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-secondary)' }}>
             Goals
           </h2>
@@ -537,7 +537,7 @@ export default function MyGrowth({ user, runAI }: Props) {
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
-            <Zap size={15} style={{ color: 'var(--accent)' }} />
+            <Zap size={15} style={{ color: 'var(--accent-text)' }} />
             <h2 className="text-xs font-black uppercase tracking-[0.12em]" style={{ color: 'var(--text-secondary)' }}>
               AI Growth Coach
             </h2>
@@ -548,8 +548,8 @@ export default function MyGrowth({ user, runAI }: Props) {
             className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-1.5 rounded-xl text-xs font-semibold transition-all w-full sm:w-auto"
             style={{
               background: 'var(--accent-dim)',
-              color: 'var(--accent)',
-              border: '1px solid rgba(99,102,241,0.3)',
+              color: 'var(--accent-text)',
+              border: '1px solid rgba(207,247,35,0.3)',
               opacity: aiLoading ? 0.7 : 1,
             }}
           >
@@ -575,11 +575,11 @@ export default function MyGrowth({ user, runAI }: Props) {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.1 }}
                 className="flex gap-3 p-3 rounded-xl"
-                style={{ background: 'var(--accent-dim)', border: '1px solid rgba(99,102,241,0.2)' }}
+                style={{ background: 'var(--accent-dim)', border: '1px solid rgba(207,247,35,0.2)' }}
               >
                 <div
                   className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0"
-                  style={{ background: 'var(--accent)', color: '#fff' }}
+                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                 >
                   {i + 1}
                 </div>

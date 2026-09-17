@@ -41,14 +41,14 @@ function useIsMobile(): boolean {
 
 // ── Stage config ──────────────────────────────────────────────
 const STAGE_CFG: Partial<Record<DealStage, { bg: string; color: string; label: string; border: string; progress: number }>> = {
-  contracted:      { bg: 'rgba(99,102,241,0.15)',  color: '#818cf8', label: 'Contracted',      border: '#6366f1', progress: 50 },
+  contracted:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Contracted',      border: 'var(--accent)', progress: 50 },
   brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered', border: '#0ea5e9', progress: 65 },
-  content_live:    { bg: 'rgba(16,185,129,0.15)',  color: '#34d399', label: 'Content Live',    border: '#10b981', progress: 80 },
-  payment_pending: { bg: 'rgba(245,158,11,0.15)',  color: '#fbbf24', label: 'Payment Pending', border: '#f59e0b', progress: 90 },
-  closed:          { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Completed',       border: '#475569', progress: 100 },
-  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Outreach',        border: '#475569', progress: 20 },
-  pitched:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8', label: 'Pitched',         border: '#475569', progress: 30 },
-  negotiating:     { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24', label: 'Negotiation',     border: '#f59e0b', progress: 40 },
+  content_live:    { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: 'Content Live',    border: 'var(--success)', progress: 80 },
+  payment_pending: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: 'Payment Pending', border: 'var(--warning)', progress: 90 },
+  closed:          { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Completed',       border: 'var(--text-faint)', progress: 100 },
+  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Outreach',        border: 'var(--text-faint)', progress: 20 },
+  pitched:         { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Pitched',         border: 'var(--text-faint)', progress: 30 },
+  negotiating:     { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)', label: 'Negotiation',     border: 'var(--warning)', progress: 40 },
 };
 
 // ── Filter tabs ───────────────────────────────────────────────
@@ -140,11 +140,11 @@ function DeadlineChip({ deadline }: { deadline: string }) {
   const isOverdue = days < 0;
   const isUrgent = days >= 0 && days <= 5;
   const color = isOverdue ? 'var(--danger)' : isUrgent ? 'var(--warning)' : 'var(--text-faint)';
-  const bg = isOverdue ? 'rgba(239,68,68,0.12)' : isUrgent ? 'rgba(245,158,11,0.12)' : 'var(--bg-elevated)';
+  const bg = isOverdue ? 'rgba(240,68,56,0.12)' : isUrgent ? 'rgba(245,165,36,0.12)' : 'var(--bg-elevated)';
   return (
     <span
       className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
-      style={{ background: bg, color, border: `1px solid ${isOverdue ? 'rgba(239,68,68,0.25)' : isUrgent ? 'rgba(245,158,11,0.25)' : 'var(--border)'}` }}
+      style={{ background: bg, color, border: `1px solid ${isOverdue ? 'rgba(240,68,56,0.25)' : isUrgent ? 'rgba(245,165,36,0.25)' : 'var(--border)'}` }}
     >
       {isOverdue ? 'Overdue' : `${days}d`}
     </span>
@@ -181,7 +181,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
       onClick={isMobile ? onTap : undefined}
     >
       {stage === 'content_live' && (
-        <div className="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
+        <div className="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: 'rgba(62,207,142,0.1)', color: 'var(--success)' }}>
           Live
         </div>
       )}
@@ -211,7 +211,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
 
         {/* Bottom row: payout + deadline + chevron */}
         <div className="flex items-center justify-between mt-2 gap-2">
-          <span className={`syne num font-black ${isMobile ? 'text-base' : 'text-lg'}`} style={{ color: 'var(--accent)' }}>
+          <span className={`syne num font-black ${isMobile ? 'text-base' : 'text-lg'}`} style={{ color: 'var(--accent-text)' }}>
             {formatCurrency(deal.creator_payout)}
           </span>
           <div className="flex items-center gap-2">
@@ -293,7 +293,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
                     <button
                       onClick={onSubmitProof}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
-                      style={{ background: 'var(--accent)', color: '#fff' }}
+                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     >
                       <FileText size={12} strokeWidth={2} />
                       Submit Proof
@@ -359,7 +359,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
 
         <div className="grid grid-cols-2 gap-3">
           <div className="glass-card rounded-xl p-4">
-            <div className="syne num text-2xl font-black" style={{ color: 'var(--accent)' }}>
+            <div className="syne num text-2xl font-black" style={{ color: 'var(--accent-text)' }}>
               {formatCurrency(deal.creator_payout)}
             </div>
             <div className="text-[10px] mt-0.5 uppercase tracking-wide" style={{ color: 'var(--text-faint)' }}>
@@ -436,7 +436,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
           <button
             onClick={() => { onClose(); onOpenProof(); }}
             className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
-            style={{ background: 'var(--accent)', color: '#fff', height: 52 }}
+            style={{ background: 'var(--accent)', color: 'var(--on-accent)', height: 52 }}
           >
             <FileText size={15} strokeWidth={2} />
             Submit Proof of Post
@@ -445,7 +445,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
         {proofSubmitted && (
           <div
             className="w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)', height: 52 }}
+            style={{ background: 'rgba(62,207,142,0.12)', color: 'var(--success)', height: 52 }}
           >
             <CheckCircle size={15} strokeWidth={2} />
             Proof Submitted
@@ -479,7 +479,7 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
   if (submitted) {
     return (
       <div className="flex flex-col items-center gap-4 px-5 pb-10 pt-4">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: 'rgba(16,185,129,0.15)' }}>
+        <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: 'rgba(62,207,142,0.15)' }}>
           <CheckCircle size={32} style={{ color: 'var(--success)' }} />
         </div>
         <p className="text-base font-semibold" style={{ color: 'var(--success)' }}>Proof submitted!</p>
@@ -521,7 +521,7 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
         onClick={handleProofSubmit}
         disabled={!url.trim()}
         className="pressable w-full flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40"
-        style={{ background: 'var(--accent)', color: '#fff' }}
+        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
       >
         <Upload size={15} strokeWidth={2} />
         Submit Proof
@@ -547,7 +547,7 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
     >
       <div
         className="mx-4 mb-3 p-4 rounded-xl"
-        style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}
+        style={{ background: 'rgba(240,68,56,0.06)', border: '1px solid rgba(240,68,56,0.2)' }}
       >
         <div className="text-xs font-semibold mb-2" style={{ color: 'var(--danger)' }}>
           Reason for declining (optional)
@@ -564,7 +564,7 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
           <button
             onClick={() => onConfirm(reason)}
             className="pressable w-full flex items-center justify-center rounded-xl text-sm font-semibold"
-            style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.3)', height: 52 }}
+            style={{ background: 'rgba(240,68,56,0.15)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.3)', height: 52 }}
           >
             Decline Deal
           </button>
@@ -766,8 +766,8 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
               className="flex items-center gap-2 text-sm font-bold px-5 py-3 rounded-2xl transition-all"
               style={{
                 background: 'var(--accent)',
-                color: '#fff',
-                boxShadow: '0 4px 20px rgba(99,102,241,0.35)',
+                color: 'var(--on-accent)',
+                boxShadow: 'none',
               }}
             >
               Explore Opportunities
@@ -794,8 +794,8 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
           {
             label: 'Active Deals',
             value: String(activeDeals.length),
-            icon: <Briefcase size={14} style={{ color: 'var(--accent)' }} />,
-            color: 'var(--accent)',
+            icon: <Briefcase size={14} style={{ color: 'var(--accent-text)' }} />,
+            color: 'var(--accent-text)',
           },
           {
             label: 'Total Deal Value',
@@ -840,9 +840,9 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
             transition={{ duration: 0.2 }}
             onClick={() => setNewFilter('all')}
             className="pressable w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-left"
-            style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}
+            style={{ background: 'rgba(245,165,36,0.1)', border: '1px solid rgba(245,165,36,0.3)' }}
           >
-            <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: 'rgba(245,158,11,0.2)' }}>
+            <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: 'rgba(245,165,36,0.2)' }}>
               <AlertCircle size={15} strokeWidth={2} style={{ color: 'var(--warning)' }} />
             </div>
             <div className="flex-1 min-w-0">
@@ -953,7 +953,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                   </div>
                   <div className="flex items-center justify-between gap-2 pl-9">
                     {cfg && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: cfg.bg, color: cfg.color }}>{cfg.label}</span>}
-                    <span className="syne num text-xs font-black ml-auto" style={{ color: 'var(--accent)' }}>{formatCurrency(deal.creator_payout)}</span>
+                    <span className="syne num text-xs font-black ml-auto" style={{ color: 'var(--accent-text)' }}>{formatCurrency(deal.creator_payout)}</span>
                   </div>
                 </motion.button>
               );
@@ -1013,9 +1013,9 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                       exit={{ opacity: 0, scale: 0.97 }}
                       transition={{ duration: 0.22, delay: i * 0.06 }}
                       className="rounded-2xl overflow-hidden"
-                      style={{ border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.04)' }}
+                      style={{ border: '1px solid rgba(245,165,36,0.3)', background: 'rgba(245,165,36,0.04)' }}
                     >
-                      <div className="px-5 py-1.5 text-[10px] font-bold" style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--warning)' }}>
+                      <div className="px-5 py-1.5 text-[10px] font-bold" style={{ background: 'rgba(245,165,36,0.12)', color: 'var(--warning)' }}>
                         Awaiting your response
                       </div>
                       <div className="p-5">
@@ -1043,7 +1043,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                           <button
                             onClick={() => handleAcceptDeal(deal.id)}
                             className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
-                            style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--success)', border: '1px solid rgba(16,185,129,0.3)', height: 52 }}
+                            style={{ background: 'rgba(62,207,142,0.15)', color: 'var(--success)', border: '1px solid rgba(62,207,142,0.3)', height: 52 }}
                           >
                             <ThumbsUp size={14} strokeWidth={2} />
                             Accept Deal
@@ -1051,7 +1051,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                           <button
                             onClick={() => setDecliningId(isDeclinePanelOpen ? null : deal.id)}
                             className="pressable w-full flex items-center justify-center gap-2 rounded-xl text-sm font-semibold"
-                            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.25)', height: 52 }}
+                            style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)', height: 52 }}
                           >
                             <ThumbsDown size={14} strokeWidth={2} />
                             Decline
@@ -1100,7 +1100,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                             <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{formatDate(deal.deadline)}</div>
                           )}
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-full" style={{ background: 'rgba(16,185,129,0.12)', color: 'var(--success)' }}>
+                        <span className="text-[10px] font-bold px-2 py-1 rounded-full" style={{ background: 'rgba(62,207,142,0.12)', color: 'var(--success)' }}>
                           Paid
                         </span>
                       </div>
@@ -1126,7 +1126,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                         onClick={(e) => handleAIReview(deal, e)}
                         disabled={aiReviewLoading[deal.id]}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-                        style={{ background: 'rgba(99,102,241,0.15)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}
+                        style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
                       >
                         <span>✦</span> {aiReviewLoading[deal.id] ? 'Thinking…' : aiReviewDealId === deal.id ? 'Close' : 'AI Review'}
                       </button>
@@ -1142,7 +1142,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                         >
                           <div className="mx-1 mb-2 rounded-2xl p-4" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
                             <div className="flex items-center gap-2 mb-3">
-                              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>S</div>
+                              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
                               <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
                               {aiReviewLoading[deal.id] && <span className="ml-auto text-xs" style={{ color: 'var(--text-faint)' }}>thinking…</span>}
                             </div>
@@ -1219,7 +1219,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
               transform: 'translateX(-50%)',
               zIndex: 99,
               background: 'rgba(14,14,22,0.95)',
-              border: '1px solid rgba(99,102,241,0.3)',
+              border: '1px solid rgba(207,247,35,0.3)',
               borderRadius: 12,
               padding: '10px 16px',
               display: 'flex',

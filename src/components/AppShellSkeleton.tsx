@@ -75,7 +75,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
         <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
           <div style={{
             width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            background: 'var(--accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <span className="syne font-black text-white" style={{ fontSize: 13 }}>S</span>

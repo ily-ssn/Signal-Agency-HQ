@@ -74,14 +74,14 @@ const CATEGORY_CONFIG: Record<
   rate_learning: {
     label: 'Rate Intel',
     icon: <TrendingUp size={13} />,
-    color: '#f59e0b',
-    bg: 'rgba(245,158,11,0.13)',
+    color: 'var(--warning)',
+    bg: 'rgba(245,165,36,0.13)',
   },
   brand_deal: {
     label: 'Brand Deal',
     icon: <Handshake size={13} />,
-    color: '#6366f1',
-    bg: 'rgba(99,102,241,0.13)',
+    color: 'var(--accent-text)',
+    bg: 'rgba(207,247,35,0.13)',
   },
   campaign_intel: {
     label: 'Campaign Intel',
@@ -98,19 +98,19 @@ const CATEGORY_CONFIG: Record<
   content_learning: {
     label: 'Content',
     icon: <Lightbulb size={13} />,
-    color: '#10b981',
-    bg: 'rgba(16,185,129,0.13)',
+    color: 'var(--success)',
+    bg: 'rgba(62,207,142,0.13)',
   },
   talent_milestone: {
     label: 'Milestone',
     icon: <Trophy size={13} />,
-    color: '#10b981',
-    bg: 'rgba(16,185,129,0.13)',
+    color: 'var(--success)',
+    bg: 'rgba(62,207,142,0.13)',
   },
   industry_news: {
     label: 'Industry News',
     icon: <Newspaper size={13} />,
-    color: '#94a3b8',
+    color: 'var(--text-secondary)',
     bg: 'rgba(148,163,184,0.1)',
   },
 };
@@ -330,7 +330,7 @@ function ArticleCard({ article, index }: { article: TavilyArticle; index: number
         style={{
           fontSize: 12,
           fontWeight: 700,
-          color: 'var(--accent)',
+          color: 'var(--accent-text)',
         }}
       >
         Read Article →
@@ -419,15 +419,15 @@ function EntryCard({
           style={{
             marginTop: 10,
             background: 'var(--accent-dim)',
-            border: '1px solid rgba(99,102,241,0.2)',
+            border: '1px solid rgba(207,247,35,0.2)',
             borderRadius: 8,
             padding: '8px 11px',
           }}
           onClick={e => e.stopPropagation()}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
-            <Sparkles size={11} style={{ color: 'var(--accent)' }} />
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.04em' }}>
+            <Sparkles size={11} style={{ color: 'var(--accent-text)' }} />
+            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent-text)', letterSpacing: '0.04em' }}>
               AI SUMMARY
             </span>
           </div>
@@ -659,7 +659,7 @@ export default function BrainFeed({ user }: Props) {
               padding: '10px 18px',
               fontSize: 13,
               fontWeight: 700,
-              color: '#fff',
+              color: 'var(--on-accent)',
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}
@@ -736,7 +736,7 @@ export default function BrainFeed({ user }: Props) {
       {/* ── Header ── */}
       <div style={{ paddingTop: 20, paddingBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <Brain size={20} style={{ color: 'var(--accent)' }} />
+          <Brain size={20} style={{ color: 'var(--accent-text)' }} />
           <h1
             className="syne"
             style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}
@@ -806,7 +806,7 @@ export default function BrainFeed({ user }: Props) {
       <div style={{ marginTop: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Brain size={15} style={{ color: 'var(--accent)' }} />
+            <Brain size={15} style={{ color: 'var(--accent-text)' }} />
             <span
               style={{
                 fontSize: 11,
@@ -833,7 +833,7 @@ export default function BrainFeed({ user }: Props) {
               padding: '6px 12px',
               fontSize: 12,
               fontWeight: 700,
-              color: '#fff',
+              color: 'var(--on-accent)',
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}
@@ -887,7 +887,7 @@ export default function BrainFeed({ user }: Props) {
                 padding: '4px 10px',
                 fontSize: 11,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--on-accent)',
                 cursor: 'pointer',
                 fontFamily: 'inherit',
                 display: 'flex',
@@ -973,13 +973,13 @@ export default function BrainFeed({ user }: Props) {
         {(webLoading || webResults.length > 0) && (
           <div style={{ marginTop: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-              <Globe size={14} style={{ color: 'var(--accent)' }} />
+              <Globe size={14} style={{ color: 'var(--accent-text)' }} />
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 From the web
               </span>
               {webLoading && (
                 <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
-                  <Loader size={12} style={{ color: 'var(--accent)' }} />
+                  <Loader size={12} style={{ color: 'var(--accent-text)' }} />
                 </motion.div>
               )}
             </div>
@@ -1296,19 +1296,19 @@ export default function BrainFeed({ user }: Props) {
               <div
                 style={{
                   background: 'var(--accent-dim)',
-                  border: '1px solid rgba(99,102,241,0.25)',
+                  border: '1px solid rgba(207,247,35,0.25)',
                   borderRadius: 10,
                   padding: '12px 14px',
                   marginBottom: 16,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                  <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+                  <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
                   <span
                     style={{
                       fontSize: 11,
                       fontWeight: 700,
-                      color: 'var(--accent)',
+                      color: 'var(--accent-text)',
                       letterSpacing: '0.04em',
                     }}
                   >

@@ -37,13 +37,16 @@ interface CreatorHomeProps {
 
 // ── Design primitives ─────────────────────────────────────────
 
+// Positive STATE — progress, positive deltas, "done". Deliberately not the
+// primary action: that is --accent, so "the main thing to do" and "something
+// worked" cannot be the same colour.
 const GREEN = 'var(--success)';
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
   borderRadius: 20,
-  boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+  boxShadow: '0 1px 2px var(--text-faint)',
 };
 
 function SectionHeader({ title, actionLabel, onAction }: {
@@ -75,9 +78,9 @@ function SectionHeader({ title, actionLabel, onAction }: {
 
 function StatusPill({ label, tone }: { label: string; tone: 'green' | 'amber' | 'neutral' | 'red' }) {
   const tones = {
-    green:   { bg: 'rgba(16,185,129,0.10)',  fg: GREEN },
-    amber:   { bg: 'rgba(245,158,11,0.12)',  fg: 'var(--warning)' },
-    red:     { bg: 'rgba(239,68,68,0.10)',   fg: 'var(--danger)' },
+    green:   { bg: 'rgba(62,207,142,0.12)',  fg: GREEN },
+    amber:   { bg: 'rgba(245,165,36,0.12)',  fg: 'var(--warning)' },
+    red:     { bg: 'rgba(240,68,56,0.10)',   fg: 'var(--danger)' },
     neutral: { bg: 'var(--bg-elevated)',     fg: 'var(--text-secondary)' },
   }[tone];
   return (
@@ -300,7 +303,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         }
         .ch-card { transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
         @media (hover:hover) {
-          .ch-card:hover { box-shadow: 0 6px 24px rgba(15,23,42,0.07); transform: translateY(-1px); border-color: var(--border-hi); }
+          .ch-card:hover { box-shadow: 0 6px 24px var(--text-faint); transform: translateY(-1px); border-color: var(--border-hi); }
         }
         @media (prefers-reduced-motion: reduce) { .ch-card { transition: none; } }
       `}</style>
@@ -387,10 +390,10 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                     className="ch-cta"
                     style={{
                       marginTop: 20, height: 44, padding: '0 22px', borderRadius: 999,
-                      background: GREEN, color: '#fff', border: 'none', cursor: 'pointer',
+                      background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', cursor: 'pointer',
                       fontSize: 14, fontWeight: 700,
                       display: 'inline-flex', alignItems: 'center', gap: 8,
-                      boxShadow: '0 4px 14px rgba(16,185,129,0.25)',
+                      boxShadow: 'none',
                     }}
                   >
                     {nextAction.cta.label}
@@ -400,7 +403,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
               ) : (
                 <div style={{ ...cardStyle, padding: '30px 26px', textAlign: 'left' }}>
                   <div className="flex items-center gap-3" style={{ marginBottom: 8 }}>
-                    <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(62,207,142,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                       <CheckCircle2 size={19} strokeWidth={2.2} style={{ color: GREEN }} aria-hidden />
                     </span>
                     <h3 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
@@ -541,7 +544,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                 ) : (
                   <div className="flex items-center gap-6 flex-wrap">
                     <div className="flex items-center gap-3">
-                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(62,207,142,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <TrendingUp size={16} strokeWidth={2.2} style={{ color: GREEN }} />
                       </span>
                       <div>
@@ -635,7 +638,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                 {loading || !money ? <Skeleton h={68} /> : (
                   <>
                     <div className="flex items-center gap-3" style={{ marginBottom: 14 }}>
-                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(16,185,129,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 12, background: 'rgba(62,207,142,0.10)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Wallet size={16} strokeWidth={2.2} style={{ color: GREEN }} />
                       </span>
                       <div>
