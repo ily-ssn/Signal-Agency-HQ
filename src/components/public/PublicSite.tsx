@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import './public.css';
@@ -1081,6 +1081,24 @@ function JoinSpread() {
 
 // ── Footer ─────────────────────────────────────────────────────────────────
 
+/**
+ * Footer link styling.
+ *
+ * Every footer link measured 32px tall — under the 44px touch-target floor the
+ * rest of this codebase holds to, at every width. The rhythm is unchanged: the
+ * lists dropped from a 12px gap around 32px rows to no gap around 44px rows,
+ * so the pitch is still 44px and only the tappable area grew.
+ */
+const footerLink: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
+  fontSize: 13,
+  fontWeight: 600,
+  color: 'var(--pub-on-ink-mute)',
+  textDecoration: 'none',
+};
+
 function PublicFooter() {
   return (
     <footer className="pub-ink" style={{ borderTop: '1px solid var(--pub-ink-line-soft)' }}>
@@ -1105,18 +1123,10 @@ function PublicFooter() {
             <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
               Explore
             </p>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
-                  <a
-                    href={link.href}
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'var(--pub-on-ink-mute)',
-                      textDecoration: 'none',
-                    }}
-                  >
+                  <a href={link.href} style={footerLink}>
                     {link.label}
                   </a>
                 </li>
@@ -1128,11 +1138,11 @@ function PublicFooter() {
             <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
               Platform
             </p>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
               <li>
                 <a
                   href={LOGIN_ROUTE}
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
+                  style={footerLink}
                 >
                   Login / Portal
                 </a>
@@ -1142,7 +1152,7 @@ function PublicFooter() {
                   href={APPLY_FORM}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
+                  style={footerLink}
                 >
                   Apply to Signal
                 </a>
@@ -1152,7 +1162,7 @@ function PublicFooter() {
                   href={LINKTREE}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
+                  style={footerLink}
                 >
                   Links &amp; socials
                 </a>
@@ -1160,7 +1170,7 @@ function PublicFooter() {
               <li>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
+                  style={footerLink}
                 >
                   {CONTACT_EMAIL}
                 </a>
