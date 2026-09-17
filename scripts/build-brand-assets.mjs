@@ -9,17 +9,24 @@
  *   node scripts/build-brand-assets.mjs
  *
  * Outputs to public/brand/generated/ (git-tracked, so deploys need no
- * image toolchain).
+ * image toolchain), including manifest.json with each photograph's real
+ * dimensions and the widths that actually exist on disk.
+ *
+ * EditorialImage reads that manifest rather than a hand-kept table. When the
+ * photographs were last swapped, the table still declared 1536x1024
+ * landscape for images that had become portrait, so every aspect-ratio box
+ * reserved the wrong shape. Measured values cannot drift from the files they
+ * describe.
  */
 import sharp from 'sharp';
-import { mkdir, rm, readdir, stat } from 'node:fs/promises';
+import { mkdir, rm, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const SRC = 'public/brand';
 const OUT = join(SRC, 'generated');
 
 // Generate only widths supported by each original photograph.
-const PHOTO_WIDTHS = [640, 960, 1280, 1536];
+const PHOTO_WIDTHS = [480, 640, 960, 1280, 1536];
 
 // Measured from the original with an alpha scan: the lime mark occupies
 // y114-538, the "SIGNAL" wordmark y580-700, "AGENCY" y753-799.
@@ -27,35 +34,44 @@ const MARK_BOX = { left: 418, top: 114, width: 1006, height: 425 };
 
 const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
 
-/** Photographs: responsive AVIF + WebP at each width. */
+/**
+ * Every supplied photograph, named for what it SHOWS rather than the slot it
+ * happens to fill. The previous set was named after layout positions
+ * ("duo-left", "camera"); once the images were replaced those names
+ * described nothing, and "camera" pointed at a photo with no camera in it.
+ */
 const PHOTOS = [
-  { file: 'signal-friends-selfie.png', name: 'selfie' },
-  { file: 'signal-creator-desk.png', name: 'camera' },
-  { file: 'signal-creator-laptop.png', name: 'workspace' },
-  { file: 'signal-jersey-duo.png', name: 'duo' },
-  { file: 'signal-podcast-portrait.png', name: 'duo-left' },
-  { file: 'signal-creator-microphone.png', name: 'duo-right' },
+  { file: 'signal-cap-portrait.png', name: 'cap-portrait' },
+  { file: 'signal-city-duo.png', name: 'city-duo' },
+  { file: 'signal-creator-desk.png', name: 'creator-desk' },
+  { file: 'signal-creator-laptop.png', name: 'creator-laptop' },
+  { file: 'signal-creator-microphone.png', name: 'creator-mic' },
+  { file: 'signal-friends-selfie.png', name: 'friends-selfie' },
+  { file: 'signal-jersey-duo.png', name: 'jersey-duo' },
+  { file: 'signal-mirror-group.png', name: 'mirror-group' },
+  { file: 'signal-podcast-portrait.png', name: 'podcast-portrait' },
+  { file: 'signal-podcast-relaxed.png', name: 'podcast-relaxed' },
+  { file: 'signal-streetwear-editorial.jpg', name: 'streetwear-editorial' },
+  { file: 'signal-streetwear-group.png', name: 'streetwear-group' },
 ];
 
 async function buildPhotos() {
-  const rows = [];
+  const manifest = {};
   for (const p of PHOTOS) {
-    const base = sharp(join(SRC, p.file));
-    const pipeline = p.crop ? base.extract(p.crop) : base;
-    const meta = await pipeline.clone().metadata();
+    const meta = await sharp(join(SRC, p.file)).metadata();
+    const widths = PHOTO_WIDTHS.filter((w) => w <= meta.width);
+    // Always emit something, even for an unusually small source.
+    if (widths.length === 0) widths.push(meta.width);
 
-    for (const w of PHOTO_WIDTHS) {
-      if (w > meta.width) continue;
-      const resized = () =>
-        (p.crop ? sharp(join(SRC, p.file)).extract(p.crop) : sharp(join(SRC, p.file)))
-          .resize({ width: w, withoutEnlargement: true });
-
-      await resized().avif({ quality: 52, effort: 6 }).toFile(join(OUT, `${p.name}-${w}.avif`));
-      await resized().webp({ quality: 74, effort: 5 }).toFile(join(OUT, `${p.name}-${w}.webp`));
+    for (const w of widths) {
+      const src = () => sharp(join(SRC, p.file)).resize({ width: w, withoutEnlargement: true });
+      await src().avif({ quality: 52, effort: 6 }).toFile(join(OUT, `${p.name}-${w}.avif`));
+      await src().webp({ quality: 74, effort: 5 }).toFile(join(OUT, `${p.name}-${w}.webp`));
     }
-    rows.push({ name: p.name, w: meta.width, h: meta.height });
+
+    manifest[p.name] = { w: meta.width, h: meta.height, widths };
   }
-  return rows;
+  return manifest;
 }
 
 /** Logo: transparent mark + lockup, then square app icons. */
@@ -105,15 +121,18 @@ async function main() {
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
 
-  const photos = await buildPhotos();
+  const manifest = await buildPhotos();
   await buildLogo();
+  await writeFile(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
   const files = (await readdir(OUT)).sort();
   let total = 0;
   for (const f of files) total += (await stat(join(OUT, f))).size;
 
-  console.log('Sources (unchanged):');
-  photos.forEach((p) => console.log(`  ${p.name.padEnd(12)} ${p.w}x${p.h}`));
+  console.log('Photographs (source size -> generated widths):');
+  for (const [name, m] of Object.entries(manifest)) {
+    console.log(`  ${name.padEnd(22)} ${String(m.w).padStart(4)}x${String(m.h).padEnd(5)} ${m.widths.join(', ')}`);
+  }
   console.log(`\nGenerated ${files.length} files, ${(total / 1024 / 1024).toFixed(2)} MB total`);
   const biggest = [];
   for (const f of files) biggest.push([f, (await stat(join(OUT, f))).size]);

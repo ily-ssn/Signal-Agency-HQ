@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import manifest from '../../../public/brand/generated/manifest.json';
 
 /**
  * Signal — editorial photography.
@@ -8,74 +9,80 @@ import type { CSSProperties } from 'react';
  * sections. Assets come from public/brand/generated/, built by
  * scripts/build-brand-assets.mjs from the untouched originals.
  *
+ * DIMENSIONS AND WIDTHS ARE IMPORTED, NOT DECLARED. They were previously
+ * typed out here and described as "kept stable when source photographs
+ * change" — which is precisely the bug: when the photographs were replaced
+ * the table still claimed 1536x1024 landscape for images that had become
+ * portrait, so every aspect-ratio box reserved the wrong shape, and the
+ * srcsets advertised widths that no longer existed on disk. The build now
+ * measures the real files into manifest.json. The only thing authored here
+ * is alt text, which is the one thing a machine cannot derive.
+ *
  * ON THE PEOPLE IN THESE IMAGES: this is brand photography. Nothing here
  * is captioned or described as a Signal client, represented creator,
  * employee or completed campaign, and alt text must never imply that.
  */
 
 const BASE = '/brand/generated';
-const WIDTHS = [640, 960, 1280, 1536];
 
-export type EditorialAsset =
-  | 'selfie'
-  | 'camera'
-  | 'workspace'
-  | 'duo'
-  | 'duo-left'
-  | 'duo-right';
-
-interface AssetMeta {
-  /** Editorial frame dimensions; kept stable when source photographs change. */
+interface ManifestEntry {
   w: number;
   h: number;
-  /** Widest generated variant — anything above it would be an upscale. */
-  max: number;
-  alt: string;
+  widths: number[];
 }
 
-export const ASSETS: Record<EditorialAsset, AssetMeta> = {
-  selfie: {
-    w: 1536,
-    h: 1024,
-    max: 640,
-    alt: 'Friends taking a selfie together at a tropical restaurant.',
-  },
-  camera: {
-    w: 1536,
-    h: 1024,
-    max: 960,
-    alt: 'A man in a cap seated at a desk with a camera and laptop.',
-  },
-  workspace: {
-    w: 1536,
-    h: 1024,
-    max: 1536,
-    alt: 'A woman wearing glasses using a laptop while lying on a bed.',
-  },
-  duo: {
-    w: 1536,
-    h: 1024,
-    max: 960,
-    alt: 'Two models wearing matching blue and white jerseys against a grey studio backdrop.',
-  },
-  'duo-left': {
-    w: 760,
-    h: 1024,
-    max: 960,
-    alt: 'A woman in a cream tracksuit seated beside a podcast microphone.',
-  },
-  'duo-right': {
-    w: 760,
-    h: 1024,
-    max: 960,
-    alt: 'A smiling woman holding a microphone with a laptop in front of her.',
-  },
+const MANIFEST = manifest as Record<string, ManifestEntry>;
+
+export type EditorialAsset =
+  | 'cap-portrait'
+  | 'city-duo'
+  | 'creator-desk'
+  | 'creator-laptop'
+  | 'creator-mic'
+  | 'friends-selfie'
+  | 'jersey-duo'
+  | 'mirror-group'
+  | 'podcast-portrait'
+  | 'podcast-relaxed'
+  | 'streetwear-editorial'
+  | 'streetwear-group';
+
+/**
+ * Describes what is actually in each frame. Must be revisited whenever the
+ * photographs are replaced — the dimensions look after themselves now, this
+ * does not.
+ */
+const ALT: Record<EditorialAsset, string> = {
+  'cap-portrait': 'A creator in a Signal cap and sunglasses, pulling a face for the camera.',
+  'city-duo': 'Two creators in streetwear on a city pavement at dusk.',
+  'creator-desk': 'A creator at a desk in lamplight, a camera and notes in front of him.',
+  'creator-laptop':
+    'A creator working on a laptop, propped on a bed with prints on the wall behind.',
+  'creator-mic': 'A creator recording at a microphone, laptop and drink beside her.',
+  'friends-selfie': 'A group of friends crowding into a selfie outdoors.',
+  'jersey-duo': 'Two models in sports jerseys against a plain studio backdrop.',
+  'mirror-group': 'Four creators photographing themselves in a mirror.',
+  'podcast-portrait': 'A creator seated on a sofa beside a podcast microphone.',
+  'podcast-relaxed': 'A creator relaxing on a sofa during a podcast recording.',
+  'streetwear-editorial':
+    'A group of creators photographed from above on a street, styled in streetwear.',
+  'streetwear-group':
+    'A group of creators in dark streetwear, photographed from above at night.',
 };
 
-function srcSet(name: EditorialAsset, ext: 'avif' | 'webp', max: number) {
-  return WIDTHS.filter((w) => w <= max)
-    .map((w) => `${BASE}/${name}-${w}.${ext} ${w}w`)
-    .join(', ');
+/** Canonical description plus measured geometry, for callers that need it. */
+export const ASSETS = Object.fromEntries(
+  (Object.keys(ALT) as EditorialAsset[]).map((k) => [k, { ...MANIFEST[k], alt: ALT[k] }])
+) as Record<EditorialAsset, ManifestEntry & { alt: string }>;
+
+function srcSet(name: EditorialAsset, ext: 'avif' | 'webp') {
+  return MANIFEST[name].widths.map((w) => `${BASE}/${name}-${w}.${ext} ${w}w`).join(', ');
+}
+
+/** Largest generated width — the fallback for browsers without <picture>. */
+function fallbackWidth(name: EditorialAsset) {
+  const ws = MANIFEST[name].widths;
+  return ws[ws.length - 1];
 }
 
 export interface EditorialImageProps {
@@ -98,7 +105,7 @@ export interface EditorialImageProps {
   alt?: string;
   className?: string;
   style?: CSSProperties;
-  /** Applied to the <img> itself, e.g. a grayscale filter. */
+  /** Applied to the <img> itself, e.g. a filter. */
   imgStyle?: CSSProperties;
 }
 
@@ -113,8 +120,8 @@ export default function EditorialImage({
   style,
   imgStyle,
 }: EditorialImageProps) {
-  const meta = ASSETS[asset];
-  const resolvedAlt = alt !== undefined ? alt : meta.alt;
+  const meta = MANIFEST[asset];
+  const resolvedAlt = alt !== undefined ? alt : ALT[asset];
 
   return (
     // The wrapper reserves space from the ratio before the image arrives,
@@ -130,10 +137,10 @@ export default function EditorialImage({
       }}
     >
       <picture>
-        <source type="image/avif" srcSet={srcSet(asset, 'avif', meta.max)} sizes={sizes} />
-        <source type="image/webp" srcSet={srcSet(asset, 'webp', meta.max)} sizes={sizes} />
+        <source type="image/avif" srcSet={srcSet(asset, 'avif')} sizes={sizes} />
+        <source type="image/webp" srcSet={srcSet(asset, 'webp')} sizes={sizes} />
         <img
-          src={`${BASE}/${asset}-${Math.min(960, meta.max)}.webp`}
+          src={`${BASE}/${asset}-${fallbackWidth(asset)}.webp`}
           alt={resolvedAlt}
           // Empty alt means decorative; such an image must also be hidden
           // from assistive tech rather than announced as an unlabelled image.

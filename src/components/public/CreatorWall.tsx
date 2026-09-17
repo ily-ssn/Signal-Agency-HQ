@@ -63,11 +63,11 @@ export type WallTile = EditorialTile | CreatorTile;
  * Replace with `creator` tiles when there is a roster to show.
  */
 export const EDITORIAL_WALL: WallTile[] = [
-  { kind: 'editorial', asset: 'duo-left', position: '50% 28%' },
-  { kind: 'editorial', asset: 'camera', position: '52% 34%' },
-  { kind: 'editorial', asset: 'duo-right', position: '50% 24%' },
-  { kind: 'editorial', asset: 'workspace', position: '36% 42%' },
-  { kind: 'editorial', asset: 'selfie', position: '42% 30%' },
+  { kind: 'editorial', asset: 'mirror-group', position: '50% 30%' },
+  { kind: 'editorial', asset: 'streetwear-group', position: '50% 36%' },
+  { kind: 'editorial', asset: 'friends-selfie', position: '50% 28%' },
+  { kind: 'editorial', asset: 'podcast-relaxed', position: '50% 34%' },
+  { kind: 'editorial', asset: 'creator-laptop', position: '44% 40%' },
 ];
 
 function Tile({ tile, sizes }: { tile: WallTile; sizes: string }) {

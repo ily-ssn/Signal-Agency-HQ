@@ -339,11 +339,11 @@ function Hero() {
         aria-hidden="true"
       >
         <EditorialImage
-          asset="selfie"
+          asset="cap-portrait"
           alt=""
           priority
           ratio="auto"
-          position="38% 32%"
+          position="52% 28%"
           sizes="(max-width: 1023px) 0px, 52vw"
           style={{ height: '100%', aspectRatio: 'auto', background: 'transparent' }}
         />
@@ -705,9 +705,9 @@ function CreatorSpread() {
             <div className="creator-stack">
               <figure className="pub-figure creator-stack-photo">
                 <EditorialImage
-                  asset="duo-left"
+                  asset="creator-mic"
                   sizes="(max-width: 1023px) 100vw, 380px"
-                  position="50% 30%"
+                  position="50% 26%"
                 />
               </figure>
               <div className="creator-stack-panel">
@@ -813,10 +813,10 @@ function BrandSpread() {
           >
             <figure className="pub-figure brand-figure">
               <EditorialImage
-                asset="selfie"
+                asset="jersey-duo"
                 sizes="(max-width: 1023px) 100vw, 380px"
                 ratio="4 / 3"
-                position="42% 34%"
+                position="50% 32%"
               />
             </figure>
             <OpportunityPreview tone="paper" />
@@ -908,9 +908,9 @@ function AboutSpread() {
         >
           <motion.figure className="pub-figure" variants={motionVariants(rise, prefersReduced)}>
             <EditorialImage
-              asset="duo-right"
+              asset="city-duo"
               sizes="(max-width: 767px) 50vw, 33vw"
-              position="50% 26%"
+              position="50% 30%"
             />
           </motion.figure>
           {/* Stacked rather than two grid cells: grid rows are sized by the
@@ -918,17 +918,22 @@ function AboutSpread() {
               between them. A column keeps the overlap exact at any height. */}
           <div className="about-stack">
             <motion.figure className="pub-figure" variants={motionVariants(rise, prefersReduced)}>
-              <EditorialImage asset="camera" sizes="(max-width: 767px) 50vw, 52vw" position="52% 40%" />
+              <EditorialImage
+                asset="streetwear-editorial"
+                sizes="(max-width: 767px) 50vw, 52vw"
+                ratio="4 / 3"
+                position="50% 34%"
+              />
             </motion.figure>
             <motion.figure
               className="pub-figure about-stack-inset"
               variants={motionVariants(rise, prefersReduced)}
             >
               <EditorialImage
-                asset="workspace"
+                asset="creator-desk"
                 sizes="(max-width: 767px) 100vw, 26vw"
                 ratio="3 / 4"
-                position="34% 45%"
+                position="50% 38%"
               />
             </motion.figure>
           </div>
