@@ -16,6 +16,7 @@ import { APP_ROOT } from './lib/routes';
 import { appPath, parseAppPath } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 
+const SetNewPassword   = React.lazy(() => import('./components/SetNewPassword'));
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
@@ -29,6 +30,19 @@ const ADMIN_EMAILS = [
   'craigh859@gmail.com',
   'shayne@luxenovastudios.com',
 ];
+
+/**
+ * Did this page load come from a password-reset link?
+ *
+ * Read at MODULE LOAD, before anything renders. auth-js parses and CLEARS the
+ * URL fragment as soon as the client is constructed, so reading it inside a
+ * component is a race the component usually loses. The onAuthStateChange
+ * PASSWORD_RECOVERY event covers the same case and is the primary signal;
+ * this is the belt to its braces, because arriving signed-in with no prompt
+ * to set a password leaves someone permanently unable to set one.
+ */
+const ARRIVED_VIA_RECOVERY =
+  typeof window !== 'undefined' && window.location.hash.includes('type=recovery');
 
 // ── Profile hydration ─────────────────────────────────────────
 function fallbackProfile(authUser: User): Profile {
@@ -113,6 +127,8 @@ function AuthenticatedApp() {
   const [prepaintHint] = useState(() => shouldPrepaintShell());
   // authUser is set when Supabase session exists but no profile row yet (new user)
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
+  // A reset link was followed and no new password has been set yet.
+  const [recovering, setRecovering] = useState(ARRIVED_VIA_RECOVERY);
 
   const { resume } = useInactivity(
     IDLE_TIMEOUT_MS,
@@ -225,6 +241,9 @@ function AuthenticatedApp() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event: string, session: Session | null) => {
+        // The reliable signal. Supabase raises this when a recovery link is
+        // exchanged for a session, whether or not the fragment survived.
+        if (_event === 'PASSWORD_RECOVERY') setRecovering(true);
         // IMPORTANT: auth-js awaits every subscriber callback INSIDE
         // signInWithPassword/OAuth calls before resolving them. Doing async
         // work here directly couples the login button's spinner to profile
@@ -276,6 +295,29 @@ function AuthenticatedApp() {
   // A returning user sees their own chrome filling in, not a logo. Only a
   // genuinely cold visit (no stored session) still gets the branded splash.
   if (loading) return prepaintHint ? <AppShellSkeleton hint={prepaintHint} /> : <LoadingSpinner />;
+
+  // Password recovery — above everything, including the lock screen. Someone
+  // who followed a reset link is signed in but has no password they know, so
+  // letting them past this point strands them: Settings asks for the current
+  // one. The recovery session is already established by the time this renders.
+  if (recovering) {
+    return (
+      <React.Suspense fallback={<LoadingSpinner />}>
+        <SetNewPassword
+          onDone={() => {
+            // Drop the recovery fragment so a refresh does not re-open this.
+            if (typeof window !== 'undefined' && window.location.hash) {
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+            setRecovering(false);
+            setLocked(false);
+            resume();
+          }}
+          onSignOut={() => { setRecovering(false); handleLogout(); }}
+        />
+      </React.Suspense>
+    );
+  }
 
   // Lock screen — shown over any authenticated state after idle
   if (locked && user) {
