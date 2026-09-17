@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
-  ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon,
+  ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
   ChevronUp, ChevronDown,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
@@ -23,6 +23,7 @@ const CommandPalette         = React.lazy(() => import('../shared/CommandPalette
 const ContentBriefViewer     = React.lazy(() => import('./ContentBriefViewer'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
+const Support                = React.lazy(() => import('./Support'));
 const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
 
 // ── Props ─────────────────────────────────────────────────────
@@ -40,6 +41,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   deals:         Briefcase,
   earnings:      Wallet,
   'media-kit':   ImageIcon,
+  support:       LifeBuoy,
   settings:      Settings,
 };
 
@@ -48,7 +50,7 @@ const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'earnings'
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', notifications: 'Alerts', opportunities: 'Opps',
   deals: 'Campaigns', earnings: 'Money', 'media-kit': 'Kit',
-  settings: 'Settings',
+  support: 'Support', settings: 'Settings',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -211,6 +213,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
       case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
       case 'notifications': return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;
+      case 'support':       return <S fallback={F}><Support user={user} /></S>;
       case 'settings':      return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
     }
   }

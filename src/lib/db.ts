@@ -11,7 +11,7 @@ import type {
   Profile, Deal, Brand, Program, Module, Lesson,
   AppNotification, Message, GrowthDataPoint, HealthFlag,
   Opportunity, Resource, Assignment, PendingRegistration,
-  AuditEntry, Brief, ContentApproval,
+  AuditEntry, Brief, ContentApproval, UserRole,
 } from '../types';
 import type { OpportunityInterest } from './opportunities';
 // ─────────────────────────────────────────────────────────────────────────────
@@ -812,30 +812,11 @@ export async function rejectRegistration(
  * into false told a creator their valid code was invalid whenever the table
  * was unreachable.
  */
-export type InviteCheck = 'valid' | 'invalid' | 'used' | 'error';
 
-export async function validateInviteCode(code: string): Promise<InviteCheck> {
-  if (!isSupabaseConfigured) return 'error';
-  const { data, error } = await supabase.rpc('validate_invite_code', { p_code: code });
-  if (error) {
-    console.error('[db] validateInviteCode:', error.message);
-    return 'error';
-  }
-  if (data === 'valid' || data === 'used' || data === 'invalid') return data;
-  return 'error';
-}
-
-/**
- * Claims an invite code. The function performs a single guarded UPDATE, so
- * two registrations racing on the same code cannot both succeed — only the
- * winner gets true back.
- */
-export async function useInviteCode(code: string, email: string): Promise<boolean> {
-  if (!isSupabaseConfigured) return false;
-  const { data, error } = await supabase.rpc('consume_invite_code', { p_code: code, p_email: email });
-  if (error) { console.error('[db] useInviteCode:', error.message); return false; }
-  return data === true;
-}
+// Invite codes were retired in migration 012: registration is gated by
+// approve/reject instead. validateInviteCode / useInviteCode are gone with
+// the gate. The TABLE survives as a record of who was invited; nothing reads
+// it.
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profile creation
@@ -954,4 +935,202 @@ export async function getCreatorHome(creatorId: string): Promise<CreatorHomeData
       ...(growthErr && { growth: true }),
     },
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Support
+//
+//  Creators talk to "Signal Support", not to a named person. One thread per
+//  creator, keyed by the creator's own id, so a conversation is found by whose
+//  it is rather than by scanning for a shared thread_id. Whichever staff
+//  member replies, the creator sees Support — the roster is not a directory
+//  and a creator should not learn who is on shift.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface SupportMessage {
+  id: string;
+  body: string;
+  created_at: string;
+  /** True when Signal sent it; false when the creator did. */
+  from_support: boolean;
+  is_read: boolean;
+}
+
+export interface SupportThread {
+  creator_id: string;
+  creator_name: string;
+  creator_avatar: string | null;
+  last_body: string;
+  last_at: string;
+  /** Unread messages FROM the creator, i.e. what staff still owe a reply to. */
+  unread: number;
+}
+
+/** The staff account a creator's messages are addressed to. */
+export async function getSupportRecipientId(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  // Owner first, then any staff: a message must never be addressed to nobody,
+  // and the owner is the account guaranteed to exist.
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, role')
+    .in('role', ['owner', 'admin', 'ops'])
+    .order('role', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) { console.error('[db] getSupportRecipientId:', error.message); return null; }
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** One creator's whole conversation with Support, oldest first. */
+export async function getSupportThread(creatorId: string): Promise<SupportMessage[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('comms_messages')
+    .select('id, body, created_at, is_read, sender_id')
+    .eq('thread_id', creatorId)
+    .order('created_at', { ascending: true });
+  if (error) { console.error('[db] getSupportThread:', error.message); return []; }
+  return ((data ?? []) as Array<{ id: string; body: string; created_at: string; is_read: boolean; sender_id: string }>)
+    .map(m => ({
+      id: m.id,
+      body: m.body,
+      created_at: m.created_at,
+      is_read: m.is_read,
+      from_support: m.sender_id !== creatorId,
+    }));
+}
+
+/**
+ * Send into a creator's support thread.
+ *
+ * `creatorId` names the THREAD, which is not the same as the recipient: when
+ * staff reply, the creator is the recipient; when a creator writes, Support
+ * is. Getting these the wrong way round is how a message ends up addressed to
+ * its own sender, so the caller states the thread and this works out the rest.
+ */
+export async function sendSupportMessage(
+  creatorId: string,
+  senderId: string,
+  body: string,
+): Promise<boolean> {
+  const text = body.trim();
+  if (!text) return false;
+  if (!isSupabaseConfigured) return true;
+
+  const fromCreator = senderId === creatorId;
+  const recipientId = fromCreator ? await getSupportRecipientId() : creatorId;
+  if (!recipientId) {
+    console.error('[db] sendSupportMessage: no support account to address');
+    return false;
+  }
+
+  const { error } = await supabase.from('comms_messages').insert({
+    thread_id: creatorId,
+    sender_id: senderId,
+    recipient_id: recipientId,
+    body: text,
+  });
+  if (error) { console.error('[db] sendSupportMessage:', error.message); return false; }
+  return true;
+}
+
+/** Every creator conversation, most recently active first. Staff only. */
+export async function listSupportThreads(): Promise<SupportThread[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('comms_messages')
+    .select('thread_id, body, created_at, is_read, sender_id, creator:profiles!thread_id(full_name, avatar_url)')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) { console.error('[db] listSupportThreads:', error.message); return []; }
+
+  const byThread = new Map<string, SupportThread>();
+  for (const row of (data ?? []) as any[]) {
+    const id = row.thread_id as string;
+    const fromCreator = row.sender_id === id;
+    const existing = byThread.get(id);
+    if (!existing) {
+      byThread.set(id, {
+        creator_id: id,
+        creator_name: row.creator?.full_name ?? 'Creator',
+        creator_avatar: row.creator?.avatar_url ?? null,
+        last_body: row.body,
+        last_at: row.created_at,
+        unread: fromCreator && !row.is_read ? 1 : 0,
+      });
+    } else if (fromCreator && !row.is_read) {
+      existing.unread += 1;
+    }
+  }
+  return [...byThread.values()];
+}
+
+/** Mark the other side's messages in a thread as read. */
+export async function markSupportThreadRead(creatorId: string, viewerId: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase
+    .from('comms_messages')
+    .update({ is_read: true })
+    .eq('thread_id', creatorId)
+    .neq('sender_id', viewerId)
+    .eq('is_read', false);
+  if (error) console.error('[db] markSupportThreadRead:', error.message);
+}
+
+/** New messages in one creator's thread, live. */
+export function subscribeToSupportThread(creatorId: string, onNew: () => void) {
+  if (!isSupabaseConfigured) return () => {};
+  const channel = supabase
+    .channel(`support:${creatorId}`)
+    .on('postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'comms_messages', filter: `thread_id=eq.${creatorId}` },
+      () => onNew())
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Team
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface TeamMember {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  avatar_url: string | null;
+  last_active: string | null;
+  joined_at: string | null;
+}
+
+/** Everyone with a staff role. */
+export async function getTeam(): Promise<TeamMember[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, email, role, avatar_url, last_active, joined_at')
+    .in('role', ['owner', 'admin', 'ops'])
+    .order('role', { ascending: true });
+  if (error) { console.error('[db] getTeam:', error.message); return []; }
+  return (data ?? []) as TeamMember[];
+}
+
+/**
+ * Take someone off the team.
+ *
+ * A demotion to 'creator', not a delete: their messages, approvals and audit
+ * rows must survive, or the record of who approved whom leaves with them.
+ * The database decides whether the caller may do this — see
+ * remove_team_member in migration 012 — so a tampered client gets an error
+ * rather than an outcome.
+ */
+export async function removeTeamMember(targetId: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('remove_team_member', { target_uuid: targetId });
+  if (error) {
+    console.error('[db] removeTeamMember:', error.message);
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
 }

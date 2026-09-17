@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, LogOut, Ticket, User as UserIcon, Instagram, Music2, Youtube } from 'lucide-react';
+import { ArrowRight, LogOut, User as UserIcon, Instagram, Music2, Youtube } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '../types';
-import { createPendingProfile, createPendingRegistration, useInviteCode, validateInviteCode } from '../lib/db';
+import { createPendingProfile, createPendingRegistration } from '../lib/db';
 
 interface Props {
   authUser: User;
@@ -78,8 +78,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
   const [niche, setNiche]                     = useState('');
   const [primaryPlatform, setPrimaryPlatform] = useState<PlatformKey>('Instagram');
   const [handle, setHandle]                   = useState('');
-  const [inviteCode, setInviteCode]           = useState(localStorage.getItem('signal_invite_code') ?? '');
-  const [inviteError, setInviteError]         = useState('');
   const [busy, setBusy]                       = useState(false);
   const [error, setError]                     = useState('');
 
@@ -88,34 +86,14 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     if (!canSubmit || busy) return;
     setBusy(true);
     setError('');
-    setInviteError('');
 
-    // Validate invite code if not already stored
-    const storedCode = localStorage.getItem('signal_invite_code');
-    const codeToUse = (storedCode || inviteCode).trim().toUpperCase();
-    if (!codeToUse) {
-      setInviteError('Please enter your invite code to continue.');
-      setBusy(false);
-      return;
-    }
-    if (!storedCode) {
-      const check = await validateInviteCode(codeToUse);
-      if (check !== 'valid') {
-        // Say which of the three things actually happened, rather than
-        // telling someone with a good code that it is invalid.
-        setInviteError(
-          check === 'used'
-            ? 'That invite code has already been used. Contact Signal for a new one.'
-            : check === 'error'
-              ? "We couldn't check that code just now. Please check your connection and try again."
-              : 'We don\'t recognise that invite code. Check it for typos, or contact Signal to get yours.'
-        );
-        setBusy(false);
-        return;
-      }
-      localStorage.setItem('signal_invite_code', codeToUse);
-    }
-
+    // No invite code. Registration is gated by approve/reject instead — see
+    // migration 012. The code was a second gate in front of the first: a
+    // creator needed a code to create an account AND an approval to use it,
+    // and the code was the half that generated "it says invalid" messages
+    // without representing a decision anyone was making. Removing it widens
+    // who can create a PENDING account, not who can reach anything: every row
+    // stays behind RLS and approval_status until a human says yes.
     const cleanHandle = handle.trim().replace(/^@/, '');
 
     const ok = await createPendingProfile(authUser.id, {
@@ -145,8 +123,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       oauth_provider: (authUser.app_metadata?.provider as string) === 'google' ? 'google' : 'email',
     }).catch(() => null);
 
-    // Mark invite code as used
-    useInviteCode(codeToUse, authUser.email || '').catch(() => null);
+    // A code left over from before codes were retired would otherwise sit in
+    // storage forever.
     localStorage.removeItem('signal_invite_code');
     localStorage.removeItem('signal_new_creator');
 
@@ -244,33 +222,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Invite code */}
-            {!localStorage.getItem('signal_invite_code') && (
-              <div>
-                <FieldLabel>Invite code</FieldLabel>
-                <PillField
-                  icon={<Ticket size={16} strokeWidth={1.8} />}
-                  value={inviteCode}
-                  onChange={e => { setInviteCode(e.target.value); setInviteError(''); }}
-                  placeholder="SIGNAL-XXXX-XXXX"
-                  autoComplete="off"
-                  spellCheck={false}
-                  error={!!inviteError}
-                  style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}
-                />
-                <AnimatePresence>
-                  {inviteError && (
-                    <motion.p
-                      initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                      style={{ margin: '8px 0 0 18px', fontSize: 12.5, color: 'var(--danger)' }}
-                    >
-                      {inviteError}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-
             {/* Full name */}
             <div>
               <FieldLabel>Your name</FieldLabel>

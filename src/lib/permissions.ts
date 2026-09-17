@@ -23,7 +23,7 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
  * they have no Airtable login.
  */
 export type AgencyPage =
-  | 'registrations' | 'approval' | 'comms' | 'invoices' | 'email' | 'documents';
+  | 'registrations' | 'approval' | 'comms' | 'invoices' | 'email' | 'documents' | 'team';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -39,7 +39,7 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
  */
 export type CreatorPage =
   | 'home' | 'opportunities' | 'deals' | 'earnings'
-  | 'media-kit' | 'notifications' | 'settings';
+  | 'media-kit' | 'notifications' | 'support' | 'settings';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'registrations', label: 'Applications',    section: 'Creators' },
@@ -48,6 +48,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'email',         label: 'Email',           section: 'Studio'   },
   { id: 'invoices',      label: 'Invoices'                            },
   { id: 'documents',     label: 'Documents'                           },
+  { id: 'team',          label: 'Team',            section: 'Access'   },
 ];
 
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [
@@ -57,13 +58,14 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'deals',         label: 'Campaigns'                          },
   { id: 'earnings',      label: 'Money'                              },
   { id: 'media-kit',     label: 'Media Kit',     section: 'Profile'  },
+  { id: 'support',       label: 'Support'                            },
   { id: 'settings',      label: 'Settings'                           },
 ];
 
 // Nav items always visible in the creator sidebar; the rest sit behind "More".
 // Shared with AppShellSkeleton so the pre-paint matches the live sidebar.
 export const CREATOR_PRIMARY_NAV_IDS: CreatorPage[] = [
-  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'media-kit',
+  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'media-kit', 'support',
 ];
 
 export function getRoleLabel(role: UserRole): string {

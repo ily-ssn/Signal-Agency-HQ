@@ -629,3 +629,19 @@ button, a, [role="button"] {
     gap: var(--s-8);
   }
 }
+
+/* ── Support inbox: threads beside a conversation ───────────── */
+/* One column until there is room for a list AND a readable message column.
+   A 240px thread list beside a 300px conversation is two cramped panes. */
+.support-inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .support-inbox {
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  }
+}

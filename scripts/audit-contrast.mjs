@@ -38,12 +38,14 @@ const PATHS = {
   'media-kit': '/dashboard/media-kit',
   notifications: '/dashboard/notifications',
   settings: '/dashboard/settings',
+  support: '/dashboard/support',
   registrations: '/dashboard/applications',
   approval: '/dashboard/approvals',
   comms: '/dashboard/messages',
   email: '/dashboard/email',
   invoices: '/dashboard/invoices',
   documents: '/dashboard/documents',
+  team: '/dashboard/team',
 };
 
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
@@ -54,11 +56,11 @@ const EXECUTABLE = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 // local profile — but it is enough to render the real shell and pages.
 const ROLES = [
   { role: 'creator', uid: '11111111-1111-1111-1111-111111111111', email: 'creator@example.com',
-    pages: ['home', 'opportunities', 'deals', 'earnings', 'media-kit', 'notifications', 'settings'] },
+    pages: ['home', 'opportunities', 'deals', 'earnings', 'media-kit', 'notifications', 'support', 'settings'] },
   // The staff side has to be audited too: it shares the tokens but not the
   // layouts, so a contrast failure here is invisible to a creator-only pass.
   { role: 'owner', uid: '22222222-2222-2222-2222-222222222222', email: 'craigh859@gmail.com',
-    pages: ['registrations', 'approval', 'comms', 'email', 'invoices', 'documents'] },
+    pages: ['registrations', 'approval', 'comms', 'email', 'invoices', 'documents', 'team'] },
 ];
 
 const AUDIT = () => {

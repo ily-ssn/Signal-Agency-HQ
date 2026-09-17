@@ -35,6 +35,7 @@ const SLUGS: Record<AppPage, string> = {
   'media-kit':     'media-kit',
   notifications:   'notifications',
   settings:        'settings',
+  support:         'support',
   // Staff
   registrations:   'applications',
   approval:        'approvals',
@@ -42,6 +43,7 @@ const SLUGS: Record<AppPage, string> = {
   invoices:        'invoices',
   email:           'email',
   documents:       'documents',
+  team:            'team',
 };
 
 const BY_SLUG: Record<string, AppPage> = Object.fromEntries(

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  DollarSign, MessageCircle, Bell, LogOut, Mail,
+  DollarSign, MessageCircle, Bell, LogOut, Mail, Users,
   X, FileText, Search, Menu, Sun, Moon, UserCheck,
 } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -15,7 +15,8 @@ import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
-const CommsHub               = React.lazy(() => import('./CommsHub'));
+const SupportInbox           = React.lazy(() => import('./SupportInbox'));
+const Team                   = React.lazy(() => import('./Team'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
 const InvoiceStudio          = React.lazy(() => import('./InvoiceStudio'));
 const DocumentStudio         = React.lazy(() => import('./DocumentStudio'));
@@ -31,6 +32,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   comms:         MessageCircle,
   invoices:      DollarSign,
   documents:     FileText,
+  team:          Users,
   email:         Mail,
 };
 
@@ -182,7 +184,8 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     switch (activePage) {
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
-      case 'comms':         return <S fallback={F}><CommsHub user={user} /></S>;
+      case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
+      case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'email':         return <S fallback={F}><EmailStudio user={user} /></S>;
       case 'invoices':      return <S fallback={F}><InvoiceStudio user={user} /></S>;
       case 'documents':     return <S fallback={F}><DocumentStudio user={user} /></S>;
