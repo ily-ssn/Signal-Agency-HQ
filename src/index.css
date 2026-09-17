@@ -53,7 +53,11 @@
      carrier of meaning — every status pairs with a label or an icon. */
   --success: #3ecf8e;
   --warning: #f5a524;
-  --danger:  #f04438;
+  /* Lighter than the "correct" brand red (#f04438), because on dark these are
+     read against their OWN low-alpha tint, not against the page: destructive
+     text on a red-tinted surface measured 4.38:1, just under AA. A status
+     colour has to clear the bar on the surface it actually sits on. */
+  --danger:  #fa7268;
 
   /* ── Radius ── the site is editorial: tight corners, hairline rules.
      A 20px radius on a data card reads consumer-app, not agency. */
@@ -160,6 +164,10 @@ button, a, [role="button"] {
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
 
 /* Hide scrollbar on mobile for cleaner look */
+@media (max-width: 767px) {
+  .tab-bar { display: flex; }
+}
+
 @media (max-width: 768px) {
   ::-webkit-scrollbar { display: none; }
   * { scrollbar-width: none; }
@@ -336,10 +344,11 @@ button, a, [role="button"] {
   left: 0;
   right: 0;
   z-index: 50;
-  display: flex;
+  /* Paired with `md:hidden`, so display is deliberately left to the utility
+     — see the note on .ios-header. */
   align-items: center;
   justify-content: space-around;
-  background: rgba(8,8,14,0.82) !important;
+  background: rgba(10,10,10,0.82) !important;
   backdrop-filter: blur(40px) saturate(180%);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
   border-top: 1px solid rgba(255,255,255,0.06);
@@ -378,11 +387,16 @@ button, a, [role="button"] {
   position: sticky;
   top: 0;
   z-index: 30;
-  display: flex;
+  /* NO `display` here. This class is always paired with Tailwind's
+     `md:hidden`, and because index.css is imported after the utilities, a
+     `display: flex` on this selector wins the cascade at equal specificity —
+     which rendered the mobile header AND the desktop header at the same time
+     on every wide screen. Display is set in the mobile query below only. */
   align-items: center;
   padding: 0 16px;
   height: var(--header-height);
-  background: rgba(10,10,15,0.72);
+  /* Ink, not the old blue-black. */
+  background: rgba(10,10,10,0.72);
   backdrop-filter: blur(32px) saturate(200%);
   -webkit-backdrop-filter: blur(32px) saturate(200%);
   border-bottom: 1px solid rgba(255,255,255,0.06);
@@ -390,6 +404,7 @@ button, a, [role="button"] {
 /* On mobile: fixed so it never disappears on swipe */
 @media (max-width: 767px) {
   .ios-header {
+    display: flex;
     position: fixed;
     top: 0;
     left: 0;
@@ -593,5 +608,24 @@ button, a, [role="button"] {
 @media (hover: none) {
   .assistant-bubble .copy-btn-wrapper {
     opacity: 1;
+  }
+}
+
+/* ── Studio: editor beside a live preview ───────────────────── */
+/* Single column by default. The preview is a full email at 600px, so a
+   side-by-side split only earns its place once both halves can hold their
+   real width — below that it becomes two cramped columns instead of one
+   readable one. */
+.email-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .email-studio {
+    grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+    gap: var(--s-8);
   }
 }

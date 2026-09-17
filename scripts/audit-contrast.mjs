@@ -26,6 +26,25 @@
  */
 import { chromium } from 'playwright-core';
 
+// Mirrors the slug map in src/lib/router.ts. Inlined rather than imported
+// because this is plain Node and that module is TypeScript; if a slug changes
+// there and not here, the direct-visit check below fails loudly rather than
+// silently auditing the wrong page.
+const PATHS = {
+  home: '/dashboard',
+  opportunities: '/dashboard/opportunities',
+  deals: '/dashboard/campaigns',
+  earnings: '/dashboard/money',
+  'media-kit': '/dashboard/media-kit',
+  notifications: '/dashboard/notifications',
+  settings: '/dashboard/settings',
+  registrations: '/dashboard/applications',
+  approval: '/dashboard/approvals',
+  comms: '/dashboard/messages',
+  email: '/dashboard/email',
+  invoices: '/dashboard/invoices',
+};
+
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const THEME = process.argv[2] === 'light' ? 'light' : 'dark';
 const EXECUTABLE = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
@@ -35,6 +54,10 @@ const EXECUTABLE = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 const ROLES = [
   { role: 'creator', uid: '11111111-1111-1111-1111-111111111111', email: 'creator@example.com',
     pages: ['home', 'opportunities', 'deals', 'earnings', 'media-kit', 'notifications', 'settings'] },
+  // The staff side has to be audited too: it shares the tokens but not the
+  // layouts, so a contrast failure here is invisible to a creator-only pass.
+  { role: 'owner', uid: '22222222-2222-2222-2222-222222222222', email: 'craigh859@gmail.com',
+    pages: ['registrations', 'approval', 'comms', 'email', 'invoices'] },
 ];
 
 const AUDIT = () => {
@@ -113,6 +136,7 @@ let total = 0;
 for (const { role, uid, email, pages } of ROLES) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
   await ctx.addInitScript(([uid, role, email, theme]) => {
+   try {
     const exp = Math.floor(Date.now() / 1000) + 7200;
     localStorage.setItem('signal-auth-token', JSON.stringify({
       access_token: 'fake', token_type: 'bearer', expires_in: 7200, expires_at: exp,
@@ -128,7 +152,10 @@ for (const { role, uid, email, pages } of ROLES) {
     localStorage.setItem('signal_onboarding_done_' + uid, '1');
     localStorage.setItem('signal_tour_done_' + uid, '1');
     localStorage.setItem('signal_theme', theme);
+   } catch { /* sandboxed preview iframe */ }
   }, [uid, role, email, THEME]);
+  // addInitScript runs in EVERY frame, including sandboxed preview iframes
+  // where localStorage throws — hence the guard inside.
 
   const page = await ctx.newPage();
   // Reach the origin before touching localStorage: evaluate() on about:blank
@@ -136,14 +163,10 @@ for (const { role, uid, email, pages } of ROLES) {
   await page.goto(`${BASE}/dashboard`, { waitUntil: 'domcontentloaded' });
 
   for (const name of pages) {
-    // The active page is persisted inside signal_session_hint.page — there is
-    // no key of its own, and writing one silently re-tests Home every time.
-    await page.evaluate((pg) => {
-      const h = JSON.parse(localStorage.getItem('signal_session_hint') || '{}');
-      h.page = pg;
-      localStorage.setItem('signal_session_hint', JSON.stringify(h));
-    }, name);
-    await page.reload({ waitUntil: 'networkidle' });
+    // Navigate by URL. The open page used to come from a remembered session
+    // hint; routing is path-based now, so setting that hint moved nothing and
+    // this loop silently re-tested the same page once per entry.
+    await page.goto(BASE + PATHS[name], { waitUntil: 'networkidle' });
     await page.waitForTimeout(2000);
 
     const bad = await page.evaluate(AUDIT);

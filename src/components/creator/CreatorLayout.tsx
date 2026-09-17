@@ -308,7 +308,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       <Icon
                         size={15}
                         strokeWidth={isActive ? 2.2 : 1.8}
-                        style={{ color: isActive ? 'var(--accent)' : 'inherit', flexShrink: 0 }}
+                        style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0 }}
                       />
                       <span>{item.label}</span>
                     </button>
@@ -416,7 +416,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     : { rotate: 0 }}
                   transition={{ duration: 0.7, repeat: Infinity, repeatDelay: 6, ease: 'easeInOut' }}
                 >
-                  <Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-secondary)' }} />
+                  <Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)' }} />
                 </motion.div>
                 <AnimatePresence>
                   {unreadCount > 0 && (
@@ -501,7 +501,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       : { rotate: 0 }}
                     transition={{ duration: 0.65, repeat: Infinity, repeatDelay: 7, ease: 'easeInOut' }}
                   >
-                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent)' : 'var(--text-secondary)', transition: 'color 0.3s' }} />
+                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)', transition: 'color 0.3s' }} />
                   </motion.div>
                   <AnimatePresence>
                     {unreadCount > 0 && (
@@ -740,7 +740,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 <Icon
                   size={20}
                   strokeWidth={isActive ? 2.2 : 1.6}
-                  style={{ color: isActive ? 'var(--accent)' : 'var(--text-faint)', opacity: isActive ? 1 : 0.65 }}
+                  style={{ color: isActive ? 'var(--accent-text)' : 'var(--text-faint)', opacity: isActive ? 1 : 0.65 }}
                 />
               </motion.div>
               <span
@@ -750,7 +750,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   lineHeight: 1,
                   position: 'relative',
                   zIndex: 1,
-                  color: isActive ? 'var(--accent)' : 'var(--text-faint)',
+                  color: isActive ? 'var(--accent-text)' : 'var(--text-faint)',
                   opacity: isActive ? 1 : 0.65,
                 }}
               >

@@ -509,7 +509,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
                   whiteSpace: 'nowrap', flexShrink: 0,
                   fontSize: 12.5, fontWeight: 700,
                   background: active ? 'var(--accent)' : 'var(--bg-surface)',
-                  color: active ? '#fff' : 'var(--text-secondary)',
+                  color: active ? 'var(--on-accent)' : 'var(--text-secondary)',
                   border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
                 }}
               >

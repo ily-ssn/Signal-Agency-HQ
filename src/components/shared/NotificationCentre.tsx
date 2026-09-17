@@ -397,7 +397,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
               background: 'none', border: 'none', cursor: unreadCount === 0 ? 'default' : 'pointer',
               display: 'flex', alignItems: 'center', gap: 5,
               fontSize: 13, fontWeight: 600,
-              color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--accent)',
+              color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--accent-text)',
             }}
           >
             <CheckCircle size={14} strokeWidth={2} />
@@ -437,7 +437,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
               style={{
                 height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
                 background: isActive ? 'var(--accent)' : 'var(--bg-surface)',
-                color: isActive ? '#fff' : 'var(--text-secondary)',
+                color: isActive ? 'var(--on-accent)' : 'var(--text-secondary)',
                 border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
                 fontSize: 13, fontWeight: isActive ? 700 : 500,
                 display: 'flex', alignItems: 'center', gap: 6,
@@ -463,7 +463,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
           style={{
             height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
             background: unreadOnly ? 'var(--accent)' : 'var(--bg-surface)',
-            color: unreadOnly ? '#fff' : 'var(--text-secondary)',
+            color: unreadOnly ? 'var(--on-accent)' : 'var(--text-secondary)',
             border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
             fontSize: 13, fontWeight: unreadOnly ? 700 : 500,
             display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.15s',

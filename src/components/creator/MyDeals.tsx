@@ -232,7 +232,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
                   width: 28, height: 28,
                   background: expanded ? 'var(--accent-dim)' : 'var(--bg-elevated)',
                   border: '1px solid var(--border)',
-                  color: expanded ? 'var(--accent)' : 'var(--text-faint)',
+                  color: expanded ? 'var(--accent-text)' : 'var(--text-faint)',
                 }}
               >
                 <ChevronDown size={14} strokeWidth={2} style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
@@ -881,7 +881,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
                 className="pill whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all"
                 style={{
                   background: isActive ? 'var(--accent)' : 'var(--bg-elevated)',
-                  color: isActive ? '#fff' : 'var(--text-faint)',
+                  color: isActive ? 'var(--on-accent)' : 'var(--text-faint)',
                   border: isActive ? '1px solid transparent' : '1px solid var(--border)',
                   fontWeight: isActive ? 700 : 500,
                 }}

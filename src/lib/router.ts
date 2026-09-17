@@ -40,6 +40,7 @@ const SLUGS: Record<AppPage, string> = {
   approval:        'approvals',
   comms:           'messages',
   invoices:        'invoices',
+  email:           'email',
 };
 
 const BY_SLUG: Record<string, AppPage> = Object.fromEntries(

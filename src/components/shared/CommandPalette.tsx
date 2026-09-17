@@ -387,7 +387,7 @@ function Section({ label, items, globalOffset, selectedIndex, onSelect }: Sectio
               <Icon
                 size={14}
                 style={{
-                  color: isSelected ? 'var(--accent)' : 'var(--text-secondary)',
+                  color: isSelected ? 'var(--accent-text)' : 'var(--text-secondary)',
                 }}
               />
             </span>

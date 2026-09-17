@@ -132,7 +132,7 @@ export default function CommsHub({ user }: Props) {
       {/* ── Left: contact list ───────────────────────────────── */}
       <div
         className={`flex flex-col shrink-0 border-r ${mobileThread ? 'hidden lg:flex' : 'flex w-full lg:w-72'}`}
-        style={{ borderColor: 'var(--border)', background: 'rgba(10,10,15,0.7)' }}
+        style={{ borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
       >
         {/* Header */}
         <div className="px-5 pt-6 pb-4 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -154,7 +154,7 @@ export default function CommsHub({ user }: Props) {
             className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold transition-all"
             style={{
               background: showBroadcast ? 'var(--accent)' : 'var(--accent-dim)',
-              color: showBroadcast ? '#fff' : 'var(--accent)',
+              color: showBroadcast ? 'var(--on-accent)' : 'var(--accent-text)',
               border: '1px solid rgba(207,247,35,0.3)',
             }}
           >
@@ -186,7 +186,7 @@ export default function CommsHub({ user }: Props) {
                   <button
                     onClick={sendBroadcast}
                     className="w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
-                    style={{ background: broadcastSent ? 'var(--success)' : 'var(--accent)', color: '#fff' }}
+                    style={{ background: broadcastSent ? 'var(--success)' : 'var(--accent)', color: 'var(--on-accent)' }}
                   >
                     {broadcastSent ? <><Check size={12} />Sent!</> : <><Send size={12} />Send</>}
                   </button>
@@ -255,7 +255,7 @@ export default function CommsHub({ user }: Props) {
             {/* Thread header */}
             <div
               className="flex items-center gap-3 px-5 shrink-0 border-b"
-              style={{ height: 56, borderColor: 'var(--border)', background: 'rgba(10,10,15,0.85)' }}
+              style={{ height: 56, borderColor: 'var(--border)', background: 'var(--bg-surface)' }}
             >
               <button
                 className="lg:hidden p-1.5 rounded-lg"
@@ -306,7 +306,7 @@ export default function CommsHub({ user }: Props) {
                         className="px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed"
                         style={{
                           background: isMine ? 'var(--accent)' : 'var(--bg-elevated)',
-                          color: isMine ? '#fff' : 'var(--text-primary)',
+                          color: isMine ? 'var(--on-accent)' : 'var(--text-primary)',
                           borderBottomRightRadius: isMine ? 4 : 16,
                           borderBottomLeftRadius: isMine ? 16 : 4,
                           border: isMine ? 'none' : '1px solid var(--border)',
@@ -320,12 +320,12 @@ export default function CommsHub({ user }: Props) {
                     </div>
                     <div className="flex items-center gap-1 mt-0.5 px-1">
                       <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{timeAgo(m.created_at)}</span>
-                      {isMine && <CheckCheck size={10} style={{ color: m.is_read ? 'var(--accent)' : 'var(--text-faint)' }} />}
+                      {isMine && <CheckCheck size={10} style={{ color: m.is_read ? 'var(--accent-text)' : 'var(--text-faint)' }} />}
                       {!isMine && (
                         <button
                           onClick={() => handleAIReply(m)}
                           className="flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-all"
-                          style={{ color: aiReplyForId === m.id ? 'var(--accent)' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(207,247,35,0.1)' : 'transparent' }}
+                          style={{ color: aiReplyForId === m.id ? 'var(--accent-text)' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(207,247,35,0.1)' : 'transparent' }}
                         >
                           <Sparkles size={9} />✦ AI Reply
                         </button>
@@ -391,7 +391,7 @@ export default function CommsHub({ user }: Props) {
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all"
                   style={{
                     background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)',
-                    color: draft.trim() ? '#fff' : 'var(--text-faint)',
+                    color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)',
                   }}
                 >
                   <Send size={16} strokeWidth={2} />

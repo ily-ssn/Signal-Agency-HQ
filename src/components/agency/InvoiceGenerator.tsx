@@ -272,7 +272,7 @@ export default function InvoiceGenerator({ user: _user }: Props) {
               borderRadius: 20,
               border: filter === f.key ? 'none' : '1px solid var(--border)',
               background: filter === f.key ? 'var(--accent)' : 'transparent',
-              color: filter === f.key ? '#fff' : 'var(--text-secondary)',
+              color: filter === f.key ? 'var(--on-accent)' : 'var(--text-secondary)',
               fontSize: 13,
               fontWeight: 600,
               cursor: 'pointer',

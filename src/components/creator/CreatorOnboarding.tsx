@@ -202,7 +202,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em',
-                color: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.5)' : 'var(--text-faint)',
+                color: i === step ? 'var(--accent-text)' : i < step ? 'rgba(207,247,35,0.5)' : 'var(--text-faint)',
                 transition: 'color 0.3s',
               }}
             >
@@ -341,7 +341,7 @@ function NextBtn({ onClick, disabled, label = 'Continue', icon }: { onClick: () 
       style={{
         width: '100%', minHeight: 52, marginTop: 28, borderRadius: 16,
         background: disabled ? 'rgba(207,247,35,0.3)' : 'var(--accent)',
-        color: '#fff', fontSize: 15, fontWeight: 700, border: 'none',
+        color: 'var(--on-accent)', fontSize: 15, fontWeight: 700, border: 'none',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
         boxShadow: disabled ? 'none' : '0 4px 20px rgba(207,247,35,0.35)',
@@ -436,7 +436,7 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
                     padding: '10px 8px', borderRadius: 12,
                     border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
                     background: active ? 'rgba(207,247,35,0.14)' : 'var(--bg-surface)',
-                    color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                     boxShadow: active ? '0 0 0 1px var(--accent)' : 'none',
@@ -464,7 +464,7 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
                     padding: '6px 14px', borderRadius: 999,
                     border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
                     background: active ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
-                    color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                   }}
                 >
@@ -598,7 +598,7 @@ function HandleInput({ platform, value, onChange, required }: {
         display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
         borderBottom: '1px solid var(--border)', background: 'var(--bg-elevated)',
       }}>
-        <span style={{ display: 'flex', color: value ? 'var(--accent)' : 'var(--text-faint)', transition: 'color 0.2s' }}>
+        <span style={{ display: 'flex', color: value ? 'var(--accent-text)' : 'var(--text-faint)', transition: 'color 0.2s' }}>
           {cfg.icon}
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
@@ -717,7 +717,7 @@ function StepSocial({
                 display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
                 borderBottom: '1px solid var(--border)', background: 'var(--bg-elevated)',
               }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ color: twitterHandle ? 'var(--accent)' : 'var(--text-faint)' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ color: twitterHandle ? 'var(--accent-text)' : 'var(--text-faint)' }}>
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.668l7.73-8.835L1.254 2.25H8.08l4.261 5.636zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="currentColor"/>
                 </svg>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Twitter / X</span>
@@ -781,7 +781,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                   padding: '11px 16px', borderRadius: 12,
                   border: `1.5px solid ${tenure === t ? 'var(--accent)' : 'var(--border)'}`,
                   background: tenure === t ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
-                  color: tenure === t ? 'var(--accent)' : 'var(--text-secondary)',
+                  color: tenure === t ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 }}
@@ -806,7 +806,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                     padding: '7px 14px', borderRadius: 999,
                     border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
                     background: selected ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
-                    color: selected ? 'var(--accent)' : 'var(--text-secondary)',
+                    color: selected ? 'var(--accent-text)' : 'var(--text-secondary)',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
                   }}
                 >
@@ -828,7 +828,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                   flex: 1, minHeight: 46, borderRadius: 12,
                   border: `1.5px solid ${workedWithBrands === v ? 'var(--accent)' : 'var(--border)'}`,
                   background: workedWithBrands === v ? 'rgba(207,247,35,0.12)' : 'var(--bg-surface)',
-                  color: workedWithBrands === v ? 'var(--accent)' : 'var(--text-secondary)',
+                  color: workedWithBrands === v ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
                 }}
               >
@@ -849,7 +849,7 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
                   padding: '11px 16px', borderRadius: 12,
                   border: `1.5px solid ${goal === g ? 'var(--accent)' : 'var(--border)'}`,
                   background: goal === g ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
-                  color: goal === g ? 'var(--accent)' : 'var(--text-secondary)',
+                  color: goal === g ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 }}

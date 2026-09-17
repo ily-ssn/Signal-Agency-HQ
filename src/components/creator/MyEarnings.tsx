@@ -178,7 +178,7 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
       <div>
         <div
           className="syne num text-xl font-black"
-          style={{ color: accent ? 'var(--accent)' : 'var(--text-primary)' }}
+          style={{ color: accent ? 'var(--accent-text)' : 'var(--text-primary)' }}
         >
           {value}
         </div>
@@ -386,7 +386,7 @@ export default function MyEarnings({ user }: Props) {
               paddingRight: 16,
               borderColor: filter === f.key ? 'var(--accent)' : 'var(--border)',
               background: filter === f.key ? 'var(--accent-dim)' : 'transparent',
-              color: filter === f.key ? 'var(--accent)' : 'var(--text-secondary)',
+              color: filter === f.key ? 'var(--accent-text)' : 'var(--text-secondary)',
               cursor: 'pointer',
             }}
           >

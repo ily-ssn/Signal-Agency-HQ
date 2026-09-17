@@ -269,7 +269,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                   style={{
                     flex: 1, height: 52, background: 'transparent',
                     border: 'none', outline: 'none',
-                    color: '#fff', fontSize: 15, padding: '0 12px',
+                    color: 'var(--on-accent)', fontSize: 15, padding: '0 12px',
                     caretColor: 'var(--accent)',
                   }}
                 />

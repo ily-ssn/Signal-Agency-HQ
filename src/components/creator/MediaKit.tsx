@@ -609,7 +609,7 @@ export default function MediaKit({ user }: Props) {
               style={{
                 background: previewOpen ? 'var(--accent-dim)' : 'var(--bg-elevated)',
                 border: `1px solid ${previewOpen ? 'rgba(207,247,35,0.3)' : 'var(--border-hi)'}`,
-                color: previewOpen ? 'var(--accent)' : 'var(--text-primary)',
+                color: previewOpen ? 'var(--accent-text)' : 'var(--text-primary)',
               }}
             >
               {previewOpen ? (
@@ -893,7 +893,7 @@ export default function MediaKit({ user }: Props) {
               border: published
                 ? '1px solid rgba(62,207,142,0.4)'
                 : 'none',
-              color: published ? 'var(--success)' : '#fff',
+              color: published ? 'var(--success)' : 'var(--on-accent)',
             }}
           >
             <AnimatePresence mode="wait">

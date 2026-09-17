@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  DollarSign, MessageCircle, Bell, LogOut,
+  DollarSign, MessageCircle, Bell, LogOut, Mail,
   X, FileText, Search, Menu, Sun, Moon, UserCheck,
 } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -20,6 +20,7 @@ const InvoiceGenerator       = React.lazy(() => import('./InvoiceGenerator'));
 const ContentApproval        = React.lazy(() => import('./ContentApproval'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
+const EmailStudio            = React.lazy(() => import('./EmailStudio'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -27,10 +28,11 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   approval:      FileText,
   comms:         MessageCircle,
   invoices:      DollarSign,
+  email:         Mail,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['registrations', 'approval', 'comms', 'invoices'];
+const MOBILE_TABS: AgencyPage[] = ['registrations', 'approval', 'comms', 'email'];
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -178,6 +180,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'comms':         return <S fallback={F}><CommsHub user={user} /></S>;
+      case 'email':         return <S fallback={F}><EmailStudio user={user} /></S>;
       case 'invoices':      return <S fallback={F}><InvoiceGenerator user={user} /></S>;
     }
   }
@@ -191,7 +194,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       <aside
         className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
         style={{
-          background: 'rgba(10,10,15,0.95)',
+          background: 'var(--bg-base)',
           borderColor: 'var(--border)',
         }}
       >
@@ -382,7 +385,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
         <header
           className="hidden md:flex sticky top-0 z-30 h-14 items-center justify-between px-6 shrink-0"
           style={{
-            background: 'rgba(10,10,15,0.85)',
+            // Translucent for the backdrop blur, so it cannot be a flat
+            // token; ink and paper rather than the old blue-black.
+            background: darkMode ? 'rgba(10,10,10,0.85)' : 'rgba(244,243,239,0.9)',
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
             borderBottom: '1px solid var(--border)',
@@ -651,7 +656,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                   size={20}
                   strokeWidth={isActive ? 2.2 : 1.5}
                   style={{
-                    color: isActive ? 'var(--accent)' : 'var(--text-faint)',
+                    color: isActive ? 'var(--accent-text)' : 'var(--text-faint)',
                     opacity: isActive ? 1 : 0.65,
                   }}
                 />
@@ -661,7 +666,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                 style={{
                   fontSize: 10,
                   fontWeight: isActive ? 700 : 500,
-                  color: isActive ? 'var(--accent)' : 'var(--text-faint)',
+                  color: isActive ? 'var(--accent-text)' : 'var(--text-faint)',
                   opacity: isActive ? 1 : 0.65,
                   position: 'relative',
                   zIndex: 1,
@@ -817,7 +822,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                           <Icon
                             size={16}
                             strokeWidth={isActive ? 2.2 : 1.8}
-                            style={{ color: isActive ? 'var(--accent)' : 'var(--text-secondary)' }}
+                            style={{ color: isActive ? 'var(--accent-text)' : 'var(--text-secondary)' }}
                           />
                         </div>
                         <span

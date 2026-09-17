@@ -159,7 +159,7 @@ export default function ContentApproval({ user: _user }: Props) {
                   : 'var(--bg-elevated)',
               color:
                 filter === pill.key
-                  ? '#fff'
+                  ? 'var(--on-accent)'
                   : 'var(--text-secondary)',
               fontWeight: filter === pill.key ? 700 : 500,
               border: 'none',

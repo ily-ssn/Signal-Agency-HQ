@@ -34,6 +34,8 @@ const MARK_BOX = { left: 418, top: 114, width: 1006, height: 425 };
 
 const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
 const SIGNAL = { r: 207, g: 247, b: 35, alpha: 1 }; // --pub-signal
+// The outer ground of the invitation email — see lib/emailTemplate.ts.
+const EMAIL_PAPER = { r: 233, g: 232, b: 227, alpha: 1 }; // #e9e8e3
 
 /**
  * Every supplied photograph, named for what it SHOWS rather than the slot it
@@ -137,17 +139,48 @@ async function buildLogo() {
 }
 
 /**
- * Social card (og:image), 1200x630.
+ * The email logo, at a stable public path.
  *
- * Built from the same originals as everything else rather than exported by
- * hand, so it cannot drift from the brand when the logo or photography
- * changes. No rendered text: the container has no access to the brand
- * webfonts, and a social card set in a fallback face is worse than one with
- * no words on it. The lockup already reads "SIGNAL / AGENCY".
+ * Email clients need an absolute URL to a plain raster — they will not load a
+ * local path, and many will not render webp or svg. The template referenced
+ * https://withsignal.agency/signal-logo.png, which did not exist, so every
+ * recipient saw a broken image box.
  *
- * Composition mirrors the site's hero — ink left, an editorial frame bleeding
- * off the right, divided by a single lime hairline.
+ * THE MARK ALONE, not the full lockup. The lockup's "SIGNAL" wordmark is
+ * white, and the email's ground is #e9e8e3 — white on near-white is an
+ * invisible logo. Putting it on a dark chip fixes the contrast but leaves a
+ * black rectangle floating on cream. The mark is lime, reads on paper by
+ * itself, and the email already says SIGNAL in live text in the band
+ * directly below it — which is the part that still renders when a client
+ * blocks images, as most do by default.
+ *
+ * Matted onto that same cream rather than left transparent: several clients
+ * composite transparent PNGs onto black.
  */
+async function buildEmailLogo() {
+  const W = 260;
+  const PAD = 16;
+  const mark = await sharp(join(SRC, 'signal-logo.png'))
+    .extract(MARK_BOX)
+    .resize({ width: W - PAD * 2 })
+    .toBuffer({ resolveWithObject: true });
+
+  await sharp({
+    create: {
+      width: W,
+      height: mark.info.height + PAD * 2,
+      channels: 4,
+      background: EMAIL_PAPER,
+    },
+  })
+    .composite([{ input: mark.data, left: PAD, top: PAD }])
+    .flatten({ background: EMAIL_PAPER })
+    .png()
+    // public/ root, not public/brand/generated/: the URL is baked into
+    // already-sent emails and must never move.
+    .toFile('public/signal-logo.png');
+}
+
 async function buildSocialCard() {
   const W = 1200;
   const H = 630;
@@ -195,6 +228,7 @@ async function main() {
 
   const manifest = await buildPhotos();
   await buildLogo();
+  await buildEmailLogo();
   await buildSocialCard();
   await writeFile(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 

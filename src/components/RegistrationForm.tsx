@@ -32,7 +32,7 @@ function PillField({
     <div style={{ position: 'relative' }}>
       <span style={{
         position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)',
-        color: focused ? 'var(--accent)' : 'rgba(255,255,255,0.30)',
+        color: focused ? 'var(--accent-text)' : 'rgba(255,255,255,0.30)',
         pointerEvents: 'none', display: 'flex', alignItems: 'center',
         transition: 'color 0.15s',
       }}>
@@ -304,7 +304,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                         border: 'none', cursor: 'pointer',
                         background: active ? 'var(--accent)' : 'transparent',
-                        color: active ? '#fff' : 'rgba(255,255,255,0.42)',
+                        color: active ? 'var(--on-accent)' : 'rgba(255,255,255,0.42)',
                         fontSize: 12.5, fontWeight: 700,
                         transition: 'all 0.15s',
                         boxShadow: active ? '0 2px 12px rgba(207,247,35,0.35)' : 'none',
@@ -348,7 +348,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         transition: 'all 0.15s',
                         border: `1px solid ${active ? 'transparent' : 'rgba(255,255,255,0.10)'}`,
                         background: active ? 'var(--accent)' : 'rgba(255,255,255,0.04)',
-                        color: active ? '#fff' : 'rgba(255,255,255,0.45)',
+                        color: active ? 'var(--on-accent)' : 'rgba(255,255,255,0.45)',
                         boxShadow: active ? '0 2px 10px rgba(207,247,35,0.30)' : 'none',
                       }}
                     >
@@ -385,7 +385,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             style={{
               width: '100%', height: 54, marginTop: 26, borderRadius: 999,
               background: canSubmit ? 'var(--accent)' : 'rgba(207,247,35,0.25)',
-              color: canSubmit ? '#fff' : 'rgba(255,255,255,0.45)',
+              color: canSubmit ? 'var(--on-accent)' : 'rgba(255,255,255,0.45)',
               fontSize: 15, fontWeight: 700, border: 'none',
               cursor: canSubmit && !busy ? 'pointer' : 'not-allowed',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

@@ -135,7 +135,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
                   border: `1px solid ${step.active ? 'rgba(207,247,35,0.2)' : 'rgba(255,255,255,0.06)'}`,
                 }}
               >
-                <span style={{ color: step.done ? 'var(--success)' : step.active ? 'var(--accent)' : 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
+                <span style={{ color: step.done ? 'var(--success)' : step.active ? 'var(--accent-text)' : 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
                   {step.icon}
                 </span>
                 <span style={{

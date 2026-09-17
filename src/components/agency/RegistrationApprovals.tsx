@@ -175,7 +175,7 @@ export default function RegistrationApprovals({ user }: Props) {
             style={{
               padding: '6px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
               background: filter === tab.key ? 'var(--accent)' : 'var(--bg-surface)',
-              color: filter === tab.key ? '#fff' : 'var(--text-secondary)',
+              color: filter === tab.key ? 'var(--on-accent)' : 'var(--text-secondary)',
               border: `1px solid ${filter === tab.key ? 'var(--accent)' : 'var(--border)'}`,
               cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6,
@@ -185,7 +185,7 @@ export default function RegistrationApprovals({ user }: Props) {
             {tab.count !== undefined && tab.count > 0 && (
               <span style={{
                 background: filter === tab.key ? 'rgba(255,255,255,0.25)' : 'var(--accent)',
-                color: '#fff', borderRadius: 999, fontSize: 10, fontWeight: 800,
+                color: 'var(--on-accent)', borderRadius: 999, fontSize: 10, fontWeight: 800,
                 padding: '1px 6px',
               }}>
                 {tab.count}

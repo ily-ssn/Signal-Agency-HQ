@@ -251,7 +251,7 @@ export default function PublicMediaKit() {
     justifyContent: 'space-between',
     padding: '0 24px',
     height: 52,
-    background: 'rgba(10,10,15,0.85)',
+    background: 'var(--bg-surface)',
     backdropFilter: 'blur(16px)',
     borderBottom: '1px solid rgba(255,255,255,0.07)',
   };
@@ -551,7 +551,7 @@ export default function PublicMediaKit() {
               padding: '16px 24px',
               borderRadius: 16,
               background: 'linear-gradient(135deg, var(--accent), #3b82f6)',
-              color: '#fff',
+              color: 'var(--on-accent)',
               fontSize: 15,
               fontWeight: 800,
               fontFamily: 'Syne, sans-serif',
