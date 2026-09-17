@@ -107,10 +107,12 @@
 }
 
 .signal-portal .portal-auth-body {
-  flex: 1 1 auto;
+  /* Grows into spare space but never shrinks below its content. With
+     min-height: 0 the body collapsed under the form and the content spilled
+     over the footer row instead of scrolling the panel. */
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
 
 /* Centred by auto margins, NOT justify-content: center. Centre-justified

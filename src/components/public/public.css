@@ -718,8 +718,8 @@
   .signal-public .wall-grid {
     /* Five across on desktop: enough to read as a wall, few enough that
        each portrait is still a portrait rather than a thumbnail. */
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
   }
 
   /* Alternating drop. Butted-up equal tiles look like a product grid; a

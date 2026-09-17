@@ -813,10 +813,10 @@ function BrandSpread() {
           >
             <figure className="pub-figure brand-figure">
               <EditorialImage
-                asset="jersey-duo"
+                asset="office-editorial"
                 sizes="(max-width: 1023px) 100vw, 380px"
                 ratio="4 / 3"
-                position="50% 32%"
+                position="50% 26%"
               />
             </figure>
             <OpportunityPreview tone="paper" />

@@ -68,6 +68,9 @@ export const EDITORIAL_WALL: WallTile[] = [
   { kind: 'editorial', asset: 'friends-selfie', position: '50% 28%' },
   { kind: 'editorial', asset: 'podcast-relaxed', position: '50% 34%' },
   { kind: 'editorial', asset: 'creator-laptop', position: '44% 40%' },
+  // Sport, which the lede names alongside fashion, beauty and lifestyle —
+  // and the only frame in the set that is not indoors or urban.
+  { kind: 'editorial', asset: 'golf-editorial', position: '50% 40%' },
 ];
 
 function Tile({ tile, sizes }: { tile: WallTile; sizes: string }) {

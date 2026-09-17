@@ -41,6 +41,10 @@ export type EditorialAsset =
   | 'creator-laptop'
   | 'creator-mic'
   | 'friends-selfie'
+  | 'golf-editorial'
+  | 'office-editorial'
+  | 'zip-texture'
+  | 'spill-texture'
   | 'jersey-duo'
   | 'mirror-group'
   | 'podcast-portrait'
@@ -63,6 +67,13 @@ const ALT: Record<EditorialAsset, string> = {
     'A creator working on a laptop, propped on a bed with prints on the wall behind.',
   'creator-mic': 'A creator recording at a microphone, laptop and drink beside her.',
   'friends-selfie': 'A group of friends crowding into a selfie outdoors.',
+  'golf-editorial': 'A creator lying on a putting green, eye-level with the ball at the hole.',
+  'office-editorial':
+    'A woman in a tailored suit carrying binders and paperwork against a plain backdrop.',
+  // Material crops, not product shots: the third-party mark on the source
+  // frames is cropped out, so these describe texture and nothing else.
+  'zip-texture': 'Close detail of a metal zip running through pale woven fabric.',
+  'spill-texture': 'Close detail of spilled iced coffee across dark asphalt.',
   'jersey-duo': 'Two models in sports jerseys against a plain studio backdrop.',
   'mirror-group': 'Four creators photographing themselves in a mirror.',
   'podcast-portrait': 'A creator seated on a sofa beside a podcast microphone.',

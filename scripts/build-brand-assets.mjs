@@ -42,6 +42,30 @@ const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
  */
 const PHOTOS = [
   { file: 'signal-basketball-circle.png', name: 'basketball-circle' },
+  { file: 'signal-golf-editorial.png', name: 'golf-editorial' },
+  { file: 'signal-office-editorial.png', name: 'office-editorial' },
+
+  /* ── Brand-detail textures ─────────────────────────────────────────────
+     Three of the supplied photographs carry a legible third-party mark
+     ("vorn. STUDIO") on a clothing label, a zipper pull and a coffee cup.
+     Signal has no disclosed relationship with that brand, and a readable
+     third-party logo on an agency site reads as a client — the exact
+     fabricated-customer problem the rest of this site avoids.
+     So they are cropped to the parts that are pure material texture, with
+     no wordmark and no logo silhouette in frame. The clothing-label frame
+     is omitted entirely: it is nothing BUT the label, so there is nothing
+     to crop to. See the note in the commit for what to do if vorn is in
+     fact a real client. */
+  {
+    file: 'vorn-zipper-detail.png',
+    name: 'zip-texture',
+    crop: { left: 0, top: 0, width: 1125, height: 400 },
+  },
+  {
+    file: 'vorn-coffee-spill.png',
+    name: 'spill-texture',
+    crop: { left: 0, top: 560, width: 820, height: 839 },
+  },
   { file: 'signal-cap-portrait.png', name: 'cap-portrait' },
   { file: 'signal-city-duo.png', name: 'city-duo' },
   { file: 'signal-creator-desk.png', name: 'creator-desk' },
@@ -59,15 +83,21 @@ const PHOTOS = [
 async function buildPhotos() {
   const manifest = {};
   for (const p of PHOTOS) {
-    const meta = await sharp(join(SRC, p.file)).metadata();
+    const src = () => {
+      const img = sharp(join(SRC, p.file));
+      return p.crop ? img.extract(p.crop) : img;
+    };
+    const meta = p.crop
+      ? { width: p.crop.width, height: p.crop.height }
+      : await sharp(join(SRC, p.file)).metadata();
     const widths = PHOTO_WIDTHS.filter((w) => w <= meta.width);
     // Always emit something, even for an unusually small source.
     if (widths.length === 0) widths.push(meta.width);
 
     for (const w of widths) {
-      const src = () => sharp(join(SRC, p.file)).resize({ width: w, withoutEnlargement: true });
-      await src().avif({ quality: 52, effort: 6 }).toFile(join(OUT, `${p.name}-${w}.avif`));
-      await src().webp({ quality: 74, effort: 5 }).toFile(join(OUT, `${p.name}-${w}.webp`));
+      const at = () => src().resize({ width: w, withoutEnlargement: true });
+      await at().avif({ quality: 52, effort: 6 }).toFile(join(OUT, `${p.name}-${w}.avif`));
+      await at().webp({ quality: 74, effort: 5 }).toFile(join(OUT, `${p.name}-${w}.webp`));
     }
 
     manifest[p.name] = { w: meta.width, h: meta.height, widths };

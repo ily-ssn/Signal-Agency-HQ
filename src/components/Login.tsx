@@ -346,9 +346,12 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const CELLS: Array<{ cls: string; asset: EditorialAsset; position: string; sizes: string }> = [
     { cls: 'portal-cell-a', asset: 'cap-portrait', position: '50% 26%', sizes: '20vw' },
     { cls: 'portal-cell-b', asset: 'jersey-duo', position: '50% 30%', sizes: '20vw' },
-    { cls: 'portal-cell-c', asset: 'creator-mic', position: '50% 30%', sizes: '20vw' },
+    // Two material crops break up a wall of faces — the grid read as six
+    // portraits and nothing else, which is monotony however good the
+    // photographs are. Neither carries a legible third-party mark.
+    { cls: 'portal-cell-c', asset: 'zip-texture', position: '50% 50%', sizes: '20vw' },
     { cls: 'portal-cell-d', asset: 'city-duo', position: '50% 34%', sizes: '20vw' },
-    { cls: 'portal-cell-e', asset: 'mirror-group', position: '50% 28%', sizes: '20vw' },
+    { cls: 'portal-cell-e', asset: 'spill-texture', position: '50% 50%', sizes: '20vw' },
   ];
 
   return (
