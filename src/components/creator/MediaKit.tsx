@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Profile, Deal } from '../../types';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
+import { Skeleton } from '../shared/ui';
 import { getDeals } from '../../lib/db';
 
 interface Props {
@@ -453,12 +454,20 @@ export default function MediaKit({ user }: Props) {
   const [ytRate, setYtRate]       = useState(Math.round(tierDefaultRate * 3));
 
   const [myDeals, setMyDeals] = useState<Deal[]>([]);
+  // Section-level, not page-level: this page renders from the `user` prop,
+  // which is already loaded. Only the brand list is fetched, so only the
+  // brand list gets a loading state — a whole-page skeleton over content that
+  // is already there would be theatre.
+  const [loadingDeals, setLoadingDeals] = useState(true);
 
   useEffect(() => {
-    getDeals({ creatorId: user.id }).then(d => {
-      setMyDeals(d);
-      setVisibleBrandIds(new Set(d.map(deal => deal.id)));
-    }).catch(() => null);
+    getDeals({ creatorId: user.id })
+      .then(d => {
+        setMyDeals(d);
+        setVisibleBrandIds(new Set(d.map(deal => deal.id)));
+      })
+      .catch(() => null)
+      .finally(() => setLoadingDeals(false));
   }, [user.id]);
 
   // Brand visibility — updated when deals load
@@ -828,7 +837,15 @@ export default function MediaKit({ user }: Props) {
             </p>
 
             <div className="space-y-2">
-              {myDeals.length === 0 && (
+              {/* "None yet" and "not loaded yet" are different statements, and
+                  only one of them is true before the fetch returns. */}
+              {loadingDeals && (
+                <div role="status" aria-live="polite" className="space-y-2">
+                  <span className="sr-only">Loading your brands</span>
+                  <Skeleton h={40} /><Skeleton h={40} />
+                </div>
+              )}
+              {!loadingDeals && myDeals.length === 0 && (
                 <p className="text-xs py-4 text-center" style={{ color: 'var(--text-faint)' }}>
                   No brand deals yet — they'll appear here once you land your first campaign.
                 </p>

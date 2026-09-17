@@ -6,6 +6,7 @@ import PlatformLogo from '../shared/PlatformLogo';
 import { supabase } from '../../lib/supabaseClient';
 import { updateProfile } from '../../lib/db';
 import { COUNTRIES, flagEmoji } from '../../lib/countries';
+import { Skeleton } from '../shared/ui';
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorSettingsProps {
@@ -443,6 +444,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
 
   // 2FA / MFA
   const [mfaFactors, setMfaFactors] = useState<any[]>([]);
+  // Section-level only. This page renders from the `user` prop, which is
+  // already loaded by the time it mounts — the enrolled factors are the one
+  // thing fetched, so they are the one thing with a loading state.
+  const [loadingMfa, setLoadingMfa] = useState(true);
   const [enrolling, setEnrolling] = useState(false);
   const [qrCode, setQrCode] = useState('');
   const [totpSecret, setTotpSecret] = useState('');
@@ -462,9 +467,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
 
   // On mount, check existing MFA factors
   useEffect(() => {
-    supabase.auth.mfa.listFactors().then(({ data }) => {
-      setMfaFactors(data?.totp ?? []);
-    });
+    supabase.auth.mfa.listFactors()
+      .then(({ data }) => setMfaFactors(data?.totp ?? []))
+      .catch(() => null)
+      .finally(() => setLoadingMfa(false));
   }, []);
 
   async function startEnroll() {
@@ -1001,8 +1007,17 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             </div>
           )}
 
+          {/* Until the factors are known, offering "Enable 2FA" to someone who
+              already has it on is a worse guess than saying nothing yet. */}
+          {loadingMfa && (
+            <div role="status" aria-live="polite">
+              <span className="sr-only">Checking two-factor status</span>
+              <Skeleton h={40} />
+            </div>
+          )}
+
           {/* Enroll flow */}
-          {mfaFactors.length === 0 && !enrolling && (
+          {!loadingMfa && mfaFactors.length === 0 && !enrolling && (
             <button
               onClick={startEnroll}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"

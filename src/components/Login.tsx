@@ -24,9 +24,9 @@ import './public/portal.css';
  *     grants a role, and removing the control would disable that guard.
  *   - signal_new_creator marks a Google sign-in as a creator signup so the
  *     registration form is shown once a session exists.
- *   - There is no password-reset or email-signup flow in this codebase, so
- *     none is offered here. "Register" is the Google path, which is the
- *     actual way a new creator gets an account today.
+ *   - "Register" is the Google path, which is how a new creator gets an
+ *     account today. Password RESET is Supabase's own resetPasswordForEmail,
+ *     so no additional authentication is introduced by offering it.
  */
 
 // Map raw Supabase auth errors to messages a creator can act on
@@ -79,7 +79,7 @@ function LoginForm({
   email, setEmail, password, setPassword,
   showPass, setShowPass, busy, errorText,
   loginType, setLoginType,
-  handleLogin, handleGoogleLogin,
+  handleLogin, handleGoogleLogin, handleReset, resetNote,
 }: {
   email: string; setEmail: (v: string) => void;
   password: string; setPassword: (v: string) => void;
@@ -88,6 +88,8 @@ function LoginForm({
   loginType: LoginType; setLoginType: (v: LoginType) => void;
   handleLogin: (e: React.FormEvent) => void;
   handleGoogleLogin: () => void;
+  handleReset: () => void;
+  resetNote: string;
 }) {
   const isInfluencer = loginType === 'influencer';
   const prefersReduced = useReducedMotion();
@@ -259,6 +261,42 @@ function LoginForm({
           Continue with Google
         </button>
 
+        {/* Someone who forgets their password had nowhere to go: the portal
+            offered email/password sign-in with no way back in. Supabase's own
+            reset flow, so no new authentication is introduced. */}
+        <p style={{ fontSize: 12.5, textAlign: 'center', margin: '10px 0 0' }}>
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={busy}
+            style={{
+              // 44px minimum. As a bare inline button this was 19px tall —
+              // under the touch-target floor the portal suite checks at every
+              // width, and the kind of thing that is only hard to press on
+              // the device where it matters most.
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minHeight: 44, padding: '0 8px',
+              background: 'none', border: 'none', font: 'inherit',
+              fontWeight: 600, color: 'var(--pub-on-ink-mute)',
+              textDecoration: 'underline', textUnderlineOffset: 3,
+              cursor: busy ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Forgotten your password?
+          </button>
+        </p>
+        {resetNote && (
+          <p
+            role="status"
+            style={{
+              fontSize: 12.5, textAlign: 'center', lineHeight: 1.6,
+              color: 'var(--pub-on-ink-mute)', margin: '10px 0 0',
+            }}
+          >
+            {resetNote}
+          </p>
+        )}
+
         {isInfluencer && (
           <p
             style={{
@@ -304,6 +342,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const [busy, setBusy]           = useState(false);
   const [errorText, setErrorText] = useState(initialError);
   const [loginType, setLoginType] = useState<LoginType>('influencer');
+  const [resetNote, setResetNote] = useState('');
   const prefersReduced = useReducedMotion();
 
   // The portal is a real destination people bookmark and land on directly,
@@ -360,7 +399,31 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     if (error) { setErrorText(friendlyAuthError(error.message)); setBusy(false); }
   };
 
-  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin };
+  /**
+   * Send a password reset link.
+   *
+   * Supabase's own flow — no new authentication is introduced, which is the
+   * whole reason this was missing: the portal offered email/password sign-in
+   * with no way back in for someone who had forgotten theirs.
+   *
+   * The confirmation is deliberately the SAME whether or not the address has
+   * an account. Saying "no account with that email" turns this box into a way
+   * to find out who is signed to Signal.
+   */
+  const handleReset = async () => {
+    setErrorText('');
+    const addr = email.trim();
+    if (!addr) {
+      setResetNote('Enter your email above first, then press this again.');
+      return;
+    }
+    setBusy(true);
+    await supabase.auth.resetPasswordForEmail(addr, { redirectTo: appRootUrl() }).catch(() => null);
+    setBusy(false);
+    setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
+  };
+
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote };
 
   // Grid cells are declared as data so the stagger index and the markup
   // cannot fall out of step. Crops are anchored per photograph; none of

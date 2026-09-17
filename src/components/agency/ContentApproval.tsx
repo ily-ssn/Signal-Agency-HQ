@@ -1,728 +1,267 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  CheckCircle,
-  AlertCircle,
-  Clock,
-  ChevronRight,
-  RotateCcw,
-  Sparkles,
-} from 'lucide-react';
-import { generateWithBrain } from '../../lib/brain';
-import BottomSheet from '../shared/BottomSheet';
-import PlatformLogo from '../shared/PlatformLogo';
+/**
+ * Signal — content review (staff).
+ *
+ * The queue of work creators have submitted, and the decision on each.
+ *
+ * WHAT THIS REPLACES. The previous version held `DEMO_SUBMISSIONS: [] = []`
+ * and never queried anything, so the page rendered nothing, permanently — a
+ * surface in the navigation that could not do its job. The table and its
+ * policies were already correct; nothing read or wrote them.
+ *
+ * A revision is recorded as a NEW submission rather than an edit of the one
+ * that was sent back, so what was actually submitted each round survives.
+ * That is why nothing here updates content_url or caption.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { CheckCircle2, ExternalLink, FileCheck, RotateCcw } from 'lucide-react';
 import type { Profile } from '../../types';
+import { getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
+import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
 
-interface Props {
-  user: Profile;
+interface Props { user: Profile }
+
+function initials(name: string): string {
+  const p = name.trim().split(/\s+/);
+  return (p.length >= 2 ? p[0][0] + p[p.length - 1][0] : name.slice(0, 2)).toUpperCase();
 }
 
-type Stage =
-  | 'creator_submitted'
-  | 'agency_review'
-  | 'brand_review'
-  | 'approved'
-  | 'needs_revision';
-
-interface Submission {
-  id: string;
-  creator: string;
-  brand: string;
-  campaign: string;
-  platform: string;
-  submitted_at: string;
-  stage: Stage;
-  content_url?: string;
-  thumbnail_color: string;
-  caption?: string;
-  notes?: string;
-  revision_note?: string;
+function when(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const h = Math.floor(diff / 3600000);
+  if (h < 1) return 'just now';
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
 }
 
-const DEMO_SUBMISSIONS: Submission[] = [];
+const STATUS = {
+  pending:            { label: 'Awaiting review', tone: 'var(--warning)' },
+  approved:           { label: 'Approved',        tone: 'var(--success)' },
+  revision_requested: { label: 'Revision sent',   tone: 'var(--text-secondary)' },
+} as const;
 
-type FilterKey = 'all' | 'pending' | 'approved' | 'needs_revision';
+export default function ContentApproval({ user }: Props) {
+  const reduce = useReducedMotion();
+  const [items, setItems] = useState<ReviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [scope, setScope] = useState<'pending' | 'all'>('pending');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-const FILTER_PILLS: { key: FilterKey; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'needs_revision', label: 'Needs Revision' },
-];
+  const load = useCallback(async () => {
+    setItems(await getReviewQueue(scope));
+    setLoading(false);
+  }, [scope]);
 
-const STAGE_ORDER: Stage[] = [
-  'creator_submitted',
-  'agency_review',
-  'brand_review',
-  'approved',
-];
+  useEffect(() => { setLoading(true); void load(); }, [load]);
 
-const STAGE_LABELS: Record<Stage, string> = {
-  creator_submitted: 'Submitted',
-  agency_review: 'Agency Review',
-  brand_review: 'Brand Review',
-  approved: 'Approved',
-  needs_revision: 'Needs Revision',
-};
+  const counts = useMemo(() => ({
+    pending: items.filter(i => i.status === 'pending').length,
+    approved: items.filter(i => i.status === 'approved').length,
+    revisions: items.filter(i => i.status === 'revision_requested').length,
+  }), [items]);
 
-function PlatformIcon({ platform }: { platform: string }) {
-  return <PlatformLogo platform={platform} size={14} />;
-}
-
-function stageBadgeStyle(stage: Stage): React.CSSProperties {
-  if (stage === 'approved') return { background: 'rgba(62,207,142,0.15)', color: 'var(--success)' };
-  if (stage === 'needs_revision') return { background: 'rgba(240,68,56,0.15)', color: 'var(--danger)' };
-  if (stage === 'brand_review') return { background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)' };
-  return { background: 'rgba(245,165,36,0.15)', color: 'var(--warning)' };
-}
-
-function stageBadgeLabel(stage: Stage): string {
-  if (stage === 'approved') return 'Approved';
-  if (stage === 'needs_revision') return 'Needs Revision';
-  if (stage === 'brand_review') return 'With Brand';
-  if (stage === 'agency_review') return 'Awaiting Agency';
-  return 'Awaiting Agency';
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-export default function ContentApproval({ user: _user }: Props) {
-  const [submissions, setSubmissions] = useState<Submission[]>(DEMO_SUBMISSIONS);
-  const [filter, setFilter] = useState<FilterKey>('all');
-  const [selected, setSelected] = useState<Submission | null>(null);
-
-  const filtered = useMemo(() => {
-    if (filter === 'all') return submissions;
-    if (filter === 'approved') return submissions.filter(s => s.stage === 'approved');
-    if (filter === 'needs_revision') return submissions.filter(s => s.stage === 'needs_revision');
-    // pending = everything not approved or needs_revision
-    return submissions.filter(
-      s => s.stage !== 'approved' && s.stage !== 'needs_revision',
-    );
-  }, [submissions, filter]);
-
-  // Sync selected with latest state
-  const selectedLatest = selected
-    ? submissions.find(s => s.id === selected.id) ?? null
-    : null;
-
-  function updateStage(id: string, stage: Stage) {
-    setSubmissions(prev =>
-      prev.map(s => (s.id === id ? { ...s, stage } : s)),
-    );
-    setSelected(prev => (prev?.id === id ? { ...prev, stage } : prev));
-  }
-
-  function markResubmitted(id: string) {
-    updateStage(id, 'agency_review');
+  async function decide(id: string, decision: 'approved' | 'revision_requested') {
+    setBusy(true);
+    setError('');
+    const res = await reviewContent(id, user.id, decision, feedback);
+    setBusy(false);
+    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    setFeedback('');
+    setOpenId(null);
+    await load();
   }
 
   return (
-    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
-      {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1
-          className="syne"
-          style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}
-        >
-          Content Approval
-        </h1>
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-          Review and approve creator submissions
-        </p>
-      </div>
-
-      {/* Filter pills */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 8,
-          marginBottom: 20,
-          flexWrap: 'wrap',
-        }}
-      >
-        {FILTER_PILLS.map(pill => (
-          <button
-            key={pill.key}
-            onClick={() => setFilter(pill.key)}
-            className="pill pressable"
-            style={{
-              background:
-                filter === pill.key
-                  ? 'var(--accent)'
-                  : 'var(--bg-elevated)',
-              color:
-                filter === pill.key
-                  ? 'var(--on-accent)'
-                  : 'var(--text-secondary)',
-              fontWeight: filter === pill.key ? 700 : 500,
-              border: 'none',
-              cursor: 'pointer',
-              transition: 'background 0.18s, color 0.18s',
-            }}
-          >
-            {pill.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Submission list */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <AnimatePresence mode="popLayout">
-          {filtered.map(sub => (
-            <motion.button
-              key={sub.id}
-              layout
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22 }}
-              className="pressable card-border"
-              onClick={() => setSelected(sub)}
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                background: 'var(--bg-surface)',
-                borderRadius: 14,
-                overflow: 'hidden',
-                padding: 0,
-                cursor: 'pointer',
-                border: 'none',
-              }}
-            >
-              {/* Thumbnail strip */}
-              <div
-                style={{
-                  height: 64,
-                  background: sub.thumbnail_color,
-                  width: '100%',
-                  flexShrink: 0,
-                }}
-              />
-
-              {/* Card body */}
-              <div style={{ padding: '12px 14px' }}>
-                {/* Top row */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    marginBottom: 6,
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <p
-                      className="line-clamp-1"
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        marginBottom: 1,
-                      }}
-                    >
-                      {sub.creator}
-                    </p>
-                    <p
-                      className="line-clamp-1"
-                      style={{ fontSize: 12, color: 'var(--text-secondary)' }}
-                    >
-                      {sub.brand} — {sub.campaign}
-                    </p>
-                  </div>
-                  <ChevronRight size={16} style={{ color: 'var(--text-faint)', flexShrink: 0, marginTop: 2 }} />
-                </div>
-
-                {/* Bottom row */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {/* Platform */}
-                  <span
-                    className="pill"
-                    style={{
-                      background: 'var(--bg-elevated)',
-                      color: 'var(--text-secondary)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 11,
-                    }}
-                  >
-                    <PlatformIcon platform={sub.platform} />
-                    {sub.platform.charAt(0).toUpperCase() + sub.platform.slice(1)}
-                  </span>
-
-                  {/* Stage badge */}
-                  <span
-                    className="pill"
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      ...stageBadgeStyle(sub.stage),
-                    }}
-                  >
-                    {stageBadgeLabel(sub.stage)}
-                  </span>
-
-                  {/* Date */}
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: 'var(--text-faint)',
-                      marginLeft: 'auto',
-                    }}
-                  >
-                    {formatDate(sub.submitted_at)}
-                  </span>
-                </div>
-              </div>
-            </motion.button>
-          ))}
-        </AnimatePresence>
-
-        {filtered.length === 0 && (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '48px 0',
-              color: 'var(--text-faint)',
-              fontSize: 14,
-            }}
-          >
-            No submissions match this filter.
-          </div>
-        )}
-      </div>
-
-      {/* Detail BottomSheet */}
-      <BottomSheet
-        open={!!selectedLatest}
-        onClose={() => setSelected(null)}
-        snapPoints="full"
-        title={selectedLatest?.campaign ?? undefined}
-      >
-        {selectedLatest && (
-          <DetailView
-            sub={selectedLatest}
-            onApproveToAgency={() => updateStage(selectedLatest.id, 'agency_review')}
-            onApproveToBrand={() => updateStage(selectedLatest.id, 'brand_review')}
-            onMarkBrandApproved={() => updateStage(selectedLatest.id, 'approved')}
-            onRequestRevision={() => updateStage(selectedLatest.id, 'needs_revision')}
-            onMarkResubmitted={() => markResubmitted(selectedLatest.id)}
-          />
-        )}
-      </BottomSheet>
-    </div>
-  );
-}
-
-interface DetailViewProps {
-  sub: Submission;
-  onApproveToAgency: () => void;
-  onApproveToBrand: () => void;
-  onMarkBrandApproved: () => void;
-  onRequestRevision: () => void;
-  onMarkResubmitted: () => void;
-}
-
-function DetailView({
-  sub,
-  onApproveToBrand,
-  onMarkBrandApproved,
-  onRequestRevision,
-  onMarkResubmitted,
-}: DetailViewProps) {
-  const [checkText, setCheckText] = useState('');
-  const [checkLoading, setCheckLoading] = useState(false);
-
-  async function handlePreCheck() {
-    setCheckLoading(true);
-    setCheckText('');
-    const dummyUser = { id: 'agency', full_name: 'Agency', role: 'admin' as const, username: 'agency', email: '', access_level: 'admin' as const };
-    try {
-      const res = await generateWithBrain(
-        `Content approval pre-check for: Creator "${sub.creator}", brand "${sub.brand}", campaign "${sub.campaign}", platform ${sub.platform}. Caption: "${sub.caption ?? 'N/A'}". Creator notes: "${sub.notes ?? 'None'}". Check: (1) ASA disclosure compliance (#ad visibility), (2) brand safety flags, (3) any caption issues. Return a 3-item checklist with ✅ or ⚠️ per item.`,
-        dummyUser
-      );
-      setCheckText(res.text);
-    } catch {
-      setCheckText('Unable to run pre-check.');
-    } finally {
-      setCheckLoading(false);
-    }
-  }
-
-  const stageSteps: Stage[] = [
-    'creator_submitted',
-    'agency_review',
-    'brand_review',
-    'approved',
-  ];
-
-  const currentIdx =
-    sub.stage === 'needs_revision'
-      ? 1 // treat as stuck at agency_review for display
-      : stageSteps.indexOf(sub.stage);
-
-  return (
-    <div style={{ paddingBottom: 120 }}>
-      {/* Thumbnail strip */}
-      <div
-        style={{
-          height: 80,
-          background: sub.thumbnail_color,
-          width: '100%',
-        }}
+    <Page>
+      <PageHeader
+        title="Content Approval"
+        subtitle="Work creators have submitted against a brief. Approving or sending it back notifies them."
+        actions={
+          <Button tone="secondary" onClick={() => setScope(s => (s === 'pending' ? 'all' : 'pending'))}>
+            {scope === 'pending' ? 'Show all' : 'Show pending only'}
+          </Button>
+        }
       />
 
-      {/* Info block */}
-      <div style={{ padding: '16px 16px 0' }}>
-        <p
-          className="syne"
-          style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 2 }}
-        >
-          {sub.creator}
-        </p>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 2 }}>
-          {sub.brand}
-        </p>
-        <p style={{ fontSize: 13, color: 'var(--text-faint)', marginBottom: 12 }}>
-          {sub.campaign}
-        </p>
-
-        {/* Stage timeline */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0,
-            marginBottom: 20,
-            overflowX: 'auto',
+      {!loading && items.length > 0 && (
+        <StatStrip
+          primary={{
+            label: 'Awaiting review',
+            value: counts.pending,
+            tone: counts.pending > 0 ? 'warning' : 'default',
           }}
-        >
-          {stageSteps.map((step, i) => {
-            const isCompleted = i < currentIdx;
-            const isCurrent = i === currentIdx;
-            const isRevision = sub.stage === 'needs_revision' && step === 'agency_review';
+          stats={[
+            { label: 'Approved', value: counts.approved, tone: 'success' },
+            { label: 'Revisions sent', value: counts.revisions },
+          ]}
+        />
+      )}
 
-            let dotColor = 'var(--text-faint)';
-            if (isRevision) dotColor = 'var(--danger)';
-            else if (isCompleted || isCurrent) dotColor = 'var(--accent)';
+      {error && (
+        <div role="alert" style={{
+          background: 'rgba(250,114,104,0.10)', border: '1px solid rgba(250,114,104,0.3)',
+          color: 'var(--danger)', borderRadius: 'var(--r-md)',
+          padding: 'var(--s-3) var(--s-4)', fontSize: 13, marginBottom: 'var(--s-4)',
+        }}>
+          {error}
+        </div>
+      )}
 
+      {loading ? (
+        <PageSkeleton rows={3} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={FileCheck}
+          title={scope === 'pending' ? 'Nothing waiting on you' : 'No submissions yet'}
+          body={
+            scope === 'pending'
+              ? 'When a creator submits work against a brief, it appears here for review.'
+              : 'Creators submit from the campaign their brief belongs to.'
+          }
+        />
+      ) : (
+        <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
+          {items.map((it, i) => {
+            const open = openId === it.id;
+            const s = STATUS[it.status as keyof typeof STATUS] ?? STATUS.pending;
             return (
-              <div key={step} style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
-                  <div
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: '50%',
-                      background: dotColor,
-                      border: isCurrent || isRevision ? `2px solid ${dotColor}` : 'none',
-                      boxShadow: isCurrent || isRevision ? `0 0 0 3px ${dotColor}33` : 'none',
-                      flexShrink: 0,
-                      marginBottom: 4,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 9,
-                      color: isCurrent || isRevision ? 'var(--text-primary)' : isCompleted ? 'var(--text-secondary)' : 'var(--text-faint)',
-                      textAlign: 'center',
-                      lineHeight: 1.2,
-                      fontWeight: isCurrent ? 700 : 400,
-                    }}
-                  >
-                    {STAGE_LABELS[step]}
-                  </span>
-                </div>
-                {i < stageSteps.length - 1 && (
-                  <div
-                    style={{
-                      height: 2,
-                      flex: 0.4,
-                      background: i < currentIdx ? 'var(--accent)' : 'var(--border)',
-                      marginBottom: 16,
-                    }}
-                  />
-                )}
-              </div>
+              <motion.div
+                key={it.id}
+                initial={reduce ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03 }}
+              >
+                <Card style={{ padding: 'var(--s-4) var(--s-5)' }}>
+                  <div style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    <span aria-hidden style={{
+                      width: 36, height: 36, flexShrink: 0, borderRadius: 'var(--r-md)',
+                      background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', overflow: 'hidden',
+                    }}>
+                      {it.creator_avatar
+                        ? <img src={it.creator_avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        : initials(it.creator_name)}
+                    </span>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {it.creator_name}
+                        </span>
+                        <span style={{
+                          fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+                          padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                          border: '1px solid var(--border)', color: s.tone,
+                        }}>
+                          {s.label}
+                        </span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>{when(it.created_at)}</span>
+                      </div>
+
+                      <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+                        {it.brief_title ?? 'No brief attached'}
+                      </p>
+
+                      {it.caption && (
+                        <p style={{
+                          fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6,
+                          margin: '10px 0 0', whiteSpace: 'pre-wrap',
+                        }}>
+                          {it.caption}
+                        </p>
+                      )}
+
+                      {it.content_url && (
+                        <a
+                          href={it.content_url}
+                          target="_blank"
+                          // noopener AND noreferrer: this is a creator-supplied
+                          // URL opening in a new tab, so the opener reference
+                          // and the referrer both stay with us.
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                            fontSize: 13, fontWeight: 600, color: 'var(--accent-text)',
+                            marginTop: 10, minHeight: 32,
+                          }}
+                        >
+                          View the content
+                          <ExternalLink size={13} strokeWidth={2} aria-hidden />
+                        </a>
+                      )}
+
+                      {it.status !== 'pending' && it.feedback && (
+                        <p style={{
+                          fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.6,
+                          margin: '10px 0 0', paddingLeft: 'var(--s-3)',
+                          borderLeft: '2px solid var(--border)',
+                        }}>
+                          {it.feedback}
+                        </p>
+                      )}
+                    </div>
+
+                    {it.status === 'pending' && !open && (
+                      <Button onClick={() => { setOpenId(it.id); setFeedback(''); setError(''); }}>
+                        Review
+                      </Button>
+                    )}
+                  </div>
+
+                  {open && (
+                    <div style={{ marginTop: 'var(--s-4)', paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)' }}>
+                      <label
+                        htmlFor={`fb-${it.id}`}
+                        style={{
+                          display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em',
+                          textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
+                        }}
+                      >
+                        Feedback
+                      </label>
+                      <textarea
+                        id={`fb-${it.id}`}
+                        value={feedback}
+                        onChange={e => setFeedback(e.target.value)}
+                        placeholder="Required when sending it back. Optional on an approval."
+                        style={{
+                          width: '100%', minHeight: 76, resize: 'vertical',
+                          background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                          borderRadius: 'var(--r-md)', padding: '10px 12px',
+                          fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-primary)',
+                          outline: 'none', fontFamily: 'inherit',
+                        }}
+                      />
+                      <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                        <Button onClick={() => void decide(it.id, 'approved')} disabled={busy}>
+                          <CheckCircle2 size={15} strokeWidth={2.2} aria-hidden />
+                          {busy ? 'Saving…' : 'Approve'}
+                        </Button>
+                        <Button
+                          tone="secondary"
+                          onClick={() => void decide(it.id, 'revision_requested')}
+                          disabled={busy}
+                        >
+                          <RotateCcw size={14} strokeWidth={2} aria-hidden />
+                          Request a revision
+                        </Button>
+                        <Button tone="ghost" onClick={() => { setOpenId(null); setError(''); }}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              </motion.div>
             );
           })}
         </div>
-      </div>
-
-      {/* Caption */}
-      {sub.caption && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <p className="ios-section-header">Caption</p>
-          <div
-            className="card-border"
-            style={{
-              background: 'var(--bg-surface)',
-              borderRadius: 12,
-              padding: '10px 12px',
-            }}
-          >
-            <p style={{ fontSize: 13, color: 'var(--text-primary)', lineHeight: 1.5 }}>
-              {sub.caption}
-            </p>
-          </div>
-        </div>
       )}
-
-      {/* Notes */}
-      {sub.notes && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <p className="ios-section-header">Creator Notes</p>
-          <div
-            className="card-border"
-            style={{
-              background: 'var(--bg-surface)',
-              borderRadius: 12,
-              padding: '10px 12px',
-            }}
-          >
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              {sub.notes}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Revision note */}
-      {sub.stage === 'needs_revision' && sub.revision_note && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <p className="ios-section-header">Revision Required</p>
-          <div
-            style={{
-              background: 'rgba(240,68,56,0.1)',
-              border: '1px solid rgba(240,68,56,0.25)',
-              borderRadius: 12,
-              padding: '10px 12px',
-              display: 'flex',
-              gap: 8,
-            }}
-          >
-            <AlertCircle size={16} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
-            <p style={{ fontSize: 13, color: 'var(--danger)', lineHeight: 1.5 }}>
-              {sub.revision_note}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* AI Pre-check */}
-      <div style={{ padding: '0 16px 12px' }}>
-        <div style={{ borderRadius: 14, padding: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
-              <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-faint)' }}>AI Pre-check</span>
-            </div>
-            <button
-              onClick={handlePreCheck}
-              disabled={checkLoading}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 5,
-                padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
-                background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)',
-                border: '1px solid rgba(207,247,35,0.25)',
-                cursor: 'pointer', opacity: checkLoading ? 0.6 : 1,
-                fontFamily: 'inherit',
-              }}
-            >
-              <span>✦</span> {checkLoading ? 'Checking…' : checkText ? 'Re-check' : 'Run Check'}
-            </button>
-          </div>
-          {checkLoading && !checkText && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {[1,2,3].map(i => <div key={i} className="animate-pulse" style={{ height: 11, borderRadius: 5, background: 'var(--bg-elevated)', width: `${75-i*10}%` }} />)}
-            </div>
-          )}
-          {checkText ? (
-            <div style={{ borderRadius: 10, padding: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
-                <div style={{ width: 16, height: 16, borderRadius: 4, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, fontWeight: 700, color: 'var(--on-accent)' }}>S</div>
-                <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)' }}>Signal AI</span>
-              </div>
-              <p style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', margin: 0 }}>{checkText}</p>
-            </div>
-          ) : !checkLoading ? (
-            <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: 0 }}>Run an ASA compliance and brand safety check before approving.</p>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Actions — sticky bottom */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: '12px 16px 28px',
-          background: 'var(--bg-base)',
-          borderTop: '1px solid var(--border)',
-          zIndex: 10,
-        }}
-      >
-        {sub.stage === 'approved' && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: '14px',
-              background: 'rgba(62,207,142,0.12)',
-              border: '1px solid rgba(62,207,142,0.3)',
-              borderRadius: 12,
-            }}
-          >
-            <CheckCircle size={18} style={{ color: 'var(--success)' }} />
-            <span style={{ fontWeight: 700, color: 'var(--success)', fontSize: 14 }}>
-              Content Approved
-            </span>
-          </div>
-        )}
-
-        {sub.stage === 'agency_review' && (
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              className="pressable"
-              onClick={onRequestRevision}
-              style={{
-                flex: 1,
-                padding: '13px 0',
-                borderRadius: 12,
-                border: '1.5px solid var(--danger)',
-                background: 'transparent',
-                color: 'var(--danger)',
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              Request Revision
-            </button>
-            <button
-              className="pressable"
-              onClick={onApproveToBrand}
-              style={{
-                flex: 1,
-                padding: '13px 0',
-                borderRadius: 12,
-                border: 'none',
-                background: 'var(--accent)',
-                color: 'var(--on-accent)',
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              Approve to Brand
-            </button>
-          </div>
-        )}
-
-        {sub.stage === 'brand_review' && (
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              className="pressable"
-              onClick={onRequestRevision}
-              style={{
-                flex: 1,
-                padding: '13px 0',
-                borderRadius: 12,
-                border: '1.5px solid var(--danger)',
-                background: 'transparent',
-                color: 'var(--danger)',
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              Request Revision
-            </button>
-            <button
-              className="pressable"
-              onClick={onMarkBrandApproved}
-              style={{
-                flex: 1,
-                padding: '13px 0',
-                borderRadius: 12,
-                border: 'none',
-                background: 'var(--success)',
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              Brand Approved
-            </button>
-          </div>
-        )}
-
-        {sub.stage === 'needs_revision' && (
-          <button
-            className="pressable"
-            onClick={onMarkResubmitted}
-            style={{
-              width: '100%',
-              padding: '13px 0',
-              borderRadius: 12,
-              border: 'none',
-              background: 'var(--bg-elevated)',
-              color: 'var(--text-primary)',
-              fontWeight: 700,
-              fontSize: 14,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-            }}
-          >
-            <RotateCcw size={16} />
-            Mark as Resubmitted
-          </button>
-        )}
-
-        {sub.stage === 'creator_submitted' && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: '14px',
-              background: 'rgba(245,165,36,0.1)',
-              border: '1px solid rgba(245,165,36,0.25)',
-              borderRadius: 12,
-            }}
-          >
-            <Clock size={16} style={{ color: 'var(--warning)' }} />
-            <span style={{ fontWeight: 600, color: 'var(--warning)', fontSize: 14 }}>
-              Awaiting Agency Review
-            </span>
-          </div>
-        )}
-      </div>
-    </div>
+    </Page>
   );
 }

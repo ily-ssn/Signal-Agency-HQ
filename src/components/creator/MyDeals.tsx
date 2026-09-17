@@ -9,7 +9,7 @@ import type { Profile, Deal, DealStage } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
 import { Page, PageHeader, PageSkeleton, EmptyState, Button, StatStrip, CenteredState } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
-import { getDeals } from '../../lib/db';
+import { getDeals, submitContent, getCreatorBriefs } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
 import BottomSheet from '../shared/BottomSheet';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
@@ -86,11 +86,19 @@ const PROOF_STAGES: DealStage[]   = ['brief_delivered', 'content_live'];
 type SortKey = 'amount-desc' | 'deadline-asc';
 
 // ── Brand initial circle ──────────────────────────────────────
-function BrandCircle({ name, size = 40 }: { name: string; size?: number }) {
+/**
+ * The brand's mark, falling back to its initial.
+ *
+ * `deals.brand_logo` was already in the data and this ignored it, so a list
+ * of campaigns was a column of identical grey circles with one letter in
+ * each — you had to read every row to find the one you wanted. A logo is
+ * recognised at a glance; that is the entire job of this component.
+ */
+function BrandCircle({ name, logo, size = 40 }: { name: string; logo?: string | null; size?: number }) {
   const initial = name.charAt(0).toUpperCase();
   return (
     <div
-      className="rounded-full flex items-center justify-center shrink-0 syne font-black"
+      className="rounded-full flex items-center justify-center shrink-0 syne font-black overflow-hidden"
       style={{
         width: size,
         height: size,
@@ -100,7 +108,9 @@ function BrandCircle({ name, size = 40 }: { name: string; size?: number }) {
         fontSize: size * 0.36,
       }}
     >
-      {initial}
+      {logo
+        ? <img src={logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        : initial}
     </div>
   );
 }
@@ -198,7 +208,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
       <div className={isMobile ? 'p-3' : 'p-4'}>
         {/* Top row: avatar + info + status */}
         <div className="flex items-center gap-2.5">
-          <BrandCircle name={deal.brand_name} size={isMobile ? 36 : 42} />
+          <BrandCircle name={deal.brand_name} logo={deal.brand_logo} size={isMobile ? 36 : 42} />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
               <PlatformLogo platform={deal.platform} size={12} />
@@ -343,7 +353,7 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
     <div className="flex flex-col" style={{ height: '100%', minHeight: 0 }}>
       <div className="px-5 pb-4 space-y-5 flex-1" style={{ overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
         <div className="flex items-center gap-3 pt-2">
-          <BrandCircle name={deal.brand_name} size={48} />
+          <BrandCircle name={deal.brand_name} logo={deal.brand_logo} size={48} />
           <div className="flex-1 min-w-0">
             <div className="syne text-lg font-black truncate" style={{ color: 'var(--text-primary)' }}>
               {deal.brand_name}
@@ -468,21 +478,42 @@ function DealDetailContent({ deal, stage, proofSubmitted, onOpenProof, onClose }
 // ── Proof submission sheet content ────────────────────────────
 interface ProofSheetProps {
   deal: Deal;
+  creatorId: string;
   onSubmit: (id: string) => void;
   onClose: () => void;
 }
-function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
+
+/**
+ * Submit work for review.
+ *
+ * This used to be a 1.4 second setTimeout followed by "Proof submitted!" —
+ * nothing was written, and no reviewer ever saw it. It writes a real row to
+ * content_approvals now, attached to the brief for this campaign where one
+ * exists, and it reports a failure instead of celebrating.
+ */
+function ProofSheetContent({ deal, creatorId, onSubmit, onClose }: ProofSheetProps) {
   const [url, setUrl]         = useState('');
   const [notes, setNotes]     = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy]       = useState(false);
+  const [error, setError]     = useState('');
 
-  function handleProofSubmit() {
-    if (!url.trim()) return;
+  async function handleProofSubmit() {
+    if (!url.trim() || busy) return;
+    setBusy(true);
+    setError('');
+
+    // Attach the brief for this campaign when there is one. Without it the
+    // reviewer sees a link with no idea what it was meant to satisfy.
+    const briefs = await getCreatorBriefs(creatorId).catch(() => []);
+    const brief = briefs.find(b => b.deal_id === deal.id) ?? null;
+
+    const res = await submitContent(creatorId, brief?.id ?? null, url, notes);
+    setBusy(false);
+    if (!res.ok) { setError(res.error ?? "That didn't submit."); return; }
+
     setSubmitted(true);
-    setTimeout(() => {
-      onSubmit(deal.id);
-      onClose();
-    }, 1400);
+    setTimeout(() => { onSubmit(deal.id); onClose(); }, 1400);
   }
 
   if (submitted) {
@@ -493,7 +524,7 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
         </div>
         <p className="text-base font-semibold" style={{ color: 'var(--success)' }}>Proof submitted!</p>
         <p className="text-sm text-center" style={{ color: 'var(--text-secondary)' }}>
-          Your manager will review and advance this deal.
+          Signal will review it and let you know.
         </p>
       </div>
     );
@@ -526,14 +557,19 @@ function ProofSheetContent({ deal, onSubmit, onClose }: ProofSheetProps) {
         className="w-full p-4 rounded-xl resize-none outline-none"
         style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)', fontSize: 16, minHeight: 80 }}
       />
+      {error && (
+        <p role="alert" className="text-sm" style={{ color: 'var(--danger)', lineHeight: 1.5 }}>
+          {error}
+        </p>
+      )}
       <button
-        onClick={handleProofSubmit}
-        disabled={!url.trim()}
+        onClick={() => void handleProofSubmit()}
+        disabled={!url.trim() || busy}
         className="pressable w-full flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-40"
         style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
       >
         <Upload size={15} strokeWidth={2} />
-        Submit Proof
+        {busy ? 'Submitting…' : 'Submit for review'}
       </button>
     </div>
   );
@@ -913,7 +949,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
                   }}
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <BrandCircle name={deal.brand_name} size={28} />
+                    <BrandCircle name={deal.brand_name} logo={deal.brand_logo} size={28} />
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{deal.brand_name}</div>
                       <div className="text-[10px] truncate" style={{ color: 'var(--text-faint)' }}>{deal.title}</div>
@@ -988,7 +1024,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
                       </div>
                       <div className="p-5">
                         <div className="flex items-center gap-3 mb-4">
-                          <BrandCircle name={deal.brand_name} size={44} />
+                          <BrandCircle name={deal.brand_name} logo={deal.brand_logo} size={44} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-0.5">
                               <PlatformLogo platform={deal.platform} size={14} />
@@ -1049,7 +1085,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
                       className="pressable glass-card rounded-2xl px-4 py-4 flex items-center gap-3"
                       style={{ minHeight: 72, borderLeft: '3px solid var(--text-faint)' }}
                     >
-                      <BrandCircle name={deal.brand_name} size={40} />
+                      <BrandCircle name={deal.brand_name} logo={deal.brand_logo} size={40} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 mb-0.5">
                           <PlatformLogo platform={deal.platform} size={14} />
@@ -1167,6 +1203,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
         {proofDeal && (
           <ProofSheetContent
             deal={proofDeal}
+            creatorId={user.id}
             onSubmit={handleProofSubmitted}
             onClose={() => setProofDeal(null)}
           />

@@ -1134,3 +1134,111 @@ export async function removeTeamMember(targetId: string): Promise<{ ok: boolean;
   }
   return { ok: true };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Content review
+//
+//  Submit → review → revise. A revision is a NEW row rather than an edit of
+//  the rejected one, so what was actually submitted each time survives —
+//  which is the whole point of having a record of it.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A submission with the brief and creator it belongs to, for the staff queue. */
+export interface ReviewItem extends ContentApproval {
+  brief_title: string | null;
+  brief_deadline: string | null;
+  creator_name: string;
+  creator_avatar: string | null;
+}
+
+/**
+ * Submit work against a brief.
+ *
+ * Status is not a parameter. A submission is always pending and always
+ * unreviewed — migration 014 enforces the same thing in the database, because
+ * a creator who can choose their own status can approve their own work.
+ */
+export async function submitContent(
+  creatorId: string,
+  briefId: string | null,
+  contentUrl: string,
+  caption: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const url = contentUrl.trim();
+  if (!url) return { ok: false, error: 'Add a link to your content.' };
+  if (!/^https?:\/\//i.test(url)) {
+    return { ok: false, error: 'The link needs to start with http:// or https://' };
+  }
+  if (!isSupabaseConfigured) return { ok: true };
+
+  const { error } = await supabase.from('content_approvals').insert({
+    creator_id: creatorId,
+    brief_id: briefId,
+    content_url: url,
+    caption: caption.trim() || null,
+    status: 'pending',
+  });
+  if (error) {
+    console.error('[db] submitContent:', error.message);
+    return { ok: false, error: "That didn't submit. Try again." };
+  }
+  return { ok: true };
+}
+
+/** The staff review queue. `pending` only, unless asked for everything. */
+export async function getReviewQueue(status: 'pending' | 'all' = 'pending'): Promise<ReviewItem[]> {
+  if (!isSupabaseConfigured) return [];
+  let q = supabase
+    .from('content_approvals')
+    .select('*, brief:briefs(title, deadline), creator:profiles!creator_id(full_name, avatar_url)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (status === 'pending') q = q.eq('status', 'pending');
+
+  const { data, error } = await q;
+  if (error) { console.error('[db] getReviewQueue:', error.message); return []; }
+  return ((data ?? []) as any[]).map(r => ({
+    ...r,
+    brief_title: r.brief?.title ?? null,
+    brief_deadline: r.brief?.deadline ?? null,
+    creator_name: r.creator?.full_name ?? 'Creator',
+    creator_avatar: r.creator?.avatar_url ?? null,
+  })) as ReviewItem[];
+}
+
+/**
+ * Approve, or send it back.
+ *
+ * Requesting a revision without saying why is the single most common way a
+ * review loop wastes someone's week, so feedback is required for that branch
+ * and optional for an approval.
+ */
+export async function reviewContent(
+  submissionId: string,
+  reviewerId: string,
+  decision: 'approved' | 'revision_requested',
+  feedback: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const note = feedback.trim();
+  if (decision === 'revision_requested' && !note) {
+    return { ok: false, error: 'Say what needs changing.' };
+  }
+  if (!isSupabaseConfigured) return { ok: true };
+
+  const { error } = await supabase
+    .from('content_approvals')
+    .update({
+      status: decision,
+      feedback: note || null,
+      reviewed_by: reviewerId,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq('id', submissionId);
+  if (error) {
+    console.error('[db] reviewContent:', error.message);
+    return { ok: false, error: "That didn't save. Try again." };
+  }
+  // The creator is notified by a trigger (migration 014) rather than from
+  // here, so a review always notifies — including one made outside this UI.
+  return { ok: true };
+}
