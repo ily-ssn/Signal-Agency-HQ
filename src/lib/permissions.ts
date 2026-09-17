@@ -23,7 +23,7 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
  * they have no Airtable login.
  */
 export type AgencyPage =
-  | 'registrations' | 'approval' | 'comms' | 'invoices' | 'email';
+  | 'registrations' | 'approval' | 'comms' | 'invoices' | 'email' | 'documents';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -47,6 +47,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'comms',         label: 'Messages'                             },
   { id: 'email',         label: 'Creator Invite',  section: 'Studio'   },
   { id: 'invoices',      label: 'Invoices'                            },
+  { id: 'documents',     label: 'Documents'                           },
 ];
 
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [

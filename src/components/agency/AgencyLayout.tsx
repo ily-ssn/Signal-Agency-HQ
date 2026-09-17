@@ -17,7 +17,8 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
 const CommsHub               = React.lazy(() => import('./CommsHub'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
-const InvoiceGenerator       = React.lazy(() => import('./InvoiceGenerator'));
+const InvoiceStudio          = React.lazy(() => import('./InvoiceStudio'));
+const DocumentStudio         = React.lazy(() => import('./DocumentStudio'));
 const ContentApproval        = React.lazy(() => import('./ContentApproval'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
@@ -29,6 +30,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   approval:      FileText,
   comms:         MessageCircle,
   invoices:      DollarSign,
+  documents:     FileText,
   email:         Mail,
 };
 
@@ -182,7 +184,8 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'comms':         return <S fallback={F}><CommsHub user={user} /></S>;
       case 'email':         return <S fallback={F}><EmailStudio user={user} /></S>;
-      case 'invoices':      return <S fallback={F}><InvoiceGenerator user={user} /></S>;
+      case 'invoices':      return <S fallback={F}><InvoiceStudio user={user} /></S>;
+      case 'documents':     return <S fallback={F}><DocumentStudio user={user} /></S>;
     }
   }
 
