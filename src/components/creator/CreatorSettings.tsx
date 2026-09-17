@@ -4,6 +4,8 @@ import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff } from 'lucide-rea
 import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { supabase } from '../../lib/supabaseClient';
+import { updateProfile } from '../../lib/db';
+import { COUNTRIES, flagEmoji } from '../../lib/countries';
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorSettingsProps {
@@ -100,6 +102,58 @@ function Row({ children, last }: { children: React.ReactNode; last?: boolean }) 
       }}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Country picker, styled to match RowInput.
+ *
+ * A native <select>: it is keyboard-operable, screen-reader-announced and
+ * uses the platform's own picker on a phone, all of which a custom dropdown
+ * has to reimplement and usually gets wrong. Flags are emoji derived from the
+ * ISO code — see lib/countries.ts — so there is no image to load.
+ *
+ * "Not set" is a real option rather than a disabled placeholder, because
+ * clearing a country you set by mistake has to be possible.
+ */
+function RowCountry({
+  label, value, onChange, last,
+}: { label: string; value: string; onChange: (v: string) => void; last?: boolean }) {
+  const known = COUNTRIES.find(c => c.name === value);
+  return (
+    <div
+      className="flex items-center gap-4 py-2.5 px-4"
+      style={{
+        borderBottom: last ? 'none' : '1px solid var(--border)',
+        background: 'var(--bg-surface)',
+      }}
+    >
+      <label
+        htmlFor="settings-country"
+        className="text-sm font-medium shrink-0"
+        style={{ color: 'var(--text-secondary)', minWidth: 100 }}
+      >
+        {label}
+      </label>
+      <span aria-hidden style={{ fontSize: 17, lineHeight: 1, width: 22, textAlign: 'center' }}>
+        {known ? flagEmoji(known.code) : ''}
+      </span>
+      <select
+        id="settings-country"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="flex-1 bg-transparent text-sm outline-none"
+        style={{ color: value ? 'var(--text-primary)' : 'var(--text-faint)', fontFamily: 'inherit' }}
+      >
+        <option value="">Not set</option>
+        {/* A value saved before this was a dropdown ("London, UK") is kept as
+            its own option, so opening Settings cannot silently discard it. */}
+        {value && !known && <option value={value}>{value}</option>}
+        {COUNTRIES.map(c => (
+          <option key={c.code} value={c.name}>{flagEmoji(c.code)}  {c.name}</option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -349,26 +403,34 @@ function ProfileStrengthCard({
 export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Profile state
+  // Profile state, seeded from the SAVED profile.
+  //
+  // Every one of these used to start empty, and `username` was invented from
+  // the display name rather than read. Opening Settings therefore showed
+  // blank fields over real data — and once saving actually worked, pressing
+  // Save would have written those blanks back over the profile.
   const [displayName, setDisplayName] = useState(user.full_name ?? '');
-  const [username, setUsername] = useState(
-    '@' + (user.full_name?.toLowerCase().replace(/\s+/g, '') ?? 'creator')
-  );
-  const [bio, setBio] = useState('');
-  const [location, setLocation] = useState('');
+  const [username, setUsername] = useState(user.username ?? '');
+  const [bio, setBio] = useState(user.bio ?? '');
+  const [location, setLocation] = useState(user.location ?? '');
+  const [niche, setNiche] = useState(user.niche ?? '');
 
-  // Avatar upload simulation
   const [avatarLoading, setAvatarLoading] = useState(false);
-  const [avatarUploaded, setAvatarUploaded] = useState(false);
+  const [avatarUploaded, setAvatarUploaded] = useState(Boolean(user.avatar_url));
+  const [avatarUrl, setAvatarUrl] = useState(user.avatar_url ?? '');
 
   // Social links
-  const [instagram, setInstagram] = useState('');
-  const [tiktok, setTiktok] = useState('');
-  const [youtube, setYoutube] = useState('');
-  const [twitterX, setTwitterX] = useState('');
-  const [threads, setThreads] = useState('');
-  const [linkedin, setLinkedin] = useState('');
-  const [website, setWebsite] = useState('');
+  const [instagram, setInstagram] = useState(user.instagram_handle ?? '');
+  const [tiktok, setTiktok] = useState(user.tiktok_handle ?? '');
+  const [youtube, setYoutube] = useState(user.youtube_handle ?? '');
+  const [twitterX, setTwitterX] = useState(user.twitter_handle ?? '');
+  const [threads, setThreads] = useState(user.threads_handle ?? '');
+  const [linkedin, setLinkedin] = useState(user.linkedin_handle ?? '');
+  const [website, setWebsite] = useState(user.website_url ?? '');
+
+  const [saveError, setSaveError] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
 
   // Security
   const [passwordPanelOpen, setPasswordPanelOpen] = useState(false);
@@ -444,35 +506,148 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     fileRef.current?.click();
   }
 
-  function handleFileChange() {
+  /**
+   * Upload an avatar to Supabase storage.
+   *
+   * This was a 1s setTimeout that then announced "Profile picture updated" —
+   * nothing was uploaded and nothing was stored. It writes to the `avatars`
+   * bucket now and saves the public URL onto the profile, and it reports a
+   * failure instead of claiming success.
+   */
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setSaveError('That file is not an image.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setSaveError('Images must be under 4MB.');
+      return;
+    }
+
     setAvatarLoading(true);
-    setTimeout(() => {
-      setAvatarLoading(false);
+    setSaveError('');
+    try {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('avatars')
+        .upload(path, file, { upsert: true, contentType: file.type });
+      if (upErr) throw upErr;
+
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+      const url = data.publicUrl;
+      const ok = await updateProfile(user.id, { avatar_url: url });
+      if (!ok) throw new Error('profile update failed');
+
+      setAvatarUrl(url);
       setAvatarUploaded(true);
       showToast('Profile picture updated');
-    }, 1000);
+    } catch {
+      setSaveError("Couldn't upload that image. Try again, or a different file.");
+    } finally {
+      setAvatarLoading(false);
+      e.target.value = '';
+    }
+  }
+
+  /** Strip a leading @ and surrounding space; store handles bare. */
+  function handle(v: string): string | null {
+    const t = v.trim().replace(/^@+/, '');
+    return t ? t : null;
   }
 
   async function handleSaveProfile() {
     if (saving) return;
     setSaving(true);
-    await new Promise(r => setTimeout(r, 600));
+    setSaveError('');
+
+    // This used to be `await new Promise(r => setTimeout(r, 600))` followed by
+    // a "Profile saved" toast. It never touched the database. The toast is
+    // now driven by the result, so it cannot claim a save that did not happen.
+    const ok = await updateProfile(user.id, {
+      full_name: displayName.trim() || user.full_name,
+      username: username.trim().replace(/^@+/, '') || user.username,
+      bio: bio.trim() || null,
+      location: location.trim() || null,
+      niche: niche.trim() || null,
+      instagram_handle: handle(instagram),
+      tiktok_handle: handle(tiktok),
+      youtube_handle: handle(youtube),
+      twitter_handle: handle(twitterX),
+      threads_handle: handle(threads),
+      linkedin_handle: handle(linkedin),
+      website_url: website.trim() || null,
+    });
+
     setSaving(false);
-    showToast('Profile saved');
+    if (ok) showToast('Profile saved');
+    else setSaveError("Couldn't save your profile. Check your connection and try again.");
   }
 
+  /**
+   * Change the password, for real.
+   *
+   * This previously waited 600ms and said "Password updated" without calling
+   * anything — so someone could believe they had rotated a password that had
+   * not moved, which is worse than the feature being absent.
+   *
+   * The current password is verified by re-authenticating with it first.
+   * Supabase's updateUser does NOT ask for the old password, so without this
+   * step anyone who walked up to an unlocked laptop could set a new one.
+   */
   async function handleSavePassword() {
-    if (!currentPassword || !newPassword || !confirmPassword) return;
-    if (newPassword !== confirmPassword) {
-      showToast('Passwords do not match');
+    if (pwSaving) return;
+    setPwError('');
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPwError('Fill in all three fields.');
       return;
     }
-    await new Promise(r => setTimeout(r, 600));
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPasswordPanelOpen(false);
-    showToast('Password updated');
+    if (newPassword !== confirmPassword) {
+      setPwError('The new passwords do not match.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPwError('Use at least 8 characters.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPwError('The new password is the same as the current one.');
+      return;
+    }
+
+    setPwSaving(true);
+    try {
+      const { error: reauth } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (reauth) {
+        setPwError('That current password is not right.');
+        setPwSaving(false);
+        return;
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPwError(error.message);
+        setPwSaving(false);
+        return;
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordPanelOpen(false);
+      showToast('Password updated');
+    } catch {
+      setPwError('Something went wrong. Try again.');
+    } finally {
+      setPwSaving(false);
+    }
   }
 
   return (
@@ -536,8 +711,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                 <circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.3)" strokeWidth="3" />
                 <path d="M12 2a10 10 0 0 1 10 10" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
               </svg>
-            ) : avatarUploaded ? (
-              <Check size={28} strokeWidth={2.5} />
+            ) : avatarUrl ? (
+              // The picture itself. This showed a tick after uploading, so you
+              // were told it worked but never saw what you had chosen.
+              <img
+                src={avatarUrl}
+                alt=""
+                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+              />
             ) : (
               initials
             )}
@@ -604,13 +785,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         />
       </div>
 
-      <RowInput
-        label="Location"
-        value={location}
-        onChange={setLocation}
-        placeholder="City, Country"
-        last
-      />
+      <RowCountry label="Country" value={location} onChange={setLocation} last />
       <div style={{ height: 1, background: 'transparent' }} className="rounded-b-xl overflow-hidden">
         {/* bottom rounding cap */}
       </div>
@@ -747,14 +922,22 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     {showConfirm ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
                 </div>
+                {/* Why it failed, said where it happened rather than as a
+                    toast that has already gone by the time you look up. */}
+                {pwError && (
+                  <p role="alert" className="text-xs" style={{ color: 'var(--danger)', lineHeight: 1.5 }}>
+                    {pwError}
+                  </p>
+                )}
                 {/* Save / cancel */}
                 <div className="flex gap-2">
                   <button
                     onClick={handleSavePassword}
-                    className="flex-1 text-center text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80"
+                    disabled={pwSaving}
+                    className="flex-1 text-center text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 disabled:opacity-60"
                     style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                   >
-                    Save
+                    {pwSaving ? 'Updating…' : 'Save'}
                   </button>
                   <button
                     onClick={() => setPasswordPanelOpen(false)}
@@ -937,6 +1120,19 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </div>
 
       {/* ── Save Profile floating button ──────────────────── */}
+      {saveError && (
+        <div
+          role="alert"
+          className="rounded-xl px-4 py-3 text-sm"
+          style={{
+            background: 'rgba(250,114,104,0.10)', border: '1px solid rgba(250,114,104,0.3)',
+            color: 'var(--danger)', marginTop: 16, lineHeight: 1.5,
+          }}
+        >
+          {saveError}
+        </div>
+      )}
+
       <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40">
         <motion.button
           whileTap={{ scale: 0.96 }}

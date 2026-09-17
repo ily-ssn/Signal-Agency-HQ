@@ -25,6 +25,12 @@ export interface Profile {
   instagram_handle?: string | null;
   tiktok_handle?: string | null;
   youtube_handle?: string | null;
+  // Added in migration 011 — Settings offered these fields with no column
+  // behind them, so they could be typed and never saved.
+  twitter_handle?: string | null;
+  threads_handle?: string | null;
+  linkedin_handle?: string | null;
+  website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;
   youtube_subscribers?: number;
@@ -55,6 +61,12 @@ export interface PendingRegistration {
   instagram_handle?: string | null;
   tiktok_handle?: string | null;
   youtube_handle?: string | null;
+  // Added in migration 011 — Settings offered these fields with no column
+  // behind them, so they could be typed and never saved.
+  twitter_handle?: string | null;
+  threads_handle?: string | null;
+  linkedin_handle?: string | null;
+  website_url?: string | null;
   primary_platform?: string | null;
   oauth_provider: 'google' | 'email';
   status: ApprovalStatus;
