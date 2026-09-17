@@ -8,6 +8,8 @@ import { motionVariants, clipVariants, rise, riseSmall, fade, stagger, inView } 
 import EditorialImage from './EditorialImage';
 import CreatorWall from './CreatorWall';
 import { LEGAL_EMAIL } from './legalContent';
+import { APP_ROOT, LOGIN_ROUTE } from '../../lib/routes';
+import { hasStoredSession } from '../../lib/sessionCache';
 
 /**
  * Signal — public website.
@@ -41,6 +43,30 @@ const NAV_LINKS = [
   { href: '#platform', label: 'Platform' },
   { href: '#about', label: 'About' },
 ];
+
+/**
+ * Whether this visitor appears to be signed in, for presentation only.
+ *
+ * This decides which LABEL the nav shows, never what anyone may access:
+ * forging the hint reaches the login screen, and clearing it shows the
+ * ordinary marketing CTAs. Real authorization is unchanged, in
+ * AuthenticatedApp and Supabase RLS.
+ *
+ * Read once during the first render, not in an effect. This is a
+ * client-rendered SPA with no server markup to match, so there is no
+ * hydration mismatch to avoid — and reading it in an effect painted
+ * "Login / Join Signal" first and swapped to a single "Go to dashboard" a
+ * frame later, which both flickered and shifted the layout, because the
+ * number of buttons changed.
+ *
+ * hasStoredSession() already swallows its own storage errors and reports
+ * false, which is the safe direction: a stranger is never shown a link into
+ * someone else's dashboard.
+ */
+function useReturningVisitor(): boolean {
+  const [returning] = useState(hasStoredSession);
+  return returning;
+}
 
 // ── Wordmark ───────────────────────────────────────────────────────────────
 
@@ -78,6 +104,7 @@ function PublicNav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const prefersReduced = useReducedMotion();
+  const returning = useReturningVisitor();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -168,22 +195,36 @@ function PublicNav() {
             ))}
           </ul>
 
-          {/* Desktop actions */}
+          {/* Desktop actions. "/" is the marketing site for everyone now, so
+              a signed-in visitor lands here too — offering them "Join Signal"
+              would be asking them to do something they have already done. */}
           <div className="pub-nav-actions" style={{ alignItems: 'center', gap: 10 }}>
-            <a
-              href="/login"
-              className="pub-btn pub-btn-outline"
-              style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
-            >
-              Login
-            </a>
-            <a
-              href="/login"
-              className="pub-btn pub-btn-solid-plain"
-              style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
-            >
-              Join Signal
-            </a>
+            {returning ? (
+              <a
+                href={APP_ROOT}
+                className="pub-btn pub-btn-solid-plain"
+                style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
+              >
+                Go to dashboard
+              </a>
+            ) : (
+              <>
+                <a
+                  href={LOGIN_ROUTE}
+                  className="pub-btn pub-btn-outline"
+                  style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
+                >
+                  Login
+                </a>
+                <a
+                  href={LOGIN_ROUTE}
+                  className="pub-btn pub-btn-solid-plain"
+                  style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
+                >
+                  Join Signal
+                </a>
+              </>
+            )}
           </div>
 
           {/* Mobile trigger */}
@@ -286,12 +327,20 @@ function PublicNav() {
               </ul>
 
               <div style={{ marginTop: 'auto', display: 'grid', gap: 10, paddingTop: 32 }}>
-                <a href="/login" className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
-                  Join Signal
-                </a>
-                <a href="/login" className="pub-btn pub-btn-outline" style={{ width: '100%' }}>
-                  Login / Portal
-                </a>
+                {returning ? (
+                  <a href={APP_ROOT} className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
+                    Go to dashboard
+                  </a>
+                ) : (
+                  <>
+                    <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
+                      Join Signal
+                    </a>
+                    <a href={LOGIN_ROUTE} className="pub-btn pub-btn-outline" style={{ width: '100%' }}>
+                      Login / Portal
+                    </a>
+                  </>
+                )}
               </div>
             </div>
           </motion.div>
@@ -413,7 +462,7 @@ function Hero() {
             variants={motionVariants(rise, prefersReduced)}
             style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}
           >
-            <a href="/login" className="pub-btn pub-btn-solid">
+            <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid">
               I&rsquo;m a Creator
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
@@ -421,7 +470,7 @@ function Hero() {
               I&rsquo;m a Brand
             </a>
             <a
-              href="/login"
+              href={LOGIN_ROUTE}
               className="pub-navlink"
               style={{
                 fontSize: 13,
@@ -716,7 +765,7 @@ function CreatorSpread() {
         </div>
 
         <div style={{ marginTop: 56 }}>
-          <a href="/login" className="pub-btn pub-btn-solid-inv">
+          <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid-inv">
             Join Signal
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
@@ -990,7 +1039,7 @@ function JoinSpread() {
                 Signal&rsquo;s roster is invite-reviewed. Create an account and
                 tell us what you make — we review every application.
               </p>
-              <a href="/login" className="pub-btn pub-btn-solid">
+              <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid">
                 Join Signal
                 <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
               </a>
@@ -1073,7 +1122,7 @@ function PublicFooter() {
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
               <li>
                 <a
-                  href="/login"
+                  href={LOGIN_ROUTE}
                   style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
                 >
                   Login / Portal
@@ -1081,7 +1130,7 @@ function PublicFooter() {
               </li>
               <li>
                 <a
-                  href="/login"
+                  href={LOGIN_ROUTE}
                   style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
                 >
                   Join Signal

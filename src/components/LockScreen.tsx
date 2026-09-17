@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Lock, Eye, EyeOff, LogOut } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { appRootUrl } from '../lib/routes';
 import type { Profile } from '../types';
 
 interface LockScreenProps {
@@ -64,7 +65,10 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
   async function handleUnlock(e?: React.FormEvent) {
     e?.preventDefault();
     if (provider === 'google') {
-      await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+      // appRootUrl(), not location.href: href can carry a hash or query that
+      // will not match Supabase's Redirect URLs, and an unlisted redirect is
+      // silently swapped for the project's Site URL.
+      await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appRootUrl() } });
       return;
     }
     if (!password.trim()) { inputRef.current?.focus(); return; }

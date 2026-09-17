@@ -11,7 +11,8 @@ import WelcomeScreen from './components/WelcomeScreen';
 import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
 import AppShellSkeleton from './components/AppShellSkeleton';
-import { shouldPrepaintShell, writeSessionHint, clearSessionHint, hasStoredSession } from './lib/sessionCache';
+import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
+import { APP_ROOT } from './lib/routes';
 import { ShieldAlert } from 'lucide-react';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
@@ -408,10 +409,37 @@ function AuthenticatedApp() {
     }} />;
   }
 
-  if (isCreator(user)) {
-    return <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />;
-  }
-  return <AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} />;
+  return (
+    <>
+      <SettleAppUrl />
+      {isCreator(user)
+        ? <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />
+        : <AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} />}
+    </>
+  );
+}
+
+/**
+ * Once the app is actually rendering, put APP_ROOT in the address bar.
+ *
+ * A signed-in visitor can arrive at "/login", or at "/" carrying OAuth
+ * fragments, and stay there — so a refresh would either bounce them back to
+ * the login form or drop them on the marketing site. replaceState, not push:
+ * this corrects the current entry rather than adding a history step, so Back
+ * still returns where the visitor actually came from.
+ *
+ * It also strips the leftover "#access_token=..." (or the bare "#" auth-js
+ * leaves once it has consumed the fragment) from the URL after sign-in.
+ */
+function SettleAppUrl() {
+  useEffect(() => {
+    const { pathname, hash, search } = window.location;
+    const needsPath = !pathname.startsWith(APP_ROOT);
+    const needsClean = hash.length > 0 || search.includes('code=');
+    if (!needsPath && !needsClean) return;
+    window.history.replaceState(null, '', needsPath ? APP_ROOT : pathname);
+  }, []);
+  return null;
 }
 
 function LoadingSpinner() {
@@ -488,10 +516,15 @@ const LEGAL_ROUTES: Record<string, 'privacy' | 'terms' | 'cookies'> = {
   '/cookies': 'cookies',
 };
 
-// Supabase returns from Google OAuth to window.location.origin — i.e. "/",
-// which is now the marketing site. Landing a mid-flight sign-in on the
-// public page would strand the user, so the callback artifacts Supabase
-// appends are detected and routed to the app instead.
+// APP_ROOT is "/dashboard" — see lib/routes.ts. One origin rather than an
+// app.withsignal.agency subdomain: the Supabase session lives in
+// origin-scoped localStorage, so a visitor signed in on the marketing site
+// could not carry that session across to a subdomain.
+//
+// Supabase returns from Google OAuth to APP_ROOT. Older sessions were issued
+// against "/" and may still land there mid-flight, which would now strand
+// them on the marketing page, so the callback artifacts Supabase appends are
+// detected and routed to the app instead.
 //
 // Detection only; nothing here reads, trusts or validates a token. auth-js
 // still parses the URL and verifies the session exactly as before.
@@ -531,17 +564,18 @@ export default function App() {
     );
   }
 
-  // The public front door is "/" and only "/". Every other path — /login and
-  // any deep link the app already handles — goes straight to the app, so no
-  // existing entry point changes behaviour.
+  // "/" is the marketing site for everyone, signed in or not.
   //
-  // A returning visitor with a stored session skips the marketing page and
-  // lands in their dashboard, which is what they came for. hasStoredSession()
-  // is a presentation hint only: it decides which page to PAINT, never what
-  // anyone may access. An attacker forging it reaches the login screen, and
-  // clearing it shows the marketing site — neither grants anything. Real
-  // authorization is unchanged, inside AuthenticatedApp and Supabase RLS.
-  if (path === '/' && !hasStoredSession() && !isAuthCallback()) {
+  // It used to divert a visitor with a stored session straight into their
+  // dashboard. That made "/" mean two different things depending on who was
+  // asking, and it meant a signed-in person could not reach the public site
+  // at its own address without signing out. The app now has its own address
+  // (APP_ROOT), so "/" can be exactly one thing.
+  //
+  // The only exception is an OAuth callback mid-flight: auth-js needs to
+  // parse those URL artifacts, and showing the marketing page instead would
+  // silently drop the sign-in.
+  if (path === '/' && !isAuthCallback()) {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
         <PublicSite />

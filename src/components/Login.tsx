@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { appRootUrl } from '../lib/routes';
 import EditorialImage from './public/EditorialImage';
 import type { EditorialAsset } from './public/EditorialImage';
 import './public/public.css';
@@ -349,7 +350,12 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      // The app's own address, not the origin: "/" is the marketing site now,
+      // and returning there would show a signed-in visitor the public page.
+      // This value must also be present in Supabase's Redirect URLs — an
+      // unlisted redirect is silently replaced with the project's Site URL,
+      // which is how sign-in used to land on the vercel.app domain.
+      options: { redirectTo: appRootUrl() },
     });
     if (error) { setErrorText(friendlyAuthError(error.message)); setBusy(false); }
   };
