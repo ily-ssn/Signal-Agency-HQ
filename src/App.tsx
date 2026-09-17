@@ -91,11 +91,15 @@ async function generateOffline(_prompt: string): Promise<string> {
 }
 
 // ── Authenticated app shell ────────────────────────────────────
-// Idle lock. 30 minutes rather than 5: reading a long brief or drafting a
-// caption routinely idles a tab past a few minutes, and locking a creator
-// out mid-task is friction without a matching security gain — the session
-// itself is still protected by Supabase auth and RLS.
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+// Idle lock. Two hours, and unlocking is a single "Resume" that revalidates
+// the existing session rather than a sign-in.
+//
+// This is a SCREEN GATE, not a re-authentication: it hides what is on display
+// after a long time away from the desk, and it never revoked anything. At 30
+// minutes with a full sign-in behind it, it was asking people to prove who
+// they were against a session that had not lapsed — friction with no matching
+// gain, and the OS lock screen already covers the case it was imitating.
+const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);

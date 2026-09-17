@@ -18,7 +18,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Eye, EyeOff, LogOut } from 'lucide-react';
+import { Eye, EyeOff, LogOut, Unlock } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { appRootUrl } from '../lib/routes';
 import { EASE_OUT } from './shared/ui';
@@ -50,6 +50,17 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
   const [loading, setLoading]   = useState(false);
   const [shake, setShake]       = useState(false);
   const [provider, setProvider] = useState<'email' | 'google' | 'other'>('email');
+  /**
+   * Whether the session behind the lock is actually gone.
+   *
+   * It usually is not. The idle lock is a SCREEN GATE — it hides what is on
+   * display after a while away from the desk — and it never revoked anything.
+   * So the default path asks Supabase whether the session still stands and
+   * lets you straight back in if it does. Credentials are only requested once
+   * the session has genuinely expired and could not be refreshed, which is
+   * the only moment they prove anything.
+   */
+  const [expired, setExpired] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const initials = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -62,12 +73,50 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
       if (p === 'google') setProvider('google');
       else if (p && p !== 'email') setProvider('other');
     });
-    setTimeout(() => inputRef.current?.focus(), 350);
   }, []);
+
+  // Focus the password box only once it is actually shown.
+  useEffect(() => {
+    if (expired && provider === 'email') {
+      const t = setTimeout(() => inputRef.current?.focus(), 250);
+      return () => clearTimeout(t);
+    }
+  }, [expired, provider]);
 
   function triggerShake() {
     setShake(true);
     setTimeout(() => setShake(false), 500);
+  }
+
+  /**
+   * Resume without signing in again.
+   *
+   * The lock never invalidated the session, so re-authenticating against a
+   * session that is still valid proves nothing and costs a full OAuth round
+   * trip. This asks the client for the session, refreshes it if the access
+   * token has aged out, and only falls back to credentials when there is
+   * genuinely nothing left to resume.
+   */
+  async function resume() {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) { onUnlock(); return; }
+
+      // An expired access token with a live refresh token is the common case
+      // after a long idle — that is a silent refresh, not a sign-in.
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (refreshed.session) { onUnlock(); return; }
+
+      setExpired(true);
+      setError('Your session has expired. Sign in to continue.');
+    } catch {
+      setExpired(true);
+      setError('Could not restore your session. Sign in to continue.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleUnlock(e?: React.FormEvent) {
@@ -176,7 +225,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               {user.full_name}
             </span>
             <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>
-              Locked after inactivity
+              {expired ? 'Session expired' : 'Locked after inactivity'}
             </span>
           </span>
         </motion.div>
@@ -187,7 +236,24 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.12, ease: EASE_OUT }}
         >
-          {provider === 'google' ? (
+          {/* The ordinary path: one button, no credentials, because nothing
+              was revoked. Credentials appear only once `expired` is true. */}
+          {!expired ? (
+            <button
+              onClick={() => void resume()}
+              disabled={loading}
+              style={{
+                width: '100%', minHeight: 46, borderRadius: 'var(--r-md)',
+                background: 'var(--accent)', color: 'var(--on-accent)',
+                border: 'none', cursor: loading ? 'progress' : 'pointer',
+                fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
+              }}
+            >
+              <Unlock size={16} strokeWidth={2.2} aria-hidden />
+              {loading ? 'Resuming…' : 'Resume'}
+            </button>
+          ) : provider === 'google' ? (
             <button
               onClick={() => handleUnlock()}
               style={{
