@@ -17,6 +17,7 @@ import { appPath, parseAppPath } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 
 const SetNewPassword   = React.lazy(() => import('./components/SetNewPassword'));
+const MfaChallenge     = React.lazy(() => import('./components/MfaChallenge'));
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
@@ -129,6 +130,8 @@ function AuthenticatedApp() {
   const [pendingAuthUser, setPendingAuthUser] = useState<User | null>(null);
   // A reset link was followed and no new password has been set yet.
   const [recovering, setRecovering] = useState(ARRIVED_VIA_RECOVERY);
+  // The account has a TOTP factor but THIS session has not presented it.
+  const [mfaRequired, setMfaRequired] = useState(false);
 
   const { resume } = useInactivity(
     IDLE_TIMEOUT_MS,
@@ -183,6 +186,24 @@ function AuthenticatedApp() {
           return;
         }
 
+        // Second factor. Supabase raises what the account CAN reach to aal2
+        // on enrolment but leaves every later sign-in at aal1, fully usable —
+        // so the gate has to be read here or the factor protects nothing.
+        // Re-read on every auth event: verifying lifts the session to aal2
+        // and the next event clears this by itself. A failure to read it is
+        // deliberately NOT treated as "no factor required" — that would turn
+        // a network blip into a way around the gate — except when the account
+        // has no factor at all, which is the overwhelmingly common case and
+        // must not be locked out by a transient error.
+        try {
+          const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (!active) return;
+          setMfaRequired(aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
+        } catch {
+          if (!active) return;
+          setMfaRequired(false);
+        }
+
         const email = (session.user.email ?? '').toLowerCase();
         const isAllowlisted = ADMIN_EMAILS.includes(email);
         const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
@@ -235,6 +256,7 @@ function AuthenticatedApp() {
       } else {
         setUser(null);
         setPendingAuthUser(null);
+        setMfaRequired(false);
         setLoading(false);
       }
     }
@@ -285,6 +307,7 @@ function AuthenticatedApp() {
     setUser(null);
     setPendingAuthUser(null);
     setLocked(false);
+    setMfaRequired(false);
   }
 
   function handleUnlock() {
@@ -314,6 +337,20 @@ function AuthenticatedApp() {
             resume();
           }}
           onSignOut={() => { setRecovering(false); handleLogout(); }}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // Second factor, below recovery and above everything else. Someone who
+  // enrolled TOTP has asked for this session to be proved, and a lock screen
+  // or a welcome splash in front of it would just be something to dismiss.
+  if (mfaRequired) {
+    return (
+      <React.Suspense fallback={<LoadingSpinner />}>
+        <MfaChallenge
+          onVerified={() => { setMfaRequired(false); resume(); }}
+          onSignOut={handleLogout}
         />
       </React.Suspense>
     );

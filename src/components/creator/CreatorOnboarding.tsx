@@ -210,7 +210,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
             </span>
           ))}
         </div>
-        <div style={{ position: 'relative', height: 4, background: 'rgba(255,255,255,0.08)', borderRadius: 999 }}>
+        <div style={{ position: 'relative', height: 4, background: 'var(--border-hi)', borderRadius: 999 }}>
           <motion.div
             animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
             transition={spring}
@@ -227,7 +227,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
               key={i}
               animate={{
                 scale: i === step ? 1.3 : i < step ? 1 : 0.85,
-                background: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.6)' : 'rgba(255,255,255,0.15)',
+                background: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.6)' : 'var(--border-hi)',
               }}
               transition={spring}
               style={{ width: 8, height: 8, borderRadius: '50%' }}
