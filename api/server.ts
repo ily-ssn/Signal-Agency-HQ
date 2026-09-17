@@ -70,29 +70,48 @@ const supabase = createClient(
 );
 
 // ── Auth middleware ───────────────────────────────────────────────────────────
-// Verifies Supabase JWT when present. Demo requests (no token / demo token) pass through.
+/**
+ * Every route behind this needs a real, verified Supabase session.
+ *
+ * WHAT THIS REPLACES, AND WHY IT MATTERED. The previous version let three
+ * kinds of request straight through:
+ *
+ *   - no Authorization header at all ("No token → demo mode; allow through")
+ *   - the literal strings 'demo-token' or 'placeholder'
+ *   - any request at all, if SUPABASE_URL happened to be unset
+ *
+ * Which meant /api/ai — an endpoint that spends money on the Anthropic key —
+ * was an open proxy for anyone who found the URL, and a deploy that lost its
+ * Supabase environment variable silently became open rather than breaking
+ * loudly. A misconfiguration should fail CLOSED.
+ *
+ * The demo bypass survives only for local development, only when switched on
+ * deliberately, and never when NODE_ENV is production.
+ */
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ALLOW_DEMO_AUTH = !IS_PROD && process.env.ALLOW_DEMO_AUTH === 'true';
+
 async function verifyAuth(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction
 ) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // No token → demo mode; allow through
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
+
+  if (ALLOW_DEMO_AUTH && (!token || token === 'demo-token' || token === 'placeholder')) {
     return next();
   }
 
-  const token = authHeader.slice(7);
-
-  // Explicit demo bypass
-  if (token === 'demo-token' || token === 'placeholder') {
-    return next();
+  if (!token) {
+    return res.status(401).json({ error: 'Sign in to use this.' });
   }
 
-  // Real Supabase JWT verification
+  // Fail closed. Without Supabase configured there is no way to verify a
+  // token, and "cannot verify" must not mean "allow".
   if (!process.env.SUPABASE_URL || process.env.SUPABASE_URL.includes('placeholder')) {
-    // Supabase not configured — allow through
-    return next();
+    console.error('[auth] SUPABASE_URL is not configured — refusing to authenticate');
+    return res.status(503).json({ error: 'Authentication is unavailable.' });
   }
 
   const { data, error } = await supabase.auth.getUser(token);
@@ -100,7 +119,6 @@ async function verifyAuth(
     return res.status(401).json({ error: 'Invalid or expired session.' });
   }
 
-  // Attach verified user to request for downstream use
   (req as AuthRequest).verifiedUser = data.user;
   next();
 }
@@ -217,7 +235,10 @@ app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── GET /api/research ─────────────────────────────────────────────────────────
-app.get('/api/research', async (_req, res) => {
+// Was unauthenticated. Every route that costs money or reaches a third
+// party sits behind verifyAuth now; /api/health is the only exception,
+// because a health check that needs a session cannot report an outage.
+app.get('/api/research', generalLimiter, verifyAuth, async (_req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json({ status: 'demo_mode', items: [] });
@@ -340,7 +361,7 @@ app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── GET /api/deal-tracker ─────────────────────────────────────────────────────
-app.get('/api/deal-tracker', async (_req, res) => {
+app.get('/api/deal-tracker', generalLimiter, verifyAuth, async (_req, res) => {
   try {
     const { data, error } = await supabase.from('active_campaigns').select('*').order('created_at', { ascending: false });
     if (error) throw error;

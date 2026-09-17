@@ -20,9 +20,11 @@ import { MessageCircle, SendHorizonal } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   listSupportThreads, getSupportThread, sendSupportMessage,
-  markSupportThreadRead, subscribeToSupportThread,
+  markSupportThreadRead, subscribeToSupportThread, getProfile, getDeals,
   type SupportThread, type SupportMessage,
 } from '../../lib/db';
+import type { Deal } from '../../types';
+import { flagForLocation } from '../../lib/countries';
 import { Page, PageHeader, Card, Skeleton, EmptyState, EASE_OUT } from '../shared/ui';
 
 interface Props { user: Profile }
@@ -51,6 +53,11 @@ export default function SupportInbox({ user }: Props) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  // Who staff are talking to, loaded alongside the thread. Answering "where
+  // is my payment" without their campaigns on screen means opening another
+  // page and losing the message.
+  const [who, setWho] = useState<Profile | null>(null);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
 
   const loadThreads = useCallback(async () => {
@@ -73,6 +80,19 @@ export default function SupportInbox({ user }: Props) {
     await markSupportThreadRead(creatorId, user.id);
     void loadThreads();
   }, [user.id, loadThreads]);
+
+  // Context, fetched once per creator rather than on every new message.
+  useEffect(() => {
+    if (!openId) { setWho(null); setDeals([]); return; }
+    let cancelled = false;
+    void (async () => {
+      const [p, d] = await Promise.all([getProfile(openId), getDeals({ creatorId: openId })]);
+      if (cancelled) return;
+      setWho(p);
+      setDeals(d);
+    })();
+    return () => { cancelled = true; };
+  }, [openId]);
 
   useEffect(() => {
     if (openId) void loadThread(openId);
@@ -212,6 +232,32 @@ export default function SupportInbox({ user }: Props) {
               <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 {open?.creator_name ?? 'Conversation'}
               </p>
+              {/* What staff need to answer without leaving the message.
+                  READ ONLY, deliberately: this is enough to help, and it is
+                  not acting as the creator. Editing someone's account on
+                  their behalf needs an audit trail and their knowledge, so it
+                  is a separate decision rather than a side effect of opening
+                  a support thread. */}
+              {who && (
+                <div style={{
+                  display: 'flex', flexWrap: 'wrap', gap: '6px 14px',
+                  marginTop: 6, fontSize: 12, color: 'var(--text-faint)',
+                }}>
+                  <span>{who.email}</span>
+                  {who.location && <span>{flagForLocation(who.location)} {who.location}</span>}
+                  {who.niche && <span>{who.niche}</span>}
+                  {who.instagram_handle && <span>IG @{who.instagram_handle}</span>}
+                  {who.tiktok_handle && <span>TikTok @{who.tiktok_handle}</span>}
+                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {deals.length === 0
+                      ? 'No campaigns'
+                      : `${deals.length} campaign${deals.length === 1 ? '' : 's'}`}
+                  </span>
+                  {who.approval_status === 'pending' && (
+                    <span style={{ color: 'var(--warning)', fontWeight: 700 }}>Awaiting approval</span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--s-5)' }}>
