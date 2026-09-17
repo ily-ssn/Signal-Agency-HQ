@@ -379,28 +379,32 @@ export function PlatformCollage() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <motion.div
-      variants={motionVariants(stagger(0.12), prefersReduced)}
-      initial="hidden"
-      whileInView="show"
-      viewport={inView}
-      style={{
-        display: 'grid',
-        gap: 16,
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-        alignItems: 'start',
-      }}
-    >
-      <motion.div variants={motionVariants(rise, prefersReduced)}>
-        <WorkspacePreview tone="ink" />
+    <>
+      {/* A rail, not a grid: the third panel is cut by the viewport, which
+          tells the reader the set continues. tabIndex + role make the
+          scroll region reachable and announced — a keyboard user must be
+          able to reach content that is only revealed by scrolling. */}
+      <motion.div
+        className="pub-rail"
+        tabIndex={0}
+        role="region"
+        aria-label="Signal platform interface previews"
+        variants={motionVariants(stagger(0.1), prefersReduced)}
+        initial="hidden"
+        whileInView="show"
+        viewport={inView}
+      >
+        <motion.div variants={motionVariants(rise, prefersReduced)}>
+          <WorkspacePreview tone="ink" />
+        </motion.div>
+        <motion.div variants={motionVariants(rise, prefersReduced)}>
+          <OpportunityPreview tone="ink" />
+        </motion.div>
+        <motion.div variants={motionVariants(rise, prefersReduced)}>
+          <ApprovalPreview tone="ink" />
+        </motion.div>
       </motion.div>
-      <motion.div variants={motionVariants(rise, prefersReduced)}>
-        <OpportunityPreview tone="ink" />
-      </motion.div>
-      <motion.div variants={motionVariants(rise, prefersReduced)}>
-        <ApprovalPreview tone="ink" />
-      </motion.div>
-    </motion.div>
+      <p className="pub-rail-hint">Scroll for more of the platform &rarr;</p>
+    </>
   );
 }
-

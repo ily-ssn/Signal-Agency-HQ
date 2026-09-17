@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import './public.css';
 import { PlatformCollage, OpportunityPreview, WorkspacePreview } from './ProductPreview';
-import { motionVariants, rise, riseSmall, fade, stagger, inView } from './motion';
+import { motionVariants, clipVariants, rise, riseSmall, fade, stagger, inView } from './motion';
 import EditorialImage from './EditorialImage';
 import CreatorWall from './CreatorWall';
 import { LEGAL_EMAIL } from './legalContent';
@@ -110,17 +110,18 @@ function PublicNav() {
 
   return (
     <header
+      className={`pub-nav${scrolled ? ' pub-nav-floating' : ''}`}
+      // Positioning lives in CSS, not here: an inline `left: 0` cannot be
+      // overridden by the floating media query, which previously left the
+      // bar with left:0 AND translateX(-50%) and shifted it half a viewport
+      // off-screen.
       style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
         zIndex: 50,
         borderBottom: `1px solid ${scrolled ? 'var(--pub-ink-line-soft)' : 'transparent'}`,
         background: scrolled ? 'rgba(10,10,10,0.82)' : 'transparent',
         backdropFilter: scrolled ? 'blur(14px)' : 'none',
         WebkitBackdropFilter: scrolled ? 'blur(14px)' : 'none',
-        transition: 'background-color 300ms, border-color 300ms',
+        transition: 'background-color 300ms, border-color 300ms, top 300ms, width 300ms',
       }}
     >
       <nav aria-label="Primary" className="pub-shell">
@@ -306,9 +307,24 @@ function PublicNav() {
 
 function Hero() {
   const prefersReduced = useReducedMotion();
+  const heroRef = useRef<HTMLElement>(null);
+  // Scroll-linked, not time-linked: the frame is tied to where the reader
+  // is, so it never animates on its own while the page sits still.
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  // 8% of the section height across the whole exit. Enough to read as depth,
+  // small enough that nobody notices it as an effect.
+  const frameY = useTransform(scrollYProgress, [0, 1], ['0%', '8%']);
 
   return (
-    <section id="top" className="pub-ink hero-stage" style={{ position: 'relative', overflow: 'hidden' }}>
+    <section
+      id="top"
+      ref={heroRef}
+      className="pub-ink hero-stage"
+      style={{ position: 'relative', overflow: 'hidden' }}
+    >
       {/* Editorial crop bleeding off the right edge, behind the headline
           rather than beside it — a split-screen hero would read as SaaS.
           Decorative here: the section's meaning is carried entirely by the
@@ -319,6 +335,7 @@ function Hero() {
         initial={prefersReduced ? { opacity: 1 } : { opacity: 0, scale: 1.04 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={prefersReduced ? { duration: 0 } : { duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+        style={prefersReduced ? undefined : { y: frameY }}
         aria-hidden="true"
       >
         <EditorialImage
@@ -359,15 +376,31 @@ function Hero() {
             Creator management &amp; influencer marketing
           </motion.p>
 
-          <motion.h1
-            variants={motionVariants(rise, prefersReduced)}
+          {/* Clip-reveal, line by line. The <br/> is replaced by two block
+              spans so each line gets its own clipping box and can rise
+              independently; a single clipped block would slide the whole
+              heading as one slab. */}
+          <h1
             className="pub-display pub-hero-title"
             style={{ margin: '0 0 28px', color: 'var(--pub-on-ink)' }}
           >
-            Creator partnerships,
-            <br />
-            without the noise.
-          </motion.h1>
+            <span className="pub-clip">
+              <motion.span
+                style={{ display: 'block' }}
+                variants={clipVariants(prefersReduced)}
+              >
+                Creator partnerships,
+              </motion.span>
+            </span>
+            <span className="pub-clip">
+              <motion.span
+                style={{ display: 'block' }}
+                variants={clipVariants(prefersReduced)}
+              >
+                without the noise.
+              </motion.span>
+            </span>
+          </h1>
 
           <motion.p
             variants={motionVariants(rise, prefersReduced)}
@@ -918,8 +951,18 @@ function JoinSpread() {
   const prefersReduced = useReducedMotion();
 
   return (
-    <section id="join" className="pub-ink" style={{ paddingBottom: 'var(--pub-section-y)' }}>
-      <div className="pub-shell">
+    <section
+      id="join"
+      className="pub-ink"
+      style={{ paddingBottom: 'var(--pub-section-y)', position: 'relative', overflow: 'hidden' }}
+    >
+      {/* Cropped by the viewport on both sides. Decorative — the wordmark
+          already appears as real text in the nav and footer. */}
+      <div className="pub-bleed-type" aria-hidden="true">
+        <span className="pub-display">SIGNAL</span>
+      </div>
+
+      <div className="pub-shell" style={{ position: 'relative', zIndex: 1 }}>
         <hr className="pub-rule" style={{ marginBottom: 'var(--pub-section-y)' }} />
 
         <motion.div

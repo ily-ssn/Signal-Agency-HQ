@@ -760,3 +760,191 @@
   letter-spacing: 0.02em;
   color: var(--pub-on-ink-faint);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Phase 3 — composition
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Grain ───────────────────────────────────────────────────────────── */
+/* A single fixed overlay rather than a per-section background: one paint,
+   uniform across ink and paper, and it never shifts while scrolling. Kept
+   at 3.5% — enough to take the flatness off large black fields, not enough
+   to read as texture or to touch text contrast measurably. */
+
+.signal-public::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Print and reduced-data users gain nothing from it. */
+@media print {
+  .signal-public::after { display: none; }
+}
+
+/* ── Oversized background lettering ──────────────────────────────────── */
+/* A word set far larger than the viewport and cropped by it. The crop is
+   the point: type that runs past the edge tells you the page continues
+   past what you can see. Decorative, so it is aria-hidden in the markup. */
+
+.signal-public .pub-bleed-type {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  line-height: 0.75;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.signal-public .pub-bleed-type span {
+  display: block;
+  /* Deliberately wider than the viewport at every size. */
+  font-size: 36vw;
+  letter-spacing: -0.03em;
+  /* Just above the background. Any more and it competes with the copy it
+     is supposed to sit behind. */
+  color: rgba(247, 247, 245, 0.045);
+  /* Pulled left so the word is cut by BOTH edges, not parked centred. */
+  margin-left: -4vw;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-bleed-type span {
+    /* Wide enough that the word is cut by BOTH edges. At 26vw it ran out
+       mid-page, which reads as a word that happens to be clipped rather
+       than one deliberately larger than the screen. */
+    font-size: 40vw;
+    margin-left: -9vw;
+  }
+}
+
+/* ── Escaping card row ───────────────────────────────────────────────── */
+/* The product panels run off the right edge instead of sitting in a tidy
+   three-up grid, so the row reads as a continuing set. Scroll lives on this
+   container, never the page: .signal-public clips overflow-x, so the bleed
+   cannot produce a horizontal page scrollbar. */
+
+.signal-public .pub-rail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  /* Bleed to the viewport edge on the right, stay aligned to the shell on
+     the left. calc() rather than a fixed value so it tracks the gutter. */
+  margin-right: calc(-1 * var(--pub-gutter));
+  padding-right: var(--pub-gutter);
+  padding-bottom: 8px;
+  scrollbar-width: none;
+}
+
+.signal-public .pub-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.signal-public .pub-rail > * {
+  flex: 0 0 auto;
+  width: min(84vw, 330px);
+  scroll-snap-align: start;
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-rail {
+    gap: 20px;
+  }
+
+  /* 460px, not 360: at 360 the three panels FIT the shell, so nothing is
+     cut and there is nothing to scroll — the escaping-card composition
+     silently becomes an ordinary three-up grid. Three cards at this width
+     always exceed the rail, so the third is clipped at every desktop size
+     and the row stays operable. There is no fourth panel to add; the
+     platform has exactly three previews and inventing one would be fake. */
+  .signal-public .pub-rail > * {
+    width: 460px;
+  }
+}
+
+/* The rail is a scrollable region, so it must be reachable and operable by
+   keyboard. It carries tabindex in the markup; this makes that focus
+   visible rather than silent. */
+.signal-public .pub-rail:focus-visible {
+  outline: 2px solid var(--pub-on-ink);
+  outline-offset: 6px;
+}
+
+.signal-public .pub-rail-hint {
+  margin: 18px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--pub-on-ink-faint);
+}
+
+/* ── Floating navigation ─────────────────────────────────────────────── */
+/* Detaches from the top edge once scrolled. Square-ish (4px), not a pill:
+   the rounded-everything language belongs to a different brand, and
+   Signal's hairline geometry is the thing that distinguishes it. */
+
+.signal-public .pub-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+@media (min-width: 900px) {
+  .signal-public .pub-nav-floating {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(calc(100% - 32px), var(--pub-max));
+    top: 14px;
+    border: 1px solid var(--pub-ink-line-soft);
+    border-radius: 4px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Phase 4 — motion support
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Clip mask for the headline reveal. Each line needs its own clipping box,
+   so this wraps a single line, not the whole heading. */
+.signal-public .pub-clip {
+  display: block;
+  overflow: hidden;
+  /* Descenders ("p", "g") are cut by a tight box; the padding gives them
+     room and the equal negative margin keeps the line spacing unchanged. */
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* Imagery responds to the pointer, on devices that actually have one.
+   Scale only — moving or rotating a photograph on hover is decoration. */
+@media (hover: hover) and (pointer: fine) {
+  .signal-public .pub-figure img,
+  .signal-public .wall-img {
+    transition: transform 620ms var(--ease-out, ease);
+  }
+
+  .signal-public .wall-tile:hover .wall-img,
+  .signal-public .wall-tile:hover img,
+  .signal-public .pub-figure:hover img {
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-public .pub-figure img,
+  .signal-public .wall-img {
+    transition: none !important;
+    transform: none !important;
+  }
+}
