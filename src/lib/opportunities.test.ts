@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   compensationLabel, daysUntilDeadline, deliverablesSummary, fitReasons,
   interestCta, isClosingSoon, isExpired, matchesFilter, matchesSearch,
-  opportunityBadges, parseDeliverables, provenanceLabel, readOpportunityDeepLink,
+  opportunityBadges, parseDeliverables, provenanceLabel,
   respondByLabel, sortOpportunities, summariseOpportunities,
   type CreatorOpportunity, type InterestStatus,
 } from './opportunities';
@@ -265,21 +265,5 @@ describe('fitReasons', () => {
     expect(reasons.join(' ')).toContain('beauty');
     expect(reasons.join(' ')).toContain('micro');
     expect(reasons.join(' ')).not.toMatch(/\d+%/);   // never a match percentage
-  });
-});
-
-// ── Deep links ────────────────────────────────────────────────
-
-describe('readOpportunityDeepLink', () => {
-  it('extracts a valid uuid', () => {
-    expect(readOpportunityDeepLink('#opportunity=11111111-1111-4111-a111-111111111111'))
-      .toBe('11111111-1111-4111-a111-111111111111');
-  });
-
-  it('rejects anything that is not a uuid', () => {
-    expect(readOpportunityDeepLink('#opportunity=not-a-uuid')).toBeNull();
-    expect(readOpportunityDeepLink('#opportunity=1; DROP TABLE opportunities')).toBeNull();
-    expect(readOpportunityDeepLink('#something-else')).toBeNull();
-    expect(readOpportunityDeepLink('')).toBeNull();
   });
 });

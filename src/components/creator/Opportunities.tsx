@@ -18,19 +18,28 @@ import {
   Inbox, MapPin, Search, Send, Shield, Sparkles, Wallet, X,
 } from 'lucide-react';
 import type { Profile } from '../../types';
+import type { CreatorPage } from '../../lib/permissions';
 import { getOpportunities, getOpportunityById, setOpportunityInterest } from '../../lib/db';
 import {
   compensationLabel, deliverableLabel, deliverablesSummary,
   fitReasons, interestCta, isClosingSoon, matchesFilter, matchesSearch,
   opportunityBadges, parseDeliverables, provenanceLabel, respondByLabel,
   sortOpportunities, summariseOpportunities, DECLINE_REASONS,
-  readOpportunityDeepLink, setOpportunityDeepLink,
   type CreatorOpportunity, type OpportunityFilter, type BadgeTone,
 } from '../../lib/opportunities';
 
 interface Props {
   user: Profile;
-  onNavigate?: (page: string) => void;
+  onNavigate?: (page: CreatorPage, id?: string | null) => void;
+  /**
+   * The opportunity addressed by the URL, or null for the listing.
+   *
+   * Owned by the router now rather than by local state plus a
+   * `#opportunity=<id>` fragment: an opportunity is a real page at
+   * /dashboard/opportunities/<id>, so it can be linked to in an invitation
+   * email and survives a refresh.
+   */
+  openId?: string | null;
 }
 
 // ── Shared primitives (match Creator Home's language) ─────────
@@ -234,7 +243,7 @@ function yesNo(v: boolean | null | undefined): string | null {
 
 // ── Main component ────────────────────────────────────────────
 
-export default function Opportunities({ user, onNavigate }: Props) {
+export default function Opportunities({ user, onNavigate, openId = null }: Props) {
   const reduceMotion = useReducedMotion();
 
   const [all, setAll] = useState<CreatorOpportunity[]>([]);
@@ -243,8 +252,7 @@ export default function Opportunities({ user, onNavigate }: Props) {
   const [filter, setFilter] = useState<OpportunityFilter>('all');
   const [query, setQuery] = useState('');
 
-  // Detail state — driven by the #opportunity= deep link
-  const [openId, setOpenId] = useState<string | null>(() => readOpportunityDeepLink());
+  // Detail state — the id comes from the URL; only the fetched record is local.
   const [detail, setDetail] = useState<CreatorOpportunity | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailMissing, setDetailMissing] = useState(false);
@@ -270,13 +278,6 @@ export default function Opportunities({ user, onNavigate }: Props) {
 
   useEffect(() => { void load(); }, [load]);
 
-  // Respond to browser back/forward on the deep link
-  useEffect(() => {
-    const onHash = () => setOpenId(readOpportunityDeepLink());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
   // Load the opportunity behind the deep link. RLS decides whether it exists
   // for this creator — an unauthorised id is indistinguishable from a
   // missing one, which is exactly what we want to expose.
@@ -301,13 +302,13 @@ export default function Opportunities({ user, onNavigate }: Props) {
   }, [toast]);
 
   function openOpportunity(id: string) {
-    setOpportunityDeepLink(id);
-    setOpenId(id);
+    onNavigate?.('opportunities', id);
     window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   function closeOpportunity() {
-    setOpportunityDeepLink(null);
-    setOpenId(null);
+    // Back to the listing, as a real navigation — so the browser's own Back
+    // button does the same thing this button does.
+    onNavigate?.('opportunities', null);
   }
 
   // ── Interest / decline ──────────────────────────────────────

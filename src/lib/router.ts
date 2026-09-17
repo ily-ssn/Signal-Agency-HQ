@@ -1,0 +1,148 @@
+/**
+ * Signal — application routing.
+ *
+ * The URL is the source of truth for which page is open and which record is
+ * being viewed. It used to be component state plus a `#opportunity=<id>`
+ * fragment, which meant a campaign could not be linked to, the browser Back
+ * button walked out of the app entirely, and a refresh landed on whichever
+ * page happened to be remembered rather than the one on screen.
+ *
+ * No router library. The app already routes on `window.location.pathname` in
+ * App.tsx, and the whole surface is eleven pages with two detail views —
+ * a dependency would be more machinery than the problem needs, and it would
+ * mean rewriting both layouts around a different mental model.
+ *
+ * URL SLUGS ARE NOT THE INTERNAL IDS. The page a creator calls "Campaigns"
+ * is `deals` in the data model, and "Money" is `earnings`. Slugs are part of
+ * the product — people read and share them — so they follow the label, and
+ * the mapping lives here rather than being spelled differently in each
+ * layout.
+ */
+
+import { useCallback, useSyncExternalStore } from 'react';
+import type { AgencyPage, CreatorPage } from './permissions';
+import { APP_ROOT } from './routes';
+
+export type AppPage = CreatorPage | AgencyPage;
+
+/** Internal page id -> URL slug. Home is the bare APP_ROOT, so it has none. */
+const SLUGS: Record<AppPage, string> = {
+  // Creator
+  home:            '',
+  opportunities:   'opportunities',
+  deals:           'campaigns',
+  earnings:        'money',
+  'media-kit':     'media-kit',
+  notifications:   'notifications',
+  settings:        'settings',
+  // Staff
+  registrations:   'applications',
+  approval:        'approvals',
+  comms:           'messages',
+  invoices:        'invoices',
+};
+
+const BY_SLUG: Record<string, AppPage> = Object.fromEntries(
+  Object.entries(SLUGS).map(([page, slug]) => [slug, page as AppPage]),
+) as Record<string, AppPage>;
+
+/** Pages that address a single record, as /<slug>/<id>. */
+const DETAIL_PAGES: AppPage[] = ['opportunities', 'deals'];
+
+// A real UUID, not merely "hex-ish". Record ids are Supabase UUIDs, and the
+// deep-link reader this replaces enforced exactly this — loosening it would
+// quietly drop a check that was there on purpose.
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * Whether a string names a page that still exists.
+ *
+ * Notification rows store `action_page` as free text, and rows written before
+ * a surface was removed still name it. Without this a stale notification
+ * navigates to a page that no longer renders.
+ */
+export function isAppPage(value: unknown): value is AppPage {
+  return typeof value === 'string' && value in SLUGS;
+}
+
+export interface AppRoute {
+  page: AppPage;
+  /** The record being viewed, when the page addresses one. */
+  id: string | null;
+}
+
+/** Build the path for a page, and optionally a record within it. */
+export function appPath(page: AppPage, id?: string | null): string {
+  const slug = SLUGS[page];
+  const base = slug ? `${APP_ROOT}/${slug}` : APP_ROOT;
+  return id && DETAIL_PAGES.includes(page) ? `${base}/${id}` : base;
+}
+
+/**
+ * Read the current route out of a pathname.
+ *
+ * Unknown slugs fall back to Home rather than rendering nothing: a stale
+ * bookmark from before the surfaces were cut should land somewhere real.
+ */
+export function parseAppPath(pathname = window.location.pathname): AppRoute {
+  const rest = pathname.startsWith(APP_ROOT) ? pathname.slice(APP_ROOT.length) : '';
+  const [slug = '', id = ''] = rest.replace(/^\/+|\/+$/g, '').split('/');
+  const page = BY_SLUG[slug];
+  if (!page) return { page: 'home', id: null };
+  const valid = id && DETAIL_PAGES.includes(page) && UUID_RE.test(id);
+  return { page, id: valid ? id : null };
+}
+
+// ── Store ─────────────────────────────────────────────────────
+// useSyncExternalStore rather than a useEffect + useState pair: it keeps
+// every subscriber on the same route within a single render pass, so a
+// sidebar and the page body can never disagree about where you are.
+
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('popstate', emit);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener('popstate', emit);
+  };
+}
+
+// The snapshot must be referentially stable between real navigations, or
+// useSyncExternalStore re-renders forever comparing two equal-but-new objects.
+let snapshot: AppRoute = typeof window === 'undefined'
+  ? { page: 'home', id: null }
+  : parseAppPath();
+let snapshotPath = typeof window === 'undefined' ? '' : window.location.pathname;
+
+function getSnapshot(): AppRoute {
+  const path = window.location.pathname;
+  if (path !== snapshotPath) {
+    snapshotPath = path;
+    snapshot = parseAppPath(path);
+  }
+  return snapshot;
+}
+
+/**
+ * Go to a page.
+ *
+ * `replace` is for corrections that should not become a Back step — landing
+ * on a page that no longer exists, for instance.
+ */
+export function navigate(page: AppPage, id?: string | null, opts?: { replace?: boolean }): void {
+  const path = appPath(page, id);
+  if (path === window.location.pathname) return;
+  if (opts?.replace) window.history.replaceState(null, '', path);
+  else window.history.pushState(null, '', path);
+  emit();
+}
+
+/** The current route, plus a stable navigate for this component. */
+export function useRoute(): [AppRoute, (page: AppPage, id?: string | null) => void] {
+  const route = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const go = useCallback((page: AppPage, id?: string | null) => navigate(page, id), []);
+  return [route, go];
+}

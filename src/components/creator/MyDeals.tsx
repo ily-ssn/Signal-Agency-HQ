@@ -6,6 +6,7 @@ import {
   AlertCircle, TrendingUp, DollarSign, Clock, ArrowUpDown,
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
+import type { CreatorPage } from '../../lib/permissions';
 import { PLATFORM_CONFIG } from '../../types';
 import { getDeals } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -15,7 +16,14 @@ import { generateWithBrain } from '../../lib/brain';
 
 interface MyDealsProps {
   user: Profile;
-  onNavigate?: (page: string) => void;
+  onNavigate?: (page: CreatorPage, id?: string | null) => void;
+  /**
+   * The campaign addressed by the URL, or null for the list.
+   *
+   * A campaign is a real page at /dashboard/campaigns/<id>, so it can be
+   * linked to, refreshed, and left with the browser's own Back button.
+   */
+  openId?: string | null;
 }
 
 // ── Helpers ───────────────────────────────────────────────
@@ -582,7 +590,7 @@ function DeclinePanel({ onConfirm, onCancel }: DeclinePanelProps) {
 }
 
 // ── Main component ────────────────────────────────────────────
-export default function MyDeals({ user, onNavigate }: MyDealsProps) {
+export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProps) {
   const [allMyDeals, setAllMyDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [dealStages, setDealStages] = useState<Record<string, DealStage>>({});
@@ -613,8 +621,6 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
   const [declinedIds, setDeclinedIds]   = useState<Set<string>>(new Set());
   const [decliningId, setDecliningId]   = useState<string | null>(null);
 
-  // Deal detail sheet (mobile)
-  const [detailDeal, setDetailDeal]     = useState<Deal | null>(null);
 
   // Proof sheet state
   const [proofDeal, setProofDeal]       = useState<Deal | null>(null);
@@ -709,9 +715,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
   }
 
   function handleDealTap(deal: Deal) {
-    if (isMobile) {
-      setDetailDeal(deal);
-    }
+    if (isMobile) openDeal(deal.id);
   }
 
   // Deals filtered by new tab
@@ -735,8 +739,10 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
     });
   })();
 
-  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
-  const selectedDeal = selectedDealId ? allMyDeals.find(d => d.id === selectedDealId) ?? null : null;
+  // Both the desktop detail pane and the mobile sheet read this one value.
+  const selectedDealId = openId;
+  const selectedDeal = openId ? allMyDeals.find(d => d.id === openId) ?? null : null;
+  const openDeal  = useCallback((id: string | null) => onNavigate?.('deals', id), [onNavigate]);
 
   if (!loading && allMyDeals.length === 0) {
     return (
@@ -937,7 +943,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
                   initial={{ opacity: 0, x: -8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  onClick={() => setSelectedDealId(isSelected ? null : deal.id)}
+                  onClick={() => openDeal(isSelected ? null : deal.id)}
                   className="w-full text-left px-3 py-3 rounded-xl transition-all"
                   style={{
                     background: isSelected ? 'var(--accent-dim)' : 'transparent',
@@ -969,7 +975,7 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
               proofSubmitted={proofSubmittedIds.has(selectedDeal.id)}
               onSubmitProof={(id) => handleSubmitDeal(id)}
               onOpenProof={() => setProofDeal(selectedDeal)}
-              onClose={() => setSelectedDealId(null)}
+              onClose={() => openDeal(null)}
             />
           ) : (
             <div className="flex flex-col items-center justify-center h-full gap-3" style={{ color: 'var(--text-faint)' }}>
@@ -1172,19 +1178,19 @@ export default function MyDeals({ user, onNavigate }: MyDealsProps) {
 
       {/* Deal detail BottomSheet (mobile) */}
       <BottomSheet
-        open={!!detailDeal}
-        onClose={() => setDetailDeal(null)}
-        title={detailDeal?.title ?? 'Deal Details'}
+        open={isMobile && !!selectedDeal}
+        onClose={() => openDeal(null)}
+        title={selectedDeal?.title ?? 'Campaign'}
         snapPoints="full"
       >
-        {detailDeal && (
+        {selectedDeal && (
           <DealDetailContent
-            deal={detailDeal}
-            stage={dealStages[detailDeal.id] ?? detailDeal.stage}
-            proofSubmitted={proofSubmittedIds.has(detailDeal.id)}
+            deal={selectedDeal}
+            stage={dealStages[selectedDeal.id] ?? selectedDeal.stage}
+            proofSubmitted={proofSubmittedIds.has(selectedDeal.id)}
             onSubmitProof={handleProofSubmitted}
-            onOpenProof={() => { setDetailDeal(null); setProofDeal(detailDeal); }}
-            onClose={() => setDetailDeal(null)}
+            onOpenProof={() => { openDeal(null); setProofDeal(selectedDeal); }}
+            onClose={() => openDeal(null)}
           />
         )}
       </BottomSheet>

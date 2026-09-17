@@ -13,6 +13,7 @@ import { useInactivity } from './hooks/useInactivity';
 import AppShellSkeleton from './components/AppShellSkeleton';
 import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
 import { APP_ROOT } from './lib/routes';
+import { appPath, parseAppPath } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 
 const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
@@ -434,10 +435,16 @@ function AuthenticatedApp() {
 function SettleAppUrl() {
   useEffect(() => {
     const { pathname, hash, search } = window.location;
-    const needsPath = !pathname.startsWith(APP_ROOT);
+    // Canonical form of wherever we actually are. A path outside APP_ROOT,
+    // a slug for a surface that no longer exists, or a stray id on a page
+    // with no detail view all resolve to something real — and the address
+    // bar should then say that, or a bookmark never settles and a refresh
+    // keeps landing somewhere the app has to correct again.
+    const route = parseAppPath(pathname);
+    const canonical = pathname.startsWith(APP_ROOT) ? appPath(route.page, route.id) : APP_ROOT;
     const needsClean = hash.length > 0 || search.includes('code=');
-    if (!needsPath && !needsClean) return;
-    window.history.replaceState(null, '', needsPath ? APP_ROOT : pathname);
+    if (canonical === pathname && !needsClean) return;
+    window.history.replaceState(null, '', canonical);
   }, []);
   return null;
 }

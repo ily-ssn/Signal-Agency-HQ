@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
@@ -7,8 +7,8 @@ import {
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
-import { readOpportunityDeepLink } from '../../lib/opportunities';
-import { readSessionHint, rememberPage } from '../../lib/sessionCache';
+import { rememberPage } from '../../lib/sessionCache';
+import { useRoute } from '../../lib/router';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
@@ -78,15 +78,11 @@ function notifAccent(type: string): string {
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
-  // An opportunity deep link (#opportunity=<id>) must survive a refresh and
-  // open the right page — otherwise a shared/invitation link lands on Home.
-  const [activePage, setActivePage]     = useState<CreatorPage>(() => {
-    // Priority: an explicit deep link, then the page you were last on,
-    // then Home. A refresh should feel like you never left.
-    if (readOpportunityDeepLink()) return 'opportunities';
-    const last = readSessionHint()?.page;
-    return last && CREATOR_NAV.some(n => n.id === last) ? (last as CreatorPage) : 'home';
-  });
+  // The URL decides which page is open. It used to be component state plus a
+  // remembered "last page", which meant Back left the app entirely and a
+  // refresh could land somewhere other than what was on screen.
+  const [route, go] = useRoute();
+  const activePage = route.page as CreatorPage;
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -195,19 +191,21 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
   }
 
-  function navigate(page: CreatorPage) {
-    setActivePage(page);
+  const navigate = useCallback((page: CreatorPage, id?: string | null) => {
+    go(page, id);
     setNotifOpen(false);
-    rememberPage(page);   // so a refresh returns you where you were
-  }
+    // Still recorded, but only so the pre-paint skeleton draws the right
+    // shell on a cold load. The URL, not this, decides what renders.
+    rememberPage(page);
+  }, [go]);
 
   function renderPage() {
     const S = React.Suspense;
     const F = <div className="flex items-center justify-center h-64"><div className="skeleton w-48 h-6 rounded" /></div>;
     switch (activePage) {
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
-      case 'deals':         return <MyDeals user={user} onNavigate={navigate} />;
-      case 'opportunities': return <Opportunities user={user} onNavigate={navigate} />;
+      case 'deals':         return <MyDeals user={user} onNavigate={navigate} openId={route.id} />;
+      case 'opportunities': return <Opportunities user={user} onNavigate={navigate} openId={route.id} />;
       case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
       case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
       case 'notifications': return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;

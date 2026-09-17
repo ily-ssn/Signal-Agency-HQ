@@ -7,14 +7,14 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
+import { isAppPage, type AppPage } from '../../lib/router';
 import { getNotifications, subscribeToNotifications } from '../../lib/db';
-import { setOpportunityDeepLink } from '../../lib/opportunities';
 
 // ── Types ─────────────────────────────────────────────────────
 
 interface Props {
   user: Profile;
-  onNavigate?: (page: string) => void;
+  onNavigate?: (page: AppPage, id?: string | null) => void;
 }
 
 type FilterTab = 'all' | 'deal' | 'payment' | 'content' | 'training' | 'growth' | 'warning';
@@ -91,7 +91,7 @@ interface NotificationRowProps {
   notification: AppNotification;
   onRead: (id: string) => void;
   onDismiss: (id: string) => void;
-  onNavigate?: (page: string) => void;
+  onNavigate?: (page: AppPage, id?: string | null) => void;
   index: number;
   isLast?: boolean;
   key?: React.Key;
@@ -175,12 +175,14 @@ function NotificationRow({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              if (!notification.action_page) return;
-              // Invitation notifications carry the opportunity id — set the
-              // deep link first so the page opens that exact opportunity.
+              // A notification written before a surface was removed still
+              // names it, so the destination is checked before we go there.
+              if (!isAppPage(notification.action_page)) return;
+              // Invitation notifications carry the opportunity id, which is
+              // part of the destination now rather than a side effect written
+              // to the URL just before navigating.
               const oppId = notification.metadata?.opportunity_id;
-              if (typeof oppId === 'string') setOpportunityDeepLink(oppId);
-              onNavigate?.(notification.action_page);
+              onNavigate?.(notification.action_page, typeof oppId === 'string' ? oppId : null);
             }}
             style={{
               marginTop: 7, padding: '3px 12px', borderRadius: 99,

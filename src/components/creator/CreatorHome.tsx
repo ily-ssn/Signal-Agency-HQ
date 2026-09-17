@@ -28,14 +28,13 @@ import {
   pendingActionCount, dueLabel, ACTIVE_DEAL_STAGES,
   type NextAction, type PriorityInput,
 } from '../../lib/priority';
-import { setOpportunityDeepLink } from '../../lib/opportunities';
 
 interface CreatorHomeProps {
   user: Profile;
   runAI?: (prompt: string, system?: string) => Promise<string>;
   /** Typed to the page union, not string: a link to a page that no longer
    *  exists is then a compile error rather than a dead click. */
-  onNavigate?: (page: CreatorPage) => void;
+  onNavigate?: (page: CreatorPage, id?: string | null) => void;
 }
 
 // ── Design primitives ─────────────────────────────────────────
@@ -190,7 +189,7 @@ const CAMPAIGN_STEPS = 5;
 
 export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
   const reduceMotion = useReducedMotion();
-  const go = useCallback((page: CreatorPage) => onNavigate?.(page), [onNavigate]);
+  const go = useCallback((page: CreatorPage, id?: string | null) => onNavigate?.(page, id), [onNavigate]);
 
   const [data, setData] = useState<CreatorHomeData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -603,7 +602,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                       <button
                         key={o.id}
                         type="button"
-                        onClick={() => { setOpportunityDeepLink(o.id); go('opportunities'); }}
+                        onClick={() => go('opportunities', o.id)}
                         className="ch-card ch-link w-full text-left"
                         style={{ ...cardStyle, padding: '16px 18px', cursor: 'pointer', display: 'block' }}
                       >

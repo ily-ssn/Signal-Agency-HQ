@@ -329,27 +329,9 @@ export function sortOpportunities(list: CreatorOpportunity[], now = new Date()):
   });
 }
 
-// ── Deep links ────────────────────────────────────────────────
-// The app shell navigates by page state rather than URL routes, so an
-// opportunity deep link rides in the hash: #opportunity=<uuid>. That keeps
-// the link genuinely shareable and refresh-safe without adding a router.
-
-const DEEP_LINK_KEY = 'opportunity';
-const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-
-/** Reads the currently deep-linked opportunity id, if any. */
-export function readOpportunityDeepLink(hash = typeof window === 'undefined' ? '' : window.location.hash): string | null {
-  const m = new RegExp(`${DEEP_LINK_KEY}=([0-9a-fA-F-]+)`).exec(hash);
-  return m && UUID_RE.test(m[1]) ? m[1] : null;
-}
-
-/** Sets (or clears) the deep link without adding a history entry. */
-export function setOpportunityDeepLink(id: string | null): void {
-  if (typeof window === 'undefined') return;
-  const url = new URL(window.location.href);
-  url.hash = id ? `${DEEP_LINK_KEY}=${id}` : '';
-  window.history.replaceState(null, '', url.toString());
-}
+// Deep links used to ride in the hash (#opportunity=<uuid>) because the shell
+// navigated by page state. An opportunity is a real route now —
+// /dashboard/opportunities/<id> — so lib/router.ts owns this.
 
 // ── Decline reasons ───────────────────────────────────────────
 

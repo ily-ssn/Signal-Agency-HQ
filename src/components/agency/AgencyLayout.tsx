@@ -10,6 +10,7 @@ import {
   type AgencyPage,
 } from '../../lib/permissions';
 import { getPendingRegistrations, getNotifications, subscribeToNotifications } from '../../lib/db';
+import { useRoute } from '../../lib/router';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -80,7 +81,13 @@ const PAGE_SPRING = { type: 'spring' as const, stiffness: 280, damping: 28 };
 
 // ── Main component ────────────────────────────────────────────
 export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
-  const [activePage, setActivePage]       = useState<AgencyPage>('command');
+  // The URL decides the page. The old default was 'command', a surface that
+  // no longer exists — staff now land on Applications, which is the thing
+  // that actually needs a human every day.
+  const [route, go] = useRoute();
+  const activePage = (AGENCY_NAV.some(n => n.id === route.page)
+    ? route.page
+    : 'registrations') as AgencyPage;
   const [notifOpen, setNotifOpen]         = useState(false);
   const [mobileNotifOpen, setMobileNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen]     = useState(false);
@@ -156,7 +163,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   }
 
   function navigate(page: AgencyPage) {
-    setActivePage(page);
+    go(page);
     setNotifOpen(false);
     setNavSheetOpen(false);
   }
