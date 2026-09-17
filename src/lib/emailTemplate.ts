@@ -36,6 +36,10 @@ export const SIGNAL_LOGO_URL = 'https://withsignal.agency/signal-logo.png';
 export const SIGNAL_EMAIL = 'shayne@withsignal.agency';
 export const SIGNAL_PHONE = '+44 7552 881221';
 export const SIGNAL_PHONE_TEL = '+447552881221';
+// The postal address, supplied by the operator. It is on outbound mail and in
+// the privacy policy for the same reason: a business address is what makes a
+// commercial email and a data-protection notice answerable to a real place.
+export const SIGNAL_ADDRESS = '17 Cinnamon Dr, Trimdon Station, TS29 6NY, United Kingdom';
 export const BOOKING_URL = 'https://cal.com/signal-agency/30min';
 
 export interface EmailVars {
@@ -254,6 +258,7 @@ ${headerBlock}
     <a href="mailto:${SIGNAL_EMAIL}" style="color:#8d8d8d;text-decoration:none;">${SIGNAL_EMAIL}</a>
     &nbsp;&nbsp;&middot;&nbsp;&nbsp;
     <a href="tel:${SIGNAL_PHONE_TEL}" style="color:#8d8d8d;text-decoration:none;">${SIGNAL_PHONE}</a>
+    <br>${SIGNAL_ADDRESS}
   </td>
 </tr>
 </table>
@@ -281,6 +286,7 @@ export function renderEmailText(v: EmailVars, now = new Date()): string {
     v.senderRole,
     '',
     `${SIGNAL_EMAIL} · ${SIGNAL_PHONE}`,
+    SIGNAL_ADDRESS,
     `© ${now.getFullYear()} Signal Agency · withsignal.agency`,
   ];
   return lines.join('\n');

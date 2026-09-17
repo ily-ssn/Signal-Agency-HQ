@@ -102,10 +102,19 @@ describe('renderEmailHtml', () => {
     expect(renderEmailHtml(vars)).toContain('https://withsignal.agency/signal-logo.png');
   });
 
-  it('carries the phone number but no postal address', () => {
+  it('carries the phone number and the postal address', () => {
+    // The address was removed once and later supplied by the operator. It is
+    // on outbound mail deliberately: an unsolicited commercial email with no
+    // postal address behind it is the shape spam filters are built to catch.
     const html = renderEmailHtml(vars);
     expect(html).toContain('+44 7552 881221');
-    expect(html).not.toMatch(/Cinnamon|Trimdon|TS29/i);
+    expect(html).toContain('17 Cinnamon Dr');
+    expect(html).toContain('TS29 6NY');
+  });
+
+  it('puts the address in the plain-text alternative too', () => {
+    // The two bodies of one email should not disagree about who sent it.
+    expect(renderEmailText(vars)).toContain('17 Cinnamon Dr');
   });
 
   it('keeps the honesty line about representation', () => {

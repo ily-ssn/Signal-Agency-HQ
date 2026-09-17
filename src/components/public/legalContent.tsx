@@ -23,9 +23,25 @@ import type { ReactNode } from 'react';
 
 export const OPERATOR = 'Signal Agency';
 export const LEGAL_EMAIL = 'shayne@withsignal.agency';
+export const LEGAL_PHONE = '+44 7552 881221';
+/**
+ * The operator's postal address, supplied by the operator.
+ *
+ * It is here because Google's OAuth verification requires a privacy policy
+ * that identifies the business behind the app, and because a data-protection
+ * notice with no address gives a person no way to write to the controller.
+ * Signal is still NOT incorporated, so this is a business address, not a
+ * registered office — the two are different things and the copy says so.
+ */
+export const LEGAL_ADDRESS_LINES = [
+  '17 Cinnamon Dr',
+  'Trimdon Station',
+  'TS29 6NY',
+  'United Kingdom',
+];
 
 // Bump when a document's substance changes, not on styling edits.
-export const LAST_UPDATED = '16 September 2026';
+export const LAST_UPDATED = '17 September 2026';
 
 export interface LegalSection {
   id: string;
@@ -41,6 +57,18 @@ export interface LegalDocument {
 }
 
 const mail = <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>;
+
+/** The postal address as a block, so the three documents cannot drift apart. */
+const addressBlock = (
+  <p>
+    {LEGAL_ADDRESS_LINES.map((line, i) => (
+      <span key={line}>
+        {line}
+        {i < LEGAL_ADDRESS_LINES.length - 1 && <br />}
+      </span>
+    ))}
+  </p>
+);
 
 /** Marks something that needs an owner or qualified-legal decision. */
 function Note({ children }: { children: ReactNode }) {
@@ -75,14 +103,15 @@ export const PRIVACY: LegalDocument = {
             at withsignal.agency.
           </p>
           <p>
-            Signal is not currently incorporated as a limited company. For any question
-            about this policy or your information, contact {mail}.
+            Signal is not currently incorporated as a limited company, so it has no
+            company number and no registered office. Its business address is:
           </p>
-          <Note>
-            Signal has no registered company number or published business address. If a
-            postal address becomes legally required — for example on formal data-protection
-            correspondence — one will need to be added here.
-          </Note>
+          {addressBlock}
+          <p>
+            For any question about this policy or your information, contact {mail} or
+            call {LEGAL_PHONE}. Written correspondence about your data can be sent to the
+            address above.
+          </p>
         </>
       ),
     },
@@ -382,9 +411,13 @@ export const PRIVACY: LegalDocument = {
       id: 'contact',
       heading: 'Contact',
       body: (
-        <p>
-          Questions about this policy, or about your information, go to {mail}.
-        </p>
+        <>
+          <p>
+            Questions about this policy, or about your information, go to {mail} or{' '}
+            {LEGAL_PHONE}. You can also write to us at:
+          </p>
+          {addressBlock}
+        </>
       ),
     },
   ],
@@ -815,7 +848,15 @@ export const TERMS: LegalDocument = {
     {
       id: 'terms-contact',
       heading: 'Contact',
-      body: <p>Questions about these terms go to {mail}.</p>,
+      body: (
+        <>
+          <p>
+            Questions about these terms go to {mail} or {LEGAL_PHONE}. {OPERATOR} operates
+            from:
+          </p>
+          {addressBlock}
+        </>
+      ),
     },
   ],
 };

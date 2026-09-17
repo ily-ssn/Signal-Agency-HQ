@@ -220,6 +220,8 @@ export function renderInvoiceHtml(inv: InvoiceModel, opts: { logoUrl?: string } 
         <img src="${esc(logo)}" alt="Signal Agency" width="104" style="display:block;border:0;margin-bottom:12px;">
         <div style="font-size:12px;color:#4a4a4a;line-height:1.7;">
           ${esc(inv.payeeName)}<br>
+          17 Cinnamon Dr, Trimdon Station<br>
+          TS29 6NY, United Kingdom<br>
           shayne@withsignal.agency<br>
           +44 7552 881221
         </div>
