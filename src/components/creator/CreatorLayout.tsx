@@ -1,12 +1,9 @@
 import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  LayoutDashboard, BookOpen, Briefcase, Zap,
-  TrendingUp, FolderOpen, Bell, LogOut, X, Users,
-  DollarSign, ImageIcon, BellRing, Search,
-  Bot, Newspaper, ArrowLeftRight, BarChart2,
-  CalendarOff, Wallet, Settings, Calculator, ChevronDown, ChevronUp,
-  Sparkles, Sun, Moon,
+  LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
+  ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon,
+  ChevronUp, ChevronDown,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
@@ -17,27 +14,15 @@ import { updateProfile, getNotifications, subscribeToNotifications, createNotifi
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
-import MyTraining     from './MyTraining';
 import Opportunities  from './Opportunities';
-import MyGrowth       from './MyGrowth';
-import Resources      from './Resources';
 const MyEarnings             = React.lazy(() => import('./MyEarnings'));
 const MediaKit               = React.lazy(() => import('./MediaKit'));
 const NotificationCentre     = React.lazy(() => import('../shared/NotificationCentre'));
-const ContentCalendar        = React.lazy(() => import('../shared/ContentCalendar'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
-const RateNegotiation        = React.lazy(() => import('./RateNegotiation'));
 const ContentBriefViewer     = React.lazy(() => import('./ContentBriefViewer'));
-const CampaignPerformance    = React.lazy(() => import('./CampaignPerformance'));
-const AvailabilityCalendar   = React.lazy(() => import('./AvailabilityCalendar'));
-const CommunityFeed          = React.lazy(() => import('./CommunityFeed'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
-const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
-const CreatorDailyBrief      = React.lazy(() => import('./CreatorDailyBrief'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
 const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
-const RateCalculator         = React.lazy(() => import('./RateCalculator'));
-const SpotlightTour          = React.lazy(() => import('./SpotlightTour'));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {
@@ -48,35 +33,21 @@ interface CreatorLayoutProps {
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
-  home:            LayoutDashboard,
-  academy:         BookOpen,
-  deals:           Briefcase,
-  opportunities:   Zap,
-  growth:          TrendingUp,
-  resources:       FolderOpen,
-  earnings:        Wallet,
-  'media-kit':     ImageIcon,
-  notifications:   BellRing,
-  negotiate:       ArrowLeftRight,
-  'campaign-perf': BarChart2,
-  availability:    CalendarOff,
-  community:       Users,
-  'ai-assistant':    Bot,
-  'daily-brief':     Newspaper,
-  settings:          Settings,
-  'rate-calculator': Calculator,
+  home:          LayoutDashboard,
+  notifications: BellRing,
+  opportunities: Zap,
+  deals:         Briefcase,
+  earnings:      Wallet,
+  'media-kit':   ImageIcon,
+  settings:      Settings,
 };
 
 
-const MOBILE_TABS: CreatorPage[] = ['home', 'academy', 'deals', 'opportunities', 'ai-assistant'];
+const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'earnings', 'media-kit'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
-  home: 'Home', academy: 'Learn', deals: 'Campaigns',
-  opportunities: 'Opps', growth: 'Growth', resources: 'Me',
-  earnings: 'Earn', 'media-kit': 'Kit', notifications: 'Alerts',
-  negotiate: 'Negotiate', 'campaign-perf': 'Results',
-  availability: 'Avail', community: 'Community',
-  'ai-assistant': 'AI', 'daily-brief': 'Brief',
-  settings: 'Settings', 'rate-calculator': 'Rates',
+  home: 'Home', notifications: 'Alerts', opportunities: 'Opps',
+  deals: 'Campaigns', earnings: 'Money', 'media-kit': 'Kit',
+  settings: 'Settings',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -118,7 +89,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   });
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
-  const [navExpanded, setNavExpanded]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     (localStorage.getItem('signal_theme') as 'dark' | 'light') ?? 'dark'
@@ -143,16 +113,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const navActiveBg   = 'var(--accent-dim)';
   const sectionColor  = 'var(--text-faint)';
   const logoColor     = 'var(--text-primary)';
-  const aiCardBg     = isDark ? 'rgba(207,247,35,0.09)' : 'rgba(207,247,35,0.06)';
-  const aiCardBorder = isDark ? 'rgba(207,247,35,0.18)' : 'rgba(207,247,35,0.14)';
-  const aiTitleColor = 'var(--text-primary)';
-  const aiBodyColor  = 'var(--text-secondary)';
   const footerBorder = 'var(--border)';
   const userNameColor  = 'var(--text-primary)';
   const userEmailColor = 'var(--text-faint)';
   const chevronColor   = 'var(--text-faint)';
   const signOutColor   = 'var(--text-faint)';
-  const moreNavColor   = 'var(--text-faint)';
   // Translucent for the backdrop blur, so it cannot be a flat token. Ink and
   // paper, matching --bg-base in each theme; was a blue-black and a cool grey.
   const headerBg       = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(244,243,239,0.92)';
@@ -162,13 +127,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
     if (done) return false;
     return !user.bio && !user.instagram_handle && !user.tiktok_handle;
-  });
-
-  const [showTour, setShowTour] = useState<boolean>(() => {
-    // Show tour only after onboarding is done and tour hasn't been seen
-    const onboardingDone = Boolean(localStorage.getItem(`signal_onboarding_done_${user.id}`));
-    const tourDone = Boolean(localStorage.getItem(`signal_tour_done_${user.id}`));
-    return onboardingDone && !tourDone;
   });
 
   // Load real notifications; seed a welcome notif if the user has none
@@ -248,22 +206,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const F = <div className="flex items-center justify-center h-64"><div className="skeleton w-48 h-6 rounded" /></div>;
     switch (activePage) {
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
-      case 'academy':       return <MyTraining user={user} />;
       case 'deals':         return <MyDeals user={user} onNavigate={navigate} />;
       case 'opportunities': return <Opportunities user={user} onNavigate={navigate} />;
-      case 'growth':        return <MyGrowth user={user} runAI={runAI} />;
-      case 'resources':     return <Resources user={user} />;
-      case 'earnings':        return <S fallback={F}><MyEarnings user={user} /></S>;
-      case 'media-kit':       return <S fallback={F}><MediaKit user={user} /></S>;
-      case 'notifications':   return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;
-      case 'negotiate':       return <S fallback={F}><RateNegotiation user={user} /></S>;
-      case 'campaign-perf':   return <S fallback={F}><CampaignPerformance user={user} /></S>;
-      case 'availability':    return <S fallback={F}><AvailabilityCalendar user={user} /></S>;
-      case 'community':       return <S fallback={F}><CommunityFeed user={user} /></S>;
-      case 'ai-assistant':    return <S fallback={F}><AIAssistant user={user} /></S>;
-      case 'daily-brief':     return <S fallback={F}><CreatorDailyBrief user={user} /></S>;
-      case 'settings':          return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
-      case 'rate-calculator':   return <S fallback={F}><RateCalculator user={user} /></S>;
+      case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
+      case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
+      case 'notifications': return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;
+      case 'settings':      return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
     }
   }
 
@@ -281,13 +229,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           onComplete={(updates) => {
             localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
             setShowOnboarding(false);
-            setShowTour(true);
             updateProfile(user.id, updates);
           }}
           onSkip={() => {
             localStorage.setItem(`signal_onboarding_done_${user.id}`, '1');
             setShowOnboarding(false);
-            setShowTour(true);
           }}
         />
       </Suspense>
@@ -331,14 +277,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px' }}>
           {CREATOR_NAV
-            .filter(item => navExpanded || PRIMARY_NAV_IDS.includes(item.id) || activePage === item.id)
             .map(item => {
               const Icon = PAGE_ICONS[item.id];
               const isActive = activePage === item.id;
-              const isPrimary = PRIMARY_NAV_IDS.includes(item.id);
               return (
                 <React.Fragment key={item.id}>
-                  {item.section && (navExpanded || isPrimary || activePage === item.id) && (
+                  {item.section && (
                     <div style={{
                       padding: '14px 12px 5px',
                       fontSize: 10, fontWeight: 700,
@@ -376,54 +320,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             })}
 
           {/* More / Less toggle */}
-          <motion.button
-            whileTap={{ scale: 0.97 }}
-            onClick={() => setNavExpanded(x => !x)}
-            className="w-full flex items-center gap-2.5 rounded-xl text-sm font-medium"
-            style={{
-              height: 40, padding: '0 12px', marginTop: 2,
-              color: moreNavColor, background: 'transparent', border: 'none', cursor: 'pointer',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
-            onMouseLeave={e => (e.currentTarget.style.color = moreNavColor)}
-          >
-            {navExpanded
-              ? <><ChevronUp size={14} strokeWidth={1.8} /><span>Show less</span></>
-              : <><ChevronDown size={14} strokeWidth={1.8} /><span>More</span></>
-            }
-          </motion.button>
         </nav>
-
-        {/* AI promo card */}
-        <div style={{ padding: '0 10px 10px' }}>
-          <div style={{
-            borderRadius: 14,
-            background: aiCardBg,
-            border: `1px solid ${aiCardBorder}`,
-            padding: '13px 14px',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-              <Sparkles size={13} style={{ color: 'var(--accent-text)', flexShrink: 0 }} />
-              <span style={{ fontSize: 13, fontWeight: 700, color: aiTitleColor }}>
-                Boost with <span style={{ color: 'var(--accent-text)' }}>AI</span>
-              </span>
-            </div>
-            <p style={{ fontSize: 11, color: aiBodyColor, lineHeight: 1.55, marginBottom: 11 }}>
-              Caption ideas, deal insights, and growth tips — all in seconds.
-            </p>
-            <button
-              onClick={() => navigate('ai-assistant')}
-              style={{
-                width: '100%', height: 34, borderRadius: 9,
-                background: 'var(--accent)',
-                color: 'var(--on-accent)', fontSize: 12, fontWeight: 700, border: 'none', cursor: 'pointer',
-                boxShadow: 'none',
-              }}
-            >
-              Open AI Assistant
-            </button>
-          </div>
-        </div>
 
         {/* User footer */}
         <div style={{ borderTop: `1px solid ${footerBorder}`, padding: '8px 10px 10px' }}>
@@ -866,15 +763,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         })}
       </nav>
 
-      {/* ── Spotlight tour ────────────────────────────────────── */}
-      {showTour && (
-        <Suspense fallback={null}>
-          <SpotlightTour
-            userId={user.id}
-            onDone={() => setShowTour(false)}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

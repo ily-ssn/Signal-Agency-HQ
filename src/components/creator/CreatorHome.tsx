@@ -19,6 +19,7 @@ import {
   CircleAlert, Clock, TrendingUp, Wallet,
 } from 'lucide-react';
 import type { Profile, Deal, Opportunity, AppNotification } from '../../types';
+import type { CreatorPage } from '../../lib/permissions';
 import {
   getCreatorHome, subscribeToNotifications, type CreatorHomeData,
 } from '../../lib/db';
@@ -32,7 +33,9 @@ import { setOpportunityDeepLink } from '../../lib/opportunities';
 interface CreatorHomeProps {
   user: Profile;
   runAI?: (prompt: string, system?: string) => Promise<string>;
-  onNavigate?: (page: string) => void;
+  /** Typed to the page union, not string: a link to a page that no longer
+   *  exists is then a compile error rather than a dead click. */
+  onNavigate?: (page: CreatorPage) => void;
 }
 
 // ── Design primitives ─────────────────────────────────────────
@@ -46,7 +49,7 @@ const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
   borderRadius: 20,
-  boxShadow: '0 1px 2px var(--text-faint)',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
 };
 
 function SectionHeader({ title, actionLabel, onAction }: {
@@ -187,7 +190,7 @@ const CAMPAIGN_STEPS = 5;
 
 export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
   const reduceMotion = useReducedMotion();
-  const go = useCallback((page: string) => onNavigate?.(page), [onNavigate]);
+  const go = useCallback((page: CreatorPage) => onNavigate?.(page), [onNavigate]);
 
   const [data, setData] = useState<CreatorHomeData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -531,7 +534,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
 
           {/* ── Performance snapshot ─────────────────────────── */}
           <motion.section {...enter(7)} aria-label="Performance" className="order-8 xl:order-none">
-            <SectionHeader title="Performance" actionLabel="View growth" onAction={() => go('growth')} />
+            <SectionHeader title="Performance" />
             <ModuleBoundary module="performance" userId={user.id}>
               <div style={{ ...cardStyle, padding: '18px 20px' }}>
                 {loading ? <Skeleton h={44} />

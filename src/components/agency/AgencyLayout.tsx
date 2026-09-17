@@ -1,73 +1,35 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  LayoutDashboard, Users, Layers, Building2, BookOpen,
-  BarChart2, DollarSign, MessageCircle, Bell, LogOut,
-  X, Calendar, Presentation, FileText, Search, Menu,
-  Bot, Newspaper, Database, Kanban, Sun, Moon, UserCheck,
+  DollarSign, MessageCircle, Bell, LogOut,
+  X, FileText, Search, Menu, Sun, Moon, UserCheck,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
-  canViewFinancials, AGENCY_NAV, getRoleLabel,
+  AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
 import { getPendingRegistrations, getNotifications, subscribeToNotifications } from '../../lib/db';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
-import CommandCentre from './CommandCentre';
-const CreatorRoster    = React.lazy(() => import('./CreatorRoster'));
-const DealPipeline     = React.lazy(() => import('./DealPipeline'));
-const BrandVault       = React.lazy(() => import('./BrandVault'));
-const TrainingAdmin    = React.lazy(() => import('./TrainingAdmin'));
-const AgencyAnalytics  = React.lazy(() => import('./AgencyAnalytics'));
-const FinancialHub     = React.lazy(() => import('./FinancialHub'));
-const CommsHub         = React.lazy(() => import('./CommsHub'));
-const ContentCalendar        = React.lazy(() => import('../shared/ContentCalendar'));
-const PitchBuilder           = React.lazy(() => import('./PitchBuilder'));
-const ContractBuilder        = React.lazy(() => import('./ContractBuilder'));
+const CommsHub               = React.lazy(() => import('./CommsHub'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
-const SmartMatch             = React.lazy(() => import('./SmartMatch'));
 const InvoiceGenerator       = React.lazy(() => import('./InvoiceGenerator'));
 const ContentApproval        = React.lazy(() => import('./ContentApproval'));
-const BrandCRM               = React.lazy(() => import('./BrandCRM'));
-const WhiteLabelSettings     = React.lazy(() => import('./WhiteLabelSettings'));
-const AgencyOnboarding       = React.lazy(() => import('./AgencyOnboarding'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
-const AIAssistant            = React.lazy(() => import('../shared/AIAssistant'));
-const BrainFeed              = React.lazy(() => import('../shared/BrainFeed'));
-const ManagerDailyBrief      = React.lazy(() => import('./ManagerDailyBrief'));
-const DealKanban             = React.lazy(() => import('./DealKanban'));
 const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
-  command:     LayoutDashboard,
-  roster:      Users,
-  pipeline:    Layers,
-  'deal-kanban': Kanban,
-  brands:      Building2,
-  training:    BookOpen,
-  analytics:   BarChart2,
-  financials:  DollarSign,
-  comms:       MessageCircle,
-  calendar:    Calendar,
-  pitch:       Presentation,
-  contracts:   FileText,
-  'smart-match': Search,
-  invoices:    DollarSign,
-  approval:    FileText,
-  'brand-crm': Building2,
-  whitelabel:  Layers,
-  onboarding:  LayoutDashboard,
-  'ai-assistant':  Bot,
-  'daily-brief':   Newspaper,
-  'brain-feed':    Database,
-  'registrations': UserCheck,
+  registrations: UserCheck,
+  approval:      FileText,
+  comms:         MessageCircle,
+  invoices:      DollarSign,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['command', 'roster', 'pipeline', 'calendar', 'ai-assistant'];
+const MOBILE_TABS: AgencyPage[] = ['registrations', 'approval', 'comms', 'invoices'];
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -181,10 +143,10 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
   }
 
-  // Nav items filtered by permission
-  const navItems = AGENCY_NAV.filter(item =>
-    item.id !== 'financials' || canViewFinancials(user),
-  );
+  // Every remaining staff surface is available to all staff: the
+  // finance-only view moved to Airtable, which is where that permission now
+  // lives. canViewFinancials still guards data elsewhere.
+  const navItems = AGENCY_NAV;
 
   // Group nav by section
   const sections: string[] = [];
@@ -205,30 +167,11 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   function renderPage() {
     const S = React.Suspense;
     const F = <PageFallback />;
-    const p = { user, runAI };
     switch (activePage) {
-      case 'command':    return <CommandCentre {...p} />;
-      case 'roster':     return <S fallback={F}><CreatorRoster {...p} onNavigate={navigate} /></S>;
-      case 'pipeline':    return <S fallback={F}><DealPipeline {...p} /></S>;
-      case 'deal-kanban': return <S fallback={F}><DealKanban user={user} /></S>;
-      case 'brands':     return <S fallback={F}><BrandVault {...p} /></S>;
-      case 'training':   return <S fallback={F}><TrainingAdmin {...p} /></S>;
-      case 'analytics':  return <S fallback={F}><AgencyAnalytics user={user} /></S>;
-      case 'financials': return <S fallback={F}><FinancialHub user={user} /></S>;
-      case 'comms':      return <S fallback={F}><CommsHub user={user} /></S>;
-      case 'calendar':   return <S fallback={F}><ContentCalendar user={user} /></S>;
-      case 'pitch':        return <S fallback={F}><PitchBuilder user={user} runAI={runAI} /></S>;
-      case 'contracts':    return <S fallback={F}><ContractBuilder user={user} /></S>;
-      case 'smart-match':  return <S fallback={F}><SmartMatch user={user} /></S>;
-      case 'invoices':     return <S fallback={F}><InvoiceGenerator user={user} /></S>;
-      case 'approval':     return <S fallback={F}><ContentApproval user={user} /></S>;
-      case 'brand-crm':    return <S fallback={F}><BrandCRM user={user} /></S>;
-      case 'whitelabel':   return <S fallback={F}><WhiteLabelSettings user={user} /></S>;
-      case 'onboarding':   return <S fallback={F}><AgencyOnboarding user={user} /></S>;
-      case 'ai-assistant':  return <S fallback={F}><AIAssistant user={user} /></S>;
-      case 'daily-brief':   return <S fallback={F}><ManagerDailyBrief user={user} /></S>;
-      case 'brain-feed':    return <S fallback={F}><BrainFeed user={user} /></S>;
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
+      case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
+      case 'comms':         return <S fallback={F}><CommsHub user={user} /></S>;
+      case 'invoices':      return <S fallback={F}><InvoiceGenerator user={user} /></S>;
     }
   }
 

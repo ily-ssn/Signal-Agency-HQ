@@ -14,7 +14,6 @@ import type {
   AuditEntry, Brief, ContentApproval,
 } from '../types';
 import type { OpportunityInterest } from './opportunities';
-import { CURRICULUM_PROGRAMS, CURRICULUM_MODULES } from '../data/curriculum';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,90 +310,15 @@ export function subscribeToMessages(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Training
+//  Growth
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getPrograms(creatorId?: string): Promise<Program[]> {
-  // The built-in Signal Academy curriculum is served whenever the DB has no
-  // training rows (seed SQL not yet run) so the Academy is never empty.
-  if (!isSupabaseConfigured) return CURRICULUM_PROGRAMS;
-
-  const { data, error } = await supabase
-    .from('training_programs')
-    .select(`
-      *,
-      modules:training_modules(count),
-      progress:creator_training_progress(progress_pct, is_enrolled, is_completed)
-    `)
-    .order('order_index');
-
-  if (error) { console.error('[db] getPrograms:', error.message); return CURRICULUM_PROGRAMS; }
-  if (!data || data.length === 0) return CURRICULUM_PROGRAMS;
-
-  return data.map(p => ({
-    id: p.id,
-    title: p.title,
-    description: p.description,
-    thumbnail_color: p.thumbnail_color,
-    niche: p.niche,
-    tier: p.tier,
-    is_mandatory: p.is_mandatory,
-    order_index: p.order_index,
-    module_count: (p.modules as Array<{ count: number }>)?.[0]?.count ?? 0,
-    progress_pct: (p.progress as Array<{ progress_pct: number }>)?.[0]?.progress_pct ?? 0,
-    is_enrolled: (p.progress as Array<{ is_enrolled: boolean }>)?.[0]?.is_enrolled ?? false,
-    is_completed: (p.progress as Array<{ is_completed: boolean }>)?.[0]?.is_completed ?? false,
-  })) as Program[];
-}
-
-export async function getProgramModules(programId: string): Promise<Module[]> {
-  // Built-in curriculum programs (ids prefixed 'cur-') never hit the DB
-  if (programId.startsWith('cur-') || !isSupabaseConfigured) {
-    return CURRICULUM_MODULES.filter(m => m.program_id === programId);
-  }
-  const { data, error } = await supabase
-    .from('training_modules')
-    .select('*, lessons:training_lessons(count)')
-    .eq('program_id', programId)
-    .order('order_index');
-  if (error) { console.error('[db] getProgramModules:', error.message); return []; }
-  return (data ?? []).map(m => ({
-    id: m.id,
-    program_id: m.program_id,
-    title: m.title,
-    description: m.description,
-    order_index: m.order_index,
-    xp_reward: m.xp_reward,
-    lesson_count: (m.lessons as Array<{ count: number }>)?.[0]?.count ?? 0,
-  })) as Module[];
-}
-
-export async function getLessons(moduleId: string): Promise<Lesson[]> {
-  if (moduleId.startsWith('cur-') || !isSupabaseConfigured) return [];
-  const { data, error } = await supabase
-    .from('training_lessons')
-    .select('*')
-    .eq('module_id', moduleId)
-    .order('order_index');
-  if (error) { console.error('[db] getLessons:', error.message); return []; }
-  return (data ?? []) as Lesson[];
-}
-
-export async function markLessonComplete(
-  creatorId: string,
-  lessonId: string
-): Promise<void> {
-  if (!isSupabaseConfigured) return;
-  await supabase.from('creator_lesson_completions').upsert(
-    { creator_id: creatorId, lesson_id: lessonId },
-    { onConflict: 'creator_id,lesson_id' }
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Growth / Analytics
-// ─────────────────────────────────────────────────────────────────────────────
-
+/**
+ * The creator's own follower/engagement series.
+ *
+ * The standalone growth and campaign-analytics PAGES are gone, but the home
+ * screen still summarises this, so the query stays.
+ */
 export async function getGrowthData(
   creatorId: string,
   days = 30
@@ -410,27 +334,6 @@ export async function getGrowthData(
     .order('date');
   if (error) { console.error('[db] getGrowthData:', error.message); return []; }
   return (data ?? []) as GrowthDataPoint[];
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Health flags (agency overview)
-// ─────────────────────────────────────────────────────────────────────────────
-
-export async function getHealthFlags(): Promise<HealthFlag[]> {
-  if (!isSupabaseConfigured) return [];
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, health_score')
-    .eq('role', 'creator')
-    .lt('health_score', 60)
-    .order('health_score');
-  if (error) { console.error('[db] getHealthFlags:', error.message); return []; }
-  return (data ?? []).map(p => ({
-    creator_id: p.id,
-    creator_name: p.full_name,
-    flag: p.health_score < 40 ? 'Critical health score — immediate attention required' : 'Health score dropping — review engagement strategy',
-    severity: p.health_score < 40 ? 'critical' : 'warning',
-  })) as HealthFlag[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -718,20 +621,6 @@ export async function inviteCreatorToOpportunity(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Resources
-// ─────────────────────────────────────────────────────────────────────────────
-
-export async function getResources(): Promise<Resource[]> {
-  if (!isSupabaseConfigured) return [];
-  const { data, error } = await supabase
-    .from('resources')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) { console.error('[db] getResources:', error.message); return []; }
-  return (data ?? []) as Resource[];
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 //  Assignments
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -747,27 +636,6 @@ export async function getAssignments(creatorId: string): Promise<Assignment[]> {
     ...a,
     lesson_title: (a.lesson as { title: string })?.title ?? '',
   })) as Assignment[];
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  XP
-// ─────────────────────────────────────────────────────────────────────────────
-
-export async function awardXP(
-  creatorId: string,
-  xpEarned: number,
-  eventType: string,
-  description?: string
-): Promise<void> {
-  if (!isSupabaseConfigured) return;
-  await supabase.from('xp_events').insert({
-    creator_id: creatorId,
-    xp_earned: xpEarned,
-    event_type: eventType,
-    description,
-  });
-  // Update cached XP on profile
-  await supabase.rpc('increment_xp', { uid: creatorId, amount: xpEarned });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

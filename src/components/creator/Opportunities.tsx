@@ -39,7 +39,7 @@ const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
   borderRadius: 20,
-  boxShadow: '0 1px 2px var(--text-faint)',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
 };
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
