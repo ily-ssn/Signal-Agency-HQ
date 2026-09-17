@@ -1,9 +1,54 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+/**
+ * Signal — creator onboarding.
+ *
+ * Four steps that fill in the parts of a profile we cannot get from a Google
+ * account: who you are, where to find you, what you make, and how big the
+ * audience is. Every step is skippable, because a half-filled profile is more
+ * useful than an abandoned one and none of this gates the dashboard.
+ *
+ * WHAT THIS REPLACES, AND WHY.
+ *
+ *   - A "Signal Rate Estimate" told the creator, in 24px Syne, "based on your
+ *     audience size, you should be charging £4,000 – £12,400 per sponsored
+ *     post". The number came from a formula over a follower count THEY had
+ *     just typed and we had not verified, and it was the first money figure
+ *     Signal ever showed them. It is gone rather than softened: a rate we
+ *     invented from one unverified input is not a rate, and anchoring a
+ *     creator to it is a promise we then have to meet or take away.
+ *
+ *   - The closing card promised the dashboard would arrive "personalised with
+ *     matched opportunities, your rate card, and your first AI coaching tip".
+ *     Neither a rate card nor AI coaching exists anywhere in the product.
+ *
+ *   - The bio was SYNTHESISED from the answers — "2 – 5 years of experience
+ *     creating content. Specialises in: …" — and written to the profile, which
+ *     is what the public media kit renders. Nobody should be given words they
+ *     did not write on a page with their name on it. The answers are still
+ *     stored, in the fields that exist for them; the bio is left for them.
+ *
+ *   - Twelve countries and an "Other" catch-all, in a tap grid. The rest of
+ *     the app uses lib/countries (97, with flags), so a creator outside the
+ *     shortlist could pick their country in Settings but not here.
+ *
+ *   - An infinitely pulsing orb with a 50px acid glow, a fixed radial wash,
+ *     gradient-filled cards, emoji as iconography, seven `transition: all`
+ *     rules, and no reduced-motion handling anywhere. The wash and the glows
+ *     were also invisible under the light theme, being acid at 10–12% on
+ *     paper.
+ *
+ *   - Three simultaneous progress indicators: a labelled row, a filling bar,
+ *     and a row of dots, all saying the same thing. One bar, with the step
+ *     named, is enough.
+ */
+
+import React, { useMemo, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight, Check, ChevronLeft, Globe, Briefcase, BarChart2,
+  ArrowRight, BarChart2, Check, ChevronLeft, Sparkles, UserRound,
 } from 'lucide-react';
 import type { Profile } from '../../types';
+import { COUNTRIES, flagEmoji } from '../../lib/countries';
+import { EASE_OUT } from '../shared/ui';
 
 interface Props {
   user: Profile;
@@ -11,467 +56,281 @@ interface Props {
   onSkip: () => void;
 }
 
-// ── Static data ───────────────────────────────────────────────
+type PrimaryPlatform = 'TikTok' | 'Instagram' | 'YouTube';
 
 const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food',
-  'Finance', 'Tech', 'Gaming', 'Travel', 'Parenting',
-  'Comedy', 'Education', 'Music', 'Sports', 'Wellness', 'Other',
+  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
+  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
 ];
-
-const PLATFORMS = ['TikTok', 'Instagram', 'YouTube'] as const;
-type PrimaryPlatform = typeof PLATFORMS[number];
-
-const COUNTRIES: { name: string; flag: string }[] = [
-  { name: 'United Kingdom',  flag: '🇬🇧' },
-  { name: 'United States',   flag: '🇺🇸' },
-  { name: 'Canada',          flag: '🇨🇦' },
-  { name: 'Australia',       flag: '🇦🇺' },
-  { name: 'Ireland',         flag: '🇮🇪' },
-  { name: 'New Zealand',     flag: '🇳🇿' },
-  { name: 'South Africa',    flag: '🇿🇦' },
-  { name: 'Nigeria',         flag: '🇳🇬' },
-  { name: 'Kenya',           flag: '🇰🇪' },
-  { name: 'Ghana',           flag: '🇬🇭' },
-  { name: 'Germany',         flag: '🇩🇪' },
-  { name: 'France',          flag: '🇫🇷' },
-  { name: 'Netherlands',     flag: '🇳🇱' },
-  { name: 'Spain',           flag: '🇪🇸' },
-  { name: 'Italy',           flag: '🇮🇹' },
-  { name: 'UAE',             flag: '🇦🇪' },
-  { name: 'India',           flag: '🇮🇳' },
-  { name: 'Singapore',       flag: '🇸🇬' },
-  { name: 'Philippines',     flag: '🇵🇭' },
-  { name: 'Brazil',          flag: '🇧🇷' },
-  { name: 'Mexico',          flag: '🇲🇽' },
-  { name: 'Other',           flag: '🌍' },
-];
-
 
 const TENURE_OPTIONS = [
   'Less than 6 months', '6 months – 1 year', '1 – 2 years', '2 – 5 years', '5+ years',
 ];
 
 const CONTENT_TYPES = [
-  'Short-form Video', 'Long-form Video', 'Photo & Carousels',
-  'Stories & Ephemeral', 'Podcasts & Audio', 'Livestreams', 'Written Blogs',
+  'Short-form video', 'Long-form video', 'Photo & carousels',
+  'Stories', 'Podcasts & audio', 'Livestreams', 'Written',
 ];
 
 const GOALS = [
   'Land my first paid brand deal',
-  'Earn more money',
+  'Earn more from the audience I have',
   'Go full-time as a creator',
   'Build my personal brand',
-  'Work with dream brands',
-  'Get agency representation',
+  'Work with specific dream brands',
   'Grow my audience',
 ];
 
-function calcRateRange(followers: number): string {
-  if (!followers || followers < 1000) return '£0 – £400';
-  if (followers < 10000) {
-    const min = Math.round((followers / 10000) * 400);
-    const max = Math.round((followers / 10000) * 800);
-    return `£${min.toLocaleString()} – £${max.toLocaleString()}`;
-  }
-  if (followers < 100000) {
-    const pct = (followers - 10000) / 90000;
-    const min = Math.round(400 + pct * 600);
-    const max = Math.round(400 + pct * 3600);
-    return `£${min.toLocaleString()} – £${max.toLocaleString()}`;
-  }
-  if (followers < 1000000) {
-    const pct = (followers - 100000) / 900000;
-    const min = Math.round(4000 + pct * 6000);
-    const max = Math.round(4000 + pct * 16000);
-    return `£${min.toLocaleString()} – £${max.toLocaleString()}`;
-  }
-  return '£20,000+';
-}
+const STEPS = ['You', 'Channels', 'Your work', 'Audience'] as const;
+const TOTAL_STEPS = STEPS.length;
 
-// ── Root component ────────────────────────────────────────────
+// ── Shared pieces ──────────────────────────────────────────────
 
-const TOTAL_STEPS = 4;
+/**
+ * Field styling, inline.
+ *
+ * The previous version reached for `className="input"` and
+ * `className="input-label"`. NEITHER CLASS IS DEFINED ANYWHERE IN THIS REPO,
+ * so every field on every step rendered as a bare browser input — 24px tall,
+ * unthemed, and half the 44px touch-target floor the rest of the app holds to.
+ */
+const FIELD: React.CSSProperties = {
+  width: '100%', minHeight: 48, boxSizing: 'border-box',
+  background: 'var(--bg-surface)', border: '1px solid var(--border)',
+  borderRadius: 'var(--r-md)', padding: '0 13px',
+  fontSize: 16, // 16px or iOS zooms the page on focus
+  color: 'var(--text-primary)', fontFamily: 'inherit',
+  outline: 'none', caretColor: 'var(--accent)',
+};
 
-export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
-  const [step, setStep] = useState(0);
-  const [direction, setDirection] = useState(1);
-
-  // Step 0 — Personal
-  const [name, setName]       = useState(user.full_name ?? '');
-  const [country, setCountry] = useState('');
-  const [niche, setNiche]     = useState('');
-
-  // Step 1 — Social
-  const [primaryPlatform, setPrimaryPlatform] = useState<PrimaryPlatform>('Instagram');
-  const [tiktokHandle, setTiktokHandle]       = useState('');
-  const [instagramHandle, setInstagramHandle] = useState('');
-  const [youtubeHandle, setYoutubeHandle]     = useState('');
-  const [twitterHandle, setTwitterHandle]     = useState('');
-
-  // Step 2 — Career
-  const [tenure, setTenure]                         = useState('');
-  const [contentTypes, setContentTypes]             = useState<string[]>([]);
-  const [workedWithBrands, setWorkedWithBrands]     = useState<boolean | null>(null);
-  const [goal, setGoal]                             = useState('');
-
-  // Step 3 — Rates
-  const [followerCount, setFollowerCount]   = useState('');
-  const [engagementRate, setEngagementRate] = useState('');
-
-  function goNext() { setDirection(1); setStep(s => s + 1); }
-  function goBack() { setDirection(-1); setStep(s => s - 1); }
-
-  function toggleContentType(ct: string) {
-    setContentTypes(prev =>
-      prev.includes(ct) ? prev.filter(x => x !== ct) : [...prev, ct],
-    );
-  }
-
-  function handleComplete() {
-    const followers = parseInt(followerCount.replace(/,/g, ''), 10) || 0;
-    const bio = [
-      tenure && `${tenure} of experience creating content.`,
-      contentTypes.length > 0 && `Specialises in: ${contentTypes.join(', ')}.`,
-      goal && `Goal: ${goal}.`,
-    ].filter(Boolean).join(' ');
-
-    const updates: Partial<Profile> = {
-      full_name:        name || user.full_name,
-      niche:            niche || undefined,
-      location:         country || undefined,
-      tiktok_handle:    tiktokHandle   || undefined,
-      instagram_handle: instagramHandle || undefined,
-      youtube_handle:   youtubeHandle   || undefined,
-      engagement_rate:  parseFloat(engagementRate) || undefined,
-      bio:              bio || undefined,
-    };
-    if (primaryPlatform === 'TikTok'    && followers) updates.tiktok_followers   = followers;
-    if (primaryPlatform === 'Instagram' && followers) updates.instagram_followers = followers;
-    if (primaryPlatform === 'YouTube'   && followers) updates.youtube_subscribers = followers;
-    onComplete(updates);
-  }
-
-  const variants = {
-    enter:  (dir: number) => ({ x: dir > 0 ? 48 : -48, opacity: 0 }),
-    center: { x: 0, opacity: 1 },
-    exit:   (dir: number) => ({ x: dir > 0 ? -48 : 48, opacity: 0 }),
-  };
-  const spring = { type: 'spring' as const, stiffness: 380, damping: 30 };
-
-  const followerNum = parseInt(followerCount.replace(/,/g, ''), 10) || 0;
-  const rateRange   = calcRateRange(followerNum);
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        background: 'var(--bg-base)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'flex-start',
-        padding: '32px 16px 48px',
-        overflowY: 'auto',
-      }}
-    >
-      {/* Ambient background glow */}
-      <div
-        style={{
-          position: 'fixed',
-          top: -200,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: 600,
-          height: 400,
-          background: 'radial-gradient(circle, rgba(207,247,35,0.12) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Progress bar */}
-      <div style={{ width: '100%', maxWidth: 440, marginBottom: 40 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-          {(['You', 'Social', 'Career', 'Rates'] as const).map((label, i) => (
-            <span
-              key={label}
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                color: i === step ? 'var(--accent-text)' : i < step ? 'rgba(207,247,35,0.5)' : 'var(--text-faint)',
-                transition: 'color 0.3s',
-              }}
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-        <div style={{ position: 'relative', height: 4, background: 'var(--border-hi)', borderRadius: 999 }}>
-          <motion.div
-            animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
-            transition={spring}
-            style={{
-              position: 'absolute', left: 0, top: 0, height: '100%', borderRadius: 999,
-              background: 'var(--accent)',
-              boxShadow: 'none',
-            }}
-          />
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
-          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-            <motion.div
-              key={i}
-              animate={{
-                scale: i === step ? 1.3 : i < step ? 1 : 0.85,
-                background: i === step ? 'var(--accent)' : i < step ? 'rgba(207,247,35,0.6)' : 'var(--border-hi)',
-              }}
-              transition={spring}
-              style={{ width: 8, height: 8, borderRadius: '50%' }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Step content */}
-      <div style={{ width: '100%', maxWidth: 440, position: 'relative' }}>
-        <AnimatePresence mode="wait" custom={direction}>
-          {step === 0 && (
-            <motion.div key="step0" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={spring}>
-              <StepPersonal
-                name={name} country={country} niche={niche}
-                onName={setName} onCountry={setCountry} onNiche={setNiche}
-                onNext={goNext} onSkip={onSkip}
-              />
-            </motion.div>
-          )}
-          {step === 1 && (
-            <motion.div key="step1" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={spring}>
-              <StepSocial
-                primaryPlatform={primaryPlatform}
-                tiktokHandle={tiktokHandle} instagramHandle={instagramHandle}
-                youtubeHandle={youtubeHandle} twitterHandle={twitterHandle}
-                onPlatform={setPrimaryPlatform}
-                onTiktok={setTiktokHandle} onInstagram={setInstagramHandle}
-                onYoutube={setYoutubeHandle} onTwitter={setTwitterHandle}
-                onNext={goNext} onBack={goBack} onSkip={onSkip}
-              />
-            </motion.div>
-          )}
-          {step === 2 && (
-            <motion.div key="step2" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={spring}>
-              <StepCareer
-                tenure={tenure} contentTypes={contentTypes}
-                workedWithBrands={workedWithBrands} goal={goal}
-                onTenure={setTenure} onToggleContentType={toggleContentType}
-                onWorkedWithBrands={setWorkedWithBrands} onGoal={setGoal}
-                onNext={goNext} onBack={goBack} onSkip={onSkip}
-              />
-            </motion.div>
-          )}
-          {step === 3 && (
-            <motion.div key="step3" custom={direction} variants={variants} initial="enter" animate="center" exit="exit" transition={spring}>
-              <StepRates
-                followerCount={followerCount} engagementRate={engagementRate}
-                rateRange={rateRange}
-                onFollower={setFollowerCount} onEngagement={setEngagementRate}
-                onFinish={handleComplete} onBack={goBack} onSkip={onSkip}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-// ── Shared atoms ──────────────────────────────────────────────
+const LABEL: React.CSSProperties = {
+  display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em',
+  textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
+};
 
 function StepIcon({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 28 }}>
-      <motion.div
-        initial={{ scale: 0.6, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 500, damping: 24, delay: 0.05 }}
-        style={{
-          width: 72, height: 72, borderRadius: 24,
-          background: 'rgba(207,247,35,0.18)',
-          border: '1px solid rgba(207,247,35,0.3)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: 'none',
-        }}
-      >
-        {children}
-      </motion.div>
-    </div>
+    <span
+      aria-hidden
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        width: 44, height: 44, borderRadius: 'var(--r-md)', marginBottom: 'var(--s-4)',
+        background: 'var(--accent)', color: 'var(--on-accent)',
+      }}
+    >
+      {children}
+    </span>
   );
 }
 
 function StepTitle({ title, sub }: { title: string; sub: string }) {
   return (
     <>
-      <motion.h2
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}
+      <h2
         className="syne"
-        style={{ fontSize: 26, fontWeight: 900, color: 'var(--text-primary)', marginBottom: 6, lineHeight: 1.15 }}
+        style={{
+          fontSize: 25, fontWeight: 900, letterSpacing: '-0.02em',
+          color: 'var(--text-primary)', margin: '0 0 8px', lineHeight: 1.15,
+        }}
       >
         {title}
-      </motion.h2>
-      <motion.p
-        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }}
-        style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 28, lineHeight: 1.6 }}
-      >
+      </h2>
+      <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 var(--s-6)', lineHeight: 1.6 }}>
         {sub}
-      </motion.p>
+      </p>
     </>
   );
 }
 
-function NextBtn({ onClick, disabled, label = 'Continue', icon }: { onClick: () => void; disabled?: boolean; label?: string; icon?: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <motion.button
-      whileHover={!disabled ? { scale: 1.015 } : {}}
-      whileTap={!disabled ? { scale: 0.97 } : {}}
-      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-      onClick={onClick} disabled={disabled}
+    <div>
+      <label style={LABEL}>{label}</label>
+      {children}
+      {hint && (
+        <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '5px 0 0', lineHeight: 1.5 }}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function NextBtn({
+  onClick, disabled, label = 'Continue', icon,
+}: { onClick: () => void; disabled?: boolean; label?: string; icon?: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
       style={{
-        width: '100%', minHeight: 52, marginTop: 28, borderRadius: 16,
-        background: disabled ? 'rgba(207,247,35,0.3)' : 'var(--accent)',
-        color: 'var(--on-accent)', fontSize: 15, fontWeight: 700, border: 'none',
+        width: '100%', minHeight: 48, marginTop: 'var(--s-6)',
+        borderRadius: 'var(--r-md)',
+        // Under the light theme --bg-elevated is #fff on #f4f3ef paper, so a
+        // borderless disabled button vanished into the page. It needs an edge
+        // to still read as a button that is merely not ready yet.
+        border: disabled ? '1px solid var(--border-hi)' : '1px solid transparent',
+        background: disabled ? 'var(--bg-elevated)' : 'var(--accent)',
+        color: disabled ? 'var(--text-faint)' : 'var(--on-accent)',
+        fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-        boxShadow: disabled ? 'none' : '0 4px 20px rgba(207,247,35,0.35)',
+        transition: 'background-color 150ms, color 150ms',
       }}
     >
-      {label} {icon ?? <ArrowRight size={16} />}
-    </motion.button>
+      {label} {icon ?? <ArrowRight size={16} aria-hidden />}
+    </button>
   );
 }
 
 function BackBtn({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{
-      display: 'flex', alignItems: 'center', gap: 6,
-      color: 'var(--text-faint)', fontSize: 13, fontWeight: 500,
-      background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 20px 0',
-    }}>
-      <ChevronLeft size={15} /> Back
+    <button
+      onClick={onClick}
+      style={{
+        // Block, not inline: as an inline-flex it sat on the same line as the
+        // step icon that follows it, so "Back" and the icon collided.
+        display: 'flex', alignItems: 'center', gap: 5,
+        minHeight: 44, padding: '0 8px 0 0', marginBottom: 'var(--s-2)',
+        color: 'var(--text-faint)', fontSize: 13, fontWeight: 600,
+        background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+      }}
+    >
+      <ChevronLeft size={15} aria-hidden /> Back
     </button>
   );
 }
 
-function SkipBtn({ onClick }: { onClick: () => void }) {
+function SkipBtn({ onClick, last }: { onClick: () => void; last?: boolean }) {
   return (
-    <div style={{ textAlign: 'center', marginTop: 18 }}>
-      <button onClick={onClick} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: 12, cursor: 'pointer', padding: '8px 16px' }}>
-        Skip for now
+    <div style={{ textAlign: 'center', marginTop: 'var(--s-3)' }}>
+      <button
+        onClick={onClick}
+        style={{
+          minHeight: 44, padding: '0 16px',
+          background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+          color: 'var(--text-faint)', fontSize: 12.5, fontWeight: 600,
+        }}
+      >
+        {last ? 'Finish without this' : 'Skip for now'}
       </button>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * A row of choices. One shape for niches, tenure, content types and goals,
+ * which previously each had their own slightly different chip.
+ */
+function ChipGroup({
+  options, selected, onSelect, multi = false, columns,
+}: {
+  options: readonly string[];
+  selected: string[];
+  onSelect: (value: string) => void;
+  multi?: boolean;
+  columns?: number;
+}) {
   return (
-    <div>
-      <label className="input-label">{label}</label>
-      {children}
+    <div
+      role={multi ? 'group' : 'radiogroup'}
+      style={
+        columns
+          ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 8 }
+          : { display: 'flex', flexWrap: 'wrap', gap: 8 }
+      }
+    >
+      {options.map((opt) => {
+        const active = selected.includes(opt);
+        return (
+          <button
+            key={opt}
+            type="button"
+            role={multi ? 'checkbox' : 'radio'}
+            aria-checked={active}
+            onClick={() => onSelect(opt)}
+            style={{
+              minHeight: 44, padding: '0 14px',
+              borderRadius: 'var(--r-pill)',
+              border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+              background: active ? 'var(--accent-dim)' : 'var(--bg-surface)',
+              color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+              fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+              transition: 'border-color 150ms, background-color 150ms, color 150ms',
+            }}
+          >
+            {opt}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-// ── Step 0 — Personal ─────────────────────────────────────────
+// ── Step 0 — You ───────────────────────────────────────────────
 
-function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext, onSkip }: {
+function StepPersonal({
+  name, country, niche, onName, onCountry, onNiche, onNext, onSkip,
+}: {
   name: string; country: string; niche: string;
-  onName: (v: string) => void;
-  onCountry: (v: string) => void; onNiche: (v: string) => void;
+  onName: (v: string) => void; onCountry: (v: string) => void; onNiche: (v: string) => void;
   onNext: () => void; onSkip: () => void;
 }) {
+  const known = COUNTRIES.find(c => c.name === country);
   return (
     <div>
-      {/* Pulsing orb */}
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 28 }}>
-        <motion.div
-          animate={{
-            scale: [1, 1.07, 1],
-            boxShadow: ['0 0 30px rgba(207,247,35,0.35)', '0 0 50px rgba(207,247,35,0.55)', '0 0 30px rgba(207,247,35,0.35)'],
-          }}
-          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--accent)' }}
-        />
-      </div>
-
+      <StepIcon><UserRound size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
         title="Welcome to Signal."
-        sub="Let's build your creator profile. Takes about 2 minutes and helps us match you with the right brands."
+        sub="Four short steps. It helps us put you in front of the right brands, and you can change any of it later."
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
         <Field label="Your full name">
           <input
-            className="input"
+            
             value={name}
             onChange={e => onName(e.target.value)}
-            placeholder="e.g. Amara Johnson"
-            style={{ fontSize: 16 }}
+            autoComplete="name"
+            placeholder="As you'd like brands to see it"
+            style={FIELD}
           />
         </Field>
 
-
-        {/* Country flag grid */}
-        <Field label="Your country">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 4 }}>
-            {COUNTRIES.map(c => {
-              const active = country === c.name;
-              return (
-                <motion.button
-                  key={c.name}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => onCountry(c.name)}
-                  style={{
-                    padding: '10px 8px', borderRadius: 12,
-                    border: `1.5px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    background: active ? 'rgba(207,247,35,0.14)' : 'var(--bg-surface)',
-                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                    boxShadow: active ? '0 0 0 1px var(--accent)' : 'none',
-                  }}
-                >
-                  <span style={{ fontSize: 22, lineHeight: 1 }}>{c.flag}</span>
-                  <span style={{ fontSize: 10, fontWeight: 700, textAlign: 'center', lineHeight: 1.3 }}>{c.name}</span>
-                </motion.button>
-              );
-            })}
+        <Field label="Where you're based">
+          <div style={{ position: 'relative' }}>
+            {known && (
+              <span
+                aria-hidden
+                style={{
+                  position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)',
+                  fontSize: 17, pointerEvents: 'none',
+                }}
+              >
+                {flagEmoji(known.code)}
+              </span>
+            )}
+            <select
+              
+              value={country}
+              onChange={e => onCountry(e.target.value)}
+              style={{ ...FIELD, paddingLeft: known ? 40 : 13 }}
+            >
+              <option value="">Select a country</option>
+              {COUNTRIES.map(c => (
+                <option key={c.code} value={c.name}>{flagEmoji(c.code)}  {c.name}</option>
+              ))}
+            </select>
           </div>
         </Field>
 
-        {/* Niche */}
-        <Field label="Your primary niche">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-            {NICHES.map(n => {
-              const active = niche === n.toLowerCase();
-              return (
-                <motion.button
-                  key={n}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => onNiche(n.toLowerCase())}
-                  style={{
-                    padding: '6px 14px', borderRadius: 999,
-                    border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    background: active ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
-                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
-                  }}
-                >
-                  {n}
-                </motion.button>
-              );
-            })}
+        <Field label="Your main niche">
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup
+              options={NICHES}
+              selected={niche ? [niche] : []}
+              onSelect={onNiche}
+            />
           </div>
         </Field>
       </div>
@@ -482,382 +341,140 @@ function StepPersonal({ name, country, niche, onName, onCountry, onNiche, onNext
   );
 }
 
-// ── Platform brand config ─────────────────────────────────────
+// ── Step 1 — Channels ──────────────────────────────────────────
 
-const PLATFORM_CONFIG: Record<PrimaryPlatform, {
-  color: string; glow: string; bg: string; border: string; icon: React.ReactNode; label: string;
-}> = {
-  TikTok: {
-    color: '#fff',
-    glow: 'rgba(0,0,0,0.9)',
-    bg: 'linear-gradient(135deg, #010101 0%, #1a1a1a 100%)',
-    border: 'rgba(255,255,255,0.18)',
-    label: 'TikTok',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.27 6.27 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.84a8.16 8.16 0 004.77 1.52V6.93a4.85 4.85 0 01-1-.24z" fill="currentColor"/>
-      </svg>
-    ),
-  },
-  Instagram: {
-    color: '#fff',
-    glow: 'rgba(225,48,108,0.6)',
-    bg: 'linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)',
-    border: 'rgba(255,255,255,0.25)',
-    label: 'Instagram',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <rect x="2" y="2" width="20" height="20" rx="5.5" stroke="currentColor" strokeWidth="2"/>
-        <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="2"/>
-        <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/>
-      </svg>
-    ),
-  },
-  YouTube: {
-    color: '#fff',
-    glow: 'rgba(255,0,0,0.5)',
-    bg: 'linear-gradient(135deg, #ff0000 0%, #cc0000 100%)',
-    border: 'rgba(255,255,255,0.25)',
-    label: 'YouTube',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <path d="M22.54 6.42a2.83 2.83 0 00-1.99-2C18.88 4 12 4 12 4s-6.88 0-8.55.46a2.83 2.83 0 00-1.99 2A29.62 29.62 0 001 12a29.62 29.62 0 00.46 5.58 2.83 2.83 0 001.99 2C5.12 20 12 20 12 20s6.88 0 8.55-.46a2.83 2.83 0 001.99-2A29.62 29.62 0 0023 12a29.62 29.62 0 00-.46-5.58z" stroke="currentColor" strokeWidth="2"/>
-        <polygon points="9.75,15.02 15.5,12 9.75,8.98 9.75,15.02" fill="currentColor"/>
-      </svg>
-    ),
-  },
-};
+const PLATFORMS: { key: PrimaryPlatform; label: string; prefix: string }[] = [
+  { key: 'Instagram', label: 'Instagram', prefix: '@' },
+  { key: 'TikTok',    label: 'TikTok',    prefix: '@' },
+  { key: 'YouTube',   label: 'YouTube',   prefix: '@' },
+];
 
-// ── Platform card ─────────────────────────────────────────────
-
-function PlatformCard({ platform, active, onClick }: { platform: PrimaryPlatform; active: boolean; onClick: () => void }) {
-  const cfg = PLATFORM_CONFIG[platform];
+function HandleField({
+  label, value, onChange,
+}: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <motion.button
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.96 }}
-      onClick={onClick}
-      style={{
-        flex: 1, minHeight: 88, borderRadius: 16, cursor: 'pointer',
-        border: `1.5px solid ${active ? cfg.border : 'var(--border)'}`,
-        background: active ? cfg.bg : 'var(--bg-surface)',
-        color: active ? cfg.color : 'var(--text-faint)',
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8,
-        transition: 'all 0.2s',
-        boxShadow: active ? `0 8px 24px ${cfg.glow}` : 'none',
-        position: 'relative', overflow: 'hidden',
-      }}
-    >
-      {active && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+    <Field label={label}>
+      <div style={{ position: 'relative' }}>
+        <span
+          aria-hidden
           style={{
-            position: 'absolute', inset: 0,
-            background: 'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.12) 0%, transparent 70%)',
-            pointerEvents: 'none',
-          }}
-        />
-      )}
-      <span style={{ opacity: active ? 1 : 0.5, display: 'flex' }}>{cfg.icon}</span>
-      <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.05em' }}>{cfg.label}</span>
-      {active && (
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          style={{
-            position: 'absolute', top: 8, right: 8,
-            width: 16, height: 16, borderRadius: '50%',
-            background: 'rgba(255,255,255,0.9)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)',
+            fontSize: 15, color: 'var(--text-faint)', pointerEvents: 'none',
           }}
         >
-          <Check size={10} strokeWidth={3} style={{ color: '#000' }} />
-        </motion.div>
-      )}
-    </motion.button>
-  );
-}
-
-// ── Handle input card ─────────────────────────────────────────
-
-function HandleInput({ platform, value, onChange, required }: {
-  platform: PrimaryPlatform; value: string; onChange: (v: string) => void; required?: boolean;
-}) {
-  const cfg = PLATFORM_CONFIG[platform];
-  return (
-    <div
-      style={{
-        borderRadius: 14, overflow: 'hidden',
-        border: `1.5px solid ${value ? 'rgba(207,247,35,0.4)' : 'var(--border)'}`,
-        background: 'var(--bg-surface)',
-        transition: 'border-color 0.2s',
-      }}
-    >
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
-        borderBottom: '1px solid var(--border)', background: 'var(--bg-elevated)',
-      }}>
-        <span style={{ display: 'flex', color: value ? 'var(--accent-text)' : 'var(--text-faint)', transition: 'color 0.2s' }}>
-          {cfg.icon}
+          @
         </span>
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
-          {cfg.label}
-          {required && <span style={{ color: 'var(--accent-text)', marginLeft: 4 }}>*</span>}
-        </span>
-        {value && (
-          <motion.span
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            style={{
-              marginLeft: 'auto', fontSize: 10, fontWeight: 700,
-              color: 'var(--success)', background: 'rgba(62,207,142,0.12)',
-              border: '1px solid rgba(62,207,142,0.2)',
-              padding: '2px 8px', borderRadius: 999,
-            }}
-          >
-            ✓ Added
-          </motion.span>
-        )}
-      </div>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <span style={{ position: 'absolute', left: 14, color: 'var(--text-faint)', fontSize: 16, pointerEvents: 'none' }}>@</span>
         <input
-          className="input"
+          
           value={value}
-          onChange={e => onChange(e.target.value.replace('@', ''))}
+          // Stored without the @, so pasting a full handle does not double it.
+          onChange={e => onChange(e.target.value.replace(/^@+/, ''))}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="yourhandle"
-          style={{ paddingLeft: 30, fontSize: 15, border: 'none', background: 'transparent', borderRadius: 0 }}
+          style={{ ...FIELD, paddingLeft: 28 }}
         />
       </div>
-    </div>
+    </Field>
   );
 }
 
-// ── Step 1 — Social ───────────────────────────────────────────
-
 function StepSocial({
-  primaryPlatform, tiktokHandle, instagramHandle, youtubeHandle, twitterHandle,
-  onPlatform, onTiktok, onInstagram, onYoutube, onTwitter,
-  onNext, onBack, onSkip,
+  primaryPlatform, tiktokHandle, instagramHandle, youtubeHandle,
+  onPrimary, onTiktok, onInstagram, onYoutube, onNext, onBack, onSkip,
 }: {
   primaryPlatform: PrimaryPlatform;
-  tiktokHandle: string; instagramHandle: string; youtubeHandle: string; twitterHandle: string;
-  onPlatform: (p: PrimaryPlatform) => void;
-  onTiktok: (v: string) => void; onInstagram: (v: string) => void;
-  onYoutube: (v: string) => void; onTwitter: (v: string) => void;
+  tiktokHandle: string; instagramHandle: string; youtubeHandle: string;
+  onPrimary: (p: PrimaryPlatform) => void;
+  onTiktok: (v: string) => void; onInstagram: (v: string) => void; onYoutube: (v: string) => void;
   onNext: () => void; onBack: () => void; onSkip: () => void;
 }) {
-  const primaryHandle = primaryPlatform === 'TikTok' ? tiktokHandle : primaryPlatform === 'Instagram' ? instagramHandle : youtubeHandle;
-  const otherPlatforms = PLATFORMS.filter(p => p !== primaryPlatform);
-
+  const any = Boolean(tiktokHandle || instagramHandle || youtubeHandle);
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><Globe size={26} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
+      <StepIcon><Sparkles size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Your social presence"
-        sub="Select your main platform and add your handles — we'll use these to track growth and match you with the right brands."
+        title="Where can we find you?"
+        sub="Add the channels you actually post on. Your main one decides which follower count we record on the next step."
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {/* Platform picker */}
-        <div>
-          <label className="input-label">Primary platform</label>
-          <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-            {PLATFORMS.map(p => (
-              <React.Fragment key={p}>
-                <PlatformCard platform={p} active={p === primaryPlatform} onClick={() => onPlatform(p)} />
-              </React.Fragment>
-            ))}
+      <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
+        <Field label="Your main platform">
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup
+              options={PLATFORMS.map(p => p.label)}
+              selected={[primaryPlatform]}
+              onSelect={(v) => onPrimary(v as PrimaryPlatform)}
+              columns={3}
+            />
           </div>
-        </div>
+        </Field>
 
-        {/* Primary handle */}
-        <div>
-          <label className="input-label" style={{ marginBottom: 8, display: 'block' }}>
-            Your {primaryPlatform} handle <span style={{ color: 'var(--accent-text)', fontSize: 10 }}>required</span>
-          </label>
-          <HandleInput
-            platform={primaryPlatform}
-            value={primaryHandle}
-            onChange={v => {
-              if (primaryPlatform === 'TikTok') onTiktok(v);
-              else if (primaryPlatform === 'Instagram') onInstagram(v);
-              else onYoutube(v);
-            }}
-            required
-          />
-        </div>
-
-        {/* Other platforms */}
-        <div>
-          <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--text-faint)', marginBottom: 10 }}>
-            Optional — add more platforms
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {otherPlatforms.map(p => (
-              <React.Fragment key={p}>
-              <HandleInput
-                platform={p}
-                value={p === 'TikTok' ? tiktokHandle : p === 'Instagram' ? instagramHandle : youtubeHandle}
-                onChange={v => { if (p === 'TikTok') onTiktok(v); else if (p === 'Instagram') onInstagram(v); else onYoutube(v); }}
-              />
-              </React.Fragment>
-            ))}
-            {/* Twitter / X */}
-            <div
-              style={{
-                borderRadius: 14, overflow: 'hidden',
-                border: `1.5px solid ${twitterHandle ? 'rgba(207,247,35,0.4)' : 'var(--border)'}`,
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px',
-                borderBottom: '1px solid var(--border)', background: 'var(--bg-elevated)',
-              }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ color: twitterHandle ? 'var(--accent-text)' : 'var(--text-faint)' }}>
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.668l7.73-8.835L1.254 2.25H8.08l4.261 5.636zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="currentColor"/>
-                </svg>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Twitter / X</span>
-                {twitterHandle && (
-                  <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
-                    style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, color: 'var(--success)', background: 'rgba(62,207,142,0.12)', border: '1px solid rgba(62,207,142,0.2)', padding: '2px 8px', borderRadius: 999 }}>
-                    ✓ Added
-                  </motion.span>
-                )}
-              </div>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <span style={{ position: 'absolute', left: 14, color: 'var(--text-faint)', fontSize: 16, pointerEvents: 'none' }}>@</span>
-                <input
-                  className="input"
-                  value={twitterHandle}
-                  onChange={e => onTwitter(e.target.value.replace('@', ''))}
-                  placeholder="yourhandle"
-                  style={{ paddingLeft: 30, fontSize: 15, border: 'none', background: 'transparent', borderRadius: 0 }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+        <HandleField label="Instagram" value={instagramHandle} onChange={onInstagram} />
+        <HandleField label="TikTok" value={tiktokHandle} onChange={onTiktok} />
+        <HandleField label="YouTube" value={youtubeHandle} onChange={onYoutube} />
       </div>
 
-      <NextBtn onClick={onNext} disabled={!primaryHandle.trim()} />
+      <NextBtn onClick={onNext} disabled={!any} />
       <SkipBtn onClick={onSkip} />
     </div>
   );
 }
 
-// ── Step 2 — Career ───────────────────────────────────────────
+// ── Step 2 — Your work ─────────────────────────────────────────
 
-function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, onToggleContentType, onWorkedWithBrands, onGoal, onNext, onBack, onSkip }: {
-  tenure: string; contentTypes: string[];
-  workedWithBrands: boolean | null; goal: string;
-  onTenure: (v: string) => void;
-  onToggleContentType: (ct: string) => void;
-  onWorkedWithBrands: (v: boolean) => void;
-  onGoal: (v: string) => void;
+function StepCareer({
+  tenure, contentTypes, workedWithBrands, goal,
+  onTenure, onToggleContentType, onWorkedWithBrands, onGoal, onNext, onBack, onSkip,
+}: {
+  tenure: string; contentTypes: string[]; workedWithBrands: boolean | null; goal: string;
+  onTenure: (v: string) => void; onToggleContentType: (v: string) => void;
+  onWorkedWithBrands: (v: boolean) => void; onGoal: (v: string) => void;
   onNext: () => void; onBack: () => void; onSkip: () => void;
 }) {
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><Briefcase size={28} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
+      <StepIcon><Sparkles size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Your creator career"
-        sub="Tell us about your journey. This helps us personalise your experience and find the best opportunities."
+        title="What do you make?"
+        sub="This is what we read before we put your name to a brief, so it is worth a minute."
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <Field label="How long have you been creating content?">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-            {TENURE_OPTIONS.map(t => (
-              <motion.button
-                key={t}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => onTenure(t)}
-                style={{
-                  padding: '11px 16px', borderRadius: 12,
-                  border: `1.5px solid ${tenure === t ? 'var(--accent)' : 'var(--border)'}`,
-                  background: tenure === t ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
-                  color: tenure === t ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                }}
-              >
-                {t}
-                {tenure === t && <Check size={14} />}
-              </motion.button>
-            ))}
+      <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
+        <Field label="How long you've been creating">
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup options={TENURE_OPTIONS} selected={tenure ? [tenure] : []} onSelect={onTenure} />
           </div>
         </Field>
 
-        <Field label="What type of content do you create? (select all that apply)">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            {CONTENT_TYPES.map(ct => {
-              const selected = contentTypes.includes(ct);
-              return (
-                <motion.button
-                  key={ct}
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => onToggleContentType(ct)}
-                  style={{
-                    padding: '7px 14px', borderRadius: 999,
-                    border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-                    background: selected ? 'rgba(207,247,35,0.15)' : 'var(--bg-surface)',
-                    color: selected ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s',
-                  }}
-                >
-                  {selected && '✓ '}{ct}
-                </motion.button>
-              );
-            })}
+        <Field label="The formats you work in" hint="Pick as many as apply.">
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup
+              options={CONTENT_TYPES}
+              selected={contentTypes}
+              onSelect={onToggleContentType}
+              multi
+            />
           </div>
         </Field>
 
         <Field label="Have you worked with brands before?">
-          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-            {([true, false] as const).map(v => (
-              <motion.button
-                key={String(v)}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onWorkedWithBrands(v)}
-                style={{
-                  flex: 1, minHeight: 46, borderRadius: 12,
-                  border: `1.5px solid ${workedWithBrands === v ? 'var(--accent)' : 'var(--border)'}`,
-                  background: workedWithBrands === v ? 'rgba(207,247,35,0.12)' : 'var(--bg-surface)',
-                  color: workedWithBrands === v ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
-                }}
-              >
-                {v ? 'Yes' : 'No'}
-              </motion.button>
-            ))}
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup
+              options={['Yes', 'Not yet']}
+              selected={workedWithBrands === null ? [] : [workedWithBrands ? 'Yes' : 'Not yet']}
+              onSelect={(v) => onWorkedWithBrands(v === 'Yes')}
+              columns={2}
+            />
           </div>
         </Field>
 
-        <Field label="What's your main goal right now?">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-            {GOALS.map(g => (
-              <motion.button
-                key={g}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => onGoal(g)}
-                style={{
-                  padding: '11px 16px', borderRadius: 12,
-                  border: `1.5px solid ${goal === g ? 'var(--accent)' : 'var(--border)'}`,
-                  background: goal === g ? 'rgba(207,247,35,0.1)' : 'var(--bg-surface)',
-                  color: goal === g ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', transition: 'all 0.15s',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                }}
-              >
-                {g}
-                {goal === g && <Check size={14} />}
-              </motion.button>
-            ))}
+        <Field label="What you want from the next year">
+          <div style={{ marginTop: 6 }}>
+            <ChipGroup options={GOALS} selected={goal ? [goal] : []} onSelect={onGoal} />
           </div>
         </Field>
       </div>
@@ -868,10 +485,14 @@ function StepCareer({ tenure, contentTypes, workedWithBrands, goal, onTenure, on
   );
 }
 
-// ── Step 3 — Rates ────────────────────────────────────────────
+// ── Step 3 — Audience ──────────────────────────────────────────
 
-function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEngagement, onFinish, onBack, onSkip }: {
-  followerCount: string; engagementRate: string; rateRange: string;
+function StepAudience({
+  primaryPlatform, followerCount, engagementRate,
+  onFollower, onEngagement, onFinish, onBack, onSkip,
+}: {
+  primaryPlatform: PrimaryPlatform;
+  followerCount: string; engagementRate: string;
   onFollower: (v: string) => void; onEngagement: (v: string) => void;
   onFinish: () => void; onBack: () => void; onSkip: () => void;
 }) {
@@ -883,91 +504,226 @@ function StepRates({ followerCount, engagementRate, rateRange, onFollower, onEng
   return (
     <div>
       <BackBtn onClick={onBack} />
-      <StepIcon><BarChart2 size={28} strokeWidth={1.6} style={{ color: 'var(--accent-text)' }} /></StepIcon>
+      <StepIcon><BarChart2 size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Audience & rates"
-        sub="Private to you and your manager only. We'll help you negotiate the best deals."
+        title="Your audience"
+        sub={`Roughly is fine — we are after the shape of the channel, not an exact figure. Recorded against ${primaryPlatform}.`}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Field label="Approximate follower count (primary platform)">
+      <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
+        <Field label={`Followers on ${primaryPlatform}`}>
           <input
-            className="input"
+            
             inputMode="numeric"
             value={followerCount}
             onChange={e => onFollower(fmt(e.target.value))}
-            placeholder="e.g. 45,000"
-            style={{ fontSize: 16 }}
+            placeholder="45,000"
+            style={FIELD}
           />
         </Field>
 
-        <Field label="Average engagement rate %">
-          <input
-            className="input"
-            inputMode="decimal"
-            value={engagementRate}
-            onChange={e => onEngagement(e.target.value)}
-            placeholder="e.g. 4.2"
-            style={{ fontSize: 16 }}
-          />
-          <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 4 }}>
-            Likes + comments ÷ followers × 100
-          </div>
-        </Field>
-
-        <AnimatePresence>
-          {followerCount && (
-            <motion.div
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+        <Field
+          label="Average engagement rate"
+          hint="Likes plus comments, divided by followers, times 100. Leave it blank if you are not sure."
+        >
+          <div style={{ position: 'relative' }}>
+            <input
+              
+              inputMode="decimal"
+              value={engagementRate}
+              onChange={e => onEngagement(e.target.value)}
+              placeholder="4.2"
+              style={{ ...FIELD, paddingRight: 34 }}
+            />
+            <span
+              aria-hidden
               style={{
-                padding: 20, borderRadius: 16,
-                background: 'linear-gradient(135deg, rgba(207,247,35,0.1), rgba(207,247,35,0.08))',
-                border: '1px solid rgba(207,247,35,0.25)',
+                position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                fontSize: 15, color: 'var(--text-faint)', pointerEvents: 'none',
               }}
             >
-              <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 4 }}>💡 Signal Rate Estimate</div>
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                Based on your audience size, you should be charging
-              </div>
-              <motion.div
-                key={rateRange}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                className="syne"
-                style={{ fontSize: 24, fontWeight: 900, color: 'var(--accent-text)', margin: '6px 0 2px' }}
-              >
-                {rateRange}
-              </motion.div>
-              <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>per sponsored post</div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              %
+            </span>
+          </div>
+        </Field>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
+        {/* What actually happens next, and nothing that does not exist yet. */}
+        <div
           style={{
-            padding: '14px 16px', borderRadius: 14,
-            background: 'rgba(62,207,142,0.07)',
-            border: '1px solid rgba(62,207,142,0.2)',
+            padding: 'var(--s-4)', borderRadius: 'var(--r-md)',
+            background: 'var(--bg-surface)', border: '1px solid var(--border)',
           }}
         >
-          <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600, marginBottom: 2 }}>
-            🎉 You're almost done!
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            After setup, your dashboard will be personalised with matched opportunities, your rate card, and your first AI coaching tip.
-          </div>
-        </motion.div>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
+            That is everything. Your profile goes to the Signal team, and briefs
+            we think fit you will appear under Opportunities. Nothing here is
+            shown publicly until you build a media kit.
+          </p>
+        </div>
       </div>
 
-      <NextBtn onClick={onFinish} label="Finish setup" icon={<Check size={16} />} />
-      <SkipBtn onClick={onSkip} />
+      <NextBtn onClick={onFinish} label="Finish setup" icon={<Check size={16} aria-hidden />} />
+      <SkipBtn onClick={onSkip} last />
+    </div>
+  );
+}
+
+// ── Shell ──────────────────────────────────────────────────────
+
+export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
+  const reduce = useReducedMotion();
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState(1);
+
+  const [name, setName]       = useState(user.full_name ?? '');
+  const [country, setCountry] = useState(user.location ?? '');
+  const [niche, setNiche]     = useState(user.niche ?? '');
+
+  const [primaryPlatform, setPrimaryPlatform] = useState<PrimaryPlatform>('Instagram');
+  const [tiktokHandle, setTiktokHandle]       = useState(user.tiktok_handle ?? '');
+  const [instagramHandle, setInstagramHandle] = useState(user.instagram_handle ?? '');
+  const [youtubeHandle, setYoutubeHandle]     = useState(user.youtube_handle ?? '');
+
+  const [tenure, setTenure]                     = useState('');
+  const [contentTypes, setContentTypes]         = useState<string[]>([]);
+  const [workedWithBrands, setWorkedWithBrands] = useState<boolean | null>(null);
+  const [goal, setGoal]                         = useState('');
+
+  const [followerCount, setFollowerCount]   = useState('');
+  const [engagementRate, setEngagementRate] = useState('');
+
+  function goNext() { setDirection(1); setStep(s => s + 1); }
+  function goBack() { setDirection(-1); setStep(s => s - 1); }
+
+  function toggleContentType(ct: string) {
+    setContentTypes(prev => (prev.includes(ct) ? prev.filter(x => x !== ct) : [...prev, ct]));
+  }
+
+  function handleComplete() {
+    const followers = parseInt(followerCount.replace(/,/g, ''), 10) || 0;
+    const rate = parseFloat(engagementRate);
+
+    const updates: Partial<Profile> = {
+      full_name:        name.trim() || user.full_name,
+      niche:            niche || undefined,
+      location:         country || undefined,
+      tiktok_handle:    tiktokHandle    || undefined,
+      instagram_handle: instagramHandle || undefined,
+      youtube_handle:   youtubeHandle   || undefined,
+      // A percentage, so anything outside 0–100 is a typo rather than a rate.
+      engagement_rate:  Number.isFinite(rate) && rate > 0 && rate <= 100 ? rate : undefined,
+      // Stored as themselves (migration 015) rather than folded into the bio.
+      tenure:             tenure || undefined,
+      content_types:      contentTypes.length ? contentTypes : undefined,
+      // NULL is "not answered", which is not the same as "no".
+      worked_with_brands: workedWithBrands ?? undefined,
+      creator_goal:       goal || undefined,
+    };
+    if (primaryPlatform === 'TikTok'    && followers) updates.tiktok_followers    = followers;
+    if (primaryPlatform === 'Instagram' && followers) updates.instagram_followers = followers;
+    if (primaryPlatform === 'YouTube'   && followers) updates.youtube_subscribers = followers;
+    onComplete(updates);
+  }
+
+  // A short slide in the direction of travel, so going back reads as going
+  // back. Disabled outright under reduced motion rather than shortened.
+  const variants = useMemo(() => ({
+    enter:  (dir: number) => (reduce ? { opacity: 0 } : { x: dir > 0 ? 32 : -32, opacity: 0 }),
+    center: { x: 0, opacity: 1 },
+    exit:   (dir: number) => (reduce ? { opacity: 0 } : { x: dir > 0 ? -32 : 32, opacity: 0 }),
+  }), [reduce]);
+
+  return (
+    <div
+      style={{
+        position: 'fixed', inset: 0, zIndex: 100, isolation: 'isolate',
+        background: 'var(--bg-base)',
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        padding: '28px 16px 56px', overflowY: 'auto',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 440 }}>
+        {/* One progress indicator: the step named, counted, and drawn. */}
+        <div style={{ marginBottom: 'var(--s-7)' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {STEPS[step]}
+            </span>
+            <span className="num" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-faint)' }}>
+              Step {step + 1} of {TOTAL_STEPS}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuemin={1}
+            aria-valuemax={TOTAL_STEPS}
+            aria-valuenow={step + 1}
+            aria-label="Onboarding progress"
+            style={{ position: 'relative', height: 3, background: 'var(--border-hi)', borderRadius: 999 }}
+          >
+            <motion.div
+              animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
+              transition={reduce ? { duration: 0 } : { duration: 0.4, ease: EASE_OUT }}
+              style={{
+                position: 'absolute', left: 0, top: 0, height: '100%',
+                borderRadius: 999, background: 'var(--accent)',
+              }}
+            />
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <motion.div
+            key={step}
+            custom={direction}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={reduce ? { duration: 0.12 } : { duration: 0.26, ease: EASE_OUT }}
+          >
+            {step === 0 && (
+              <StepPersonal
+                name={name} country={country} niche={niche}
+                onName={setName} onCountry={setCountry} onNiche={setNiche}
+                onNext={goNext} onSkip={onSkip}
+              />
+            )}
+            {step === 1 && (
+              <StepSocial
+                primaryPlatform={primaryPlatform}
+                tiktokHandle={tiktokHandle}
+                instagramHandle={instagramHandle}
+                youtubeHandle={youtubeHandle}
+                onPrimary={setPrimaryPlatform}
+                onTiktok={setTiktokHandle}
+                onInstagram={setInstagramHandle}
+                onYoutube={setYoutubeHandle}
+                onNext={goNext} onBack={goBack} onSkip={onSkip}
+              />
+            )}
+            {step === 2 && (
+              <StepCareer
+                tenure={tenure} contentTypes={contentTypes}
+                workedWithBrands={workedWithBrands} goal={goal}
+                onTenure={setTenure} onToggleContentType={toggleContentType}
+                onWorkedWithBrands={setWorkedWithBrands} onGoal={setGoal}
+                onNext={goNext} onBack={goBack} onSkip={onSkip}
+              />
+            )}
+            {step === 3 && (
+              <StepAudience
+                primaryPlatform={primaryPlatform}
+                followerCount={followerCount}
+                engagementRate={engagementRate}
+                onFollower={setFollowerCount}
+                onEngagement={setEngagementRate}
+                onFinish={handleComplete} onBack={goBack} onSkip={onSkip}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

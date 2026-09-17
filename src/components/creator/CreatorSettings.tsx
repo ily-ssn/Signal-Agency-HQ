@@ -454,6 +454,9 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   const [verifyCode, setVerifyCode] = useState('');
   const [factorId, setFactorId] = useState('');
   const [mfaError, setMfaError] = useState('');
+  // Removing the second factor asks first. Turning protection off should not
+  // be a single tap when turning it on took a QR scan and a code.
+  const [confirmRemoveMfa, setConfirmRemoveMfa] = useState<string | null>(null);
 
   // Notifications
   const [notifDeals, setNotifDeals] = useState(true);
@@ -495,9 +498,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   }
 
   async function unenroll(id: string) {
-    await supabase.auth.mfa.unenroll({ factorId: id });
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: id });
+    setConfirmRemoveMfa(null);
+    // The old version dropped the factor from local state before checking the
+    // result, so a failed removal still said "2FA removed" and hid a factor
+    // that was very much still on the account.
+    if (error) { setMfaError(error.message); return; }
     setMfaFactors(prev => prev.filter(f => f.id !== id));
-    showToast('2FA removed');
+    showToast('Two-factor turned off');
   }
 
   const initials = displayName
@@ -983,6 +991,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             )}
           </div>
 
+          {mfaError && !enrolling && (
+            <p role="alert" className="text-xs mb-2" style={{ color: 'var(--danger)' }}>{mfaError}</p>
+          )}
+
           {/* Already enrolled */}
           {mfaFactors.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -994,14 +1006,36 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       Authenticator App
                     </span>
                   </div>
-                  <button
-                    onClick={() => unenroll(factor.id)}
-                    className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-opacity hover:opacity-80"
-                    style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)' }}
-                  >
-                    <ShieldOff size={11} strokeWidth={2.5} />
-                    Remove
-                  </button>
+                  {confirmRemoveMfa === factor.id ? (
+                    <span className="flex items-center gap-2 flex-wrap justify-end">
+                      <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        Your password alone will open the account.
+                      </span>
+                      <button
+                        onClick={() => unenroll(factor.id)}
+                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
+                        style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)', minHeight: 32 }}
+                      >
+                        Turn off
+                      </button>
+                      <button
+                        onClick={() => setConfirmRemoveMfa(null)}
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-lg"
+                        style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)', minHeight: 32 }}
+                      >
+                        Keep it
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => { setMfaError(''); setConfirmRemoveMfa(factor.id); }}
+                      className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-opacity hover:opacity-80"
+                      style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)' }}
+                    >
+                      <ShieldOff size={11} strokeWidth={2.5} />
+                      Turn off
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

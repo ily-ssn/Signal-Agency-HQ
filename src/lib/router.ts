@@ -44,6 +44,7 @@ const SLUGS: Record<AppPage, string> = {
   email:           'email',
   documents:       'documents',
   team:            'team',
+  security:        'security',
 };
 
 const BY_SLUG: Record<string, AppPage> = Object.fromEntries(

@@ -24,10 +24,19 @@ import './public/portal.css';
  *     grants a role, and removing the control would disable that guard.
  *   - signal_new_creator marks a Google sign-in as a creator signup so the
  *     registration form is shown once a session exists.
- *   - "Register" is the Google path, which is how a new creator gets an
- *     account today. Password RESET is Supabase's own resetPasswordForEmail,
- *     so no additional authentication is introduced by offering it.
+ *   - APPLYING IS NOT SIGNING IN. Applications go to the Airtable form, which
+ *     anyone can fill in. Google remains the way an accepted creator gets into
+ *     the portal, but it is no longer the front door — pointing "Apply to
+ *     join" at an OAuth button meant a creator without a Google account could
+ *     not so much as apply, and it asked for an account before we had agreed
+ *     to give them one. Password RESET is Supabase's own
+ *     resetPasswordForEmail, so no additional authentication is introduced by
+ *     offering it.
  */
+
+// The public application form. Kept here as well as on the marketing site
+// because both are front doors and neither should own the other's URL.
+const APPLY_FORM = 'https://airtable.com/appTuHGZ1IVuAOZy6/pag5z8iMLfnxiYkFW/form';
 
 // Map raw Supabase auth errors to messages a creator can act on
 function friendlyAuthError(message: string): string {
@@ -306,27 +315,26 @@ function LoginForm({
               margin: '24px 0 0',
             }}
           >
-            New to Signal?{' '}
-            {/* Google IS the creator signup path in this codebase — there is
-                no separate email registration endpoint to link to. */}
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={busy}
+            Not on the roster yet?{' '}
+            {/* An external form, not an auth call: applying does not create an
+                account, and the label should not imply that it does. */}
+            <a
+              href={APPLY_FORM}
+              target="_blank"
+              rel="noopener noreferrer"
               style={{
-                background: 'none',
-                border: 'none',
-                padding: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
                 font: 'inherit',
                 fontWeight: 700,
                 color: 'var(--pub-on-ink)',
                 textDecoration: 'underline',
                 textUnderlineOffset: 3,
-                cursor: busy ? 'not-allowed' : 'pointer',
               }}
             >
-              Apply to join
-            </button>
+              Apply to Signal
+            </a>
           </p>
         )}
       </motion.div>

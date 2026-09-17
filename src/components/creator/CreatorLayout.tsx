@@ -126,7 +126,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
     if (done) return false;
-    return !user.bio && !user.instagram_handle && !user.tiktok_handle;
+    // Onboarding no longer writes the bio — it used to SYNTHESISE one from
+    // the answers — so an empty bio can no longer stand in for "has not been
+    // through this", or a creator on a new device would be sent round the
+    // whole thing again, forever. Key on what it actually writes. YouTube was
+    // also missing here, so a YouTube-only creator got it again every time.
+    return !user.instagram_handle && !user.tiktok_handle && !user.youtube_handle
+      && !user.niche && !user.tenure;
   });
 
   // Load real notifications; seed a welcome notif if the user has none

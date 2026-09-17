@@ -26,6 +26,13 @@ import { hasStoredSession } from '../../lib/sessionCache';
 // mailto placeholder: a calendar is an actual next step, an inbox is not.
 const BRAND_BOOKING = 'https://cal.com/signal-agency/';
 
+// Applying and signing in are now DIFFERENT DOORS, and the copy has to keep
+// them apart. Applying is a form anyone can fill in; the portal is for people
+// already on the roster. Routing "Join Signal" at the login screen was the old
+// shape, and it quietly required a Google account to so much as apply.
+const APPLY_FORM = 'https://airtable.com/appTuHGZ1IVuAOZy6/pag5z8iMLfnxiYkFW/form';
+const LINKTREE   = 'https://linktr.ee/signalagency';
+
 // Written contact, used in the footer and by the legal pages. Imported
 // rather than restated: the marketing site and the legal pages had already
 // drifted apart once, which is how an obsolete address survived here.
@@ -217,11 +224,13 @@ function PublicNav() {
                   Login
                 </a>
                 <a
-                  href={LOGIN_ROUTE}
+                  href={APPLY_FORM}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="pub-btn pub-btn-solid-plain"
                   style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
                 >
-                  Join Signal
+                  Apply to Signal
                 </a>
               </>
             )}
@@ -333,8 +342,8 @@ function PublicNav() {
                   </a>
                 ) : (
                   <>
-                    <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
-                      Join Signal
+                    <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
+                      Apply to Signal
                     </a>
                     <a href={LOGIN_ROUTE} className="pub-btn pub-btn-outline" style={{ width: '100%' }}>
                       Login / Portal
@@ -462,7 +471,7 @@ function Hero() {
             variants={motionVariants(rise, prefersReduced)}
             style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}
           >
-            <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid">
+            <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid">
               I&rsquo;m a Creator
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
@@ -765,8 +774,8 @@ function CreatorSpread() {
         </div>
 
         <div style={{ marginTop: 56 }}>
-          <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid-inv">
-            Join Signal
+          <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid-inv">
+            Apply to Signal
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
         </div>
@@ -1036,11 +1045,11 @@ function JoinSpread() {
                 Apply to join the roster.
               </p>
               <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--pub-on-ink-mute)', margin: '0 0 24px' }}>
-                Signal&rsquo;s roster is invite-reviewed. Create an account and
-                tell us what you make — we review every application.
+                Signal&rsquo;s roster is invite-reviewed. Send us your handles
+                and what you make — we read every application.
               </p>
-              <a href={LOGIN_ROUTE} className="pub-btn pub-btn-solid">
-                Join Signal
+              <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid">
+                Apply to Signal
                 <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
               </a>
             </motion.div>
@@ -1130,10 +1139,22 @@ function PublicFooter() {
               </li>
               <li>
                 <a
-                  href={LOGIN_ROUTE}
+                  href={APPLY_FORM}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
                 >
-                  Join Signal
+                  Apply to Signal
+                </a>
+              </li>
+              <li>
+                <a
+                  href={LINKTREE}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--pub-on-ink-mute)', textDecoration: 'none' }}
+                >
+                  Links &amp; socials
                 </a>
               </li>
               <li>

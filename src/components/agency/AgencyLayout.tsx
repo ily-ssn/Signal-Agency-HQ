@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users,
-  X, FileText, Search, Menu, Sun, Moon, UserCheck,
+  X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -17,6 +17,7 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
 const SupportInbox           = React.lazy(() => import('./SupportInbox'));
 const Team                   = React.lazy(() => import('./Team'));
+const Security               = React.lazy(() => import('./Security'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
 const InvoiceStudio          = React.lazy(() => import('./InvoiceStudio'));
 const DocumentStudio         = React.lazy(() => import('./DocumentStudio'));
@@ -33,6 +34,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   invoices:      DollarSign,
   documents:     FileText,
   team:          Users,
+  security:      ShieldCheck,
   email:         Mail,
 };
 
@@ -186,6 +188,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
+      case 'security':      return <S fallback={F}><Security user={user} /></S>;
       case 'email':         return <S fallback={F}><EmailStudio user={user} /></S>;
       case 'invoices':      return <S fallback={F}><InvoiceStudio user={user} /></S>;
       case 'documents':     return <S fallback={F}><DocumentStudio user={user} /></S>;

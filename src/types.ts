@@ -42,6 +42,13 @@ export interface Profile {
   health_score?: number;
   bio?: string | null;
   location?: string | null;
+  // Added in migration 015. Onboarding collected all four and had nowhere to
+  // put them, so they were concatenated into the bio — words the creator
+  // never wrote, on the page that carries their name.
+  tenure?: string | null;
+  content_types?: string[] | null;
+  worked_with_brands?: boolean | null;
+  creator_goal?: string | null;
   joined_at?: string;
   last_active?: string;
   // approval workflow
