@@ -43,7 +43,8 @@ function Panel({
     <div
       style={{
         border: `1px solid ${onInk ? 'var(--pub-ink-line)' : 'var(--pub-paper-line)'}`,
-        background: onInk ? '#0f0f0f' : '#ffffff',
+        // Near-white, not #fff — same reason as the form fields.
+        background: onInk ? '#0f0f0f' : '#fdfdfb',
         borderRadius: 4,
         overflow: 'hidden',
       }}

@@ -100,6 +100,31 @@ function LoginForm({
         </div>
       )}
 
+      <motion.div {...riseIn(prefersReduced, 0.04)}>
+        <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
+          Member access
+        </p>
+        <h1
+          className="pub-display"
+          style={{ fontSize: 'clamp(34px, 6vw, 46px)', margin: '0 0 14px', color: 'var(--pub-on-ink)' }}
+        >
+          Welcome back.
+        </h1>
+        <p
+          style={{
+            fontSize: 15,
+            lineHeight: 1.6,
+            color: 'var(--pub-on-ink-mute)',
+            margin: '0 0 26px',
+            maxWidth: '42ch',
+          }}
+        >
+          {isInfluencer
+            ? 'Sign in to your Signal account.'
+            : 'Staff access only. Sign in with your agency email or continue with Google.'}
+        </p>
+      </motion.div>
+
       {/* Creator / Agency. Drives signal_login_intent — see the file header. */}
       <div className="portal-tabs" role="tablist" aria-label="Portal">
         {TABS.map((tab) => (
@@ -123,35 +148,10 @@ function LoginForm({
         ))}
       </div>
 
-      <motion.div {...riseIn(prefersReduced, 0.04)}>
-        <p className="pub-kicker" style={{ color: 'var(--pub-on-paper-faint)', margin: '0 0 16px' }}>
-          Member access
-        </p>
-        <h1
-          className="pub-display"
-          style={{ fontSize: 'clamp(34px, 6vw, 46px)', margin: '0 0 14px', color: 'var(--pub-on-paper)' }}
-        >
-          Welcome back.
-        </h1>
-        <p
-          style={{
-            fontSize: 15,
-            lineHeight: 1.6,
-            color: 'var(--pub-on-paper-mute)',
-            margin: '0 0 32px',
-            maxWidth: '42ch',
-          }}
-        >
-          {isInfluencer
-            ? 'Sign in to your Signal account.'
-            : 'Staff access only. Sign in with your agency email or continue with Google.'}
-        </p>
-      </motion.div>
-
       <motion.form
         onSubmit={handleLogin}
         {...riseIn(prefersReduced, 0.1)}
-        style={{ display: 'flex', flexDirection: 'column', gap: 18 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <div>
           <label className="portal-label" htmlFor="portal-email">
@@ -217,7 +217,7 @@ function LoginForm({
         <button
           type="submit"
           disabled={busy}
-          className="pub-btn pub-btn-solid-inv"
+          className="pub-btn pub-btn-solid"
           style={{ width: '100%', marginTop: 2, opacity: busy ? 0.65 : 1, cursor: busy ? 'not-allowed' : 'pointer' }}
         >
           {busy ? (
@@ -246,7 +246,7 @@ function LoginForm({
           type="button"
           onClick={handleGoogleLogin}
           disabled={busy}
-          className="pub-btn pub-btn-outline-inv portal-google"
+          className="pub-btn pub-btn-outline portal-google"
           style={{ opacity: busy ? 0.65 : 1, cursor: busy ? 'not-allowed' : 'pointer' }}
         >
           <GoogleIcon />
@@ -258,7 +258,7 @@ function LoginForm({
             style={{
               fontSize: 13,
               textAlign: 'center',
-              color: 'var(--pub-on-paper-mute)',
+              color: 'var(--pub-on-ink-mute)',
               margin: '24px 0 0',
             }}
           >
@@ -275,7 +275,7 @@ function LoginForm({
                 padding: 0,
                 font: 'inherit',
                 fontWeight: 700,
-                color: 'var(--pub-on-paper)',
+                color: 'var(--pub-on-ink)',
                 textDecoration: 'underline',
                 textUnderlineOffset: 3,
                 cursor: busy ? 'not-allowed' : 'pointer',
@@ -368,7 +368,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
               />
               <span
                 className="pub-display"
-                style={{ fontSize: 20, letterSpacing: '-0.04em', color: 'var(--pub-on-paper)' }}
+                style={{ fontSize: 20, letterSpacing: '-0.04em', color: 'var(--pub-on-ink)' }}
               >
                 Signal
               </span>

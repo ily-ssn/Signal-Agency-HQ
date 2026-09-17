@@ -7,16 +7,16 @@
    composition. Changing a token in public.css changes both, which is the
    point — they cannot drift apart.
 
-   Composition: an editorial split. A warm paper panel on the left holds
-   authentication; the right is a modular photographic grid on ink, anchored
-   by one dominant frame. Both sit inside a deliberate outer margin so the
-   page reads as a single composition rather than two unrelated cards.
+   Composition: an editorial split. A dark elevated panel on the left holds
+   authentication; the right is a modular photographic grid, anchored by one
+   dominant frame. Both sit inside a deliberate outer margin so the page
+   reads as a single composition rather than two unrelated cards.
 
-   The auth panel is PAPER, not a dark card. The reference this layout came
-   from uses a dark panel, but ink-and-paper is Signal's existing duality
-   across the public site and the legal pages, and the paper form already
-   has measured contrast. Borrowing the composition does not mean borrowing
-   the palette.
+   The panel is INK. Every colour is still Signal's own — the ink ramp from
+   public.css and the lime from the mark — so this borrows the reference's
+   composition and its dark ground, not its palette. Field and placeholder
+   alphas below were re-measured against the panel, because a form on a dark
+   surface is exactly where contrast quietly fails.
 
    Narrow screens drop the grid entirely rather than squeezing it: signing
    in is the job, and a shrunken collage beside a form helps nobody.
@@ -39,6 +39,20 @@
        wider one, but the form still gets a comfortable measure. */
     grid-template-columns: minmax(400px, 40%) minmax(0, 1fr);
     align-items: stretch;
+    /* Pinned to the viewport rather than growing past it. A split
+       composition that scrolls the whole page pushes the photographic grid
+       half off-screen on a 768px-tall laptop and leaves a strip of nothing
+       below it. The panel scrolls inside itself instead, so the composition
+       always fills exactly one screen. */
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  .signal-portal .portal-auth {
+    overflow-y: auto;
+    /* Keeps the focus ring off the panel edge when tabbing through a
+       scrolled form. */
+    scrollbar-gutter: stable;
   }
 }
 
@@ -58,8 +72,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--pub-paper);
-  color: var(--pub-on-paper);
+  background: var(--pub-ink-soft);
+  color: var(--pub-on-ink);
+  border: 1px solid var(--pub-ink-line-soft);
   border-radius: 6px;
   padding: 28px 22px 24px;
 }
@@ -95,8 +110,15 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   min-height: 0;
+}
+
+/* Centred by auto margins, NOT justify-content: center. Centre-justified
+   flex overflows both ends once the content is taller than the box, which
+   pushes the top of the form above the panel's scroll origin and makes it
+   unreachable. Auto margins collapse to zero instead. */
+.signal-portal .portal-auth-body > * {
+  margin-block: auto;
 }
 
 .signal-portal .portal-auth-foot {
@@ -107,16 +129,7 @@
   gap: 4px 18px;
   margin-top: 28px;
   padding-top: 20px;
-  border-top: 1px solid var(--pub-paper-line-soft);
-}
-
-/* Focus rings inside the paper panel.
-   .signal-public sets a near-white ring for ink surfaces and overrides it
-   under .pub-paper. This panel is paper but does not carry that class, so
-   it inherited the white ring — roughly 1:1 against cream, i.e. invisible.
-   Keyboard users would have had no focus indicator on the submit button. */
-.signal-portal .portal-auth :focus-visible {
-  outline-color: var(--pub-on-paper);
+  border-top: 1px solid var(--pub-ink-line-soft);
 }
 
 /* ── Segmented control (creator / agency) ────────────────────────────── */
@@ -127,7 +140,7 @@
   display: flex;
   gap: 26px;
   margin-bottom: 30px;
-  border-bottom: 1px solid var(--pub-paper-line-soft);
+  border-bottom: 1px solid var(--pub-ink-line-soft);
 }
 
 .signal-portal .portal-tab {
@@ -142,12 +155,12 @@
   font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--pub-on-paper-faint);
+  color: var(--pub-on-ink-faint);
   transition: color 200ms var(--ease-out, ease);
 }
 
 .signal-portal .portal-tab[aria-selected='true'] {
-  color: var(--pub-on-paper);
+  color: var(--pub-on-ink);
 }
 
 .signal-portal .portal-tab-rule {
@@ -156,7 +169,7 @@
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--pub-on-paper);
+  background: var(--pub-on-ink);
 }
 
 /* ── Fields ──────────────────────────────────────────────────────────── */
@@ -171,7 +184,7 @@
   font-size: 10px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--pub-on-paper-mute);
+  color: var(--pub-on-ink-mute);
   margin-bottom: 8px;
 }
 
@@ -181,9 +194,10 @@
   padding: 0 14px;
   font-size: 16px;
   font-family: 'Montserrat', system-ui, sans-serif;
-  color: var(--pub-on-paper);
-  background: #ffffff;
-  border: 1px solid var(--pub-paper-line);
+  color: var(--pub-on-ink);
+  /* A step up from the panel, not a hole punched in it. */
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--pub-ink-line);
   border-radius: 4px;
   outline: none;
   transition: border-color 180ms var(--ease-out, ease),
@@ -191,14 +205,15 @@
 }
 
 .signal-portal .portal-field::placeholder {
-  color: var(--pub-on-paper-faint);
+  color: var(--pub-on-ink-faint);
 }
 
 /* The field sets outline:none for the flat look, so focus has to be
    re-stated or keyboard users lose the indicator entirely. */
 .signal-portal .portal-field:focus-visible {
-  border-color: var(--pub-on-paper);
-  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.12);
+  border-color: var(--pub-on-ink);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 3px rgba(247, 247, 245, 0.16);
 }
 
 .signal-portal .portal-reveal {
@@ -218,11 +233,11 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--pub-on-paper-mute);
+  color: var(--pub-on-ink-mute);
 }
 
 .signal-portal .portal-reveal:hover {
-  color: var(--pub-on-paper);
+  color: var(--pub-on-ink);
 }
 
 /* ── Divider ─────────────────────────────────────────────────────────── */
@@ -239,7 +254,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--pub-paper-line-soft);
+  background: var(--pub-ink-line-soft);
 }
 
 .signal-portal .portal-or span {
@@ -248,7 +263,7 @@
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--pub-on-paper-faint);
+  color: var(--pub-on-ink-faint);
   white-space: nowrap;
 }
 
@@ -259,27 +274,27 @@
 
 /* ── Notices ─────────────────────────────────────────────────────────── */
 /* Monochrome elsewhere, but an error must not rely on typography alone.
-   A left rule plus a dark red carries it on paper without importing a
-   coloured alert component. */
+   A left rule plus a light red carries it on ink. The paper-era tones were
+   dark reds — unreadable once the panel went dark. */
 
 .signal-portal .portal-error {
   padding: 12px 14px;
-  border-left: 2px solid #b91c1c;
-  background: rgba(185, 28, 28, 0.06);
+  border-left: 2px solid #f87171;
+  background: rgba(248, 113, 113, 0.10);
   border-radius: 0 4px 4px 0;
   font-size: 13px;
   line-height: 1.5;
-  color: #7f1d1d;
+  color: #fecaca;
 }
 
 .signal-portal .portal-warning {
   padding: 12px 14px;
-  border-left: 2px solid #a16207;
-  background: rgba(161, 98, 7, 0.07);
+  border-left: 2px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.10);
   border-radius: 0 4px 4px 0;
   font-size: 12.5px;
   line-height: 1.55;
-  color: #713f12;
+  color: #fde68a;
   margin-bottom: 24px;
 }
 
@@ -298,16 +313,16 @@
 }
 
 .signal-portal .portal-back {
-  color: var(--pub-on-paper-mute);
+  color: var(--pub-on-ink-mute);
 }
 
 .signal-portal .portal-legal-link {
-  color: var(--pub-on-paper-faint);
+  color: var(--pub-on-ink-faint);
 }
 
 .signal-portal .portal-back:hover,
 .signal-portal .portal-legal-link:hover {
-  color: var(--pub-on-paper);
+  color: var(--pub-on-ink);
 }
 
 /* ── Photographic grid ───────────────────────────────────────────────── */
@@ -347,8 +362,8 @@
 .signal-portal .portal-cell-a { grid-column: 3; grid-row: 1; }
 .signal-portal .portal-cell-b { grid-column: 3; grid-row: 2; }
 
-/* The single text tile. Ink against the photographs — paper would echo the
-   auth panel opposite and flatten the composition. */
+/* The single text tile. Paper against the photographs and the ink panel —
+   the one light surface on the page, which is what makes it a pause. */
 .signal-portal .portal-statement {
   grid-column: 3;
   grid-row: 3;
@@ -357,8 +372,7 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 18px;
-  background: var(--pub-ink-soft);
-  border: 1px solid var(--pub-ink-line-soft);
+  background: var(--pub-paper);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -367,14 +381,14 @@
   font-size: clamp(20px, 1.7vw, 30px);
   line-height: 0.92;
   margin: 0;
-  color: var(--pub-on-ink);
+  color: var(--pub-on-paper);
 }
 
 .signal-portal .portal-statement-sub {
   font-size: 12.5px;
   line-height: 1.45;
   margin: 0;
-  color: var(--pub-on-ink-mute);
+  color: var(--pub-on-paper-mute);
 }
 
 .signal-portal .portal-cell-c { grid-column: 1; grid-row: 4; }
@@ -421,4 +435,26 @@
   .signal-portal .portal-cell:hover img {
     transform: none;
   }
+}
+
+/* ── Form control shape ──────────────────────────────────────────────── */
+/* pub-btn is a 999px pill. That reads well on the public site, where CTAs
+   float alone among hairlines — but inside a form it puts a pill directly
+   beneath two 4px fields, which is two shape languages in eight pixels.
+   Scoped here so the public site keeps its pills. */
+
+.signal-portal .portal-form-shell .pub-btn {
+  border-radius: 5px;
+  width: 100%;
+}
+
+/* 3. VERTICAL RHYTHM. The panel overflowed 900px, so the legal row and the
+   back link fell below the fold on a laptop — on a page whose entire job
+   is one short form. Tightened on the 4px scale, not eyeballed. */
+.signal-portal .portal-tabs {
+  margin-bottom: 24px;
+}
+
+.signal-portal .portal-or {
+  margin: 20px 0;
 }
