@@ -8,6 +8,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import type { Profile, Deal, DealStage } from '../../types';
+import { StatStrip } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
 import { getDeals } from '../../lib/db';
 
@@ -305,34 +306,18 @@ export default function MyEarnings({ user }: Props) {
         </p>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard
-          icon={<DollarSign size={15} style={{ color: 'var(--accent-text)' }} />}
-          label="Total Earned"
-          value={formatCurrency(totalEarned)}
-          accent
-          delay={0}
-        />
-        <StatCard
-          icon={<Clock size={15} style={{ color: 'var(--warning)' }} />}
-          label="Pending"
-          value={formatCurrency(totalPending)}
-          delay={0.06}
-        />
-        <StatCard
-          icon={<TrendingUp size={15} style={{ color: 'var(--success)' }} />}
-          label="Pipeline"
-          value={formatCurrency(totalPipeline)}
-          delay={0.12}
-        />
-        <StatCard
-          icon={<BarChart2 size={15} style={{ color: 'var(--text-secondary)' }} />}
-          label="Avg Deal Value"
-          value={formatCurrency(avgDealValue)}
-          delay={0.18}
-        />
-      </div>
+      {/* Total earned leads — it is the figure a creator actually opens this
+          page for. Pending and pipeline are context; four equal cards gave
+          them all the same weight. */}
+      <StatStrip
+        primary={{ label: 'Total earned', value: formatCurrency(totalEarned), tone: 'success' }}
+        stats={[
+          { label: 'Pending', value: formatCurrency(totalPending),
+            tone: totalPending > 0 ? 'warning' : 'default' },
+          { label: 'Pipeline', value: formatCurrency(totalPipeline) },
+          { label: 'Average deal', value: formatCurrency(avgDealValue) },
+        ]}
+      />
 
       {/* Monthly bar chart */}
       <motion.div

@@ -281,3 +281,104 @@ export function Button({
     </motion.button>
   );
 }
+
+// ── Stats ─────────────────────────────────────────────────────
+
+export interface Stat {
+  label: string;
+  value: number | string;
+  /** Colours the value when the number itself carries urgency. */
+  tone?: 'default' | 'warning' | 'danger' | 'success';
+}
+
+const TONE_COLOUR = {
+  default: 'var(--text-primary)',
+  warning: 'var(--warning)',
+  danger:  'var(--danger)',
+  success: 'var(--success)',
+} as const;
+
+/**
+ * A summary row with a point of view.
+ *
+ * Replaces the row of equally-weighted boxes that every list page opened
+ * with. Four identical cards reading 0, 0, 0, 0 is the generated look: it
+ * gives a quarter of the screen to four numbers while saying nothing about
+ * which one you are supposed to act on, and it does it before you have seen
+ * a single row of actual content.
+ *
+ * One number leads. The rest sit beside it as supporting figures, separated
+ * by hairlines rather than boxed individually — which also returns roughly
+ * 90px of vertical space to the content underneath.
+ */
+export function StatStrip({
+  primary, stats = [], loading = false,
+}: { primary: Stat; stats?: Stat[]; loading?: boolean }) {
+  const show = (v: Stat['value']) => (loading ? '—' : v);
+  return (
+    <Card
+      style={{
+        display: 'flex', alignItems: 'stretch', flexWrap: 'wrap',
+        padding: 0, overflow: 'hidden', marginBottom: 'var(--s-5)',
+      }}
+    >
+      <div style={{ padding: 'var(--s-4) var(--s-5)', minWidth: 170 }}>
+        <p style={{
+          fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
+          color: 'var(--text-faint)', margin: '0 0 6px',
+        }}>
+          {primary.label}
+        </p>
+        <p className="num" style={{
+          fontSize: 30, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1,
+          color: TONE_COLOUR[primary.tone ?? 'default'], margin: 0,
+        }}>
+          {show(primary.value)}
+        </p>
+      </div>
+
+      {stats.map((s) => (
+        <div
+          key={s.label}
+          style={{
+            padding: 'var(--s-4) var(--s-5)',
+            borderLeft: '1px solid var(--border)',
+            display: 'flex', flexDirection: 'column', justifyContent: 'center',
+            minWidth: 116,
+          }}
+        >
+          <p style={{
+            fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
+            color: 'var(--text-faint)', margin: '0 0 5px',
+          }}>
+            {s.label}
+          </p>
+          <p className="num" style={{
+            fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1,
+            color: TONE_COLOUR[s.tone ?? 'default'], margin: 0,
+          }}>
+            {show(s.value)}
+          </p>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/**
+ * Centres a single state in the space the page actually has.
+ *
+ * An empty state pinned to the top of a 950px viewport leaves most of the
+ * screen black, which reads as a page that failed to load rather than one
+ * with nothing in it yet.
+ */
+export function CenteredState({ children }: { children: ReactNode }) {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      minHeight: 'min(56vh, 460px)',
+    }}>
+      <div style={{ width: '100%', maxWidth: 560 }}>{children}</div>
+    </div>
+  );
+}

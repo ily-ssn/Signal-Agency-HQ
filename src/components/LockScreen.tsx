@@ -1,8 +1,27 @@
+/**
+ * Signal — lock screen.
+ *
+ * Shown over the authenticated app after 30 minutes idle. It is a RE-entry,
+ * not a sign-in: the person is already known, so the screen asks for one
+ * thing and gets out of the way.
+ *
+ * AUTHENTICATION IS UNCHANGED. Everything below the handlers is
+ * presentation — the same signInWithPassword / signInWithOAuth calls, the
+ * same provider detection, the same sign-out.
+ *
+ * This was the last surface still on the old design: five animated "aurora"
+ * blobs drifting behind frosted glass, 16px radii, hardcoded whites and
+ * z-index 9999. It borrows the portal's language now — ink ground, hairline
+ * borders, the display face on the clock — so locking the app does not look
+ * like leaving the product.
+ */
+
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Lock, Eye, EyeOff, LogOut } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Eye, EyeOff, LogOut } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { appRootUrl } from '../lib/routes';
+import { EASE_OUT } from './shared/ui';
 import type { Profile } from '../types';
 
 interface LockScreenProps {
@@ -11,7 +30,6 @@ interface LockScreenProps {
   onSignOut: () => void;
 }
 
-// ── Live clock ────────────────────────────────────────────────
 function useClock() {
   const [now, setNow] = useState(new Date());
   useEffect(() => {
@@ -23,30 +41,20 @@ function useClock() {
 
 function pad(n: number) { return String(n).padStart(2, '0'); }
 
-// ── Aurora blobs ──────────────────────────────────────────────
-const BLOBS = [
-  { color: 'rgba(207,247,35,0.35)',  size: 500, delay: 0,   x: ['5%','20%','2%','5%'],   y: ['10%','5%','25%','10%']  },
-  { color: 'rgba(207,247,35,0.25)', size: 420, delay: 5,   x: ['60%','70%','55%','60%'], y: ['60%','40%','70%','60%'] },
-  { color: 'rgba(56,189,248,0.2)',  size: 380, delay: 10,  x: ['75%','65%','80%','75%'], y: ['15%','30%','10%','15%'] },
-  { color: 'rgba(207,247,35,0.2)', size: 350, delay: 7,   x: ['25%','35%','20%','25%'], y: ['75%','65%','80%','75%'] },
-  { color: 'rgba(62,207,142,0.15)', size: 300, delay: 3,   x: ['45%','55%','40%','45%'], y: ['45%','55%','35%','45%'] },
-];
-
 export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProps) {
-  const now         = useClock();
+  const now = useClock();
+  const reduce = useReducedMotion();
   const [password, setPassword] = useState('');
-  const [showPw,   setShowPw]   = useState(false);
-  const [error,    setError]    = useState('');
-  const [loading,  setLoading]  = useState(false);
-  const [shake,    setShake]    = useState(false);
+  const [showPw, setShowPw]     = useState(false);
+  const [error, setError]       = useState('');
+  const [loading, setLoading]   = useState(false);
+  const [shake, setShake]       = useState(false);
   const [provider, setProvider] = useState<'email' | 'google' | 'other'>('email');
-  const inputRef   = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const initials = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
-
   const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const secStr  = pad(now.getSeconds());
-  const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -54,7 +62,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
       if (p === 'google') setProvider('google');
       else if (p && p !== 'email') setProvider('other');
     });
-    setTimeout(() => inputRef.current?.focus(), 400);
+    setTimeout(() => inputRef.current?.focus(), 350);
   }, []);
 
   function triggerShake() {
@@ -97,147 +105,99 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: 0.3, ease: EASE_OUT }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Session locked"
       style={{
-        position: 'fixed', inset: 0, zIndex: 9999,
+        position: 'fixed', inset: 0,
+        // Above the app's own layers (tab bar 50, notification panel 100) and
+        // a documented number rather than an arms race. `isolation` keeps
+        // every z-index inside this overlay local to it.
+        zIndex: 200, isolation: 'isolate',
         background: 'var(--bg-base)',
-        display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
-        overflow: 'hidden',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: 'var(--s-6)',
       }}
     >
-      {/* Aurora background */}
-      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-        {BLOBS.map((blob, i) => (
-          <motion.div
-            key={i}
-            animate={{ x: blob.x, y: blob.y }}
-            transition={{
-              duration: 18 + i * 4,
-              delay: blob.delay,
-              repeat: Infinity,
-              ease: 'easeInOut',
-              repeatType: 'mirror',
-            }}
+      <div style={{ width: '100%', maxWidth: 380 }}>
+        {/* The clock is the one piece of brand on this screen; everything
+            else is the task. */}
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EASE_OUT }}
+          style={{ textAlign: 'center', marginBottom: 'var(--s-10)' }}
+        >
+          <p
+            className="num"
             style={{
-              position: 'absolute',
-              width: blob.size,
-              height: blob.size,
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${blob.color} 0%, transparent 70%)`,
-              filter: 'blur(70px)',
-              transform: 'translate(-50%, -50%)',
+              fontFamily: 'var(--font-display)',
+              fontSize: 76, fontWeight: 800, lineHeight: 0.9,
+              letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0,
             }}
-          />
-        ))}
-        {/* Grain texture overlay */}
-        <div style={{
-          position: 'absolute', inset: 0,
-          backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E\")",
-          opacity: 0.4,
-        }} />
-      </div>
-
-      {/* Content */}
-      <div style={{
-        position: 'relative', zIndex: 1,
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        gap: 0, width: '100%', maxWidth: 400, padding: '0 24px',
-      }}>
-        {/* Clock */}
-        <motion.div
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.15, duration: 0.5, ease: 'easeOut' }}
-          style={{ textAlign: 'center', marginBottom: 4 }}
-        >
-          <div style={{
-            display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4,
-          }}>
-            <span className="syne" style={{
-              fontSize: 88, fontWeight: 900, color: '#fff',
-              lineHeight: 1, letterSpacing: -4,
-              textShadow: '0 0 60px rgba(207,247,35,0.5)',
-            }}>
-              {timeStr}
-            </span>
-            <span className="syne num" style={{
-              fontSize: 28, fontWeight: 700, color: 'rgba(255,255,255,0.4)',
-              lineHeight: 1, letterSpacing: -1, marginBottom: 2,
-            }}>
-              {secStr}
-            </span>
-          </div>
-          <div style={{
-            fontSize: 14, fontWeight: 500, color: 'rgba(255,255,255,0.45)',
-            marginTop: 6, letterSpacing: 0.3,
-          }}>
+          >
+            {timeStr}
+          </p>
+          <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '10px 0 0' }}>
             {dateStr}
-          </div>
+          </p>
         </motion.div>
 
-        {/* Divider */}
-        <div style={{ height: 40 }} />
-
-        {/* Avatar + name */}
+        {/* Who is locked out, so the screen is not anonymous */}
         <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.25, duration: 0.45, ease: 'easeOut' }}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.06, ease: EASE_OUT }}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
+            padding: 'var(--s-3)', marginBottom: 'var(--s-4)',
+            background: 'var(--bg-surface)', border: '1px solid var(--border)',
+            borderRadius: 'var(--r-lg)',
+          }}
         >
-          <div style={{
-            width: 80, height: 80, borderRadius: '50%',
-            background: 'var(--accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 28, fontWeight: 900, color: 'var(--on-accent)',
-            boxShadow: 'none',
-            border: '2px solid rgba(255,255,255,0.12)',
-            overflow: 'hidden',
+          <span style={{
+            width: 38, height: 38, borderRadius: 'var(--r-md)', flexShrink: 0,
+            background: 'var(--accent)', color: 'var(--on-accent)',
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 13, fontWeight: 800, overflow: 'hidden',
           }}>
-            {user.avatar_url ? (
-              <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <span className="syne">{initials}</span>
-            )}
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <div className="syne" style={{ fontSize: 18, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>
+            {user.avatar_url
+              ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : <span className="syne">{initials}</span>}
+          </span>
+          <span style={{ minWidth: 0 }}>
+            <span style={{
+              display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}>
               {user.full_name}
-            </div>
-            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
-              Signal Agency HQ
-            </div>
-          </div>
+            </span>
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>
+              Locked after inactivity
+            </span>
+          </span>
         </motion.div>
 
-        <div style={{ height: 28 }} />
-
-        {/* Auth form */}
+        {/* The one action */}
         <motion.div
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.35, duration: 0.45, ease: 'easeOut' }}
-          style={{ width: '100%' }}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.12, ease: EASE_OUT }}
         >
           {provider === 'google' ? (
             <button
               onClick={() => handleUnlock()}
               style={{
-                width: '100%', height: 52, borderRadius: 16,
-                background: 'rgba(255,255,255,0.09)',
-                border: '1px solid rgba(255,255,255,0.15)',
-                backdropFilter: 'blur(20px)',
-                color: '#fff', fontSize: 15, fontWeight: 700,
-                cursor: 'pointer', display: 'flex', alignItems: 'center',
-                justifyContent: 'center', gap: 10,
-                boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+                width: '100%', minHeight: 46, borderRadius: 'var(--r-md)',
+                background: 'var(--accent)', color: 'var(--on-accent)',
+                border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
               }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24">
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
@@ -246,73 +206,83 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               Continue with Google
             </button>
           ) : (
-            <form onSubmit={handleUnlock} style={{ width: '100%' }}>
+            <form onSubmit={handleUnlock}>
+              <label htmlFor="lock-password" className="sr-only">Password</label>
               <motion.div
-                animate={shake ? { x: [-8, 8, -6, 6, -3, 3, 0] } : { x: 0 }}
-                transition={{ duration: 0.45 }}
+                // The shake is the error arriving before you have read it.
+                // Skipped entirely under reduced motion, where the message
+                // below carries it instead.
+                animate={shake && !reduce ? { x: [-7, 7, -5, 5, -2, 2, 0] } : { x: 0 }}
+                transition={{ duration: 0.42 }}
                 style={{
-                  display: 'flex', alignItems: 'center',
-                  background: 'rgba(255,255,255,0.08)',
-                  border: `1px solid ${error ? 'rgba(240,68,56,0.6)' : 'rgba(255,255,255,0.15)'}`,
-                  backdropFilter: 'blur(20px)',
-                  borderRadius: 16, overflow: 'hidden',
-                  boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+                  display: 'flex', alignItems: 'center', overflow: 'hidden',
+                  background: 'var(--bg-surface)',
+                  border: `1px solid ${error ? 'var(--danger)' : 'var(--border-hi)'}`,
+                  borderRadius: 'var(--r-md)',
                 }}
               >
-                <Lock size={16} style={{ color: 'rgba(255,255,255,0.3)', marginLeft: 16, flexShrink: 0 }} />
                 <input
+                  id="lock-password"
                   ref={inputRef}
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={e => { setPassword(e.target.value); setError(''); }}
-                  placeholder="Enter password to unlock"
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'lock-error' : undefined}
                   style={{
-                    flex: 1, height: 52, background: 'transparent',
-                    border: 'none', outline: 'none',
-                    color: 'var(--on-accent)', fontSize: 15, padding: '0 12px',
-                    caretColor: 'var(--accent)',
+                    flex: 1, minWidth: 0, height: 46, background: 'transparent',
+                    border: 'none', outline: 'none', fontFamily: 'inherit',
+                    color: 'var(--text-primary)', fontSize: 15,
+                    padding: '0 14px', caretColor: 'var(--accent)',
                   }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw(v => !v)}
+                  aria-pressed={showPw}
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer',
-                    color: 'rgba(255,255,255,0.3)', padding: '0 14px', height: 52,
+                    color: 'var(--text-faint)', padding: '0 12px', height: 46,
                     display: 'flex', alignItems: 'center',
                   }}
                 >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
                 <button
                   type="submit"
                   disabled={loading || !password}
                   style={{
-                    height: 52, paddingInline: 18,
-                    background: 'var(--accent)',
-                    border: 'none', cursor: loading || !password ? 'not-allowed' : 'pointer',
-                    color: 'var(--on-accent)', fontSize: 13, fontWeight: 700,
-                    opacity: loading || !password ? 0.5 : 1,
-                    transition: 'opacity 0.2s',
-                    borderLeft: '1px solid rgba(255,255,255,0.1)',
+                    height: 46, paddingInline: 18, flexShrink: 0,
+                    // Disabled goes NEUTRAL rather than faded acid. Acid at
+                    // 50% opacity over ink lands on a muddy olive that reads
+                    // as a broken colour instead of an inactive control.
+                    background: loading || !password ? 'var(--bg-elevated)' : 'var(--accent)',
+                    color: loading || !password ? 'var(--text-faint)' : 'var(--on-accent)',
+                    border: 'none', fontSize: 13, fontWeight: 700,
+                    cursor: loading || !password ? 'not-allowed' : 'pointer',
+                    transition: 'background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out)',
                   }}
                 >
-                  {loading ? '…' : 'Unlock'}
+                  {loading ? 'Unlocking…' : 'Unlock'}
                 </button>
               </motion.div>
             </form>
           )}
 
-          {/* Error */}
           <AnimatePresence>
             {error && (
               <motion.p
-                initial={{ opacity: 0, y: -4 }}
+                id="lock-error"
+                role="alert"
+                initial={reduce ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 style={{
-                  color: 'rgba(240,68,56,0.9)', fontSize: 13,
-                  textAlign: 'center', marginTop: 10,
+                  color: 'var(--danger)', fontSize: 13,
+                  textAlign: 'center', margin: '12px 0 0',
                 }}
               >
                 {error}
@@ -320,40 +290,22 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
             )}
           </AnimatePresence>
 
-          {/* Sign out */}
-          <div style={{ textAlign: 'center', marginTop: 24 }}>
+          <div style={{ textAlign: 'center', marginTop: 'var(--s-6)' }}>
             <button
               onClick={onSignOut}
               style={{
                 background: 'none', border: 'none', cursor: 'pointer',
-                color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: 500,
+                color: 'var(--text-faint)', fontSize: 13, fontWeight: 600,
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                transition: 'color 0.2s',
+                minHeight: 44, padding: '0 8px',
               }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.6)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.3)')}
             >
-              <LogOut size={13} />
+              <LogOut size={13} strokeWidth={2} aria-hidden />
               Sign out instead
             </button>
           </div>
         </motion.div>
       </div>
-
-      {/* Bottom branding */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.6 }}
-        style={{
-          position: 'absolute', bottom: 28,
-          color: 'rgba(255,255,255,0.15)',
-          fontSize: 11, letterSpacing: 2, fontWeight: 600,
-          textTransform: 'uppercase',
-        }}
-      >
-        Signal Agency HQ
-      </motion.div>
     </motion.div>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
+import { StatStrip, CenteredState, EmptyState } from '../shared/ui';
 import { getOpportunities, getOpportunityById, setOpportunityInterest } from '../../lib/db';
 import {
   compensationLabel, deliverableLabel, deliverablesSummary,
@@ -107,22 +108,7 @@ function CardSkeleton() {
   );
 }
 
-function EmptyState({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
-  return (
-    <div style={{ ...cardStyle, padding: '40px 24px', textAlign: 'center' }}>
-      <span aria-hidden style={{
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        width: 44, height: 44, borderRadius: 14, marginBottom: 14,
-        background: 'var(--bg-elevated)', color: 'var(--text-faint)',
-      }}>
-        <Inbox size={20} strokeWidth={1.8} />
-      </span>
-      <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>{title}</p>
-      <p style={{ fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.6, maxWidth: 380, margin: '0 auto' }}>{body}</p>
-      {action && <div style={{ marginTop: 16 }}>{action}</div>}
-    </div>
-  );
-}
+// EmptyState is the shared primitive — this file had a fourth private copy.
 
 // ── Opportunity card ──────────────────────────────────────────
 
@@ -452,24 +438,17 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
         </p>
       </header>
 
-      {/* Summary — derived from what this creator can actually see */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" style={{ marginBottom: 18 }}>
-        {[
-          { label: 'Available', value: counts.available },
+      {/* Summary, with a point of view. "Available" leads because it is the
+          only figure a creator can act on right now; the rest are context. */}
+      <StatStrip
+        loading={loading}
+        primary={{ label: 'Available to you', value: counts.available }}
+        stats={[
           { label: 'Invited', value: counts.invited },
           { label: 'Interested', value: counts.interested },
-          { label: 'Closing soon', value: counts.closing },
-        ].map(s => (
-          <div key={s.label} style={{ ...cardStyle, padding: '14px 16px' }}>
-            <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', lineHeight: 1.35, minHeight: 30 }}>
-              {s.label}
-            </p>
-            <p className="num" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-              {loading ? '—' : s.value}
-            </p>
-          </div>
-        ))}
-      </div>
+          { label: 'Closing soon', value: counts.closing, tone: counts.closing > 0 ? 'warning' : 'default' },
+        ]}
+      />
 
       {/* Search + filters */}
       <div className="flex flex-col sm:flex-row gap-3" style={{ marginBottom: 18 }}>
@@ -563,6 +542,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           />
         ) : (
           <EmptyState
+            icon={Inbox}
             title="Nothing new right now"
             body="We'll show partnerships here when they match your profile or you're invited to a campaign."
             action={onNavigate && (

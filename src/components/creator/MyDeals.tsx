@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
-import { Page, PageHeader, PageSkeleton, EmptyState, Button } from '../shared/ui';
+import { Page, PageHeader, PageSkeleton, EmptyState, Button, StatStrip, CenteredState } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
 import { getDeals } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -762,17 +762,19 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
     return (
       <Page>
         <PageHeader title="Campaigns" subtitle="Your campaigns and brand partnerships" />
-        <EmptyState
-          icon={Briefcase}
-          title="No campaigns yet"
-          body="When Signal matches you with a brand, the campaign and its brief appear here."
-          action={onNavigate && (
-            <Button onClick={() => onNavigate('opportunities')}>
-              Browse opportunities
-              <ArrowUpDown size={14} strokeWidth={2.5} style={{ transform: 'rotate(45deg)' }} />
-            </Button>
-          )}
-        />
+        <CenteredState>
+          <EmptyState
+            icon={Briefcase}
+            title="No campaigns yet"
+            body="When Signal matches you with a brand, the campaign and its brief appear here."
+            action={onNavigate && (
+              <Button onClick={() => onNavigate('opportunities')}>
+                Browse opportunities
+                <ArrowUpDown size={14} strokeWidth={2.5} style={{ transform: 'rotate(45deg)' }} />
+              </Button>
+            )}
+          />
+        </CenteredState>
       </Page>
     );
   }
@@ -784,47 +786,17 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
           page said "My Deals", which reads as having clicked the wrong thing. */}
       <PageHeader title="Campaigns" subtitle="Your campaigns and brand partnerships" />
 
-      {/* 4-stat summary bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          {
-            label: 'Active Deals',
-            value: String(activeDeals.length),
-            icon: <Briefcase size={14} style={{ color: 'var(--accent-text)' }} />,
-            color: 'var(--accent-text)',
-          },
-          {
-            label: 'Total Deal Value',
-            value: formatCurrency(totalDealValue),
-            icon: <DollarSign size={14} style={{ color: 'var(--success)' }} />,
-            color: 'var(--success)',
-          },
-          {
-            label: 'Pending Review',
-            value: String(pendingDeals.length),
-            icon: <Clock size={14} style={{ color: 'var(--warning)' }} />,
-            color: 'var(--warning)',
-          },
-          {
-            label: 'Avg Deal Value',
-            value: formatCurrency(avgDealValue),
-            icon: <TrendingUp size={14} style={{ color: 'var(--text-secondary)' }} />,
-            color: 'var(--text-secondary)',
-          },
-        ].map(stat => (
-          <div key={stat.label} className="glass-card rounded-2xl p-4 flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              {stat.icon}
-              <span className="text-[10px] uppercase tracking-wide font-bold" style={{ color: 'var(--text-faint)' }}>
-                {stat.label}
-              </span>
-            </div>
-            <div className="syne num text-lg font-black leading-none" style={{ color: stat.color }}>
-              {stat.value}
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Active campaigns leads: it is the number that answers "what am I
+          working on". The other three are context, not four equal claims. */}
+      <StatStrip
+        primary={{ label: 'Active campaigns', value: activeDeals.length }}
+        stats={[
+          { label: 'Pending review', value: pendingDeals.length,
+            tone: pendingDeals.length > 0 ? 'warning' : 'default' },
+          { label: 'Total value', value: formatCurrency(totalDealValue), tone: 'success' },
+          { label: 'Average', value: formatCurrency(avgDealValue) },
+        ]}
+      />
 
       {/* Pending alert banner */}
       <AnimatePresence>
