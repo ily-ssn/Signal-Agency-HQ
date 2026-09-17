@@ -151,18 +151,16 @@ function PublicNav() {
           >
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
+                {/* Hover and focus states live in public.css — see the note
+                    there on why they are not inline handlers. */}
                 <a
                   href={link.href}
                   style={{
                     fontSize: 13,
                     fontWeight: 600,
                     letterSpacing: '-0.01em',
-                    color: 'var(--pub-on-ink-mute)',
                     textDecoration: 'none',
-                    transition: 'color 200ms',
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--pub-on-ink)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--pub-on-ink-mute)')}
                 >
                   {link.label}
                 </a>
@@ -801,7 +799,7 @@ function BrandSpread() {
           onInk={false}
         />
 
-        <div className="pub-split">
+        <div className="pub-split pub-split-flip">
           <CapabilityList items={BRAND_ITEMS} onInk={false} />
 
           <motion.div

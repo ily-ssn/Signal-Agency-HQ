@@ -161,8 +161,14 @@
   transition: color 200ms var(--ease-out, ease);
 }
 
-.signal-portal .portal-tab[aria-selected='true'] {
+.signal-portal .portal-tab[aria-pressed='true'] {
   color: var(--pub-on-ink);
+}
+
+/* The unselected option had no hover state at all, so the only thing telling
+   you it was interactive was the cursor. */
+.signal-portal .portal-tab[aria-pressed='false']:hover {
+  color: var(--pub-on-ink-mute);
 }
 
 .signal-portal .portal-tab-rule {

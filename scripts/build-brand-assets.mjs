@@ -33,6 +33,7 @@ const PHOTO_WIDTHS = [480, 640, 960, 1280, 1536];
 const MARK_BOX = { left: 418, top: 114, width: 1006, height: 425 };
 
 const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
+const SIGNAL = { r: 207, g: 247, b: 35, alpha: 1 }; // --pub-signal
 
 /**
  * Every supplied photograph, named for what it SHOWS rather than the slot it
@@ -135,12 +136,66 @@ async function buildLogo() {
   await (await icon(512, 0.6)).toFile(join(OUT, 'icon-maskable-512.png'));
 }
 
+/**
+ * Social card (og:image), 1200x630.
+ *
+ * Built from the same originals as everything else rather than exported by
+ * hand, so it cannot drift from the brand when the logo or photography
+ * changes. No rendered text: the container has no access to the brand
+ * webfonts, and a social card set in a fallback face is worse than one with
+ * no words on it. The lockup already reads "SIGNAL / AGENCY".
+ *
+ * Composition mirrors the site's hero — ink left, an editorial frame bleeding
+ * off the right, divided by a single lime hairline.
+ */
+async function buildSocialCard() {
+  const W = 1200;
+  const H = 630;
+  const PHOTO_W = 520;
+  const SEAM = 4;
+
+  // 'top', not attention-based cropping: the saliency pass centred on the
+  // body and sliced the cap off the top of the frame. A portrait cropped to
+  // landscape should lose feet, never a head.
+  const photo = await sharp(join(SRC, 'signal-cap-portrait.png'))
+    .resize({ width: PHOTO_W, height: H, fit: 'cover', position: 'top' })
+    .toBuffer();
+
+  const lockup = await sharp(join(SRC, 'signal-logo.png'))
+    .trim({ threshold: 10 })
+    .resize({ width: 430 })
+    .toBuffer({ resolveWithObject: true });
+
+  const seam = await sharp({
+    create: { width: SEAM, height: H, channels: 4, background: SIGNAL },
+  })
+    .png()
+    .toBuffer();
+
+  await sharp({ create: { width: W, height: H, channels: 4, background: INK } })
+    .composite([
+      { input: photo, left: W - PHOTO_W, top: 0 },
+      { input: seam, left: W - PHOTO_W - SEAM, top: 0 },
+      {
+        input: lockup.data,
+        left: 84,
+        top: Math.round((H - lockup.info.height) / 2),
+      },
+    ])
+    // JPEG, not PNG: the card is mostly photograph, and the PNG came out at
+    // 827KB. Scrapers fetch this synchronously while rendering a preview, so
+    // weight is a functional property here, not a nicety.
+    .jpeg({ quality: 88, mozjpeg: true, chromaSubsampling: '4:4:4' })
+    .toFile(join(OUT, 'og-card.jpg'));
+}
+
 async function main() {
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
 
   const manifest = await buildPhotos();
   await buildLogo();
+  await buildSocialCard();
   await writeFile(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
   const files = (await readdir(OUT)).sort();

@@ -1,11 +1,11 @@
 {
   "name": "Signal Agency",
   "short_name": "Signal",
-  "description": "Influencer talent management platform",
+  "description": "Creator management and influencer marketing.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0f",
-  "theme_color": "#6366f1",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
   "orientation": "portrait-primary",
   "icons": [
     {

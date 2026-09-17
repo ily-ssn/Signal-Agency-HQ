@@ -297,6 +297,18 @@
   min-height: 44px;
 }
 
+/* In CSS rather than inline onMouseEnter handlers, which never fire for a
+   keyboard user — the links brightened on hover and stayed muted on focus. */
+.signal-public .pub-nav-links a {
+  color: var(--pub-on-ink-mute);
+  transition: color 200ms var(--ease-out, ease);
+}
+
+.signal-public .pub-nav-links a:hover,
+.signal-public .pub-nav-links a:focus-visible {
+  color: var(--pub-on-ink);
+}
+
 .signal-public .pub-wordmark {
   display: inline-flex;
   align-items: center;
@@ -441,6 +453,25 @@
   .signal-public .pub-split-aside {
     position: sticky;
     top: 104px;
+  }
+
+  /* Brands mirrors Creators — same head, same numbered list, same paper.
+     Two of the seven spreads reading identically at squint distance is the
+     generated look, so this one leads with the image column instead.
+     Visual order only: the DOM keeps list-then-aside, and the aside holds no
+     focusable content, so reading and tab order are unaffected. */
+  .signal-public .pub-split-flip {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  }
+
+  .signal-public .pub-split-flip > :first-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .signal-public .pub-split-flip > .pub-split-aside {
+    grid-column: 1;
+    grid-row: 1;
   }
 }
 

@@ -125,14 +125,19 @@ function LoginForm({
         </p>
       </motion.div>
 
-      {/* Creator / Agency. Drives signal_login_intent — see the file header. */}
-      <div className="portal-tabs" role="tablist" aria-label="Portal">
+      {/* Creator / Agency. Drives signal_login_intent — see the file header.
+          These are toggle buttons, not tabs: choosing one changes the copy and
+          the post-auth guard, but the same form stays mounted. The ARIA tab
+          pattern promises a tabpanel to move to and arrow-key navigation
+          between tabs, neither of which exists here, so a screen reader was
+          being told "tab 1 of 2" and then finding nothing to enter. A grouped
+          pair of pressed buttons describes what this control actually is. */}
+      <div className="portal-tabs" role="group" aria-label="Account type">
         {TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
-            role="tab"
-            aria-selected={loginType === tab.id}
+            aria-pressed={loginType === tab.id}
             className="portal-tab"
             onClick={() => setLoginType(tab.id)}
           >
@@ -299,6 +304,17 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const [errorText, setErrorText] = useState(initialError);
   const [loginType, setLoginType] = useState<LoginType>('influencer');
   const prefersReduced = useReducedMotion();
+
+  // The portal is a real destination people bookmark and land on directly,
+  // so it needs its own tab title rather than inheriting whichever one the
+  // app or the public site set last.
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Sign in — Signal';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
 
   // Auth-level errors (e.g. profile lookup failure after sign-in) arrive
   // via props after mount — mirror them into the visible error state.
