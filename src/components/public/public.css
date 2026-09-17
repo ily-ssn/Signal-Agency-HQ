@@ -304,6 +304,22 @@
 
 /* ── Marquee ─────────────────────────────────────────────────────────── */
 
+/* The bar spans the full viewport and sits ABOVE the hero photograph.
+   Without the stacking context it has no z-index, so .hero-frame (z-index 1)
+   painted over its right half and the ticker appeared to stop halfway across
+   the page. Solid ink rather than a translucent wash: it should read as a
+   deliberate full-width band cutting across the image, not as a panel that
+   happens to be see-through. */
+.signal-public .pub-marquee {
+  position: relative;
+  z-index: 2;
+  background: var(--pub-ink);
+  border-top: 1px solid var(--pub-ink-line-soft);
+  border-bottom: 1px solid var(--pub-ink-line-soft);
+  padding: 18px 0;
+  overflow: hidden;
+}
+
 .signal-public .pub-marquee-track {
   display: flex;
   width: max-content;

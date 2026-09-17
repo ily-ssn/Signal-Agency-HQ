@@ -496,14 +496,7 @@ function MarqueeRow() {
 
 function Marquee() {
   return (
-    <div
-      style={{
-        borderTop: '1px solid var(--pub-ink-line-soft)',
-        borderBottom: '1px solid var(--pub-ink-line-soft)',
-        padding: '18px 0',
-        overflow: 'hidden',
-      }}
-    >
+    <div className="pub-marquee">
       {/* Decorative: the same words appear as real content in the sections
           below, so the whole strip is hidden from assistive tech. */}
       <div className="pub-marquee-track">
