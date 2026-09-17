@@ -1,6 +1,14 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 --  Signal — clear legacy RLS helper functions
 --
+--  SUPERSEDED — you almost certainly do not need this any more.
+--
+--  001 now drops a mismatched helper itself, in a DO block immediately before
+--  it redefines the three functions, so the failure below is self-healing.
+--  This file is kept only for a database where 001 cannot be re-run at all.
+--  Verified: 001 through 015 apply cleanly to an empty database with a legacy
+--  text-returning current_user_role() already present.
+--
 --  Run this ONCE, on its own, if applying 001 fails with:
 --      ERROR: 42P13: cannot change return type of existing function
 --      HINT:  Use DROP FUNCTION current_user_role() first.
