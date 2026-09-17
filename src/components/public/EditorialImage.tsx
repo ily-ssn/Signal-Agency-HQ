@@ -25,7 +25,7 @@ export type EditorialAsset =
   | 'duo-right';
 
 interface AssetMeta {
-  /** Intrinsic dimensions of the largest generated file, for the ratio box. */
+  /** Editorial frame dimensions; kept stable when source photographs change. */
   w: number;
   h: number;
   /** Widest generated variant — anything above it would be an upscale. */
@@ -37,38 +37,38 @@ export const ASSETS: Record<EditorialAsset, AssetMeta> = {
   selfie: {
     w: 1536,
     h: 1024,
-    max: 1536,
-    alt: 'A creator filming to camera in a home studio at dusk, surrounded by prints, lighting and a laptop.',
+    max: 640,
+    alt: 'Friends taking a selfie together at a tropical restaurant.',
   },
   camera: {
     w: 1536,
     h: 1024,
-    max: 1536,
-    alt: 'A creator holding a camera at a studio desk, with a wall of prints and reference images behind.',
+    max: 960,
+    alt: 'A man in a cap seated at a desk with a camera and laptop.',
   },
   workspace: {
     w: 1536,
     h: 1024,
     max: 1536,
-    alt: 'A creator working at a laptop in the evening, city skyline through the window behind.',
+    alt: 'A woman wearing glasses using a laptop while lying on a bed.',
   },
   duo: {
     w: 1536,
     h: 1024,
-    max: 1536,
-    alt: 'Two creators at work: one reviewing an edit by ring light, one reading on a phone.',
+    max: 960,
+    alt: 'Two models wearing matching blue and white jerseys against a grey studio backdrop.',
   },
   'duo-left': {
     w: 760,
     h: 1024,
-    max: 640,
-    alt: 'A creator reviewing an edit on a laptop beside a ring light.',
+    max: 960,
+    alt: 'A woman in a cream tracksuit seated beside a podcast microphone.',
   },
   'duo-right': {
     w: 760,
     h: 1024,
-    max: 640,
-    alt: 'A creator in headphones reading on a phone, city skyline behind.',
+    max: 960,
+    alt: 'A smiling woman holding a microphone with a laptop in front of her.',
   },
 };
 

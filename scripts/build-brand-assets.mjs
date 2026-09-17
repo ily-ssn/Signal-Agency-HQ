@@ -18,7 +18,7 @@ import { join } from 'node:path';
 const SRC = 'public/brand';
 const OUT = join(SRC, 'generated');
 
-// Source photographs are 1536x1024, so anything wider is upscaling.
+// Generate only widths supported by each original photograph.
 const PHOTO_WIDTHS = [640, 960, 1280, 1536];
 
 // Measured from the original with an alpha scan: the lime mark occupies
@@ -29,14 +29,12 @@ const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
 
 /** Photographs: responsive AVIF + WebP at each width. */
 const PHOTOS = [
-  { file: 'signal-creator-selfie.png', name: 'selfie' },
-  { file: 'signal-creator-camera.png', name: 'camera' },
-  { file: 'signal-creator-workspace.png', name: 'workspace' },
-  { file: 'signal-creator-duo.png', name: 'duo' },
-  // The duo original is a diptych; its two panels are far more useful as
-  // separate portraits in an editorial grid than as one wide frame.
-  { file: 'signal-creator-duo.png', name: 'duo-left', crop: { left: 0, top: 0, width: 760, height: 1024 } },
-  { file: 'signal-creator-duo.png', name: 'duo-right', crop: { left: 776, top: 0, width: 760, height: 1024 } },
+  { file: 'signal-friends-selfie.png', name: 'selfie' },
+  { file: 'signal-creator-desk.png', name: 'camera' },
+  { file: 'signal-creator-laptop.png', name: 'workspace' },
+  { file: 'signal-jersey-duo.png', name: 'duo' },
+  { file: 'signal-podcast-portrait.png', name: 'duo-left' },
+  { file: 'signal-creator-microphone.png', name: 'duo-right' },
 ];
 
 async function buildPhotos() {
