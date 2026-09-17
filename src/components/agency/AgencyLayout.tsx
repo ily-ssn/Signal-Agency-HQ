@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail,
   X, FileText, Search, Menu, Sun, Moon, UserCheck,
@@ -14,6 +14,7 @@ import { useRoute } from '../../lib/router';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
+import { EASE_OUT } from '../shared/ui';
 const CommsHub               = React.lazy(() => import('./CommsHub'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
 const InvoiceGenerator       = React.lazy(() => import('./InvoiceGenerator'));
@@ -79,13 +80,13 @@ function notifAccent(type: string): string {
 
 // ── Spring config ─────────────────────────────────────────────
 const TAB_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38 };
-const PAGE_SPRING = { type: 'spring' as const, stiffness: 280, damping: 28 };
 
 // ── Main component ────────────────────────────────────────────
 export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
   // The URL decides the page. The old default was 'command', a surface that
   // no longer exists — staff now land on Applications, which is the thing
   // that actually needs a human every day.
+  const reduceMotion = useReducedMotion();
   const [route, go] = useRoute();
   const activePage = (AGENCY_NAV.some(n => n.id === route.page)
     ? route.page
@@ -236,7 +237,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       <button
                         key={item.id}
                         onClick={() => navigate(item.id)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors duration-150"
                         style={{
                           background: isActive ? 'var(--accent-dim)' : 'transparent',
                           color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
@@ -406,7 +407,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             {/* Search / command palette trigger — wide */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-all"
+              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-colors"
               style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)', minWidth: 260 }}
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
@@ -493,14 +494,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       ) : notifications.slice(0, 8).map((n, i) => {
                         const GRADS: Record<string, string> = {
                           deal: 'var(--accent)',
-                          payment: 'linear-gradient(135deg,var(--success),#059669)',
-                          content: 'linear-gradient(135deg,#a855f7,var(--accent))',
-                          training: 'linear-gradient(135deg,var(--warning),#d97706)',
-                          growth: 'linear-gradient(135deg,#14b8a6,#0d9488)',
-                          negotiation: 'linear-gradient(135deg,#f97316,#ea580c)',
-                          warning: 'linear-gradient(135deg,var(--danger),#dc2626)',
-                          success: 'linear-gradient(135deg,var(--success),#047857)',
-                          info: 'linear-gradient(135deg,var(--accent),#4f46e5)',
+                          payment: 'var(--success)',
+                          content: 'var(--accent)',
+                          training: 'var(--warning)',
+                          growth: 'var(--accent)',
+                          negotiation: '#f97316',
+                          warning: 'var(--danger)',
+                          success: 'var(--success)',
+                          info: 'var(--text-secondary)',
                         };
                         return (
                           <div
@@ -598,10 +599,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={PAGE_SPRING}
+              // ONE page transition across both layouts. Creator faded on Y in
+              // 180ms; staff slid on X with a spring. Two different answers to
+              // the same question made the product feel like two products.
+              // Reduced motion gets the final state immediately.
+              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
             >
               <ErrorBoundary>{renderPage()}</ErrorBoundary>
             </motion.div>

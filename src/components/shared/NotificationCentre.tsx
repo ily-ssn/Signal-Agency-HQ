@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { isAppPage, type AppPage } from '../../lib/router';
+import { PageSkeleton } from './ui';
 import { getNotifications, subscribeToNotifications } from '../../lib/db';
 
 // ── Types ─────────────────────────────────────────────────────
@@ -64,14 +65,17 @@ function isThisWeek(isoString: string): boolean {
 function AvatarCircle({ title, type }: { title: string; type: AppNotification['type'] }) {
   const GRADIENTS: Record<string, string> = {
     deal:        'var(--accent)',
-    payment:     'linear-gradient(135deg, var(--success), #059669)',
-    content:     'linear-gradient(135deg, #a855f7, var(--accent))',
-    training:    'linear-gradient(135deg, var(--warning), #d97706)',
-    growth:      'linear-gradient(135deg, #14b8a6, #0d9488)',
-    negotiation: 'linear-gradient(135deg, #f97316, #ea580c)',
-    warning:     'linear-gradient(135deg, var(--danger), #dc2626)',
-    success:     'linear-gradient(135deg, var(--success), #047857)',
-    info:        'linear-gradient(135deg, var(--accent), #4f46e5)',
+    // Flat tokens. Each of these was a bespoke gradient through a hue that
+    // appears nowhere else — purple, teal, orange, indigo — so the
+    // notification list carried eight colours the product does not own.
+    payment:     'var(--success)',
+    content:     'var(--accent)',
+    training:    'var(--warning)',
+    growth:      'var(--accent)',
+    negotiation: 'var(--warning)',
+    warning:     'var(--warning)',
+    success:     'var(--success)',
+    info:        'var(--text-secondary)',
   };
   return (
     <div style={{
@@ -295,10 +299,16 @@ function EmptyNotifications() {
 
 export default function NotificationCentre({ user, onNavigate }: Props) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  // Without this the component started from [] and rendered "You're all set —
+  // no notifications" while the request was still in flight, which is a claim
+  // about the reader's own data that had not been checked yet.
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    getNotifications(user.id, 100).then(n => { if (!cancelled) setNotifications(n); });
+    getNotifications(user.id, 100)
+      .then(n => { if (!cancelled) setNotifications(n); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     const unsub = subscribeToNotifications(user.id, n => {
       setNotifications(prev => [n, ...prev]);
     });
@@ -360,11 +370,8 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
 
   return (
     <div
-      style={{
-        minHeight: '100%',
-        background: 'var(--bg-base)',
-        padding: '0 0 40px',
-      }}
+      className="page-pad mobile-nav-pad mx-auto"
+      style={{ minHeight: '100%', maxWidth: 1180 }}
     >
       {/* ── Header ── */}
       <div
@@ -372,8 +379,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
           display: 'flex',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
-          padding: '36px 28px 20px',
-          maxWidth: 800,
+          paddingBottom: 20,
         }}
       >
         <div>
@@ -419,7 +425,7 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
       </div>
 
       {/* ── Pill tabs with counts ── */}
-      <div style={{ display: 'flex', gap: 6, padding: '0 28px 24px', flexWrap: 'wrap', maxWidth: 800 }}>
+      <div style={{ display: 'flex', gap: 6, paddingBottom: 24, flexWrap: 'wrap' }}>
         {([
           { id: 'all' as FilterTab, label: 'All', count: notifications.length },
           { id: 'deal' as FilterTab, label: 'Deals', count: notifications.filter(n => n.type === 'deal').length },
@@ -483,8 +489,10 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
       </div>
 
       {/* ── Notification list ── */}
-      <div style={{ padding: '0 28px 40px', maxWidth: 800 }}>
-        {filteredNotifications.length === 0 ? (
+      <div style={{ paddingBottom: 40 }}>
+        {loading ? (
+          <PageSkeleton rows={4} />
+        ) : filteredNotifications.length === 0 ? (
           <EmptyNotifications />
         ) : (
           <AnimatePresence mode="popLayout">

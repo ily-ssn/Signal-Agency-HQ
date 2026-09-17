@@ -174,7 +174,7 @@ export default function InvoiceGenerator({ user: _user }: Props) {
   ];
 
   return (
-    <div className="page-pad mobile-nav-pad" style={{ minHeight: '100vh', background: 'var(--bg-base)' }}>
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
       {/* Header */}
       <div style={{ paddingTop: 24, paddingBottom: 20 }}>
         <div className="flex items-center gap-2" style={{ marginBottom: 4 }}>

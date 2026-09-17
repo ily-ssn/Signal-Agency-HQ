@@ -299,7 +299,7 @@ function StepIcon({ children }: { children: React.ReactNode }) {
         transition={{ type: 'spring', stiffness: 500, damping: 24, delay: 0.05 }}
         style={{
           width: 72, height: 72, borderRadius: 24,
-          background: 'linear-gradient(135deg, rgba(207,247,35,0.2), rgba(207,247,35,0.15))',
+          background: 'rgba(207,247,35,0.18)',
           border: '1px solid rgba(207,247,35,0.3)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           boxShadow: 'none',

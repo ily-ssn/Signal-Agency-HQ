@@ -89,7 +89,7 @@ export default function RegistrationApprovals({ user }: Props) {
   ];
 
   return (
-    <div className="page-pad" style={{ paddingBottom: 80 }}>
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 80 }}>
 
       {/* Header */}
       <motion.div

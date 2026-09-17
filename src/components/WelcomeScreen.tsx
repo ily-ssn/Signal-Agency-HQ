@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Zap, BarChart2, BookOpen, MessageCircle,
-  Users, Layers, Target, TrendingUp, ArrowRight, Sparkles,
+  Zap, MessageCircle, Briefcase, Wallet, ImageIcon,
+  UserCheck, FileCheck, Mail, ArrowRight, Sparkles,
 } from 'lucide-react';
 import type { Profile } from '../types';
 import { nameToGradient } from '../lib/avatarGradient';
@@ -12,18 +12,29 @@ interface Props {
   onDismiss: () => void;
 }
 
+/**
+ * What the product actually does.
+ *
+ * These lists had drifted into a promise: the creator screen advertised a
+ * Training Academy and Growth Analytics, and the staff screen an AI Command
+ * Centre, a Creator Roster, a Deal Pipeline and Smart Match — six surfaces,
+ * none of which still exist. This is the first screen a new account sees, so
+ * it is the worst possible place to describe software that is not there.
+ *
+ * Every entry below maps to a page in the navigation.
+ */
 const AGENCY_FEATURES = [
-  { icon: Zap,           color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)',   title: 'AI Command Centre',  desc: 'Live pipeline intelligence and AI-generated daily priorities.' },
-  { icon: Users,         color: 'var(--success)', bg: 'rgba(62,207,142,0.15)',   title: 'Creator Roster',     desc: 'Health scores, deal history, and one-tap AI pitch generation.' },
-  { icon: Layers,        color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)',   title: 'Deal Pipeline',      desc: 'Kanban board with stage tracking and contract generation.' },
-  { icon: Target,        color: '#38bdf8', bg: 'rgba(56,189,248,0.15)',   title: 'Smart Match',        desc: 'AI matches creators to brand opportunities with fit scoring.' },
+  { icon: UserCheck,     color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)', title: 'Applications',     desc: 'Review creators who have applied, and approve or decline them.' },
+  { icon: FileCheck,     color: 'var(--success)',     bg: 'rgba(62,207,142,0.15)', title: 'Content Approval', desc: 'Review deliverables against the brief and send revisions back.' },
+  { icon: MessageCircle, color: 'var(--warning)',     bg: 'rgba(245,165,36,0.15)', title: 'Messages',         desc: 'Talk to creators directly, without leaving the platform.' },
+  { icon: Mail,          color: 'var(--text-secondary)', bg: 'var(--bg-elevated)', title: 'Creator Invite',   desc: 'Compose a Signal invitation and copy it straight into Gmail.' },
 ];
 
 const CREATOR_FEATURES = [
-  { icon: TrendingUp,    color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)',   title: 'Deals & Earnings',   desc: 'Track every deal from pitch to payment with AI forecasts.' },
-  { icon: BarChart2,     color: 'var(--success)', bg: 'rgba(62,207,142,0.15)',   title: 'Growth Analytics',   desc: 'Platform breakdowns and AI diagnosis for stagnation.' },
-  { icon: BookOpen,      color: 'var(--warning)', bg: 'rgba(245,165,36,0.15)',   title: 'Training Academy',   desc: 'Level up your content and brand partnership skills.' },
-  { icon: MessageCircle, color: '#38bdf8', bg: 'rgba(56,189,248,0.15)',   title: 'Direct Comms',       desc: 'Message your manager with AI-suggested professional replies.' },
+  { icon: Zap,           color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)', title: 'Opportunities', desc: 'Partnerships matched to your profile, with the terms stated up front.' },
+  { icon: Briefcase,     color: 'var(--success)',     bg: 'rgba(62,207,142,0.15)', title: 'Campaigns',     desc: 'Every live campaign, its brief, its deadline and what it needs from you.' },
+  { icon: Wallet,        color: 'var(--warning)',     bg: 'rgba(245,165,36,0.15)', title: 'Money',         desc: 'What is agreed, what is due, and what has cleared.' },
+  { icon: ImageIcon,     color: 'var(--text-secondary)', bg: 'var(--bg-elevated)', title: 'Media Kit',     desc: 'A current, shareable kit generated from your profile.' },
 ];
 
 function getRoleLabel(role: Profile['role']): string {
@@ -94,7 +105,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             <h1
               className="syne text-4xl font-black leading-tight mb-4"
               style={{
-                background: 'linear-gradient(135deg, var(--text-primary) 30%, #a5b4fc 70%, var(--accent))',
+                background: 'var(--text-primary)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
@@ -115,9 +126,9 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
               transition={{ delay: 0.5, type: 'spring' }}
               className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold"
               style={{
-                background: 'linear-gradient(135deg, rgba(207,247,35,0.2), rgba(207,247,35,0.15))',
+                background: 'rgba(207,247,35,0.18)',
                 border: '1px solid rgba(207,247,35,0.35)',
-                color: '#a5b4fc',
+                color: 'var(--text-secondary)',
               }}
             >
               <span
@@ -145,7 +156,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             <h2
               className="syne text-2xl font-black"
               style={{
-                background: 'linear-gradient(135deg, var(--text-primary) 40%, #a5b4fc)',
+                background: 'var(--text-primary)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',
@@ -220,7 +231,8 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             position: 'absolute',
             bottom: '-20%', right: '-10%',
             width: '60%', height: '60%',
-            background: 'radial-gradient(ellipse, rgba(56,189,248,0.15) 0%, transparent 70%)',
+            // Acid, not sky blue — the wash was left over from the indigo palette.
+            background: 'radial-gradient(ellipse, rgba(207,247,35,0.10) 0%, transparent 70%)',
             borderRadius: '50%',
           }}
         />

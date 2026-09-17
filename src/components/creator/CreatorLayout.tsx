@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon,
@@ -10,6 +10,7 @@ import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPa
 import { rememberPage } from '../../lib/sessionCache';
 import { useRoute } from '../../lib/router';
 import ErrorBoundary from '../shared/ErrorBoundary';
+import { EASE_OUT } from '../shared/ui';
 import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
@@ -81,6 +82,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   // The URL decides which page is open. It used to be component state plus a
   // remembered "last page", which meant Back left the app entirely and a
   // refresh could land somewhere other than what was on screen.
+  const reduceMotion = useReducedMotion();
   const [route, go] = useRoute();
   const activePage = route.page as CreatorPage;
   const [notifOpen, setNotifOpen]       = useState(false);
@@ -290,27 +292,42 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       {item.section}
                     </div>
                   )}
-                  <motion.div whileTap={{ scale: 0.97 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }}>
+                  <motion.div whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }}>
                     <button
                       data-tour={item.id}
                       onClick={() => navigate(item.id)}
-                      className="w-full flex items-center gap-2.5 rounded-xl text-sm transition-all duration-150"
+                      aria-current={isActive ? 'page' : undefined}
+                      className="nav-item w-full flex items-center gap-2.5 rounded-xl text-sm"
                       style={{
+                        position: 'relative',
                         height: 40, padding: '0 12px',
-                        background: isActive ? navActiveBg : 'transparent',
+                        background: 'transparent',
                         color: isActive ? navActive : navInactive,
                         fontWeight: isActive ? 600 : 500,
                         border: 'none', cursor: 'pointer',
                       }}
-                      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-primary)'; }}
-                      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = navInactive; }}
                     >
+                      {/* One pill that TRAVELS between items rather than a
+                          background switching off here and on over there.
+                          The movement is what tells you the two rows are the
+                          same control in two states. */}
+                      {isActive && (
+                        <motion.span
+                          aria-hidden
+                          layoutId="creator-nav-active"
+                          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+                          style={{
+                            position: 'absolute', inset: 0, borderRadius: 'var(--r-lg)',
+                            background: navActiveBg, zIndex: 0,
+                          }}
+                        />
+                      )}
                       <Icon
                         size={15}
                         strokeWidth={isActive ? 2.2 : 1.8}
-                        style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0 }}
+                        style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }}
                       />
-                      <span>{item.label}</span>
+                      <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
                     </button>
                   </motion.div>
                 </React.Fragment>
@@ -324,7 +341,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         <div style={{ borderTop: `1px solid ${footerBorder}`, padding: '8px 10px 10px' }}>
           <button
             onClick={() => navigate('settings')}
-            className="w-full flex items-center gap-2.5 text-left rounded-xl transition-all"
+            className="w-full flex items-center gap-2.5 text-left rounded-xl transition-colors"
             style={{ padding: '8px 10px', background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)')}
             onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
@@ -378,17 +395,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         >
           {/* Mobile: logo left, actions right */}
           <div className="md:hidden flex items-center justify-between w-full">
-            {/* Logo with indigo glow */}
+            {/* No glow behind the mark: a coloured halo is emphasis
+                borrowed rather than earned, and on acid it casts a lime
+                wash over the header behind it. */}
             <div className="relative">
-              <div
-                className="absolute inset-0 rounded-lg"
-                style={{
-                  background: 'var(--accent)',
-                  filter: 'blur(3px)',
-                  opacity: 0.35,
-                  transform: 'scale(1.1)',
-                }}
-              />
               <motion.span
                 key={activePage}
                 initial={{ opacity: 0, y: 4 }}
@@ -451,7 +461,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             {/* Search bar — wide, centered feel */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-all"
+              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-colors"
               style={{
                 background: 'var(--bg-elevated)',
                 color: 'var(--text-faint)',
@@ -576,14 +586,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         ) : notifications.slice(0, 8).map((n, i) => {
                           const GRADS: Record<string, string> = {
                             deal: 'var(--accent)',
-                            payment: 'linear-gradient(135deg,var(--success),#059669)',
-                            content: 'linear-gradient(135deg,#a855f7,var(--accent))',
-                            training: 'linear-gradient(135deg,var(--warning),#d97706)',
-                            growth: 'linear-gradient(135deg,#14b8a6,#0d9488)',
-                            negotiation: 'linear-gradient(135deg,#f97316,#ea580c)',
-                            warning: 'linear-gradient(135deg,var(--danger),#dc2626)',
-                            success: 'linear-gradient(135deg,var(--success),#047857)',
-                            info: 'linear-gradient(135deg,var(--accent),#4f46e5)',
+                            payment: 'var(--success)',
+                            content: 'var(--accent)',
+                            training: 'var(--warning)',
+                            growth: 'var(--accent)',
+                            negotiation: '#f97316',
+                            warning: 'var(--danger)',
+                            success: 'var(--success)',
+                            info: 'var(--text-secondary)',
                           };
                           return (
                             <div
@@ -682,10 +692,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
-              initial={{ opacity: 0, y: 8 }}
+              // ONE page transition across both layouts. Creator faded on Y in
+              // 180ms; staff slid on X with a spring. Two different answers to
+              // the same question made the product feel like two products.
+              // Reduced motion gets the final state immediately.
+              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
               style={{ height: '100%' }}
             >
               <ErrorBoundary>{renderPage()}</ErrorBoundary>

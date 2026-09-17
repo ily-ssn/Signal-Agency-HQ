@@ -151,7 +151,7 @@ export default function CommsHub({ user }: Props) {
         <div className="px-4 pt-3 pb-2">
           <button
             onClick={() => setShowBroadcast(o => !o)}
-            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold transition-all"
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold transition-colors"
             style={{
               background: showBroadcast ? 'var(--accent)' : 'var(--accent-dim)',
               color: showBroadcast ? 'var(--on-accent)' : 'var(--accent-text)',
@@ -185,7 +185,7 @@ export default function CommsHub({ user }: Props) {
                   />
                   <button
                     onClick={sendBroadcast}
-                    className="w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                    className="w-full py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
                     style={{ background: broadcastSent ? 'var(--success)' : 'var(--accent)', color: 'var(--on-accent)' }}
                   >
                     {broadcastSent ? <><Check size={12} />Sent!</> : <><Send size={12} />Send</>}
@@ -207,7 +207,7 @@ export default function CommsHub({ user }: Props) {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }}
                 onClick={() => openContact(c)}
-                className="w-full flex items-center gap-3 px-4 py-3 transition-all text-left"
+                className="w-full flex items-center gap-3 px-4 py-3 transition-colors text-left"
                 style={{
                   background: isActive ? 'var(--accent-dim)' : 'transparent',
                   borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
@@ -324,7 +324,7 @@ export default function CommsHub({ user }: Props) {
                       {!isMine && (
                         <button
                           onClick={() => handleAIReply(m)}
-                          className="flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-all"
+                          className="flex items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-colors"
                           style={{ color: aiReplyForId === m.id ? 'var(--accent-text)' : 'var(--text-faint)', background: aiReplyForId === m.id ? 'rgba(207,247,35,0.1)' : 'transparent' }}
                         >
                           <Sparkles size={9} />✦ AI Reply
@@ -388,7 +388,7 @@ export default function CommsHub({ user }: Props) {
                 <button
                   onClick={sendMessage}
                   disabled={!draft.trim()}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors"
                   style={{
                     background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)',
                     color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)',

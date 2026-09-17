@@ -1,0 +1,283 @@
+/**
+ * Signal — product UI primitives.
+ *
+ * The small set of pieces every screen is built from. They exist because the
+ * same things were being rebuilt per page and drifting: seven different page
+ * widths (1180, 1152, 1024, 860, 672, 1400 and none), so every page started
+ * at a different left edge; three separate copies of a Skeleton; and empty
+ * states that ranged from a full card with a call to action down to one line
+ * of grey text.
+ *
+ * Motion here is state, not decoration: things that enter ease out, things
+ * that leave ease in, and everything respects prefers-reduced-motion by
+ * rendering the final state immediately rather than a broken half-animation.
+ */
+
+import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import type { ReactNode } from 'react';
+
+// Matches --ease-out in index.css. Duplicated as an array because motion
+// takes cubic-bezier control points, not a CSS custom property.
+export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+// ── Page shell ────────────────────────────────────────────────
+
+/**
+ * One measure for the whole product.
+ *
+ * `wide` is for a split workspace (an editor beside a live preview) that
+ * genuinely needs the room. Nothing else should opt out — a page that sets
+ * its own width is how the left edge starts moving between screens.
+ */
+const WIDTHS = { default: 1180, wide: 1400 } as const;
+
+export function Page({
+  children,
+  width = 'default',
+  className = '',
+}: {
+  children: ReactNode;
+  width?: keyof typeof WIDTHS;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`page-pad mobile-nav-pad ${className}`}
+      style={{ maxWidth: WIDTHS[width], marginInline: 'auto' }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The title block.
+ *
+ * `title` must match the navigation label. They had drifted — the sidebar
+ * said Campaigns while the page said "My Deals", and Applications opened
+ * something headed "Registrations" — which makes a person wonder whether
+ * they clicked the wrong thing.
+ */
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.header
+      initial={reduce ? false : { opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: EASE_OUT }}
+      style={{
+        display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
+        gap: 'var(--s-4)', flexWrap: 'wrap', marginBottom: 'var(--s-6)',
+      }}
+    >
+      <div style={{ minWidth: 0 }}>
+        <h1
+          className="syne"
+          style={{
+            fontSize: 25, fontWeight: 900, letterSpacing: '-0.02em',
+            color: 'var(--text-primary)', margin: 0,
+          }}
+        >
+          {title}
+        </h1>
+        {subtitle && (
+          <p style={{
+            fontSize: 13.5, color: 'var(--text-secondary)',
+            margin: '6px 0 0', maxWidth: '62ch', lineHeight: 1.6,
+          }}>
+            {subtitle}
+          </p>
+        )}
+      </div>
+      {actions && <div style={{ display: 'flex', gap: 'var(--s-2)', flexShrink: 0 }}>{actions}</div>}
+    </motion.header>
+  );
+}
+
+// ── Surfaces ──────────────────────────────────────────────────
+
+export const cardSurface: React.CSSProperties = {
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border)',
+  borderRadius: 'var(--r-lg)',
+};
+
+export function Card({
+  children, style, className = '',
+}: { children: ReactNode; style?: React.CSSProperties; className?: string; key?: React.Key }) {
+  return (
+    <div className={className} style={{ ...cardSurface, ...style }}>
+      {children}
+    </div>
+  );
+}
+
+// ── Loading ───────────────────────────────────────────────────
+
+/**
+ * A shimmer block shaped like the thing it stands in for.
+ *
+ * Shaped, not a spinner: a skeleton that matches the real layout means
+ * nothing jumps when the data lands. Three near-identical copies of this
+ * existed in separate files.
+ */
+export function Skeleton({
+  h, w = '100%', r = 'var(--r-md)', style,
+}: { h: number; w?: number | string; r?: number | string; style?: React.CSSProperties }) {
+  return (
+    <div
+      aria-hidden
+      className="skeleton"
+      style={{ height: h, width: w, borderRadius: r, ...style }}
+    />
+  );
+}
+
+/**
+ * The page-level loading state.
+ *
+ * Announced to assistive tech, because a screen reader gets nothing at all
+ * from a shimmer.
+ */
+export function PageSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading</span>
+      <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
+        {Array.from({ length: rows }, (_, i) => (
+          <Card key={i} style={{ padding: 'var(--s-4)' }}>
+            <Skeleton h={12} w={110} />
+            <div style={{ height: 14 }} />
+            <Skeleton h={22} w="58%" />
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Empty state ───────────────────────────────────────────────
+
+/**
+ * What a screen says when there is nothing in it yet.
+ *
+ * This is the first thing a new creator sees on most screens, so it is
+ * treated as a real state rather than an apology: it says what will appear
+ * here, and offers the one action that makes it appear.
+ */
+export function EmptyState({
+  icon: Icon,
+  title,
+  body,
+  action,
+}: {
+  icon?: React.ElementType;
+  title: string;
+  body?: string;
+  action?: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      initial={reduce ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.34, ease: EASE_OUT }}
+      style={{
+        ...cardSurface,
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        textAlign: 'center', padding: 'var(--s-12) var(--s-6)',
+      }}
+    >
+      {Icon && (
+        <span
+          aria-hidden
+          style={{
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            width: 46, height: 46, borderRadius: 'var(--r-md)',
+            background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+            color: 'var(--text-faint)', marginBottom: 'var(--s-4)',
+          }}
+        >
+          <Icon size={20} strokeWidth={1.6} />
+        </span>
+      )}
+      <p style={{
+        fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0,
+      }}>
+        {title}
+      </p>
+      {body && (
+        <p style={{
+          fontSize: 13, color: 'var(--text-faint)', lineHeight: 1.6,
+          margin: '8px 0 0', maxWidth: '44ch',
+        }}>
+          {body}
+        </p>
+      )}
+      {action && <div style={{ marginTop: 'var(--s-5)' }}>{action}</div>}
+    </motion.div>
+  );
+}
+
+// ── Buttons ───────────────────────────────────────────────────
+
+type ButtonTone = 'primary' | 'secondary' | 'ghost';
+
+const TONES: Record<ButtonTone, React.CSSProperties> = {
+  // Acid with ink on it. Direction matters: light text on acid is 1.24:1.
+  primary:   { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' },
+  secondary: { background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)' },
+  ghost:     { background: 'transparent', color: 'var(--text-secondary)', border: '1px solid transparent' },
+};
+
+/**
+ * Press feedback is the cheapest thing that makes software feel responsive:
+ * the surface moves under the finger before the network has answered.
+ * Transform only — animating layout properties is what makes it feel slow.
+ */
+export function Button({
+  children, tone = 'primary', onClick, type = 'button', disabled, style, title, 'aria-label': ariaLabel,
+}: {
+  children: ReactNode;
+  tone?: ButtonTone;
+  onClick?: () => void;
+  type?: 'button' | 'submit';
+  disabled?: boolean;
+  style?: React.CSSProperties;
+  title?: string;
+  'aria-label'?: string;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={ariaLabel}
+      whileHover={reduce || disabled ? undefined : { y: -1 }}
+      whileTap={reduce || disabled ? undefined : { scale: 0.975 }}
+      transition={{ duration: 0.12, ease: EASE_OUT }}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+        minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-md)',
+        fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.55 : 1,
+        ...TONES[tone],
+        ...style,
+      }}
+    >
+      {children}
+    </motion.button>
+  );
+}

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { Profile, Deal, DealStage } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
+import { Page, PageHeader, PageSkeleton, EmptyState, Button } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
 import { getDeals } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -227,7 +228,7 @@ function RichDealCard({ deal, stage, proofSubmitted, onSubmitProof, onTap, isMob
             {!isMobile && (
               <button
                 onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}
-                className="flex items-center justify-center rounded-lg transition-all"
+                className="flex items-center justify-center rounded-lg transition-colors"
                 style={{
                   width: 28, height: 28,
                   background: expanded ? 'var(--accent-dim)' : 'var(--bg-elevated)',
@@ -744,55 +745,44 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
   const selectedDeal = openId ? allMyDeals.find(d => d.id === openId) ?? null : null;
   const openDeal  = useCallback((id: string | null) => onNavigate?.('deals', id), [onNavigate]);
 
-  if (!loading && allMyDeals.length === 0) {
+  // Loading and empty are DIFFERENT states. This used to guard only the
+  // empty case, so during the fetch it fell through to the main render with
+  // an empty array and told the creator "No deals here" — a statement about
+  // their own data that was not true yet.
+  if (loading) {
     return (
-      <div className="page-pad max-w-6xl mx-auto space-y-5">
-        <div>
-          <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>My Deals</h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Your campaigns and brand partnerships</p>
-        </div>
-        <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center"
-            style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
-          >
-            <Briefcase size={28} strokeWidth={1.4} style={{ color: 'var(--text-faint)' }} />
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-              Your deal board is empty
-            </p>
-            <p className="text-sm max-w-xs mx-auto" style={{ color: 'var(--text-faint)' }}>
-              Apply to opportunities to start landing brand partnerships.
-            </p>
-          </div>
-          {onNavigate && (
-            <button
-              onClick={() => onNavigate('opportunities')}
-              className="flex items-center gap-2 text-sm font-bold px-5 py-3 rounded-2xl transition-all"
-              style={{
-                background: 'var(--accent)',
-                color: 'var(--on-accent)',
-                boxShadow: 'none',
-              }}
-            >
-              Explore Opportunities
+      <Page>
+        <PageHeader title="Campaigns" subtitle="Your campaigns and brand partnerships" />
+        <PageSkeleton rows={3} />
+      </Page>
+    );
+  }
+
+  if (allMyDeals.length === 0) {
+    return (
+      <Page>
+        <PageHeader title="Campaigns" subtitle="Your campaigns and brand partnerships" />
+        <EmptyState
+          icon={Briefcase}
+          title="No campaigns yet"
+          body="When Signal matches you with a brand, the campaign and its brief appear here."
+          action={onNavigate && (
+            <Button onClick={() => onNavigate('opportunities')}>
+              Browse opportunities
               <ArrowUpDown size={14} strokeWidth={2.5} style={{ transform: 'rotate(45deg)' }} />
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
+        />
+      </Page>
     );
   }
 
   return (
-    <div className="page-pad max-w-6xl mx-auto space-y-5">
+    <div className="page-pad mobile-nav-pad mx-auto space-y-5" style={{ maxWidth: 1180 }}>
 
-      {/* Header */}
-      <div>
-        <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>My Deals</h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>Your campaigns and brand partnerships</p>
-      </div>
+      {/* Titled to match the navigation. The sidebar said Campaigns and the
+          page said "My Deals", which reads as having clicked the wrong thing. */}
+      <PageHeader title="Campaigns" subtitle="Your campaigns and brand partnerships" />
 
       {/* 4-stat summary bar */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -878,7 +868,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
               <button
                 key={tab.key}
                 onClick={() => setNewFilter(tab.key)}
-                className="pill whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all"
+                className="pill whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
                 style={{
                   background: isActive ? 'var(--accent)' : 'var(--bg-elevated)',
                   color: isActive ? 'var(--on-accent)' : 'var(--text-faint)',
@@ -944,7 +934,7 @@ export default function MyDeals({ user, onNavigate, openId = null }: MyDealsProp
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.04 }}
                   onClick={() => openDeal(isSelected ? null : deal.id)}
-                  className="w-full text-left px-3 py-3 rounded-xl transition-all"
+                  className="w-full text-left px-3 py-3 rounded-xl transition-colors"
                   style={{
                     background: isSelected ? 'var(--accent-dim)' : 'transparent',
                     borderLeft: `3px solid ${isSelected ? 'var(--accent)' : (cfg?.border ?? 'transparent')}`,

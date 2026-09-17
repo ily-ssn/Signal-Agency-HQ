@@ -160,7 +160,7 @@ function NichePills({ niche }: { niche: string }) {
             borderRadius: 20,
             background: 'rgba(207,247,35,0.12)',
             border: '1px solid rgba(207,247,35,0.25)',
-            color: '#a5b4fc',
+            color: 'var(--text-secondary)',
           }}
         >
           {p}
@@ -334,7 +334,7 @@ export default function PublicMediaKit() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           style={{
-            background: 'linear-gradient(135deg, rgba(207,247,35,0.35) 0%, rgba(207,247,35,0.25) 50%, rgba(59,130,246,0.2) 100%)',
+            background: 'var(--accent)',
             borderRadius: '0 0 28px 28px',
             padding: '36px 28px 28px',
             marginBottom: 32,
@@ -394,7 +394,7 @@ export default function PublicMediaKit() {
               borderRadius: 20,
               background: 'rgba(207,247,35,0.2)',
               border: '1px solid rgba(207,247,35,0.35)',
-              color: '#a5b4fc',
+              color: 'var(--text-secondary)',
               letterSpacing: '0.03em',
             }}>
               {profile.niche}
@@ -550,7 +550,7 @@ export default function PublicMediaKit() {
               width: '100%',
               padding: '16px 24px',
               borderRadius: 16,
-              background: 'linear-gradient(135deg, var(--accent), #3b82f6)',
+              background: 'var(--accent)',
               color: 'var(--on-accent)',
               fontSize: 15,
               fontWeight: 800,

@@ -476,7 +476,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   }
 
   return (
-    <div className="max-w-2xl mx-auto page-pad pb-32">
+    <div className="page-pad mobile-nav-pad mx-auto pb-32" style={{ maxWidth: 1180 }}>
 
       {/* Page header */}
       <div className="mb-6 pt-2">

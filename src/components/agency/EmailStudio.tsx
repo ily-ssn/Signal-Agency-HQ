@@ -141,7 +141,7 @@ export default function EmailStudio({ user }: Props) {
   const shortcut = pasteShortcut();
 
   return (
-    <div className="page-pad" style={{ maxWidth: 1400, margin: '0 auto' }}>
+    <div className="page-pad mobile-nav-pad" style={{ maxWidth: 1400, margin: '0 auto' }}>
       <header style={{ marginBottom: 'var(--s-6)' }}>
         <p style={{ ...labelStyle, marginBottom: 8 }}>Studio</p>
         <h1 className="syne" style={{ fontSize: 26, fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>

@@ -368,7 +368,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
   // ══ DETAIL VIEW ══════════════════════════════════════════════
   if (openId) {
     return (
-      <div className="page-pad mx-auto" style={{ maxWidth: 860 }}>
+      <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
         {styleTag}
         <button
           type="button"

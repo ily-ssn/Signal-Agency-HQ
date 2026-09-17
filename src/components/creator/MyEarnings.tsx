@@ -264,7 +264,7 @@ export default function MyEarnings({ user }: Props) {
 
   if (loading) {
     return (
-      <div className="page-pad max-w-2xl mx-auto">
+      <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
         <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
           My Earnings
         </h1>
@@ -277,7 +277,7 @@ export default function MyEarnings({ user }: Props) {
 
   if (allDeals.length === 0) {
     return (
-      <div className="page-pad max-w-2xl mx-auto">
+      <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
         <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
           My Earnings
         </h1>
@@ -293,7 +293,7 @@ export default function MyEarnings({ user }: Props) {
   }
 
   return (
-    <div className="page-pad max-w-2xl mx-auto space-y-6">
+    <div className="page-pad mobile-nav-pad mx-auto space-y-6" style={{ maxWidth: 1180 }}>
 
       {/* Header */}
       <div>
@@ -379,7 +379,7 @@ export default function MyEarnings({ user }: Props) {
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className="pill shrink-0 transition-all"
+            className="pill shrink-0 transition-colors"
             style={{
               minHeight: 40,
               paddingLeft: 16,

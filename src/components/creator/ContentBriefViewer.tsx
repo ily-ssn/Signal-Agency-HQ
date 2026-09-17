@@ -214,7 +214,7 @@ export default function ContentBriefViewer({ user }: Props) {
   }
 
   return (
-    <div className="page-pad mobile-nav-pad">
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
 
       {/* ── Page header ───────────────────────────────────────── */}
       <div className="mb-6">

@@ -216,11 +216,13 @@ function PreviewCard({
         border: '1px solid var(--border-hi)',
       }}
     >
-      {/* Header gradient strip */}
+      {/* Header band */}
       <div
         className="h-16"
         style={{
-          background: 'linear-gradient(135deg, rgba(207,247,35,0.4) 0%, rgba(168,85,247,0.3) 50%, rgba(236,72,153,0.2) 100%)',
+          // Flat acid. Was a three-stop fade through purple and pink —
+          // two colours that exist nowhere else in Signal.
+          background: 'var(--accent)',
         }}
       />
 
@@ -519,7 +521,7 @@ export default function MediaKit({ user }: Props) {
   const engagementRate = user.engagement_rate ?? 0;
 
   return (
-    <div className="page-pad max-w-5xl mx-auto">
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
       {/* Page header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}

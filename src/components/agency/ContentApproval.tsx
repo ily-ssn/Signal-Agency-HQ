@@ -124,7 +124,7 @@ export default function ContentApproval({ user: _user }: Props) {
   }
 
   return (
-    <div className="page-pad mobile-nav-pad">
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
         <h1
