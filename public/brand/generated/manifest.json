@@ -1,4 +1,13 @@
 {
+  "basketball-circle": {
+    "w": 1117,
+    "h": 1408,
+    "widths": [
+      480,
+      640,
+      960
+    ]
+  },
   "cap-portrait": {
     "w": 1024,
     "h": 1536,

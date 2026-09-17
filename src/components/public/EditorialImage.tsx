@@ -34,6 +34,7 @@ interface ManifestEntry {
 const MANIFEST = manifest as Record<string, ManifestEntry>;
 
 export type EditorialAsset =
+  | 'basketball-circle'
   | 'cap-portrait'
   | 'city-duo'
   | 'creator-desk'
@@ -53,6 +54,8 @@ export type EditorialAsset =
  * does not.
  */
 const ALT: Record<EditorialAsset, string> = {
+  'basketball-circle':
+    'Creators lying in a circle around a basketball on an outdoor court, photographed from above.',
   'cap-portrait': 'A creator in a Signal cap and sunglasses, pulling a face for the camera.',
   'city-duo': 'Two creators in streetwear on a city pavement at dusk.',
   'creator-desk': 'A creator at a desk in lamplight, a camera and notes in front of him.',

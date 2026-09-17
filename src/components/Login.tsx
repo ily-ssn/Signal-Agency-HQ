@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import EditorialImage from './public/EditorialImage';
+import type { EditorialAsset } from './public/EditorialImage';
 import './public/public.css';
 import './public/portal.css';
 
@@ -141,7 +143,7 @@ function LoginForm({
           }}
         >
           {isInfluencer
-            ? 'Sign in to manage your opportunities, campaigns and work with Signal.'
+            ? 'Sign in to your Signal account.'
             : 'Staff access only. Sign in with your agency email or continue with Google.'}
         </p>
       </motion.div>
@@ -338,56 +340,58 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
 
   const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin };
 
+  // Grid cells are declared as data so the stagger index and the markup
+  // cannot fall out of step. Crops are anchored per photograph; none of
+  // these frames carries text, per the brief.
+  const CELLS: Array<{ cls: string; asset: EditorialAsset; position: string; sizes: string }> = [
+    { cls: 'portal-cell-a', asset: 'cap-portrait', position: '50% 26%', sizes: '20vw' },
+    { cls: 'portal-cell-b', asset: 'jersey-duo', position: '50% 30%', sizes: '20vw' },
+    { cls: 'portal-cell-c', asset: 'creator-mic', position: '50% 30%', sizes: '20vw' },
+    { cls: 'portal-cell-d', asset: 'city-duo', position: '50% 34%', sizes: '20vw' },
+    { cls: 'portal-cell-e', asset: 'mirror-group', position: '50% 28%', sizes: '20vw' },
+  ];
+
   return (
     <div className="signal-public signal-portal">
-      {/* ── Ink: identity and the way back out ─────────────────── */}
-      <div className="portal-ink pub-ink">
-        <motion.a
-          href="/"
-          aria-label="Signal — home"
-          className="pub-wordmark"
-          style={{ textDecoration: 'none', alignSelf: 'flex-start' }}
-          {...riseIn(prefersReduced)}
-        >
-          <span
-            className="pub-display"
-            style={{ fontSize: 20, letterSpacing: '-0.04em', color: 'var(--pub-on-ink)' }}
-          >
-            Signal
-          </span>
-        </motion.a>
+      {/* ── Paper: authentication ──────────────────────────────── */}
+      <motion.div className="portal-auth" {...riseIn(prefersReduced)}>
+        <div className="portal-auth-top">
+          <a href="/" aria-label="Signal — home" className="pub-wordmark" style={{ textDecoration: 'none' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+              <img
+                src="/brand/generated/signal-mark.webp"
+                alt=""
+                aria-hidden="true"
+                width={512}
+                height={217}
+                style={{ width: 34, height: 'auto', display: 'block' }}
+              />
+              <span
+                className="pub-display"
+                style={{ fontSize: 20, letterSpacing: '-0.04em', color: 'var(--pub-on-paper)' }}
+              >
+                Signal
+              </span>
+            </span>
+          </a>
+        </div>
 
-        <motion.div className="portal-statement" {...riseIn(prefersReduced, 0.08)}>
-          <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 24px' }}>
-            Portal
-          </p>
-          <p
-            className="pub-display portal-statement-title"
-            style={{ margin: '0 0 24px', color: 'var(--pub-on-ink)' }}
-          >
-            Where the
-            <br />
-            work happens.
-          </p>
-          <hr className="pub-rule" style={{ margin: '0 0 24px', maxWidth: 200 }} />
-          <p
-            style={{
-              fontSize: 15,
-              lineHeight: 1.65,
-              color: 'var(--pub-on-ink-mute)',
-              margin: 0,
-              maxWidth: '34ch',
-            }}
-          >
-            Opportunities, campaigns, deliverables and payments — in one place,
-            for creators and the Signal team.
-          </p>
-        </motion.div>
+        <div className="portal-auth-body">
+          <LoginForm {...formProps} />
+        </div>
 
-        <motion.div
-          {...riseIn(prefersReduced, 0.12)}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 20px' }}
-        >
+        {/* One photograph under the form on narrow screens, where the grid
+            is hidden — a miniature collage beside a login form helps nobody. */}
+        <div className="portal-mobile">
+          <EditorialImage
+            asset="basketball-circle"
+            sizes="(min-width: 1024px) 0px, 100vw"
+            ratio="16 / 10"
+            position="50% 40%"
+          />
+        </div>
+
+        <div className="portal-auth-foot">
           <a href="/" className="portal-back">
             <ArrowLeft aria-hidden="true" style={{ width: 14, height: 14 }} />
             Back to Signal
@@ -401,12 +405,62 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
               Terms
             </a>
           </nav>
-        </motion.div>
-      </div>
+        </div>
+      </motion.div>
 
-      {/* ── Paper: the controls ────────────────────────────────── */}
-      <div className="portal-paper pub-paper">
-        <LoginForm {...formProps} />
+      {/* ── Ink: the photographic grid ─────────────────────────── */}
+      <div className="portal-gallery" aria-hidden="true">
+        <motion.div
+          className="portal-cell portal-cell-hero"
+          initial={prefersReduced ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.02 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.9, ease: EASE }}
+        >
+          <EditorialImage
+            asset="basketball-circle"
+            alt=""
+            sizes="42vw"
+            ratio="auto"
+            position="50% 46%"
+            style={{ height: '100%', aspectRatio: 'auto', background: 'transparent' }}
+          />
+        </motion.div>
+
+        {CELLS.map((cell, i) => (
+          <motion.div
+            key={cell.cls}
+            className={`portal-cell ${cell.cls}`}
+            initial={prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              prefersReduced ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.12 + i * 0.06 }
+            }
+          >
+            <EditorialImage
+              asset={cell.asset}
+              alt=""
+              sizes={cell.sizes}
+              ratio="auto"
+              position={cell.position}
+              style={{ height: '100%', aspectRatio: 'auto', background: 'transparent' }}
+            />
+          </motion.div>
+        ))}
+
+        {/* The one text tile allowed in the composition. */}
+        <motion.div
+          className="portal-statement"
+          initial={prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.3 }}
+        >
+          <p className="pub-display portal-statement-title">
+            Creator culture
+            <br />
+            moves fast.
+          </p>
+          <p className="portal-statement-sub">Signal helps you move with it.</p>
+        </motion.div>
       </div>
     </div>
   );

@@ -41,6 +41,7 @@ const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
  * described nothing, and "camera" pointed at a photo with no camera in it.
  */
 const PHOTOS = [
+  { file: 'signal-basketball-circle.png', name: 'basketball-circle' },
   { file: 'signal-cap-portrait.png', name: 'cap-portrait' },
   { file: 'signal-city-duo.png', name: 'city-duo' },
   { file: 'signal-creator-desk.png', name: 'creator-desk' },

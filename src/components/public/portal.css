@@ -1,115 +1,132 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   Signal — portal (login) composition
+   Signal — portal (login)
 
-   The login screen is the hinge between the public site and the platform,
-   so it uses the PUBLIC design system directly rather than a copy: the
-   markup carries `.signal-public` for the tokens and shared classes
-   (pub-display, pub-kicker, pub-btn, pub-rule) and adds `.signal-portal`
-   for the composition below. Changing a token in public.css changes both,
-   which is the point — they cannot drift apart.
+   Uses the PUBLIC design system directly rather than a copy: the markup
+   carries `.signal-public` for the tokens and shared classes (pub-display,
+   pub-kicker, pub-btn, pub-rule) and adds `.signal-portal` for the
+   composition. Changing a token in public.css changes both, which is the
+   point — they cannot drift apart.
 
-   Composition: an editorial split. Ink carries the brand statement, paper
-   carries the controls. On narrow screens the split rotates rather than
-   collapsing — the ink block becomes a masthead and the paper panel takes
-   the remaining height, so the form is never squeezed.
+   Composition: an editorial split. A warm paper panel on the left holds
+   authentication; the right is a modular photographic grid on ink, anchored
+   by one dominant frame. Both sit inside a deliberate outer margin so the
+   page reads as a single composition rather than two unrelated cards.
+
+   The auth panel is PAPER, not a dark card. The reference this layout came
+   from uses a dark panel, but ink-and-paper is Signal's existing duality
+   across the public site and the legal pages, and the paper form already
+   has measured contrast. Borrowing the composition does not mean borrowing
+   the palette.
+
+   Narrow screens drop the grid entirely rather than squeezing it: signing
+   in is the job, and a shrunken collage beside a form helps nobody.
    ═══════════════════════════════════════════════════════════════════════ */
 
 .signal-portal {
-  display: grid;
-  grid-template-rows: auto 1fr;
   min-height: 100svh;
+  display: grid;
+  /* The outer margin. Small on phones, generous once there is room. */
+  padding: 12px;
+  gap: 12px;
+  grid-template-rows: auto;
 }
 
 @media (min-width: 1024px) {
   .signal-portal {
-    grid-template-rows: none;
-    /* Ink is the narrower column: the statement is a caption to the act of
-       signing in, not the main event on this page. */
-    grid-template-columns: 44% 56%;
+    padding: 20px;
+    gap: 20px;
+    /* Reference proportions: auth is the narrower column, photography the
+       wider one, but the form still gets a comfortable measure. */
+    grid-template-columns: minmax(400px, 40%) minmax(0, 1fr);
+    align-items: stretch;
   }
 }
 
-/* ── Ink side ────────────────────────────────────────────────────────── */
+@media (min-width: 1440px) {
+  .signal-portal {
+    padding: 24px;
+    gap: 24px;
+  }
+}
 
-/* Narrow screens: a masthead bar — wordmark and the way out on one line,
-   so the ink block costs a single row and the form gets the rest of the
-   height. It becomes the full left column only once there is width for it. */
-.signal-portal .portal-ink {
+/* ── Auth panel ──────────────────────────────────────────────────────── */
+/* Paper, as everywhere else on the site. Restrained 6px corners matching
+   the product panels; no border needed because the paper already separates
+   itself from the ink page behind it. */
+
+.signal-portal .portal-auth {
   position: relative;
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px var(--pub-gutter);
-}
-
-@media (min-width: 1024px) {
-  .signal-portal .portal-ink {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    padding: 44px 56px 44px var(--pub-gutter);
-    /* A single hairline is the only thing dividing the two halves. */
-    border-right: 1px solid var(--pub-ink-line-soft);
-  }
-}
-
-.signal-portal .portal-statement {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .signal-portal .portal-statement {
-    display: block;
-    margin-top: auto;
-    margin-bottom: auto;
-    padding-block: 40px;
-  }
-}
-
-.signal-portal .portal-statement-title {
-  font-size: clamp(44px, 5.2vw, 88px);
-}
-
-/* ── Paper side ──────────────────────────────────────────────────────── */
-
-.signal-portal .portal-paper {
-  display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  padding: 36px var(--pub-gutter) 48px;
+  background: var(--pub-paper);
+  color: var(--pub-on-paper);
+  border-radius: 6px;
+  padding: 28px 22px 24px;
 }
 
 @media (min-width: 1024px) {
-  .signal-portal .portal-paper {
-    justify-content: center;
-    padding: 56px;
+  .signal-portal .portal-auth {
+    padding: 40px 40px 32px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .signal-portal .portal-auth {
+    padding: 48px 56px 40px;
   }
 }
 
 .signal-portal .portal-form-shell {
   width: 100%;
-  /* Measure, not a card. The form sits on the paper rather than floating
-     above it, which is what keeps this from reading as a SaaS login box. */
+  /* A measure, not a card — the form sits on the panel. */
   max-width: 420px;
+  margin-inline: auto;
 }
 
-@media (min-width: 1024px) {
-  .signal-portal .portal-form-shell {
-    max-width: 440px;
-  }
+/* Wordmark at the top, form in the middle, links at the bottom — as flow,
+   not absolute. Absolute corners overlapped the centred form as soon as
+   the panel was short or a notice appeared above the fields. */
+.signal-portal .portal-auth-top {
+  flex: 0 0 auto;
+  margin-bottom: 26px;
+}
+
+.signal-portal .portal-auth-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.signal-portal .portal-auth-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--pub-paper-line-soft);
+}
+
+/* Focus rings inside the paper panel.
+   .signal-public sets a near-white ring for ink surfaces and overrides it
+   under .pub-paper. This panel is paper but does not carry that class, so
+   it inherited the white ring — roughly 1:1 against cream, i.e. invisible.
+   Keyboard users would have had no focus indicator on the submit button. */
+.signal-portal .portal-auth :focus-visible {
+  outline-color: var(--pub-on-paper);
 }
 
 /* ── Segmented control (creator / agency) ────────────────────────────── */
 /* Not decoration: the selected tab sets signal_login_intent, which App.tsx
-   uses to enforce the staff guard after authentication. It stays. Rendered
-   as editorial tabs with a moving rule instead of a filled pill. */
+   uses to enforce the staff guard after authentication. It stays. */
 
 .signal-portal .portal-tabs {
   display: flex;
-  gap: 28px;
-  margin-bottom: 36px;
+  gap: 26px;
+  margin-bottom: 30px;
   border-bottom: 1px solid var(--pub-paper-line-soft);
 }
 
@@ -118,7 +135,7 @@
   appearance: none;
   background: none;
   border: none;
-  padding: 0 0 14px;
+  padding: 0 0 13px;
   min-height: 44px;
   font-family: 'Syne', sans-serif;
   font-weight: 700;
@@ -144,8 +161,8 @@
 
 /* ── Fields ──────────────────────────────────────────────────────────── */
 /* Hairline-ruled, square, full-width — a printed form, not a pill stack.
-   16px font-size prevents the iOS zoom-on-focus the app already guards
-   against globally. */
+   These alphas were measured against paper and are kept as they were.
+   16px font-size prevents the iOS zoom-on-focus. */
 
 .signal-portal .portal-label {
   display: block;
@@ -167,18 +184,14 @@
   color: var(--pub-on-paper);
   background: #ffffff;
   border: 1px solid var(--pub-paper-line);
-  border-radius: 3px;
+  border-radius: 4px;
   outline: none;
   transition: border-color 180ms var(--ease-out, ease),
-    box-shadow 180ms var(--ease-out, ease);
+    box-shadow 180ms var(--ease-out, ease), background-color 180ms var(--ease-out, ease);
 }
 
 .signal-portal .portal-field::placeholder {
   color: var(--pub-on-paper-faint);
-}
-
-.signal-portal .portal-field:hover {
-  border-color: var(--pub-paper-line);
 }
 
 /* The field sets outline:none for the flat look, so focus has to be
@@ -218,7 +231,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 28px 0;
+  margin: 26px 0;
 }
 
 .signal-portal .portal-or::before,
@@ -236,9 +249,8 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pub-on-paper-faint);
+  white-space: nowrap;
 }
-
-/* ── Google ──────────────────────────────────────────────────────────── */
 
 .signal-portal .portal-google {
   width: 100%;
@@ -246,14 +258,15 @@
 }
 
 /* ── Notices ─────────────────────────────────────────────────────────── */
-/* Monochrome everywhere else, but an error must not rely on typography
-   alone to register as an error. A left rule plus the app's danger colour
-   carries it without importing a coloured alert component. */
+/* Monochrome elsewhere, but an error must not rely on typography alone.
+   A left rule plus a dark red carries it on paper without importing a
+   coloured alert component. */
 
 .signal-portal .portal-error {
   padding: 12px 14px;
   border-left: 2px solid #b91c1c;
   background: rgba(185, 28, 28, 0.06);
+  border-radius: 0 4px 4px 0;
   font-size: 13px;
   line-height: 1.5;
   color: #7f1d1d;
@@ -263,33 +276,134 @@
   padding: 12px 14px;
   border-left: 2px solid #a16207;
   background: rgba(161, 98, 7, 0.07);
+  border-radius: 0 4px 4px 0;
   font-size: 12.5px;
   line-height: 1.55;
   color: #713f12;
   margin-bottom: 24px;
 }
 
-/* ── Back link ───────────────────────────────────────────────────────── */
+/* ── Links ───────────────────────────────────────────────────────────── */
 
-.signal-portal .portal-back {
+.signal-portal .portal-back,
+.signal-portal .portal-legal-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--pub-on-ink-mute);
   text-decoration: none;
   transition: color 200ms var(--ease-out, ease);
 }
 
-.signal-portal .portal-back:hover {
-  color: var(--pub-on-ink);
+.signal-portal .portal-back {
+  color: var(--pub-on-paper-mute);
+}
+
+.signal-portal .portal-legal-link {
+  color: var(--pub-on-paper-faint);
+}
+
+.signal-portal .portal-back:hover,
+.signal-portal .portal-legal-link:hover {
+  color: var(--pub-on-paper);
+}
+
+/* ── Photographic grid ───────────────────────────────────────────────── */
+/* Hidden below 1024px. A modular collage shrunk beside a login form is
+   noise; the narrow layout gets one strong frame instead (portal-mobile). */
+
+.signal-portal .portal-gallery {
+  display: none;
 }
 
 @media (min-width: 1024px) {
-  .signal-portal .portal-back {
-    margin-top: auto;
+  .signal-portal .portal-gallery {
+    display: grid;
+    gap: 12px;
+    /* Deliberately not a uniform 3x3: the anchor frame spans two columns
+       and three rows, and the remaining cells fill around it. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    min-height: 0;
+  }
+}
+
+.signal-portal .portal-cell {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  min-height: 0;
+  background: var(--pub-ink-soft);
+}
+
+/* The anchor: the overhead group frame, dominant by area. */
+.signal-portal .portal-cell-hero {
+  grid-column: 1 / span 2;
+  grid-row: 1 / span 3;
+}
+
+.signal-portal .portal-cell-a { grid-column: 3; grid-row: 1; }
+.signal-portal .portal-cell-b { grid-column: 3; grid-row: 2; }
+
+/* The single text tile. Ink against the photographs — paper would echo the
+   auth panel opposite and flatten the composition. */
+.signal-portal .portal-statement {
+  grid-column: 3;
+  grid-row: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 18px;
+  background: var(--pub-ink-soft);
+  border: 1px solid var(--pub-ink-line-soft);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.signal-portal .portal-statement-title {
+  font-size: clamp(20px, 1.7vw, 30px);
+  line-height: 0.92;
+  margin: 0;
+  color: var(--pub-on-ink);
+}
+
+.signal-portal .portal-statement-sub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--pub-on-ink-mute);
+}
+
+.signal-portal .portal-cell-c { grid-column: 1; grid-row: 4; }
+.signal-portal .portal-cell-d { grid-column: 2; grid-row: 4; }
+.signal-portal .portal-cell-e { grid-column: 3; grid-row: 4; }
+
+/* Photography is the star: no overlays, no captions, just the crop. */
+.signal-portal .portal-cell img {
+  transition: transform 700ms var(--ease-out, ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .signal-portal .portal-cell:hover img {
+    transform: scale(1.02);
+  }
+}
+
+/* ── Narrow-screen frame ─────────────────────────────────────────────── */
+/* One photograph under the form rather than a miniature collage. */
+
+.signal-portal .portal-mobile {
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 24px;
+}
+
+@media (min-width: 1024px) {
+  .signal-portal .portal-mobile {
+    display: none;
   }
 }
 
@@ -303,34 +417,8 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-}
 
-/* ── Legal links ─────────────────────────────────────────────────────── */
-/* Privacy and Terms must be reachable from the portal without signing in. */
-
-.signal-portal .portal-legal-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--pub-on-ink-faint);
-  text-decoration: none;
-  transition: color 200ms var(--ease-out, ease);
-}
-
-.signal-portal .portal-legal-link:hover {
-  color: var(--pub-on-ink);
-}
-
-/* On the desktop split the back link takes the auto margin; when it is
-   wrapped in the legal row that margin has to move up to the row. */
-@media (min-width: 1024px) {
-  .signal-portal .portal-ink > div:last-child {
-    margin-top: auto;
-  }
-
-  .signal-portal .portal-back {
-    margin-top: 0;
+  .signal-portal .portal-cell:hover img {
+    transform: none;
   }
 }
