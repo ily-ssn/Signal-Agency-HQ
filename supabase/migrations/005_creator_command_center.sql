@@ -62,8 +62,17 @@ ALTER TABLE opportunities
   ADD COLUMN IF NOT EXISTS campaign_end   DATE;
 
 -- Backfill provenance + published_at for pre-existing rows
+-- ::text::user_role, not a bare assignment. On a database whose `profiles`
+-- predates 001, `role` is TEXT while this column is the enum, and Postgres
+-- will not assign one to the other:
+--
+--     ERROR: column "created_by_role" is of type user_role but expression is
+--            of type text
+--
+-- The round trip is a no-op where the column is already the enum, so this is
+-- correct in both cases.
 UPDATE opportunities o
-SET created_by_role = p.role
+SET created_by_role = p.role::text::user_role
 FROM profiles p
 WHERE o.created_by = p.id AND o.created_by_role IS NULL;
 

@@ -369,76 +369,6 @@ CREATE TABLE IF NOT EXISTS growth_data (
   UNIQUE (creator_id, date)
 );
 
--- ── Normalise enum columns that exist as TEXT ───────────────────────────────
---
--- CREATE TABLE IF NOT EXISTS IS A SILENT NO-OP ON A TABLE THAT ALREADY EXISTS
--- WITH A DIFFERENT SHAPE. A `profiles` table predating this migration keeps
--- its own column types, so `role` stays TEXT while everything downstream is
--- written against the user_role enum:
---
---     ERROR: 42P13: return type mismatch in function declared to return
---            user_role.  Actual return type is text.
---            CONTEXT: SQL function "current_user_role"
---
--- current_user_role() is declared RETURNS user_role over a body of
--- `SELECT role FROM profiles`. Where that column is text the declaration and
--- the body disagree, the function cannot be created, and the whole migration
--- aborts inside the SQL Editor's single transaction.
---
--- This converts the column's declared TYPE. The values are untouched. A value
--- that is not a valid label for its enum stops the migration with that value
--- named, rather than being coerced into something else — losing somebody's
--- role quietly is worse than failing loudly.
-
-DO $$
-DECLARE
-  spec RECORD; actual TEXT; bad TEXT;
-BEGIN
-  FOR spec IN
-    SELECT * FROM (VALUES
-      ('profiles','role','user_role'),
-      ('profiles','tier','creator_tier'),
-      ('profiles','level','xp_level'),
-      ('brands','relationship_status','relationship_status'),
-      ('deals','stage','deal_stage'),
-      ('deals','platform','deal_platform'),
-      ('briefs','status','brief_status'),
-      ('content_approvals','status','content_status'),
-      ('notifications','type','notif_type'),
-      ('notifications','priority','priority_level'),
-      ('training_programs','tier','creator_tier'),
-      ('training_lessons','type','lesson_type'),
-      ('assignments','status','assignment_status'),
-      ('opportunities','platform','deal_platform')
-    ) AS t(tbl, col, enum_name)
-  LOOP
-    IF to_regclass('public.' || spec.tbl) IS NULL THEN CONTINUE; END IF;
-
-    SELECT data_type INTO actual FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = spec.tbl AND column_name = spec.col;
-
-    -- Absent, or already the enum ('USER-DEFINED'): nothing to do.
-    IF actual IS NULL OR actual = 'USER-DEFINED' THEN CONTINUE; END IF;
-
-    EXECUTE format(
-      'SELECT string_agg(DISTINCT %I::text, '', '') FROM %I WHERE %I IS NOT NULL
-         AND %I::text NOT IN (SELECT enumlabel FROM pg_enum e
-                              JOIN pg_type ty ON ty.oid = e.enumtypid WHERE ty.typname = %L)',
-      spec.col, spec.tbl, spec.col, spec.col, spec.enum_name) INTO bad;
-
-    IF bad IS NOT NULL THEN
-      RAISE EXCEPTION '%.% holds values that are not valid %: %. Fix those rows, then re-run.',
-        spec.tbl, spec.col, spec.enum_name, bad;
-    END IF;
-
-    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT', spec.tbl, spec.col);
-    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE %I USING %I::text::%I',
-                   spec.tbl, spec.col, spec.enum_name, spec.col, spec.enum_name);
-    RAISE NOTICE '001: converted %.% from % to %', spec.tbl, spec.col, actual, spec.enum_name;
-  END LOOP;
-END $$;
-
-
 -- ── Reconcile pre-existing tables with this schema ──────────────────────────
 --
 -- The other half of the CREATE TABLE IF NOT EXISTS problem. Where a table
@@ -720,9 +650,30 @@ BEGIN
   END LOOP;
 END $$;
 
+-- The ::text::user_role round trip is what makes this work on a database
+-- whose `profiles` predates this migration.
+--
+-- CREATE TABLE IF NOT EXISTS IS A SILENT NO-OP on a table that already
+-- exists, so such a database keeps its own `role` column — typically TEXT.
+-- This function is declared RETURNS user_role, so over a text column the
+-- declaration and the body disagree:
+--
+--     ERROR: 42P13: return type mismatch in function declared to return
+--            user_role.  Actual return type is text.
+--
+-- Converting the COLUMN was the obvious fix and the wrong one: Postgres
+-- refuses to retype a column a policy depends on (0A000), and rebuilding
+-- arbitrary policy expressions around the change is not solvable in general
+-- — `role = ANY (ARRAY['owner','ops'])` comes back as a text[] comparison
+-- against an enum and there is no safe textual rewrite.
+--
+-- Nothing else needs the column to BE the enum. Every policy in this schema
+-- compares it as `role = 'creator'`, which behaves identically either way.
+-- One cast here costs nothing and leaves the table, its data and its
+-- policies untouched.
 CREATE OR REPLACE FUNCTION current_user_role()
 RETURNS user_role LANGUAGE SQL SECURITY DEFINER STABLE AS $$
-  SELECT role FROM profiles WHERE id = auth.uid();
+  SELECT role::text::user_role FROM profiles WHERE id = auth.uid();
 $$;
 
 CREATE OR REPLACE FUNCTION is_agency_staff()

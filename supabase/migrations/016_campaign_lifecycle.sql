@@ -525,7 +525,11 @@ BEGIN
                          previous_value, new_value)
   VALUES (
     actor,
-    (SELECT role FROM profiles WHERE id = actor),
+    -- ::text::user_role, for the same reason 005's backfill casts: on a
+    -- database whose `profiles` predates 001, `role` is TEXT while
+    -- audit_log.actor_role is the enum, and Postgres will not assign one to
+    -- the other. A no-op where the column is already the enum.
+    (SELECT role::text::user_role FROM profiles WHERE id = actor),
     act, 'campaign_creator', NEW.id,
     CASE WHEN TG_OP = 'UPDATE'
       THEN jsonb_build_object('state', OLD.state, 'payment_state', OLD.payment_state)
