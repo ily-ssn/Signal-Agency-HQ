@@ -369,6 +369,320 @@ CREATE TABLE IF NOT EXISTS growth_data (
   UNIQUE (creator_id, date)
 );
 
+-- ── Normalise enum columns that exist as TEXT ───────────────────────────────
+--
+-- CREATE TABLE IF NOT EXISTS IS A SILENT NO-OP ON A TABLE THAT ALREADY EXISTS
+-- WITH A DIFFERENT SHAPE. A `profiles` table predating this migration keeps
+-- its own column types, so `role` stays TEXT while everything downstream is
+-- written against the user_role enum:
+--
+--     ERROR: 42P13: return type mismatch in function declared to return
+--            user_role.  Actual return type is text.
+--            CONTEXT: SQL function "current_user_role"
+--
+-- current_user_role() is declared RETURNS user_role over a body of
+-- `SELECT role FROM profiles`. Where that column is text the declaration and
+-- the body disagree, the function cannot be created, and the whole migration
+-- aborts inside the SQL Editor's single transaction.
+--
+-- This converts the column's declared TYPE. The values are untouched. A value
+-- that is not a valid label for its enum stops the migration with that value
+-- named, rather than being coerced into something else — losing somebody's
+-- role quietly is worse than failing loudly.
+
+DO $$
+DECLARE
+  spec RECORD; actual TEXT; bad TEXT;
+BEGIN
+  FOR spec IN
+    SELECT * FROM (VALUES
+      ('profiles','role','user_role'),
+      ('profiles','tier','creator_tier'),
+      ('profiles','level','xp_level'),
+      ('brands','relationship_status','relationship_status'),
+      ('deals','stage','deal_stage'),
+      ('deals','platform','deal_platform'),
+      ('briefs','status','brief_status'),
+      ('content_approvals','status','content_status'),
+      ('notifications','type','notif_type'),
+      ('notifications','priority','priority_level'),
+      ('training_programs','tier','creator_tier'),
+      ('training_lessons','type','lesson_type'),
+      ('assignments','status','assignment_status'),
+      ('opportunities','platform','deal_platform')
+    ) AS t(tbl, col, enum_name)
+  LOOP
+    IF to_regclass('public.' || spec.tbl) IS NULL THEN CONTINUE; END IF;
+
+    SELECT data_type INTO actual FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = spec.tbl AND column_name = spec.col;
+
+    -- Absent, or already the enum ('USER-DEFINED'): nothing to do.
+    IF actual IS NULL OR actual = 'USER-DEFINED' THEN CONTINUE; END IF;
+
+    EXECUTE format(
+      'SELECT string_agg(DISTINCT %I::text, '', '') FROM %I WHERE %I IS NOT NULL
+         AND %I::text NOT IN (SELECT enumlabel FROM pg_enum e
+                              JOIN pg_type ty ON ty.oid = e.enumtypid WHERE ty.typname = %L)',
+      spec.col, spec.tbl, spec.col, spec.col, spec.enum_name) INTO bad;
+
+    IF bad IS NOT NULL THEN
+      RAISE EXCEPTION '%.% holds values that are not valid %: %. Fix those rows, then re-run.',
+        spec.tbl, spec.col, spec.enum_name, bad;
+    END IF;
+
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP DEFAULT', spec.tbl, spec.col);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE %I USING %I::text::%I',
+                   spec.tbl, spec.col, spec.enum_name, spec.col, spec.enum_name);
+    RAISE NOTICE '001: converted %.% from % to %', spec.tbl, spec.col, actual, spec.enum_name;
+  END LOOP;
+END $$;
+
+
+-- ── Reconcile pre-existing tables with this schema ──────────────────────────
+--
+-- The other half of the CREATE TABLE IF NOT EXISTS problem. Where a table
+-- already existed, that statement did NOTHING — so the table kept whatever
+-- columns it had and is missing every column this migration declares. The
+-- symptom is an index or a policy in THIS FILE failing on a column its own
+-- CREATE TABLE was skipped for:
+--
+--     ERROR: column "manager_id" does not exist
+--
+-- Generated from the CREATE TABLE statements above, so it cannot drift from
+-- them. Each table is guarded, because a table that does not exist yet was
+-- just created correctly and needs nothing.
+--
+-- Three deliberate omissions: generated columns cannot be added this way; a
+-- NOT NULL column with no DEFAULT cannot be added to a table that already has
+-- rows, so it is added nullable; and id/unique columns are left alone rather
+-- than have constraints altered underneath existing data.
+--
+-- ADDS ONLY. Nothing is dropped, retyped or rewritten.
+
+DO $$
+BEGIN
+    IF to_regclass('public.profiles') IS NOT NULL THEN
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS full_name TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS email TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS role user_role NOT NULL DEFAULT 'creator';
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bio TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS location TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS niche TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS tier creator_tier;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS xp INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS level xp_level NOT NULL DEFAULT 'emerging';
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS health_score SMALLINT CHECK (health_score BETWEEN 0 AND 100);
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS instagram_handle TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS tiktok_handle TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS youtube_handle TEXT;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS instagram_followers INTEGER DEFAULT 0;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS tiktok_followers INTEGER DEFAULT 0;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS youtube_subscribers INTEGER DEFAULT 0;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS engagement_rate NUMERIC(5,2);
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_active TIMESTAMPTZ;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.brands') IS NOT NULL THEN
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS name TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS logo_url TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS industry TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS niche_tags TEXT[] DEFAULT '{}';
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS typical_budget_min NUMERIC(10,2);
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS typical_budget_max NUMERIC(10,2);
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS contact_name TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS contact_email TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS instagram_handle TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS notes TEXT;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS relationship_status relationship_status NOT NULL DEFAULT 'prospect';
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE brands ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.deals') IS NOT NULL THEN
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS brand_id UUID REFERENCES brands(id) ON DELETE SET NULL;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS brand_name TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS brand_logo TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS stage deal_stage NOT NULL DEFAULT 'prospecting';
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS deal_value NUMERIC(10,2) NOT NULL DEFAULT 0;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS agency_commission_pct NUMERIC(5,2) NOT NULL DEFAULT 20;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS deliverables TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS platform deal_platform NOT NULL DEFAULT 'multi';
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS deadline DATE;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS brief_url TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS contract_url TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS notes TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS payment_status TEXT;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS assigned_to UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE deals ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.deal_creators') IS NOT NULL THEN
+      ALTER TABLE deal_creators ADD COLUMN IF NOT EXISTS deal_id UUID REFERENCES deals(id) ON DELETE CASCADE;
+      ALTER TABLE deal_creators ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+    END IF;
+    IF to_regclass('public.briefs') IS NOT NULL THEN
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS deal_id UUID REFERENCES deals(id) ON DELETE CASCADE;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS content TEXT;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS deliverables TEXT[] DEFAULT '{}';
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS deadline DATE;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS status brief_status NOT NULL DEFAULT 'draft';
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE briefs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.content_approvals') IS NOT NULL THEN
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS brief_id UUID REFERENCES briefs(id) ON DELETE CASCADE;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS content_url TEXT;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS caption TEXT;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS status content_status NOT NULL DEFAULT 'pending';
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS feedback TEXT;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+      ALTER TABLE content_approvals ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.notifications') IS NOT NULL THEN
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS message TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS type notif_type NOT NULL DEFAULT 'info';
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS subtype TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS priority priority_level NOT NULL DEFAULT 'normal';
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS action_label TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS action_page TEXT;
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}';
+      ALTER TABLE notifications ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.comms_messages') IS NOT NULL THEN
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS thread_id UUID NOT NULL DEFAULT gen_random_uuid();
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS sender_id UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS recipient_id UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS body TEXT;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS ai_suggested BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE comms_messages ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.training_programs') IS NOT NULL THEN
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS thumbnail_color TEXT NOT NULL DEFAULT 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS niche TEXT;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS tier creator_tier;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS is_mandatory BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS order_index SMALLINT NOT NULL DEFAULT 0;
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE training_programs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.training_modules') IS NOT NULL THEN
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS program_id UUID REFERENCES training_programs(id) ON DELETE CASCADE;
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS order_index SMALLINT NOT NULL DEFAULT 0;
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS xp_reward INTEGER NOT NULL DEFAULT 50;
+      ALTER TABLE training_modules ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.training_lessons') IS NOT NULL THEN
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS module_id UUID REFERENCES training_modules(id) ON DELETE CASCADE;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS type lesson_type NOT NULL DEFAULT 'written';
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS content TEXT;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS video_url TEXT;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS download_url TEXT;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS duration_minutes SMALLINT;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS order_index SMALLINT NOT NULL DEFAULT 0;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS is_required BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS xp_reward INTEGER NOT NULL DEFAULT 10;
+      ALTER TABLE training_lessons ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.creator_training_progress') IS NOT NULL THEN
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS program_id UUID REFERENCES training_programs(id) ON DELETE CASCADE;
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS progress_pct SMALLINT NOT NULL DEFAULT 0 CHECK (progress_pct BETWEEN 0 AND 100);
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS is_enrolled BOOLEAN NOT NULL DEFAULT TRUE;
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS is_completed BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+      ALTER TABLE creator_training_progress ADD COLUMN IF NOT EXISTS enrolled_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.creator_lesson_completions') IS NOT NULL THEN
+      ALTER TABLE creator_lesson_completions ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE creator_lesson_completions ADD COLUMN IF NOT EXISTS lesson_id UUID REFERENCES training_lessons(id) ON DELETE CASCADE;
+      ALTER TABLE creator_lesson_completions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.assignments') IS NOT NULL THEN
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS lesson_id UUID REFERENCES training_lessons(id) ON DELETE CASCADE;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS content TEXT;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS file_url TEXT;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS status assignment_status NOT NULL DEFAULT 'submitted';
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS feedback TEXT;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE assignments ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+    END IF;
+    IF to_regclass('public.opportunities') IS NOT NULL THEN
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS brand_id UUID REFERENCES brands(id) ON DELETE SET NULL;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS brand_name TEXT;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS platform deal_platform NOT NULL DEFAULT 'multi';
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS pay_min NUMERIC(10,2) NOT NULL DEFAULT 0;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS pay_max NUMERIC(10,2) NOT NULL DEFAULT 0;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS required_niche TEXT[] DEFAULT '{}';
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS required_tier creator_tier[];
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS deadline DATE;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS spots_available SMALLINT NOT NULL DEFAULT 1;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS spots_taken SMALLINT NOT NULL DEFAULT 0;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+      ALTER TABLE opportunities ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.opportunity_interests') IS NOT NULL THEN
+      ALTER TABLE opportunity_interests ADD COLUMN IF NOT EXISTS opportunity_id UUID REFERENCES opportunities(id) ON DELETE CASCADE;
+      ALTER TABLE opportunity_interests ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE opportunity_interests ADD COLUMN IF NOT EXISTS expressed_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.xp_events') IS NOT NULL THEN
+      ALTER TABLE xp_events ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE xp_events ADD COLUMN IF NOT EXISTS event_type TEXT;
+      ALTER TABLE xp_events ADD COLUMN IF NOT EXISTS xp_earned INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE xp_events ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE xp_events ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.resources') IS NOT NULL THEN
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS title TEXT;
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS preview_text TEXT;
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS category TEXT CHECK (category IN ('rate-cards','templates','guides','contracts','media-kit'));
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS file_url TEXT;
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS file_type TEXT CHECK (file_type IN ('pdf','doc','xlsx','zip'));
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS visible_to TEXT NOT NULL DEFAULT 'all' CHECK (visible_to IN ('all','micro','macro','mega'));
+      ALTER TABLE resources ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+    IF to_regclass('public.growth_data') IS NOT NULL THEN
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS creator_id UUID REFERENCES profiles(id) ON DELETE CASCADE;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS date DATE;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS ig_followers INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS tt_followers INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS yt_subscribers INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS engagement_rate NUMERIC(5,2);
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS reach INTEGER;
+      ALTER TABLE growth_data ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    END IF;
+END $$;
+
+
+
 CREATE INDEX IF NOT EXISTS growth_data_creator_date_idx ON growth_data(creator_id, date DESC);
 
 -- ─────────────────────────────────────────────────────────────────────────────
