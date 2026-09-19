@@ -15,6 +15,7 @@ import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/s
 import { APP_ROOT } from './lib/routes';
 import { appPath, parseAppPath } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
+import { identifyUser, resetAnalytics, captureError } from './lib/observability';
 
 const SetNewPassword   = React.lazy(() => import('./components/SetNewPassword'));
 const MfaChallenge     = React.lazy(() => import('./components/MfaChallenge'));
@@ -181,6 +182,7 @@ function AuthenticatedApp() {
           // retry or reload can succeed. Login-intent flag is preserved.
           setUser(null);
           setPendingAuthUser(null);
+          captureError(new Error('hydrateProfile failed'), { stage: 'auth' });
           setAuthError("We couldn't load your account right now. Please check your connection and try again.");
           setLoading(false);
           return;
@@ -230,6 +232,7 @@ function AuthenticatedApp() {
           const seed = profile ?? fallbackProfile(session.user);
           const staffProfile = { ...seed, role: 'admin' as const, access_level: 'admin', approval_status: 'approved' as const };
           writeSessionHint(staffProfile);
+          identifyUser(staffProfile.id, { role: 'admin' });
           setUser(staffProfile);
           setLoading(false);
           return;
@@ -250,6 +253,10 @@ function AuthenticatedApp() {
             setShowWelcome(true);
           }
           writeSessionHint(profile);
+          identifyUser(profile.id, {
+            role: profile.role,
+            signal_stage: profile.signal_stage ?? undefined,
+          });
           setUser(profile);
         }
         setLoading(false);
@@ -304,6 +311,7 @@ function AuthenticatedApp() {
   function handleLogout() {
     supabase.auth.signOut();
     clearSessionHint();
+    resetAnalytics();
     setUser(null);
     setPendingAuthUser(null);
     setLocked(false);

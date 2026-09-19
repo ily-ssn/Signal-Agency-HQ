@@ -47,6 +47,16 @@ export interface Profile {
   // never wrote, on the page that carries their name.
   tenure?: string | null;
   content_types?: string[] | null;
+  // Added in migration 016. Demand-first sourcing means most creator records
+  // are NOT represented talent, and the old relationship_status
+  // (prospect/active/inactive) was too coarse to say whether someone has
+  // actually delivered for Signal.
+  signal_stage?: SignalStage | null;
+  sourced_from?: string | null;
+  restricted_categories?: string[] | null;
+  min_rate_pence?: number | null;
+  /** STAFF ONLY — must never reach a brand-facing shortlist view. */
+  reliability_notes?: string | null;
   worked_with_brands?: boolean | null;
   creator_goal?: string | null;
   joined_at?: string;
@@ -220,6 +230,23 @@ export interface Opportunity {
   campaign_start?: string | null;
   campaign_end?: string | null;
   currency?: string;
+  // The one user-facing lifecycle (016). `status` above is publication state
+  // (draft/published/closed) and is a different axis — this is how far the
+  // campaign has actually got.
+  stage?: CampaignStage;
+  objective?: string | null;
+  target_audience?: string | null;
+  target_market?: string | null;
+  product_service?: string | null;
+  required_messages?: string | null;
+  prohibited_claims?: string | null;
+  reporting_expected?: string | null;
+  budget_total?: number | null;
+  brand_approver_name?: string | null;
+  brand_approver_email?: string | null;
+  /** STAFF ONLY. */
+  internal_notes?: string | null;
+  cancelled_reason?: string | null;
   // display projection (opportunity_feed view)
   posted_by_name?: string | null;
   on_behalf_of_brand_name?: string | null;
@@ -405,3 +432,131 @@ export const PLATFORM_CONFIG = {
   linkedin:  { label: 'LinkedIn',  color: '#0A66C2', bg: '#0a66c2' },
   multi:     { label: 'Multi',     color: '#6366f1', bg: 'linear-gradient(135deg,#6366f1,#ec4899)' },
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Campaign lifecycle (migration 016)
+//
+//  Before 016 there were two disconnected halves: `opportunities` (matching)
+//  and `deals` (delivery), with no key between them. A creator could be
+//  invited and express interest, and the trail stopped — nothing turned an
+//  interested creator into a selected one. `opportunities` is now the
+//  canonical campaign and CampaignCreator is the join that carries a campaign
+//  per creator.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type CampaignStage =
+  | 'brief' | 'matching' | 'selection' | 'production' | 'review'
+  | 'approved' | 'live' | 'reporting' | 'complete' | 'cancelled';
+
+/** Ordered for progress display. `cancelled` is deliberately not on the line. */
+export const CAMPAIGN_STAGE_ORDER: CampaignStage[] = [
+  'brief', 'matching', 'selection', 'production',
+  'review', 'approved', 'live', 'reporting', 'complete',
+];
+
+export const CAMPAIGN_STAGE_LABEL: Record<CampaignStage, string> = {
+  brief:      'Brief',
+  matching:   'Matching',
+  selection:  'Creator selection',
+  production: 'In production',
+  review:     'Review',
+  approved:   'Approved',
+  live:       'Live',
+  reporting:  'Reporting',
+  complete:   'Complete',
+  cancelled:  'Cancelled',
+};
+
+/** Where a creator sits with Signal. Never deleted — moved to `inactive`. */
+export type SignalStage =
+  | 'research_pool' | 'campaign_candidate' | 'trial'
+  | 'recurring' | 'core' | 'inactive';
+
+export const SIGNAL_STAGE_LABEL: Record<SignalStage, string> = {
+  research_pool:      'Research pool',
+  campaign_candidate: 'Campaign candidate',
+  trial:              'Trial',
+  recurring:          'Recurring',
+  core:               'Core roster',
+  inactive:           'Inactive',
+};
+
+export type CampaignCreatorState =
+  | 'shortlisted' | 'selected' | 'declined_by_brand' | 'withdrawn'
+  | 'in_production' | 'delivered' | 'live' | 'complete';
+
+/**
+ * Payment STATE, not a payout system.
+ *
+ * `estimated` is the default and is deliberately not `pending`: a figure
+ * nobody has agreed yet must not read as money owed, and scheduled money must
+ * never render as received.
+ */
+export type PaymentState =
+  | 'estimated' | 'pending' | 'invoiced' | 'processing'
+  | 'paid' | 'overdue' | 'cancelled';
+
+export const PAYMENT_STATE_LABEL: Record<PaymentState, string> = {
+  estimated:  'Estimated',
+  pending:    'Pending',
+  invoiced:   'Invoiced',
+  processing: 'Processing',
+  paid:       'Paid',
+  overdue:    'Overdue',
+  cancelled:  'Cancelled',
+};
+
+/** Only these mean money has actually arrived. */
+export const PAYMENT_STATE_IS_RECEIVED: Record<PaymentState, boolean> = {
+  estimated: false, pending: false, invoiced: false, processing: false,
+  paid: true, overdue: false, cancelled: false,
+};
+
+export interface CampaignCreator {
+  id: string;
+  opportunity_id: string;
+  creator_id: string;
+  state: CampaignCreatorState;
+  shortlisted_at?: string | null;
+  shortlisted_by?: string | null;
+  selected_at?: string | null;
+  selected_by?: string | null;
+  /** Why staff put this creator forward. Brand-visible: it is the argument. */
+  match_rationale?: string | null;
+
+  /** Integer pence. NUMERIC money elsewhere in this codebase has already drifted. */
+  fee_pence?: number | null;
+  currency?: string;
+  /** The rate actually applied. The sliding bands live in lib/commission.ts. */
+  commission_pct?: number | null;
+  paid_direct_by_brand?: boolean;
+
+  deliverables_json?: unknown[];
+  content_deadline?: string | null;
+  live_date?: string | null;
+
+  live_url?: string | null;
+  metric_views?: number | null;
+  metric_reach?: number | null;
+  metric_impressions?: number | null;
+  metric_engagements?: number | null;
+  metric_clicks?: number | null;
+  /** Where the numbers came from. A metric with no provenance is worse than none. */
+  metrics_source?: string | null;
+  metrics_captured_at?: string | null;
+
+  payment_state: PaymentState;
+  payment_state_at?: string | null;
+
+  /** STAFF ONLY. */
+  internal_notes?: string | null;
+
+  created_at: string;
+  updated_at?: string;
+
+  // Joined for display — never written back.
+  creator_name?: string;
+  creator_username?: string;
+  creator_avatar?: string | null;
+  creator_niche?: string | null;
+}

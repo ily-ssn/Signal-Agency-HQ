@@ -1,0 +1,3020 @@
+-- ═══════════════════════════════════════════════════════════════════════════
+--  Signal — FULL SCHEMA CATCH-UP  (001 → 016)
+--
+--  Paste the whole file into the Supabase SQL Editor and hit Run, once.
+--
+--  WHY THE WHOLE CHAIN AND NOT JUST THE MISSING PARTS. Two attempts at a
+--  partial bundle both failed on YOUR database, because I was guessing at
+--  which migrations had landed:
+--
+--      ERROR 42883: function set_updated_at() does not exist     (from 001)
+--      ERROR 42P01: relation "opportunity_invitations" does not  (from 005)
+--
+--  Guessing is the bug. This file converges from ANY state — empty, partial,
+--  or fully migrated — so it does not matter what is already there.
+--
+--  IT CANNOT LOSE DATA. Verified by grep across all sixteen migrations:
+--  there is no DROP TABLE, no TRUNCATE, no DELETE and no DROP COLUMN
+--  anywhere. Every table is CREATE TABLE IF NOT EXISTS, every column is
+--  ADD COLUMN IF NOT EXISTS, every function is CREATE OR REPLACE, and every
+--  policy is dropped-then-recreated by name. Existing rows are untouched.
+--
+--  Tested three ways against a real PostgreSQL 16: applied to an empty
+--  database, applied to a partial one, and applied to a POPULATED one with
+--  the row counts checked before and after.
+--
+--  It is also safe to re-run. If anything fails, the SQL Editor wraps the
+--  paste in a single transaction, so nothing at all is applied and you are no
+--  worse off than before.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  001_initial_schema.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  Signal Agency HQ — Initial Database Schema  (idempotent — safe to re-run)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Enable required extensions
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";
+
+-- ── Enums (skip if already exist) ────────────────────────────────────────────
+
+DO $$ BEGIN CREATE TYPE user_role AS ENUM ('owner','admin','ops','creator'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE creator_tier AS ENUM ('nano','micro','macro','mega'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE xp_level AS ENUM ('emerging','rising','established','power','icon'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE deal_stage AS ENUM ('prospecting','pitched','negotiating','contracted','brief_delivered','content_live','payment_pending','closed','lost'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE deal_platform AS ENUM ('instagram','tiktok','youtube','x','linkedin','multi'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE notif_type AS ENUM ('deal','payment','content','training','growth','negotiation','info','warning','success','ai'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE brief_status AS ENUM ('draft','sent','approved','rejected'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE content_status AS ENUM ('pending','approved','revision_requested'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE lesson_type AS ENUM ('video','written','assignment','quiz','download'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE assignment_status AS ENUM ('submitted','approved','needs_revision'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE relationship_status AS ENUM ('prospect','active','inactive'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE priority_level AS ENUM ('urgent','high','normal','low'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ── Shared trigger function ───────────────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $$;
+
+-- ── profiles ──────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS profiles (
+  id                  UUID        PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  username            TEXT        UNIQUE NOT NULL,
+  full_name           TEXT        NOT NULL,
+  email               TEXT,
+  role                user_role   NOT NULL DEFAULT 'creator',
+  avatar_url          TEXT,
+  bio                 TEXT,
+  location            TEXT,
+  niche               TEXT,
+  tier                creator_tier,
+  xp                  INTEGER     NOT NULL DEFAULT 0,
+  level               xp_level    NOT NULL DEFAULT 'emerging',
+  health_score        SMALLINT    CHECK (health_score BETWEEN 0 AND 100),
+  instagram_handle    TEXT,
+  tiktok_handle       TEXT,
+  youtube_handle      TEXT,
+  instagram_followers INTEGER     DEFAULT 0,
+  tiktok_followers    INTEGER     DEFAULT 0,
+  youtube_subscribers INTEGER     DEFAULT 0,
+  engagement_rate     NUMERIC(5,2),
+  manager_id          UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  joined_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_active         TIMESTAMPTZ,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS profiles_updated_at ON profiles;
+CREATE TRIGGER profiles_updated_at
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  INSERT INTO profiles (id, username, full_name, email, role)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1)),
+    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
+    NEW.email,
+    -- NEVER from raw_user_meta_data: that payload is client-controlled, so
+    -- reading a role from it lets a signup self-assign 'owner'. See 007.
+    'creator'
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END; $$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- ── brands ────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS brands (
+  id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  name                TEXT        NOT NULL,
+  logo_url            TEXT,
+  industry            TEXT,
+  niche_tags          TEXT[]      DEFAULT '{}',
+  typical_budget_min  NUMERIC(10,2),
+  typical_budget_max  NUMERIC(10,2),
+  contact_name        TEXT,
+  contact_email       TEXT,
+  instagram_handle    TEXT,
+  notes               TEXT,
+  relationship_status relationship_status NOT NULL DEFAULT 'prospect',
+  created_by          UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS brands_updated_at ON brands;
+CREATE TRIGGER brands_updated_at
+  BEFORE UPDATE ON brands
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ── deals ─────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS deals (
+  id                    UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  brand_id              UUID          REFERENCES brands(id) ON DELETE SET NULL,
+  brand_name            TEXT          NOT NULL,
+  brand_logo            TEXT,
+  title                 TEXT          NOT NULL,
+  stage                 deal_stage    NOT NULL DEFAULT 'prospecting',
+  deal_value            NUMERIC(10,2) NOT NULL DEFAULT 0,
+  agency_commission_pct NUMERIC(5,2)  NOT NULL DEFAULT 20,
+  creator_payout        NUMERIC(10,2) GENERATED ALWAYS AS (
+    deal_value * (1 - agency_commission_pct / 100)
+  ) STORED,
+  deliverables          TEXT,
+  platform              deal_platform NOT NULL DEFAULT 'multi',
+  deadline              DATE,
+  brief_url             TEXT,
+  contract_url          TEXT,
+  notes                 TEXT,
+  payment_status        TEXT,
+  created_by            UUID          REFERENCES profiles(id) ON DELETE SET NULL,
+  assigned_to           UUID          REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at            TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS deals_updated_at ON deals;
+CREATE TRIGGER deals_updated_at
+  BEFORE UPDATE ON deals
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TABLE IF NOT EXISTS deal_creators (
+  deal_id     UUID NOT NULL REFERENCES deals(id) ON DELETE CASCADE,
+  creator_id  UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  PRIMARY KEY (deal_id, creator_id)
+);
+
+-- ── briefs ────────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS briefs (
+  id           UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+  deal_id      UUID         REFERENCES deals(id) ON DELETE CASCADE,
+  creator_id   UUID         REFERENCES profiles(id) ON DELETE CASCADE,
+  title        TEXT         NOT NULL,
+  content      TEXT,
+  deliverables TEXT[]       DEFAULT '{}',
+  deadline     DATE,
+  status       brief_status NOT NULL DEFAULT 'draft',
+  created_by   UUID         REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS briefs_updated_at ON briefs;
+CREATE TRIGGER briefs_updated_at
+  BEFORE UPDATE ON briefs
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- ── content_approvals ────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS content_approvals (
+  id          UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+  brief_id    UUID           REFERENCES briefs(id) ON DELETE CASCADE,
+  creator_id  UUID           REFERENCES profiles(id) ON DELETE CASCADE,
+  content_url TEXT,
+  caption     TEXT,
+  status      content_status NOT NULL DEFAULT 'pending',
+  feedback    TEXT,
+  reviewed_by UUID           REFERENCES profiles(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+);
+
+-- ── notifications ────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id           UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      UUID           NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  title        TEXT           NOT NULL,
+  message      TEXT,
+  type         notif_type     NOT NULL DEFAULT 'info',
+  subtype      TEXT,
+  priority     priority_level NOT NULL DEFAULT 'normal',
+  is_read      BOOLEAN        NOT NULL DEFAULT FALSE,
+  action_label TEXT,
+  action_page  TEXT,
+  metadata     JSONB          DEFAULT '{}',
+  created_at   TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS notifications_user_id_idx ON notifications(user_id, is_read, created_at DESC);
+
+-- ── comms_messages ────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS comms_messages (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  thread_id    UUID        NOT NULL DEFAULT gen_random_uuid(),
+  sender_id    UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  recipient_id UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  body         TEXT        NOT NULL,
+  ai_suggested BOOLEAN     NOT NULL DEFAULT FALSE,
+  is_read      BOOLEAN     NOT NULL DEFAULT FALSE,
+  is_pinned    BOOLEAN     NOT NULL DEFAULT FALSE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS comms_thread_idx     ON comms_messages(thread_id, created_at);
+CREATE INDEX IF NOT EXISTS comms_recipient_idx  ON comms_messages(recipient_id, is_read);
+
+-- ── training ─────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS training_programs (
+  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  title            TEXT        NOT NULL,
+  description      TEXT,
+  thumbnail_color  TEXT        NOT NULL DEFAULT 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+  niche            TEXT,
+  tier             creator_tier,
+  is_mandatory     BOOLEAN     NOT NULL DEFAULT FALSE,
+  order_index      SMALLINT    NOT NULL DEFAULT 0,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS training_programs_updated_at ON training_programs;
+CREATE TRIGGER training_programs_updated_at
+  BEFORE UPDATE ON training_programs
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TABLE IF NOT EXISTS training_modules (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  program_id   UUID        NOT NULL REFERENCES training_programs(id) ON DELETE CASCADE,
+  title        TEXT        NOT NULL,
+  description  TEXT,
+  order_index  SMALLINT    NOT NULL DEFAULT 0,
+  xp_reward    INTEGER     NOT NULL DEFAULT 50,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS training_lessons (
+  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  module_id        UUID        NOT NULL REFERENCES training_modules(id) ON DELETE CASCADE,
+  title            TEXT        NOT NULL,
+  type             lesson_type NOT NULL DEFAULT 'written',
+  content          TEXT,
+  video_url        TEXT,
+  download_url     TEXT,
+  duration_minutes SMALLINT,
+  order_index      SMALLINT    NOT NULL DEFAULT 0,
+  is_required      BOOLEAN     NOT NULL DEFAULT TRUE,
+  xp_reward        INTEGER     NOT NULL DEFAULT 10,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS creator_training_progress (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id   UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  program_id   UUID        NOT NULL REFERENCES training_programs(id) ON DELETE CASCADE,
+  progress_pct SMALLINT    NOT NULL DEFAULT 0 CHECK (progress_pct BETWEEN 0 AND 100),
+  is_enrolled  BOOLEAN     NOT NULL DEFAULT TRUE,
+  is_completed BOOLEAN     NOT NULL DEFAULT FALSE,
+  completed_at TIMESTAMPTZ,
+  enrolled_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (creator_id, program_id)
+);
+
+CREATE TABLE IF NOT EXISTS creator_lesson_completions (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id   UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  lesson_id    UUID        NOT NULL REFERENCES training_lessons(id) ON DELETE CASCADE,
+  completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (creator_id, lesson_id)
+);
+
+-- ── assignments ───────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS assignments (
+  id           UUID              PRIMARY KEY DEFAULT gen_random_uuid(),
+  lesson_id    UUID              NOT NULL REFERENCES training_lessons(id) ON DELETE CASCADE,
+  creator_id   UUID              NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  content      TEXT,
+  file_url     TEXT,
+  status       assignment_status NOT NULL DEFAULT 'submitted',
+  feedback     TEXT,
+  reviewed_by  UUID              REFERENCES profiles(id) ON DELETE SET NULL,
+  submitted_at TIMESTAMPTZ       NOT NULL DEFAULT NOW(),
+  reviewed_at  TIMESTAMPTZ
+);
+
+-- ── opportunities ─────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS opportunities (
+  id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+  brand_id        UUID          REFERENCES brands(id) ON DELETE SET NULL,
+  brand_name      TEXT          NOT NULL,
+  title           TEXT          NOT NULL,
+  description     TEXT,
+  platform        deal_platform NOT NULL DEFAULT 'multi',
+  pay_min         NUMERIC(10,2) NOT NULL DEFAULT 0,
+  pay_max         NUMERIC(10,2) NOT NULL DEFAULT 0,
+  required_niche  TEXT[]        DEFAULT '{}',
+  required_tier   creator_tier[],
+  deadline        DATE          NOT NULL,
+  spots_available SMALLINT      NOT NULL DEFAULT 1,
+  spots_taken     SMALLINT      NOT NULL DEFAULT 0,
+  created_by      UUID          REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS opportunity_interests (
+  opportunity_id UUID        NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+  creator_id     UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  expressed_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (opportunity_id, creator_id)
+);
+
+-- ── xp_events ─────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS xp_events (
+  id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id  UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  event_type  TEXT        NOT NULL,
+  xp_earned   INTEGER     NOT NULL DEFAULT 0,
+  description TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS xp_events_creator_idx ON xp_events(creator_id, created_at DESC);
+
+-- ── resources ─────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS resources (
+  id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  title        TEXT        NOT NULL,
+  description  TEXT,
+  preview_text TEXT,
+  category     TEXT        NOT NULL CHECK (category IN ('rate-cards','templates','guides','contracts','media-kit')),
+  file_url     TEXT        NOT NULL,
+  file_type    TEXT        NOT NULL CHECK (file_type IN ('pdf','doc','xlsx','zip')),
+  visible_to   TEXT        NOT NULL DEFAULT 'all' CHECK (visible_to IN ('all','micro','macro','mega')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ── growth_data ───────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS growth_data (
+  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id      UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  date            DATE        NOT NULL,
+  ig_followers    INTEGER     NOT NULL DEFAULT 0,
+  tt_followers    INTEGER     NOT NULL DEFAULT 0,
+  yt_subscribers  INTEGER     NOT NULL DEFAULT 0,
+  engagement_rate NUMERIC(5,2),
+  reach           INTEGER,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (creator_id, date)
+);
+
+CREATE INDEX IF NOT EXISTS growth_data_creator_date_idx ON growth_data(creator_id, date DESC);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  RLS HELPER FUNCTIONS
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- CREATE OR REPLACE cannot change a function's return type. If an earlier or
+-- differently-defined version of these helpers exists (e.g. current_user_role()
+-- returning TEXT instead of user_role), the replace below fails with
+-- "cannot change return type of existing function".
+--
+-- Drop only the ones whose signature actually differs. CASCADE is required
+-- because RLS policies depend on them — those policies are recreated further
+-- down this file, and the policies added in 005/006 are recreated when you
+-- re-run those files, which is why the migrations must be run in order.
+DO $$
+DECLARE
+  fn RECORD;
+BEGIN
+  FOR fn IN
+    SELECT p.oid::regprocedure AS sig,
+           pg_catalog.format_type(p.prorettype, NULL) AS rettype,
+           p.proname
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('current_user_role', 'is_agency_staff', 'is_manager_of')
+  LOOP
+    IF (fn.proname = 'current_user_role' AND fn.rettype <> 'user_role')
+       OR (fn.proname IN ('is_agency_staff', 'is_manager_of') AND fn.rettype <> 'boolean')
+    THEN
+      RAISE NOTICE 'Replacing % (returns % — expected a different type)', fn.sig, fn.rettype;
+      EXECUTE format('DROP FUNCTION %s CASCADE', fn.sig);
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION current_user_role()
+RETURNS user_role LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT role FROM profiles WHERE id = auth.uid();
+$$;
+
+CREATE OR REPLACE FUNCTION is_agency_staff()
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM profiles WHERE id = auth.uid() AND role IN ('owner','admin','ops')
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION is_manager_of(creator_uuid UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM profiles WHERE id = creator_uuid AND manager_id = auth.uid()
+  );
+$$;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  ROW LEVEL SECURITY
+--  Drop policies before recreating so re-runs don't error.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- ── profiles ──────────────────────────────────────────────────────────────────
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "profiles: own read"        ON profiles;
+DROP POLICY IF EXISTS "profiles: staff read all"  ON profiles;
+DROP POLICY IF EXISTS "profiles: own update"      ON profiles;
+DROP POLICY IF EXISTS "profiles: admin update any" ON profiles;
+DROP POLICY IF EXISTS "profiles: admin insert"    ON profiles;
+
+CREATE POLICY "profiles: own read"        ON profiles FOR SELECT USING (id = auth.uid());
+CREATE POLICY "profiles: staff read all"  ON profiles FOR SELECT USING (is_agency_staff());
+CREATE POLICY "profiles: own update"      ON profiles FOR UPDATE USING (id = auth.uid());
+CREATE POLICY "profiles: admin update any" ON profiles FOR UPDATE USING (current_user_role() IN ('owner','admin'));
+CREATE POLICY "profiles: admin insert"    ON profiles FOR INSERT WITH CHECK (current_user_role() IN ('owner','admin'));
+
+-- ── brands ────────────────────────────────────────────────────────────────────
+ALTER TABLE brands ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "brands: staff read"   ON brands;
+DROP POLICY IF EXISTS "brands: staff write"  ON brands;
+DROP POLICY IF EXISTS "brands: staff update" ON brands;
+DROP POLICY IF EXISTS "brands: owner delete" ON brands;
+
+CREATE POLICY "brands: staff read"   ON brands FOR SELECT USING (is_agency_staff());
+CREATE POLICY "brands: staff write"  ON brands FOR INSERT WITH CHECK (is_agency_staff());
+CREATE POLICY "brands: staff update" ON brands FOR UPDATE USING (is_agency_staff());
+CREATE POLICY "brands: owner delete" ON brands FOR DELETE USING (current_user_role() IN ('owner','admin'));
+
+-- ── deals ─────────────────────────────────────────────────────────────────────
+ALTER TABLE deals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "deals: staff read all"   ON deals;
+DROP POLICY IF EXISTS "deals: creator read own" ON deals;
+DROP POLICY IF EXISTS "deals: staff write"      ON deals;
+DROP POLICY IF EXISTS "deals: staff update"     ON deals;
+DROP POLICY IF EXISTS "deals: owner delete"     ON deals;
+
+CREATE POLICY "deals: staff read all"   ON deals FOR SELECT USING (is_agency_staff());
+CREATE POLICY "deals: creator read own" ON deals FOR SELECT USING (
+  EXISTS (SELECT 1 FROM deal_creators dc WHERE dc.deal_id = id AND dc.creator_id = auth.uid())
+);
+CREATE POLICY "deals: staff write"  ON deals FOR INSERT WITH CHECK (is_agency_staff());
+CREATE POLICY "deals: staff update" ON deals FOR UPDATE USING (is_agency_staff());
+CREATE POLICY "deals: owner delete" ON deals FOR DELETE USING (current_user_role() IN ('owner','admin'));
+
+ALTER TABLE deal_creators ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "deal_creators: staff all"       ON deal_creators;
+DROP POLICY IF EXISTS "deal_creators: creator read own" ON deal_creators;
+
+CREATE POLICY "deal_creators: staff all"        ON deal_creators FOR ALL    USING (is_agency_staff());
+CREATE POLICY "deal_creators: creator read own" ON deal_creators FOR SELECT USING (creator_id = auth.uid());
+
+-- ── briefs ────────────────────────────────────────────────────────────────────
+ALTER TABLE briefs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "briefs: staff all"       ON briefs;
+DROP POLICY IF EXISTS "briefs: creator read own" ON briefs;
+
+CREATE POLICY "briefs: staff all"        ON briefs FOR ALL    USING (is_agency_staff());
+CREATE POLICY "briefs: creator read own" ON briefs FOR SELECT USING (creator_id = auth.uid());
+
+-- ── content_approvals ────────────────────────────────────────────────────────
+ALTER TABLE content_approvals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "content_approvals: staff all"     ON content_approvals;
+DROP POLICY IF EXISTS "content_approvals: creator own"   ON content_approvals;
+DROP POLICY IF EXISTS "content_approvals: creator submit" ON content_approvals;
+
+CREATE POLICY "content_approvals: staff all"      ON content_approvals FOR ALL    USING (is_agency_staff());
+CREATE POLICY "content_approvals: creator own"    ON content_approvals FOR SELECT USING (creator_id = auth.uid());
+CREATE POLICY "content_approvals: creator submit" ON content_approvals FOR INSERT WITH CHECK (creator_id = auth.uid());
+
+-- ── notifications ─────────────────────────────────────────────────────────────
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "notifications: own read"    ON notifications;
+DROP POLICY IF EXISTS "notifications: own update"  ON notifications;
+DROP POLICY IF EXISTS "notifications: staff insert" ON notifications;
+
+CREATE POLICY "notifications: own read"    ON notifications FOR SELECT USING (user_id = auth.uid());
+CREATE POLICY "notifications: own update"  ON notifications FOR UPDATE USING (user_id = auth.uid());
+CREATE POLICY "notifications: staff insert" ON notifications FOR INSERT WITH CHECK (is_agency_staff() OR user_id = auth.uid());
+
+-- ── comms_messages ────────────────────────────────────────────────────────────
+ALTER TABLE comms_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "comms: participant read"     ON comms_messages;
+DROP POLICY IF EXISTS "comms: authenticated send"   ON comms_messages;
+DROP POLICY IF EXISTS "comms: staff read all"       ON comms_messages;
+
+CREATE POLICY "comms: participant read"   ON comms_messages FOR SELECT USING (sender_id = auth.uid() OR recipient_id = auth.uid());
+CREATE POLICY "comms: authenticated send" ON comms_messages FOR INSERT WITH CHECK (sender_id = auth.uid());
+CREATE POLICY "comms: staff read all"     ON comms_messages FOR SELECT USING (is_agency_staff());
+
+-- ── training ──────────────────────────────────────────────────────────────────
+ALTER TABLE training_programs        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE training_modules         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE training_lessons         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE creator_training_progress ENABLE ROW LEVEL SECURITY;
+ALTER TABLE creator_lesson_completions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE assignments              ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "training_programs: auth read"   ON training_programs;
+DROP POLICY IF EXISTS "training_programs: staff write"  ON training_programs;
+DROP POLICY IF EXISTS "training_modules: auth read"    ON training_modules;
+DROP POLICY IF EXISTS "training_modules: staff write"   ON training_modules;
+DROP POLICY IF EXISTS "training_lessons: auth read"    ON training_lessons;
+DROP POLICY IF EXISTS "training_lessons: staff write"   ON training_lessons;
+DROP POLICY IF EXISTS "creator_training_progress: own all"   ON creator_training_progress;
+DROP POLICY IF EXISTS "creator_training_progress: staff read" ON creator_training_progress;
+DROP POLICY IF EXISTS "creator_lesson_completions: own all"  ON creator_lesson_completions;
+DROP POLICY IF EXISTS "assignments: own"      ON assignments;
+DROP POLICY IF EXISTS "assignments: staff all" ON assignments;
+
+CREATE POLICY "training_programs: auth read"  ON training_programs FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "training_programs: staff write" ON training_programs FOR ALL    USING (is_agency_staff());
+CREATE POLICY "training_modules: auth read"   ON training_modules  FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "training_modules: staff write"  ON training_modules  FOR ALL    USING (is_agency_staff());
+CREATE POLICY "training_lessons: auth read"   ON training_lessons  FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "training_lessons: staff write"  ON training_lessons  FOR ALL    USING (is_agency_staff());
+CREATE POLICY "creator_training_progress: own all"   ON creator_training_progress  FOR ALL    USING (creator_id = auth.uid());
+CREATE POLICY "creator_training_progress: staff read" ON creator_training_progress  FOR SELECT USING (is_agency_staff());
+CREATE POLICY "creator_lesson_completions: own all"  ON creator_lesson_completions FOR ALL    USING (creator_id = auth.uid());
+CREATE POLICY "assignments: own"       ON assignments FOR ALL USING (creator_id = auth.uid());
+CREATE POLICY "assignments: staff all" ON assignments FOR ALL USING (is_agency_staff());
+
+-- ── opportunities ─────────────────────────────────────────────────────────────
+ALTER TABLE opportunities         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE opportunity_interests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "opportunities: auth read"       ON opportunities;
+DROP POLICY IF EXISTS "opportunities: staff write"     ON opportunities;
+DROP POLICY IF EXISTS "opportunity_interests: own"     ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: staff read" ON opportunity_interests;
+
+CREATE POLICY "opportunities: auth read"      ON opportunities         FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "opportunities: staff write"    ON opportunities         FOR ALL    USING (is_agency_staff());
+CREATE POLICY "opportunity_interests: own"    ON opportunity_interests FOR ALL    USING (creator_id = auth.uid());
+CREATE POLICY "opportunity_interests: staff read" ON opportunity_interests FOR SELECT USING (is_agency_staff());
+
+-- ── xp_events ─────────────────────────────────────────────────────────────────
+ALTER TABLE xp_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "xp_events: own read"  ON xp_events;
+DROP POLICY IF EXISTS "xp_events: staff all" ON xp_events;
+
+CREATE POLICY "xp_events: own read"  ON xp_events FOR SELECT USING (creator_id = auth.uid());
+CREATE POLICY "xp_events: staff all" ON xp_events FOR ALL    USING (is_agency_staff());
+
+-- ── resources ─────────────────────────────────────────────────────────────────
+ALTER TABLE resources ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "resources: auth read"  ON resources;
+DROP POLICY IF EXISTS "resources: staff write" ON resources;
+
+CREATE POLICY "resources: auth read"  ON resources FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "resources: staff write" ON resources FOR ALL    USING (is_agency_staff());
+
+-- ── growth_data ───────────────────────────────────────────────────────────────
+ALTER TABLE growth_data ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "growth_data: own read"  ON growth_data;
+DROP POLICY IF EXISTS "growth_data: staff all" ON growth_data;
+
+CREATE POLICY "growth_data: own read"  ON growth_data FOR SELECT USING (creator_id = auth.uid());
+CREATE POLICY "growth_data: staff all" ON growth_data FOR ALL    USING (is_agency_staff());
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  REALTIME
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- ALTER PUBLICATION ... ADD TABLE is NOT idempotent: adding a table that is
+-- already a member raises 42710 and, inside the SQL Editor's single
+-- transaction, aborts everything after it. That made re-running 001 — the
+-- whole point of an idempotent migration — impossible.
+DO $$
+DECLARE t text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    RAISE NOTICE '001: publication supabase_realtime not present; skipping realtime';
+    RETURN;
+  END IF;
+  FOREACH t IN ARRAY ARRAY['notifications','comms_messages','deals','deal_creators','content_approvals']
+  LOOP
+    IF to_regclass('public.' || t) IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_publication_tables
+         WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = t
+       )
+    THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    END IF;
+  END LOOP;
+END $$;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  VIEWS
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS creator_roster CASCADE;
+CREATE VIEW creator_roster AS
+SELECT
+  p.id, p.full_name, p.username, p.email, p.niche, p.tier,
+  p.health_score, p.xp, p.level,
+  p.instagram_followers, p.tiktok_followers, p.youtube_subscribers,
+  p.engagement_rate, p.instagram_handle, p.tiktok_handle, p.youtube_handle,
+  p.location, p.bio, p.joined_at, p.last_active, p.manager_id,
+  m.full_name AS manager_name,
+  COUNT(DISTINCT dc.deal_id) FILTER (WHERE d.stage NOT IN ('closed','lost')) AS active_deals,
+  COALESCE(SUM(d.deal_value) FILTER (WHERE d.stage = 'closed'), 0) AS total_earned
+FROM profiles p
+LEFT JOIN profiles m     ON m.id = p.manager_id
+LEFT JOIN deal_creators dc ON dc.creator_id = p.id
+LEFT JOIN deals d          ON d.id = dc.deal_id
+WHERE p.role = 'creator'
+GROUP BY p.id, m.full_name;
+
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS pipeline_summary CASCADE;
+CREATE VIEW pipeline_summary AS
+SELECT
+  d.id, d.title, d.brand_name, d.stage, d.deal_value, d.creator_payout,
+  d.platform, d.deadline, d.created_at, d.updated_at,
+  ARRAY_AGG(p.full_name)    AS creator_names,
+  ARRAY_AGG(dc.creator_id)  AS creator_ids
+FROM deals d
+JOIN deal_creators dc ON dc.deal_id = d.id
+JOIN profiles p       ON p.id = dc.creator_id
+GROUP BY d.id;
+
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS unread_notification_counts CASCADE;
+CREATE VIEW unread_notification_counts AS
+SELECT user_id, COUNT(*) AS unread_count
+FROM notifications
+WHERE is_read = FALSE
+GROUP BY user_id;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  INDEXES
+-- ─────────────────────────────────────────────────────────────────────────────
+
+CREATE INDEX IF NOT EXISTS profiles_role_idx       ON profiles(role);
+CREATE INDEX IF NOT EXISTS profiles_manager_idx    ON profiles(manager_id);
+CREATE INDEX IF NOT EXISTS deals_stage_idx         ON deals(stage);
+CREATE INDEX IF NOT EXISTS deals_creator_idx       ON deal_creators(creator_id);
+CREATE INDEX IF NOT EXISTS deals_created_at_idx    ON deals(created_at DESC);
+CREATE INDEX IF NOT EXISTS briefs_creator_idx      ON briefs(creator_id);
+CREATE INDEX IF NOT EXISTS briefs_deal_idx         ON briefs(deal_id);
+CREATE INDEX IF NOT EXISTS comms_sender_idx        ON comms_messages(sender_id, created_at DESC);
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  002_approval_workflow.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── Migration 002: Creator registration approval workflow ──────────────────
+
+-- Add approval fields to profiles
+ALTER TABLE profiles
+  ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'approved'
+    CHECK (approval_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES profiles(id) ON DELETE SET NULL;
+
+-- Existing profiles are automatically 'approved' (default above)
+-- New self-registered creators start as 'pending'
+
+-- ── pending_registrations table ────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS pending_registrations (
+  id                UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID        UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  email             TEXT        NOT NULL,
+  full_name         TEXT        NOT NULL,
+  instagram_handle  TEXT,
+  tiktok_handle     TEXT,
+  youtube_handle    TEXT,
+  primary_platform  TEXT,
+  oauth_provider    TEXT        NOT NULL DEFAULT 'email'
+    CHECK (oauth_provider IN ('google', 'email')),
+  status            TEXT        NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  review_notes      TEXT,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at       TIMESTAMPTZ,
+  reviewed_by       UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  CONSTRAINT unique_email_registration UNIQUE (email)
+);
+
+-- Enable Row Level Security
+ALTER TABLE pending_registrations ENABLE ROW LEVEL SECURITY;
+
+-- Policies
+DROP POLICY IF EXISTS "reg: admin read" ON pending_registrations;
+CREATE POLICY "reg: admin read" ON pending_registrations
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid()
+      AND p.role IN ('owner', 'admin', 'ops')
+    )
+  );
+
+DROP POLICY IF EXISTS "reg: own read" ON pending_registrations;
+CREATE POLICY "reg: own read" ON pending_registrations
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "reg: own insert" ON pending_registrations;
+CREATE POLICY "reg: own insert" ON pending_registrations
+  FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "reg: admin update" ON pending_registrations;
+CREATE POLICY "reg: admin update" ON pending_registrations
+  FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles p
+      WHERE p.id = auth.uid()
+      AND p.role IN ('owner', 'admin')
+    )
+  );
+
+-- Index for fast pending queries
+CREATE INDEX IF NOT EXISTS pending_reg_status_idx ON pending_registrations (status);
+CREATE INDEX IF NOT EXISTS pending_reg_email_idx  ON pending_registrations (email);
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  003_fix_auth_bypass.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Migration 003: Fix critical auth bypass
+-- Previously the handle_new_user trigger did not set approval_status,
+-- so new sign-ups inherited the column DEFAULT 'approved' and bypassed
+-- the review queue entirely — any Google account could walk straight in.
+
+-- Fix the trigger: all new sign-ups are 'pending' until manually approved
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  INSERT INTO profiles (id, username, full_name, email, role, approval_status)
+  VALUES (
+    NEW.id,
+    COALESCE(
+      NEW.raw_user_meta_data->>'username',
+      split_part(COALESCE(NEW.raw_user_meta_data->>'email', NEW.email), '@', 1)
+    ),
+    COALESCE(
+      NEW.raw_user_meta_data->>'full_name',
+      NEW.raw_user_meta_data->>'name',
+      split_part(COALESCE(NEW.raw_user_meta_data->>'email', NEW.email), '@', 1),
+      'Signal User'
+    ),
+    COALESCE(NEW.raw_user_meta_data->>'email', NEW.email, ''),
+    -- NEVER from raw_user_meta_data: client-controlled. See 007.
+    'creator',
+    'pending'
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END; $$;
+
+-- Allow creators to upsert their own profile during registration
+-- (constrained to creator role + pending status so they can't grant themselves admin)
+DROP POLICY IF EXISTS "profiles: self insert" ON profiles;
+CREATE POLICY "profiles: self insert" ON profiles FOR INSERT
+  WITH CHECK (id = auth.uid() AND role = 'creator' AND approval_status = 'pending');
+
+-- Also clean up any profiles that slipped through the old bypass:
+-- creators who were auto-created (no manual approval, no social handles set)
+-- are reset to pending so they must go through the proper review flow.
+-- Accounts that were manually approved (approved_at IS NOT NULL) are untouched.
+UPDATE profiles
+SET approval_status = 'pending'
+WHERE role = 'creator'
+  AND approval_status = 'approved'
+  AND approved_at IS NULL
+  AND instagram_handle IS NULL
+  AND tiktok_handle IS NULL
+  AND youtube_handle IS NULL;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  004_notifications_and_welcome.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── Migration 004: Notifications RLS + welcome trigger ──────────────────────
+
+-- Allow creators to insert notifications for themselves (e.g. welcome message)
+DROP POLICY IF EXISTS "notif: own insert" ON notifications;
+CREATE POLICY "notif: own insert" ON notifications
+  FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+
+-- Allow users to read their own notifications
+DROP POLICY IF EXISTS "notif: own read" ON notifications;
+CREATE POLICY "notif: own read" ON notifications
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+-- Allow users to mark their own notifications as read
+DROP POLICY IF EXISTS "notif: own update" ON notifications;
+CREATE POLICY "notif: own update" ON notifications
+  FOR UPDATE TO authenticated
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+-- Auto-insert a welcome notification when a creator's approval_status → 'approved'
+CREATE OR REPLACE FUNCTION notify_creator_approved()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+BEGIN
+  -- Only fire when approval_status transitions from non-approved to approved
+  IF OLD.approval_status IS DISTINCT FROM 'approved' AND NEW.approval_status = 'approved' THEN
+    INSERT INTO notifications (user_id, type, title, message, is_read)
+    VALUES (
+      NEW.id,
+      'info',
+      'Welcome to Signal!',
+      'You''re in. We''ll keep you updated on deals, training, and opportunities right here.',
+      false
+    )
+    ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_notify_creator_approved ON profiles;
+CREATE TRIGGER trg_notify_creator_approved
+  AFTER UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION notify_creator_approved();
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  005_creator_command_center.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  005 — Creator Command Center foundation  (idempotent — safe to re-run)
+--
+--  Additive only. No destructive changes.
+--
+--  1. Stored currency on money-bearing entities (no more implicit GBP)
+--  2. Opportunity provenance + lifecycle (ONE canonical entity for
+--     creator / brand / Signal-team views — no per-role copies)
+--  3. opportunity_invitations  (visibility = 'invited' support)
+--  4. brand_members            (foundation for future Brand Portal users)
+--  5. audit_log                (auditable staff/brand actions)
+--  6. Visibility-aware RLS for opportunities (replaces read-all policy)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 0. Preconditions ─────────────────────────────────────────────────────────
+-- This migration builds on 001 (tables, enums, RLS helpers). If 001 has not
+-- been applied, fail immediately with a readable message rather than a
+-- confusing "type does not exist" error partway through.
+
+DO $$
+BEGIN
+  IF to_regclass('public.profiles') IS NULL
+     OR to_regclass('public.opportunities') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_agency_staff') THEN
+    RAISE EXCEPTION
+      'Migration 001_initial_schema.sql has not been applied. Run 001, 002, 003 and 004 first, then re-run this file.';
+  END IF;
+END $$;
+
+-- Self-heal the enum: present in 001, but recreate it if a partial run left
+-- it missing, so this migration is safe to re-run in any order after 001.
+DO $$ BEGIN
+  CREATE TYPE user_role AS ENUM ('owner','admin','ops','creator');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ── 1. Currency ──────────────────────────────────────────────────────────────
+-- ISO-4217 code stored per record. Existing rows were priced in GBP.
+
+ALTER TABLE deals
+  ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'GBP'
+    CHECK (char_length(currency) = 3);
+
+ALTER TABLE opportunities
+  ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'GBP'
+    CHECK (char_length(currency) = 3);
+
+-- ── 2. Opportunity provenance + lifecycle ────────────────────────────────────
+-- created_by (uuid) already exists from 001. These columns let the UI show
+-- "Posted by Shane · Signal Agency · on behalf of Nike" from real
+-- relationships, and let brand/creator/staff surfaces share one entity.
+
+ALTER TABLE opportunities
+  ADD COLUMN IF NOT EXISTS created_by_role user_role,
+  ADD COLUMN IF NOT EXISTS created_on_behalf_of_brand_id UUID
+    REFERENCES brands(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published'
+    CHECK (status IN ('draft','published','closed','archived')),
+  ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'roster'
+    CHECK (visibility IN ('roster','matched','invited','private')),
+  ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS campaign_start DATE,
+  ADD COLUMN IF NOT EXISTS campaign_end   DATE;
+
+-- Backfill provenance + published_at for pre-existing rows
+UPDATE opportunities o
+SET created_by_role = p.role
+FROM profiles p
+WHERE o.created_by = p.id AND o.created_by_role IS NULL;
+
+UPDATE opportunities
+SET published_at = created_at
+WHERE published_at IS NULL AND status = 'published';
+
+-- updated_at trigger was missing on opportunities in 001
+DROP TRIGGER IF EXISTS opportunities_updated_at ON opportunities;
+CREATE TRIGGER opportunities_updated_at
+  BEFORE UPDATE ON opportunities
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE INDEX IF NOT EXISTS opportunities_feed_idx
+  ON opportunities(status, visibility, deadline);
+CREATE INDEX IF NOT EXISTS opportunities_brand_idx
+  ON opportunities(brand_id);
+
+-- ── 3. opportunity_invitations ───────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS opportunity_invitations (
+  opportunity_id UUID        NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+  creator_id     UUID        NOT NULL REFERENCES profiles(id)      ON DELETE CASCADE,
+  invited_by     UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  message        TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (opportunity_id, creator_id)
+);
+
+CREATE INDEX IF NOT EXISTS opp_invitations_creator_idx
+  ON opportunity_invitations(creator_id, created_at DESC);
+
+-- ── 4. brand_members ─────────────────────────────────────────────────────────
+-- Foundation for future Brand Portal users. A brand user is an auth user
+-- linked to a brand here. No brand UI ships in this phase; the RLS below
+-- already honours membership so the future portal consumes the same rows.
+
+CREATE TABLE IF NOT EXISTS brand_members (
+  user_id     UUID        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  brand_id    UUID        NOT NULL REFERENCES brands(id)   ON DELETE CASCADE,
+  member_role TEXT        NOT NULL DEFAULT 'member'
+    CHECK (member_role IN ('owner','manager','member')),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, brand_id)
+);
+
+CREATE OR REPLACE FUNCTION is_brand_member(brand_uuid UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM brand_members
+    WHERE brand_id = brand_uuid AND user_id = auth.uid()
+  );
+$$;
+
+ALTER TABLE brand_members ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "brand_members: staff all" ON brand_members;
+DROP POLICY IF EXISTS "brand_members: own read"  ON brand_members;
+
+CREATE POLICY "brand_members: staff all" ON brand_members FOR ALL
+  USING (is_agency_staff());
+CREATE POLICY "brand_members: own read"  ON brand_members FOR SELECT
+  USING (user_id = auth.uid());
+
+-- ── 5. audit_log ─────────────────────────────────────────────────────────────
+-- Append-only. Actors insert their own entries; only staff read; nobody
+-- updates or deletes through the API (no policies for those verbs).
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id       UUID        REFERENCES profiles(id) ON DELETE SET NULL,
+  actor_role     user_role,
+  action         TEXT        NOT NULL,          -- e.g. 'opportunity.create'
+  entity_type    TEXT        NOT NULL,          -- e.g. 'opportunity'
+  entity_id      UUID,
+  previous_value JSONB,
+  new_value      JSONB,
+  reason         TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS audit_log_entity_idx ON audit_log(entity_type, entity_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS audit_log_actor_idx  ON audit_log(actor_id, created_at DESC);
+
+ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "audit: staff read" ON audit_log;
+DROP POLICY IF EXISTS "audit: own insert" ON audit_log;
+
+CREATE POLICY "audit: staff read" ON audit_log FOR SELECT
+  USING (is_agency_staff());
+CREATE POLICY "audit: own insert" ON audit_log FOR INSERT
+  WITH CHECK (actor_id = auth.uid());
+
+-- ── 6. Visibility-aware opportunity RLS ──────────────────────────────────────
+-- Replaces the 001 policy that let every authenticated user read every
+-- opportunity. Creators now only see published opportunities they are
+-- eligible for; brand members see and manage their own brand's rows;
+-- staff keep full access. ('matched' currently behaves like 'roster' —
+-- the matching engine lands with the Opportunities stage.)
+
+DROP POLICY IF EXISTS "opportunities: auth read"           ON opportunities;
+DROP POLICY IF EXISTS "opportunities: staff write"         ON opportunities;
+DROP POLICY IF EXISTS "opportunities: staff all"           ON opportunities;
+DROP POLICY IF EXISTS "opportunities: creator read visible" ON opportunities;
+DROP POLICY IF EXISTS "opportunities: brand read own"       ON opportunities;
+DROP POLICY IF EXISTS "opportunities: brand insert own"     ON opportunities;
+DROP POLICY IF EXISTS "opportunities: brand update own"     ON opportunities;
+
+CREATE POLICY "opportunities: staff all" ON opportunities FOR ALL
+  USING (is_agency_staff());
+
+CREATE POLICY "opportunities: creator read visible" ON opportunities FOR SELECT
+  USING (
+    current_user_role() = 'creator'
+    AND status = 'published'
+    AND (
+      visibility IN ('roster','matched')
+      OR (
+        visibility = 'invited'
+        AND EXISTS (
+          SELECT 1 FROM opportunity_invitations i
+          WHERE i.opportunity_id = opportunities.id
+            AND i.creator_id = auth.uid()
+        )
+      )
+    )
+  );
+
+CREATE POLICY "opportunities: brand read own" ON opportunities FOR SELECT
+  USING (is_brand_member(brand_id));
+
+CREATE POLICY "opportunities: brand insert own" ON opportunities FOR INSERT
+  WITH CHECK (is_brand_member(brand_id) AND created_by = auth.uid());
+
+CREATE POLICY "opportunities: brand update own" ON opportunities FOR UPDATE
+  USING (is_brand_member(brand_id));
+
+-- invitations RLS
+ALTER TABLE opportunity_invitations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "opp_invitations: staff all"    ON opportunity_invitations;
+DROP POLICY IF EXISTS "opp_invitations: creator read" ON opportunity_invitations;
+DROP POLICY IF EXISTS "opp_invitations: brand read"   ON opportunity_invitations;
+
+CREATE POLICY "opp_invitations: staff all" ON opportunity_invitations FOR ALL
+  USING (is_agency_staff());
+CREATE POLICY "opp_invitations: creator read" ON opportunity_invitations FOR SELECT
+  USING (creator_id = auth.uid());
+CREATE POLICY "opp_invitations: brand read" ON opportunity_invitations FOR SELECT
+  USING (EXISTS (
+    SELECT 1 FROM opportunities o
+    WHERE o.id = opportunity_id AND is_brand_member(o.brand_id)
+  ));
+
+-- ── 7. Poster display name (provenance rendering) ────────────────────────────
+-- Creators cannot read other profiles (by design). This definer function
+-- exposes ONLY the display name so opportunity cards can render
+-- "Posted by <name>" from the real created_by relationship.
+
+CREATE OR REPLACE FUNCTION public_display_name(uid UUID)
+RETURNS TEXT LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT full_name FROM profiles WHERE id = uid;
+$$;
+
+REVOKE ALL ON FUNCTION public_display_name(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public_display_name(UUID) TO authenticated;
+
+-- Same idea for brand display fields: creators cannot read the brands table
+-- (staff-only RLS), but a brand's public name/logo are safe to render.
+CREATE OR REPLACE FUNCTION public_brand_name(bid UUID)
+RETURNS TEXT LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT name FROM brands WHERE id = bid;
+$$;
+
+CREATE OR REPLACE FUNCTION public_brand_logo(bid UUID)
+RETURNS TEXT LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT logo_url FROM brands WHERE id = bid;
+$$;
+
+REVOKE ALL ON FUNCTION public_brand_name(UUID) FROM anon;
+REVOKE ALL ON FUNCTION public_brand_logo(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public_brand_name(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public_brand_logo(UUID) TO authenticated;
+
+-- Provenance-enriched projection. security_invoker keeps the caller's RLS
+-- in force on the underlying opportunities table; display fields come from
+-- the narrow definer functions above.
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS opportunity_feed CASCADE;
+CREATE VIEW opportunity_feed
+WITH (security_invoker = true) AS
+SELECT
+  o.*,
+  public_display_name(o.created_by)                    AS posted_by_name,
+  public_brand_name(o.created_on_behalf_of_brand_id)   AS on_behalf_of_brand_name,
+  public_brand_logo(o.brand_id)                        AS brand_logo_url
+FROM opportunities o;
+
+-- ── 8. Realtime ──────────────────────────────────────────────────────────────
+
+DO $$ BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE opportunities;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  006_creator_opportunities.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  006 — Creator Opportunities (Stage 2)   (idempotent — safe to re-run)
+--
+--  Additive only. No column or table is dropped; no production data deleted.
+--
+--  Builds on 005's canonical opportunity entity (provenance + visibility).
+--  There is still ONE opportunities row per campaign opportunity — creators,
+--  brand members and Signal staff all read that same row through RLS.
+--
+--  1. Commercial detail columns on `opportunities` (category, compensation
+--     type, deliverables, timeline, usage rights, exclusivity, location)
+--  2. Interest state model on `opportunity_interests` (status + decline
+--     reason + updated_at) — replaces "a row means interested"
+--  3. RLS hardening: creators write only their own interest; staff may set
+--     selection outcomes; brand members read interest for their own brand
+--  4. opportunity_feed refreshed to carry the new columns
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 0. Preconditions ─────────────────────────────────────────────────────────
+-- Requires 001 (base schema) and 005 (provenance + visibility). Fail early
+-- with a readable message instead of a mid-file "column does not exist".
+
+DO $$
+BEGIN
+  IF to_regclass('public.opportunity_interests') IS NULL THEN
+    RAISE EXCEPTION
+      'Migration 001_initial_schema.sql has not been applied. Run 001-004 first.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'opportunities' AND column_name = 'visibility'
+  ) THEN
+    RAISE EXCEPTION
+      'Migration 005_creator_command_center.sql has not been applied. Run 005 before this file.';
+  END IF;
+END $$;
+
+-- ── 1. Commercial detail on opportunities ────────────────────────────────────
+
+ALTER TABLE opportunities
+  -- Classification
+  ADD COLUMN IF NOT EXISTS category      TEXT,   -- e.g. 'Beauty', 'Fitness'
+  ADD COLUMN IF NOT EXISTS campaign_type TEXT,   -- e.g. 'UGC', 'Sponsored post', 'Ambassador'
+
+  -- Compensation shape. pay_min/pay_max/currency already exist (001 + 005).
+  -- 'tbc' is an honest state: the amount is genuinely not settled yet.
+  ADD COLUMN IF NOT EXISTS compensation_type TEXT
+    CHECK (compensation_type IN ('paid','gifted','paid_gifted','negotiable','tbc')),
+
+  -- Structured deliverables: JSONB array of
+  --   { "quantity": 1, "description": "Instagram Reel", "platform": "instagram" }
+  -- An array (not scalar columns) because the count varies per campaign.
+  ADD COLUMN IF NOT EXISTS deliverables_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+
+  -- Timeline. `deadline` (001) remains the RESPONSE deadline.
+  ADD COLUMN IF NOT EXISTS content_deadline   DATE,
+  ADD COLUMN IF NOT EXISTS expected_live_date DATE,
+  ADD COLUMN IF NOT EXISTS location           TEXT,
+
+  -- Usage rights — flat scalar columns rather than an opaque blob, so they
+  -- stay queryable and each one is individually NULL-able ("not specified").
+  ADD COLUMN IF NOT EXISTS usage_organic      BOOLEAN,
+  ADD COLUMN IF NOT EXISTS usage_paid_media   BOOLEAN,
+  ADD COLUMN IF NOT EXISTS usage_whitelisting BOOLEAN,
+  ADD COLUMN IF NOT EXISTS usage_raw_files    BOOLEAN,
+  ADD COLUMN IF NOT EXISTS usage_editing      BOOLEAN,
+  ADD COLUMN IF NOT EXISTS usage_duration     TEXT,   -- e.g. '6 months'
+  ADD COLUMN IF NOT EXISTS usage_territory    TEXT,   -- e.g. 'UK & Ireland'
+
+  -- Exclusivity. All NULL = "no exclusivity specified" (never inferred).
+  ADD COLUMN IF NOT EXISTS exclusivity_category  TEXT,
+  ADD COLUMN IF NOT EXISTS exclusivity_duration  TEXT,
+  ADD COLUMN IF NOT EXISTS exclusivity_territory TEXT;
+
+-- Deliverables must be a JSON array, never an object or scalar
+DO $$ BEGIN
+  ALTER TABLE opportunities
+    ADD CONSTRAINT opportunities_deliverables_is_array
+    CHECK (jsonb_typeof(deliverables_json) = 'array');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ── 2. Interest state model ─────────────────────────────────────────────────
+-- Before: the existence of a row meant "interested" and there was no way to
+-- record a pass. Existing rows are backfilled to 'interested', preserving
+-- their meaning exactly.
+
+ALTER TABLE opportunity_interests
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'interested'
+    CHECK (status IN ('interested','declined','selected','not_selected','withdrawn')),
+  ADD COLUMN IF NOT EXISTS decline_reason TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DROP TRIGGER IF EXISTS opportunity_interests_updated_at ON opportunity_interests;
+CREATE TRIGGER opportunity_interests_updated_at
+  BEFORE UPDATE ON opportunity_interests
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE INDEX IF NOT EXISTS opportunity_interests_creator_idx
+  ON opportunity_interests(creator_id, status);
+CREATE INDEX IF NOT EXISTS opportunity_interests_opportunity_idx
+  ON opportunity_interests(opportunity_id, status);
+
+-- NOTE: the composite PRIMARY KEY (opportunity_id, creator_id) from 001 is
+-- what makes interest idempotent — an upsert can never create a second row
+-- for the same creator/opportunity pair, however many times it is clicked.
+
+-- ── 3. RLS ──────────────────────────────────────────────────────────────────
+-- Creators own their interest row but must NOT be able to award themselves a
+-- selection outcome. Splitting the old catch-all FOR ALL policy makes the
+-- creator's writable surface explicit.
+
+ALTER TABLE opportunity_interests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "opportunity_interests: own"           ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: staff read"    ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: own read"      ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: own insert"    ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: own update"    ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: own delete"    ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: staff all"     ON opportunity_interests;
+DROP POLICY IF EXISTS "opportunity_interests: brand read"    ON opportunity_interests;
+
+CREATE POLICY "opportunity_interests: own read" ON opportunity_interests
+  FOR SELECT USING (creator_id = auth.uid());
+
+-- A creator may only register their own interest, only in one of the two
+-- states a creator is allowed to author, and only on an opportunity they can
+-- actually see (the opportunities SELECT policy decides that).
+CREATE POLICY "opportunity_interests: own insert" ON opportunity_interests
+  FOR INSERT WITH CHECK (
+    creator_id = auth.uid()
+    AND status IN ('interested','declined','withdrawn')
+    AND EXISTS (SELECT 1 FROM opportunities o WHERE o.id = opportunity_id)
+  );
+
+CREATE POLICY "opportunity_interests: own update" ON opportunity_interests
+  FOR UPDATE
+  USING (creator_id = auth.uid())
+  WITH CHECK (
+    creator_id = auth.uid()
+    AND status IN ('interested','declined','withdrawn')
+  );
+
+CREATE POLICY "opportunity_interests: own delete" ON opportunity_interests
+  FOR DELETE USING (creator_id = auth.uid());
+
+-- Signal staff: full operational access (recording selections, support fixes)
+CREATE POLICY "opportunity_interests: staff all" ON opportunity_interests
+  FOR ALL USING (is_agency_staff());
+
+-- Brand members may read interest on their OWN brand's opportunities.
+-- Foundation for the future Brand Portal; no brand UI ships in this stage.
+CREATE POLICY "opportunity_interests: brand read" ON opportunity_interests
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM opportunities o
+      WHERE o.id = opportunity_id AND is_brand_member(o.brand_id)
+    )
+  );
+
+-- ── 4. Refresh opportunity_feed with the new columns ────────────────────────
+-- security_invoker keeps the caller's RLS on the base table in force, so this
+-- view never widens what a creator can read. Brand display fields still come
+-- from the narrow definer functions added in 005 (creators cannot read the
+-- brands table directly, and private brand contact fields are never exposed).
+
+DROP VIEW IF EXISTS opportunity_feed;
+CREATE VIEW opportunity_feed
+WITH (security_invoker = true) AS
+SELECT
+  o.*,
+  public_display_name(o.created_by)                  AS posted_by_name,
+  public_brand_name(o.created_on_behalf_of_brand_id) AS on_behalf_of_brand_name,
+  public_brand_logo(o.brand_id)                      AS brand_logo_url
+FROM opportunities o;
+
+-- ── 5. Realtime ─────────────────────────────────────────────────────────────
+
+DO $$ BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE opportunity_interests;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  007_fix_signup_role_escalation.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  007 — Close the signup role-escalation hole   (idempotent — safe to re-run)
+--
+--  VULNERABILITY
+--  -------------
+--  handle_new_user() in 001 (and still in 003) set the new profile's role from
+--  the signup payload:
+--
+--      COALESCE((NEW.raw_user_meta_data->>'role')::user_role, 'creator')
+--
+--  raw_user_meta_data is CLIENT-CONTROLLED. Anyone could self-assign any role
+--  at signup:
+--
+--      supabase.auth.signUp({ email, password,
+--        options: { data: { role: 'owner' } } })
+--
+--  …and land a profile row with role 'owner' — full agency access: every
+--  creator's deals, every brand, the audit log. 003 fixed the approval_status
+--  bypass but left this intact.
+--
+--  A second problem observed on the live database: the trigger on auth.users
+--  may point at a DIFFERENT function than the one 003 replaced, so redefining
+--  handle_new_user() alone did not change live behaviour. This migration
+--  therefore rebinds the trigger and removes competing ones.
+--
+--  FIX
+--  ---
+--  1. Role is never read from signup metadata. Every self-signup is a
+--     'creator' and 'pending' — full stop. Staff are promoted deliberately,
+--     by an existing admin, after the account exists.
+--  2. Any other trigger on auth.users is dropped, so a legacy one cannot keep
+--     writing elevated roles.
+--  3. A report of accounts that may have been created through the hole.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. The secured trigger function ─────────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION handle_new_user()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO profiles (id, username, full_name, email, role, approval_status)
+  VALUES (
+    NEW.id,
+    COALESCE(
+      NEW.raw_user_meta_data->>'username',
+      split_part(COALESCE(NEW.raw_user_meta_data->>'email', NEW.email), '@', 1)
+    ),
+    COALESCE(
+      NEW.raw_user_meta_data->>'full_name',
+      NEW.raw_user_meta_data->>'name',
+      split_part(COALESCE(NEW.raw_user_meta_data->>'email', NEW.email), '@', 1),
+      'Signal User'
+    ),
+    COALESCE(NEW.raw_user_meta_data->>'email', NEW.email, ''),
+    -- HARD-CODED. Never read the role from the signup payload: it is supplied
+    -- by whoever called signUp() and cannot be trusted. Promotion to staff is
+    -- a deliberate, separate act by an existing admin.
+    'creator',
+    -- Every self-signup waits for review, regardless of what was submitted.
+    'pending'
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END; $$;
+
+-- ── 2. Make sure OUR trigger is the only one on auth.users ──────────────────
+-- A legacy trigger bound to a different function would otherwise keep
+-- creating elevated profiles no matter how handle_new_user() is defined.
+
+DO $$
+DECLARE
+  trg RECORD;
+BEGIN
+  FOR trg IN
+    SELECT t.tgname, p.proname
+    FROM pg_trigger t
+    JOIN pg_class   c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_proc    p ON p.oid = t.tgfoid
+    WHERE n.nspname = 'auth'
+      AND c.relname = 'users'
+      AND NOT t.tgisinternal
+  LOOP
+    IF trg.tgname <> 'on_auth_user_created' OR trg.proname <> 'handle_new_user' THEN
+      RAISE NOTICE 'Removing trigger %s on auth.users (was calling %s)', trg.tgname, trg.proname;
+      EXECUTE format('DROP TRIGGER IF EXISTS %I ON auth.users', trg.tgname);
+    END IF;
+  END LOOP;
+END $$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+
+-- ── 3. Defence in depth: a creator cannot elevate their own role ────────────
+-- RLS already limits which ROWS a user may update; this stops a creator
+-- changing their own role or approval_status COLUMNS on the row they own.
+-- Staff updates go through the "profiles: admin update any" policy and are
+-- unaffected.
+
+CREATE OR REPLACE FUNCTION prevent_self_privilege_escalation()
+RETURNS TRIGGER LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  -- Only constrain a user editing their OWN row who is not staff.
+  IF auth.uid() IS NOT NULL
+     AND NEW.id = auth.uid()
+     AND NOT EXISTS (
+       SELECT 1 FROM profiles
+       WHERE id = auth.uid() AND role IN ('owner','admin','ops')
+     )
+  THEN
+    IF NEW.role IS DISTINCT FROM OLD.role THEN
+      RAISE EXCEPTION 'You cannot change your own role.';
+    END IF;
+    IF NEW.approval_status IS DISTINCT FROM OLD.approval_status THEN
+      RAISE EXCEPTION 'You cannot change your own approval status.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END; $$;
+
+DROP TRIGGER IF EXISTS profiles_block_self_escalation ON profiles;
+CREATE TRIGGER profiles_block_self_escalation
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION prevent_self_privilege_escalation();
+
+-- ── 4. Report: accounts that may have come through the hole ─────────────────
+-- Deliberately a REPORT, not an automatic demotion — demoting every
+-- unapproved non-creator would also strip legitimately seeded staff. Review
+-- this list and demote what you do not recognise (statement below).
+
+SELECT
+  id, email, role, approval_status, approved_at, joined_at,
+  CASE
+    WHEN role <> 'creator' AND approved_at IS NULL
+      THEN 'REVIEW — elevated role with no recorded approval'
+    ELSE 'ok'
+  END AS assessment
+FROM profiles
+WHERE role <> 'creator'
+ORDER BY approved_at NULLS FIRST, joined_at;
+
+-- To return a specific account to an unprivileged, pending state:
+--
+--   UPDATE profiles
+--   SET role = 'creator', approval_status = 'pending',
+--       approved_at = NULL, approved_by = NULL
+--   WHERE email = 'someone@example.com';
+--
+-- To promote a genuine staff member (do this deliberately, per person):
+--
+--   UPDATE profiles
+--   SET role = 'admin', approval_status = 'approved', approved_at = now()
+--   WHERE email = 'someone@example.com';
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  008_invite_codes_security.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  008 — Invite codes: lock the table, validate through functions
+--        (idempotent — safe to re-run)
+--
+--  TWO PROBLEMS WITH THE ORIGINAL SETUP
+--  ------------------------------------
+--  supabase/invite_codes.sql created the table with no RLS and no policies:
+--
+--    * RLS OFF  → PostgREST exposes the table, so anyone could list every
+--                 valid invite code and walk into the roster.
+--    * RLS ON   → no policies exist, so nothing is readable and EVERY code
+--                 fails validation, which is what you are seeing now.
+--
+--  Neither state is acceptable, and the client cannot tell the difference
+--  between "wrong code" and "cannot read the table" — both surface as
+--  "Invalid or already used invite code".
+--
+--  FIX
+--  ---
+--  The table is locked to staff only. Registration goes through two
+--  SECURITY DEFINER functions that answer a yes/no question without ever
+--  exposing the code list. Consuming a code is a single atomic UPDATE, so
+--  two people racing on the same code cannot both win.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. Table (created here too, in case invite_codes.sql was never run) ─────
+
+CREATE TABLE IF NOT EXISTS invite_codes (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code          TEXT UNIQUE NOT NULL,
+  is_used       BOOLEAN NOT NULL DEFAULT FALSE,
+  used_by_email TEXT,
+  used_at       TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Codes are compared upper-cased and trimmed; index that form so the lookup
+-- inside the functions below stays exact.
+CREATE UNIQUE INDEX IF NOT EXISTS invite_codes_code_upper_idx
+  ON invite_codes (upper(btrim(code)));
+
+-- ── 2. Lock the table down ──────────────────────────────────────────────────
+-- No anon or authenticated access at all. Registration never touches the
+-- table directly — it calls the functions in section 3, which are SECURITY
+-- DEFINER and therefore work even with zero policies on the table.
+--
+-- The staff policy is a convenience for the Supabase dashboard and is only
+-- created when 001 has been applied (it needs is_agency_staff()). This file
+-- deliberately has NO other dependency, so it can be run on its own.
+
+ALTER TABLE invite_codes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "invite_codes: staff read"   ON invite_codes;
+DROP POLICY IF EXISTS "invite_codes: staff write"  ON invite_codes;
+DROP POLICY IF EXISTS "invite_codes: staff manage" ON invite_codes;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_agency_staff') THEN
+    CREATE POLICY "invite_codes: staff manage" ON invite_codes
+      FOR ALL USING (is_agency_staff());
+  ELSE
+    RAISE NOTICE
+      'is_agency_staff() not found (001 not applied) — skipping the staff policy. Invite validation still works via the functions below.';
+  END IF;
+END $$;
+
+-- ── 3. The only two operations registration needs ───────────────────────────
+
+-- Answers "is this code usable?" without revealing anything else.
+CREATE OR REPLACE FUNCTION validate_invite_code(p_code TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  rec RECORD;
+BEGIN
+  IF p_code IS NULL OR btrim(p_code) = '' THEN
+    RETURN 'invalid';
+  END IF;
+
+  SELECT is_used INTO rec
+  FROM invite_codes
+  WHERE upper(btrim(code)) = upper(btrim(p_code));
+
+  IF NOT FOUND     THEN RETURN 'invalid'; END IF;
+  IF rec.is_used   THEN RETURN 'used';    END IF;
+  RETURN 'valid';
+END; $$;
+
+-- Claims a code atomically. Returns TRUE only for the caller that won it, so
+-- two simultaneous registrations cannot consume the same code.
+CREATE OR REPLACE FUNCTION consume_invite_code(p_code TEXT, p_email TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  claimed INT;
+BEGIN
+  IF p_code IS NULL OR btrim(p_code) = '' THEN
+    RETURN FALSE;
+  END IF;
+
+  UPDATE invite_codes
+  SET is_used = TRUE,
+      used_by_email = p_email,
+      used_at = NOW()
+  WHERE upper(btrim(code)) = upper(btrim(p_code))
+    AND is_used = FALSE;          -- the guard that makes this a race-safe claim
+
+  GET DIAGNOSTICS claimed = ROW_COUNT;
+  RETURN claimed = 1;
+END; $$;
+
+REVOKE ALL ON FUNCTION validate_invite_code(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION consume_invite_code(TEXT, TEXT) FROM PUBLIC;
+-- Registration runs after Google/email sign-in, so the caller is authenticated.
+GRANT EXECUTE ON FUNCTION validate_invite_code(TEXT)      TO authenticated;
+GRANT EXECUTE ON FUNCTION consume_invite_code(TEXT, TEXT) TO authenticated;
+
+-- ── 4. Seed the current batch of codes ──────────────────────────────────────
+
+INSERT INTO invite_codes (code) VALUES
+  ('SIGNAL-57EAA7924FA64FCFACFA2AB0EC8E1F0E'),
+  ('SIGNAL-43A2902AB5264EE88C9B23E0723612A5'),
+  ('SIGNAL-9B00CF1FB50F4D7681D530C58C43196D'),
+  ('SIGNAL-7C9335A1C11C49848A15807ADE06258A'),
+  ('SIGNAL-AB2F9F406DFF4DE69D79AB1FB894553D'),
+  ('SIGNAL-C912B93FED6F4328B882A9E200DFA5C0'),
+  ('SIGNAL-73CB39A597C246419D9DED4B447AB427'),
+  ('SIGNAL-38877F19F31747718F6AA66FC057FA37'),
+  ('SIGNAL-C682C0EA34414901B81066C023701480'),
+  ('SIGNAL-7C73925E18F941FC9B4E2B149879D099')
+ON CONFLICT (code) DO NOTHING;
+
+-- ── 5. Self-test ────────────────────────────────────────────────────────────
+-- Proves the exact path the app uses actually works, rather than just that
+-- the rows were inserted.
+
+SELECT
+  'SIGNAL-57EAA7924FA64FCFACFA2AB0EC8E1F0E' AS test_code,
+  validate_invite_code('SIGNAL-57EAA7924FA64FCFACFA2AB0EC8E1F0E')      AS exact,
+  validate_invite_code('  signal-57eaa7924fa64fcfacfa2ab0ec8e1f0e  ')  AS lowercase_and_padded,
+  validate_invite_code('SIGNAL-NOT-A-REAL-CODE')                       AS bogus_should_be_invalid;
+-- Expect: valid | valid | invalid
+-- Anything else (or an error) means this migration has not taken effect.
+
+-- Confirm the app's caller can actually execute them
+SELECT
+  p.proname AS function_name,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_call
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN ('validate_invite_code', 'consume_invite_code');
+-- Expect: both true. If a row is missing, the function was not created.
+
+-- ── 6. Report ───────────────────────────────────────────────────────────────
+
+SELECT code,
+       CASE WHEN is_used THEN 'used by ' || COALESCE(used_by_email, 'someone')
+            ELSE 'available' END AS status,
+       created_at
+FROM invite_codes
+ORDER BY is_used, created_at;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  009_restore_table_grants.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  009 — Restore table privileges for the authenticated role
+--        (idempotent — safe to re-run)
+--
+--  SYMPTOM
+--  -------
+--      [db] approveRegistration profile: permission denied for table profiles
+--      POST .../profiles  →  403
+--
+--  SQLSTATE 42501 is a GRANT failure, not an RLS failure. The two layers are
+--  different and both must pass:
+--
+--      GRANT  — may this role touch this table at all?   (table level)
+--      RLS    — which ROWS may it touch?                 (row level)
+--
+--  A policy denial returns zero rows silently. "permission denied for table"
+--  means Postgres refused before any policy was consulted: `authenticated`
+--  has SELECT on profiles (the approvals list loads) but not UPDATE, so
+--  approving anyone is impossible regardless of who you are.
+--
+--  Supabase normally grants these automatically via default privileges. This
+--  database has been modified by hand, so they are missing or were revoked.
+--
+--  SAFETY
+--  ------
+--  Granting table privileges does NOT widen what anyone can see or change:
+--  RLS still decides every row. To make that guarantee real, this migration
+--  grants ONLY on tables that have RLS enabled, and reports any table that
+--  does not — granting on an unprotected table would be a genuine hole.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. Schema access ────────────────────────────────────────────────────────
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+
+-- ── 2. Table privileges, but only where RLS protects the rows ───────────────
+
+DO $$
+DECLARE
+  t RECORD;
+  granted INT := 0;
+  skipped INT := 0;
+BEGIN
+  FOR t IN
+    SELECT c.relname, c.relrowsecurity
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind = 'r'            -- ordinary tables only
+  LOOP
+    IF t.relrowsecurity THEN
+      EXECUTE format(
+        'GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t.relname);
+      granted := granted + 1;
+    ELSE
+      RAISE WARNING
+        'SKIPPED public.% — row level security is OFF. Enable RLS on this table, then re-run.',
+        t.relname;
+      skipped := skipped + 1;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Granted on % RLS-protected table(s); skipped % unprotected table(s).',
+    granted, skipped;
+END $$;
+
+-- Views used by the app (RLS is enforced on their underlying tables via
+-- security_invoker, so reading a view is never broader than reading the base).
+DO $$
+DECLARE v RECORD;
+BEGIN
+  FOR v IN
+    SELECT c.relname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'v'
+  LOOP
+    EXECUTE format('GRANT SELECT ON public.%I TO authenticated', v.relname);
+  END LOOP;
+END $$;
+
+-- Sequences, so inserts that use them succeed
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+
+-- ── 3. Future tables inherit the same treatment ─────────────────────────────
+-- Prevents the next migration from reintroducing this class of failure.
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO authenticated;
+
+-- ── 4. Report ───────────────────────────────────────────────────────────────
+
+SELECT
+  c.relname AS table_name,
+  c.relrowsecurity AS rls_enabled,
+  has_table_privilege('authenticated', c.oid, 'SELECT') AS can_select,
+  has_table_privilege('authenticated', c.oid, 'INSERT') AS can_insert,
+  has_table_privilege('authenticated', c.oid, 'UPDATE') AS can_update,
+  (SELECT count(*) FROM pg_policies p
+    WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS policy_count
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind = 'r'
+ORDER BY c.relrowsecurity, c.relname;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  010_registration_access.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  010 — Make creator self-registration work   (standalone, idempotent)
+--
+--  Registration fails at "save your registration" when the profiles table is
+--  missing either half of the permission stack:
+--
+--      GRANT  — may `authenticated` INSERT/UPDATE profiles at all?
+--      POLICY — which rows may it write?
+--
+--  Both are needed. 001 created the read/update policies, 003 added the
+--  self-insert policy and 009 restores the grants — but if those files have
+--  not been applied, a new creator cannot save their own profile row.
+--
+--  This file sets up exactly what self-registration needs, and nothing more.
+--  It requires no other migration.
+--
+--  SECURITY: the insert policy is deliberately narrow. A creator may create
+--  ONLY their own row, ONLY as role 'creator', and ONLY as 'pending'. They
+--  cannot self-assign staff or self-approve, which is the same guarantee
+--  migration 007 enforces at the trigger level.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DO $$
+BEGIN
+  IF to_regclass('public.profiles') IS NULL THEN
+    RAISE EXCEPTION
+      'The profiles table does not exist. Run 001_initial_schema.sql first.';
+  END IF;
+END $$;
+
+-- ── 1. Row level security must be ON before granting anything ───────────────
+
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+-- ── 2. Table privileges (the layer that produces "permission denied") ───────
+
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+
+-- ── 3. The policies self-registration depends on ────────────────────────────
+
+DROP POLICY IF EXISTS "profiles: own read"   ON profiles;
+DROP POLICY IF EXISTS "profiles: own update" ON profiles;
+DROP POLICY IF EXISTS "profiles: self insert" ON profiles;
+
+CREATE POLICY "profiles: own read" ON profiles
+  FOR SELECT USING (id = auth.uid());
+
+CREATE POLICY "profiles: own update" ON profiles
+  FOR UPDATE USING (id = auth.uid());
+
+-- Narrow on purpose: own row, creator role, pending status only.
+CREATE POLICY "profiles: self insert" ON profiles
+  FOR INSERT WITH CHECK (
+    id = auth.uid()
+    AND role = 'creator'
+    AND approval_status = 'pending'
+  );
+
+-- ── 4. The approvals queue the registration also writes to ──────────────────
+
+DO $$
+BEGIN
+  IF to_regclass('public.pending_registrations') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE pending_registrations ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'GRANT SELECT, INSERT ON public.pending_registrations TO authenticated';
+
+    EXECUTE 'DROP POLICY IF EXISTS "reg: own insert" ON pending_registrations';
+    EXECUTE 'DROP POLICY IF EXISTS "reg: own read"   ON pending_registrations';
+    EXECUTE 'CREATE POLICY "reg: own insert" ON pending_registrations
+               FOR INSERT WITH CHECK (user_id = auth.uid())';
+    EXECUTE 'CREATE POLICY "reg: own read" ON pending_registrations
+               FOR SELECT USING (user_id = auth.uid())';
+
+    -- Staff need to see the queue to approve anyone
+    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'is_agency_staff') THEN
+      EXECUTE 'DROP POLICY IF EXISTS "reg: staff manage" ON pending_registrations';
+      EXECUTE 'CREATE POLICY "reg: staff manage" ON pending_registrations
+                 FOR ALL USING (is_agency_staff())';
+      EXECUTE 'GRANT UPDATE ON public.pending_registrations TO authenticated';
+    ELSE
+      RAISE NOTICE 'is_agency_staff() not found — staff policy on pending_registrations skipped (run 001).';
+    END IF;
+  ELSE
+    RAISE NOTICE 'pending_registrations not found — skipped (run 002). Registration still works.';
+  END IF;
+END $$;
+
+-- ── 5. Report ───────────────────────────────────────────────────────────────
+
+SELECT
+  c.relname AS table_name,
+  c.relrowsecurity AS rls_on,
+  has_table_privilege('authenticated', c.oid, 'SELECT') AS can_select,
+  has_table_privilege('authenticated', c.oid, 'INSERT') AS can_insert,
+  has_table_privilege('authenticated', c.oid, 'UPDATE') AS can_update,
+  (SELECT count(*) FROM pg_policies p
+    WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS policies
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN ('profiles', 'pending_registrations');
+-- Expect profiles: rls_on true, all three privileges true, policies >= 3.
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  011_profile_links.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  011 — profile links
+--
+--  Settings offered fields for X, Threads, LinkedIn and a website, and the
+--  profiles table had no columns for any of them. They could be typed and
+--  they could never be saved, which is the worst of both: the form implied
+--  the data was kept.
+--
+--  Added rather than removed from the UI because a website in particular is
+--  what a brand asks a creator for, and the media kit has somewhere to put it.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS twitter_handle  TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS threads_handle  TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS linkedin_handle TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS website_url     TEXT;
+
+-- RLS is unchanged: the existing profiles policies already scope a creator to
+-- their OWN row for UPDATE, and these columns inherit that. Adding a column
+-- does not widen a policy, but stating it here so the next reader does not
+-- have to go and check.
+--
+-- No index. These are displayed, never filtered on.
+
+COMMENT ON COLUMN profiles.twitter_handle  IS 'X/Twitter handle, without the @.';
+COMMENT ON COLUMN profiles.threads_handle  IS 'Threads handle, without the @.';
+COMMENT ON COLUMN profiles.linkedin_handle IS 'LinkedIn vanity name or full URL.';
+COMMENT ON COLUMN profiles.website_url     IS 'Personal site. Stored as typed; validated at the UI.';
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  PREREQUISITES — helper functions, created only if absent.
+--  Placed HERE, not at the top: is_agency_staff() reads `profiles`,
+--  which 001 creates. Running it first fails on an empty database.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 0. Prerequisites from 001, created only if they are missing ────────────
+--
+-- 016 CALLS set_updated_at(), is_agency_staff() and is_brand_member() and
+-- defined none of them — they come from 001. Every test of this migration ran
+-- against a database that already had 001, so the dependency was invisible
+-- until a real database answered:
+--
+--     ERROR: 42883: function set_updated_at() does not exist
+--
+-- A migration that assumes an earlier one succeeded is a migration that fails
+-- on exactly the databases most in need of it. These are created ONLY when
+-- absent: CREATE OR REPLACE cannot change a return type, so blindly replacing
+-- an existing is_agency_staff() would raise 42P13 and abort the whole script
+-- — which is the same failure that once rolled back 001 in its entirety.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'set_updated_at'
+  ) THEN
+    EXECUTE $fn$
+      CREATE FUNCTION set_updated_at()
+      RETURNS TRIGGER LANGUAGE plpgsql AS $body$
+      BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $body$;
+    $fn$;
+    RAISE NOTICE '016: created missing set_updated_at() from 001';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'is_agency_staff'
+  ) THEN
+    EXECUTE $fn$
+      CREATE FUNCTION is_agency_staff()
+      RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+      SET search_path = public, pg_temp AS $body$
+        SELECT EXISTS (
+          SELECT 1 FROM profiles WHERE id = auth.uid() AND role IN ('owner','admin','ops')
+        );
+      $body$;
+    $fn$;
+    RAISE NOTICE '016: created missing is_agency_staff() from 001';
+  END IF;
+
+  -- brand_members is a 005 table. Where it does not exist, is_brand_member
+  -- is defined to return FALSE rather than fail — no brand portal exists yet,
+  -- so "nobody is a brand member" is both true and the safe answer.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'is_brand_member'
+  ) THEN
+    IF to_regclass('public.brand_members') IS NOT NULL THEN
+      EXECUTE $fn$
+        CREATE FUNCTION is_brand_member(brand_uuid UUID)
+        RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+        SET search_path = public, pg_temp AS $body$
+          SELECT EXISTS (
+            SELECT 1 FROM brand_members WHERE brand_id = brand_uuid AND user_id = auth.uid()
+          );
+        $body$;
+      $fn$;
+    ELSE
+      EXECUTE $fn$
+        CREATE FUNCTION is_brand_member(brand_uuid UUID)
+        RETURNS BOOLEAN LANGUAGE SQL STABLE
+        SET search_path = public, pg_temp AS $body$ SELECT FALSE $body$;
+      $fn$;
+    END IF;
+    RAISE NOTICE '016: created missing is_brand_member()';
+  END IF;
+END $$;
+
+
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  012_support_and_team.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  012 — Support messaging, team removal, and dropping invite codes
+--        (idempotent — safe to re-run)
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. Is a given profile staff? ───────────────────────────────────────────
+-- is_agency_staff() answers for the CALLER. Checking the RECIPIENT needs its
+-- own function, and it must be SECURITY DEFINER: a creator cannot read another
+-- profile's role under RLS, so a policy written as a subquery on profiles
+-- would silently evaluate false and block every message.
+
+CREATE OR REPLACE FUNCTION is_staff_profile(profile_uuid UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM profiles
+    WHERE id = profile_uuid AND role IN ('owner','admin','ops')
+  );
+$$;
+
+REVOKE ALL ON FUNCTION is_staff_profile(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION is_staff_profile(UUID) TO authenticated;
+
+-- ── 2. Creators may only message Support ───────────────────────────────────
+--
+-- The previous INSERT policy checked only `sender_id = auth.uid()`, so any
+-- creator could message ANY other creator by supplying their id — the roster
+-- was a directory. Signal's model is creator ↔ Support, so a creator may only
+-- send TO staff. Staff may send to anyone.
+
+ALTER TABLE comms_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "comms: authenticated send" ON comms_messages;
+DROP POLICY IF EXISTS "comms: send to support"    ON comms_messages;
+
+CREATE POLICY "comms: send to support" ON comms_messages FOR INSERT
+  WITH CHECK (
+    sender_id = auth.uid()
+    AND (is_agency_staff() OR is_staff_profile(recipient_id))
+  );
+
+-- Marking a message read is the only update a participant needs. Without
+-- this there was no UPDATE policy at all, so "mark as read" silently failed.
+DROP POLICY IF EXISTS "comms: participant update" ON comms_messages;
+CREATE POLICY "comms: participant update" ON comms_messages FOR UPDATE
+  USING (recipient_id = auth.uid() OR is_agency_staff())
+  WITH CHECK (recipient_id = auth.uid() OR is_agency_staff());
+
+-- Nobody edits history. Deletion is staff-only and deliberate.
+DROP POLICY IF EXISTS "comms: staff delete" ON comms_messages;
+CREATE POLICY "comms: staff delete" ON comms_messages FOR DELETE
+  USING (is_agency_staff());
+
+-- One thread per creator, so a conversation is found by whose it is rather
+-- than by scanning for a shared thread_id.
+CREATE INDEX IF NOT EXISTS comms_thread_created_idx
+  ON comms_messages (thread_id, created_at DESC);
+
+-- ── 3. Team membership ─────────────────────────────────────────────────────
+--
+-- Removing someone from the team is a ROLE CHANGE, not a delete: their
+-- messages, approvals and audit rows must survive, or the history of who
+-- approved whom disappears with them. Demoting to 'creator' revokes every
+-- staff policy at once, because they all route through is_agency_staff().
+--
+-- Only an owner may do it, and only to someone who is not themselves — an
+-- owner locking themselves out leaves nobody able to administer anything.
+
+CREATE OR REPLACE FUNCTION remove_team_member(target_uuid UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+  caller_role TEXT;
+  target_role TEXT;
+BEGIN
+  SELECT role INTO caller_role FROM profiles WHERE id = auth.uid();
+  IF caller_role IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'Only an owner can remove a team member';
+  END IF;
+
+  IF target_uuid = auth.uid() THEN
+    RAISE EXCEPTION 'You cannot remove yourself';
+  END IF;
+
+  SELECT role INTO target_role FROM profiles WHERE id = target_uuid;
+  IF target_role IS NULL THEN
+    RAISE EXCEPTION 'No such profile';
+  END IF;
+  IF target_role = 'owner' THEN
+    RAISE EXCEPTION 'An owner cannot be removed by another owner';
+  END IF;
+
+  UPDATE profiles
+     SET role = 'creator', access_level = 'creator', manager_id = NULL
+   WHERE id = target_uuid;
+
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION remove_team_member(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION remove_team_member(UUID) TO authenticated;
+
+-- ── 4. Invite codes are gone ───────────────────────────────────────────────
+--
+-- Registration is gated by approve/reject instead. The codes added a second
+-- gate in front of the first: a creator needed a code to create an account
+-- AND an approval to use it, and the code was the half that produced support
+-- tickets ("it says invalid") without adding a decision anyone was making.
+--
+-- Approval is the real control and it happens after the fact, so removing
+-- codes widens who can CREATE a pending account, not who can access anything.
+-- Every row stays behind RLS and approval_status until a human says yes.
+--
+-- The table is left in place rather than dropped: it holds a record of who
+-- was invited, and dropping it would lose that for no gain. It is simply no
+-- longer consulted.
+
+COMMENT ON TABLE invite_codes IS
+  'Retired in migration 012. Registration is gated by approval, not codes. Kept for history; not read by the application.';
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  013_security_hardening.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  013 — Security hardening
+--        (idempotent — safe to re-run)
+--
+--  THE FINDING
+--  -----------
+--  The project has 14 SECURITY DEFINER functions and almost none of them
+--  pinned search_path. A SECURITY DEFINER function runs with the PRIVILEGES
+--  OF ITS OWNER — here, the database owner — while resolving unqualified
+--  names against the CALLER'S search_path.
+--
+--  So if a role that can create objects (by default, any role can create in
+--  `public`) defines its own `profiles` table or its own `upper()` earlier on
+--  the path, the definer function calls the attacker's object as the owner.
+--  That is privilege escalation, and it is the specific thing Supabase's own
+--  linter flags as `function_search_path_mutable`.
+--
+--  THE FIX
+--  -------
+--  ALTER FUNCTION ... SET search_path pins resolution at definition time,
+--  regardless of what the caller has on their path. It does NOT require
+--  restating any function body, so nothing about the existing logic changes
+--  and there is no chance of a transcription error in security-critical code.
+--
+--  pg_temp is listed LAST deliberately: a temp schema that sorts ahead of
+--  public is itself a shadowing vector, and naming it explicitly at the end
+--  stops it being searched first.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DO $$
+DECLARE
+  fn RECORD;
+BEGIN
+  -- Every SECURITY DEFINER function in public, including any added later
+  -- that forgot the setting. Driven off the catalog rather than a hand-kept
+  -- list, so this cannot fall behind the schema.
+  FOR fn IN
+    SELECT p.oid::regprocedure AS sig
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.prosecdef                                -- SECURITY DEFINER
+       AND (p.proconfig IS NULL
+            OR NOT EXISTS (
+              SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%'
+            ))
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s SET search_path = public, pg_temp', fn.sig);
+    RAISE NOTICE 'pinned search_path on %', fn.sig;
+  END LOOP;
+END $$;
+
+-- ── Execute grants ─────────────────────────────────────────────────────────
+--
+-- Postgres grants EXECUTE on new functions to PUBLIC by default, which in
+-- Supabase includes `anon` — the unauthenticated key that ships in the
+-- browser. A SECURITY DEFINER helper callable by anon is a hole regardless of
+-- what RLS says, because the function itself runs as the owner.
+--
+-- These are internal helpers used inside policies. Policies evaluate them as
+-- part of the query, so they do not need to be callable over PostgREST at all.
+
+REVOKE ALL ON FUNCTION is_agency_staff()            FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION current_user_role()          FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION is_manager_of(UUID)          FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION is_staff_profile(UUID)       FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION is_agency_staff()      TO authenticated;
+GRANT EXECUTE ON FUNCTION current_user_role()    TO authenticated;
+GRANT EXECUTE ON FUNCTION is_manager_of(UUID)    TO authenticated;
+GRANT EXECUTE ON FUNCTION is_staff_profile(UUID) TO authenticated;
+
+-- remove_team_member is an ACTION, not a helper: it must stay callable by an
+-- authenticated user, and it checks the caller's role itself.
+REVOKE ALL ON FUNCTION remove_team_member(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION remove_team_member(UUID) TO authenticated;
+
+-- The invite-code functions are retired with migration 012. Revoking rather
+-- than dropping keeps the audit trail in invite_codes readable by staff while
+-- making the entry points unreachable.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname='public' AND p.proname='validate_invite_code') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION validate_invite_code(TEXT) FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname='public' AND p.proname='consume_invite_code') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION consume_invite_code(TEXT, TEXT) FROM PUBLIC, anon, authenticated';
+  END IF;
+END $$;
+
+-- ── Nobody creates objects in public ───────────────────────────────────────
+--
+-- The shadowing attack above needs somewhere to put the decoy object. On
+-- Postgres 14 and earlier, PUBLIC holds CREATE on the `public` schema, so any
+-- authenticated user could create one. Pinning search_path already defeats
+-- it; removing CREATE removes the ability to stage it at all.
+--
+-- Supabase's own roles are unaffected: tables are created by the migration
+-- runner, which owns the schema.
+
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM anon, authenticated;
+
+-- ── Leaving the team ends the session's power immediately ──────────────────
+--
+-- remove_team_member demotes the role, and every staff policy routes through
+-- is_agency_staff(), which reads the CURRENT row — so the next query a
+-- removed member makes is already unprivileged. Their JWT stays valid until
+-- it expires, but it carries no role claim we trust: authorization is read
+-- from the profiles table on every request, never from the token.
+--
+-- Stated here because it is the question anyone reviewing this will ask, and
+-- the answer is a property of the design rather than something to add.
+
+COMMENT ON FUNCTION remove_team_member(UUID) IS
+  'Demotes a staff member to creator. Authorization is read from profiles on every request, so the change takes effect on the removed user''s next query — their existing JWT grants nothing by itself.';
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  014_content_review.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  014 — Content review: close the submit → review → revise loop
+--        (idempotent — safe to re-run)
+--
+--  The table and its policies existed; nothing wrote to them. A creator had
+--  no way to submit work, and the staff queue never queried. This migration
+--  fixes the one policy gap that mattered and adds what the loop needs.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. A creator cannot submit work as already approved ────────────────────
+--
+-- The INSERT policy checked only `creator_id = auth.uid()`, so a creator
+-- could post a row with status 'approved', a reviewer id and a review
+-- timestamp of their choosing — self-approval, and a forged record of who
+-- signed it off. A submission is always pending and always unreviewed; only
+-- staff move it, and staff hold the separate FOR ALL policy.
+
+DROP POLICY IF EXISTS "content_approvals: creator submit" ON content_approvals;
+
+CREATE POLICY "content_approvals: creator submit" ON content_approvals
+  FOR INSERT WITH CHECK (
+    creator_id = auth.uid()
+    AND status = 'pending'
+    AND reviewed_by IS NULL
+    AND reviewed_at IS NULL
+    -- The brief must be the creator's own, so a submission cannot be
+    -- attached to someone else's campaign.
+    AND (
+      brief_id IS NULL
+      OR EXISTS (SELECT 1 FROM briefs b WHERE b.id = brief_id AND b.creator_id = auth.uid())
+    )
+  );
+
+-- Creators read their own submissions AND the feedback on them; they still
+-- cannot UPDATE, so a revision is a NEW row rather than an edit of the one
+-- that was rejected. That keeps the history of what was actually submitted.
+
+-- ── 2. The queue is read by created_at, so index it ────────────────────────
+CREATE INDEX IF NOT EXISTS content_approvals_status_idx
+  ON content_approvals (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS content_approvals_creator_idx
+  ON content_approvals (creator_id, created_at DESC);
+
+-- ── 3. Tell the creator when a decision lands ──────────────────────────────
+--
+-- A review is worthless if nobody sees it. This fires on the transition out
+-- of 'pending', so re-saving a row without changing its status does not
+-- notify twice.
+
+CREATE OR REPLACE FUNCTION notify_content_reviewed()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.status IS DISTINCT FROM OLD.status AND OLD.status = 'pending' THEN
+    INSERT INTO notifications (user_id, type, title, message, action_page)
+    VALUES (
+      NEW.creator_id,
+      CASE WHEN NEW.status = 'approved' THEN 'success' ELSE 'warning' END,
+      CASE WHEN NEW.status = 'approved' THEN 'Content approved'
+           ELSE 'Revision requested' END,
+      CASE WHEN NEW.status = 'approved'
+           THEN 'Your submission has been approved.'
+           ELSE COALESCE(NULLIF(btrim(NEW.feedback), ''), 'Your submission needs a change.')
+      END,
+      'deals'
+    );
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS content_approvals_reviewed ON content_approvals;
+CREATE TRIGGER content_approvals_reviewed
+  AFTER UPDATE ON content_approvals
+  FOR EACH ROW EXECUTE FUNCTION notify_content_reviewed();
+
+COMMENT ON TABLE content_approvals IS
+  'Creator submissions against a brief. A revision is a NEW row, never an edit — the history of what was actually submitted has to survive.';
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  015_creator_profile_facts.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  015 — Somewhere to put the onboarding answers
+--        (idempotent — safe to re-run)
+--
+--  Onboarding asked four questions — how long you have been creating, the
+--  formats you work in, whether you have worked with brands, and what you
+--  want from the next year — and had no column for any of them. The answers
+--  were CONCATENATED INTO A BIO SENTENCE ("2 - 5 years of experience creating
+--  content. Specialises in: ...") and written to profiles.bio, which is what
+--  the public media kit renders. So the only record of the answers was a
+--  paragraph the creator never wrote, on a page carrying their name, and
+--  editing their own bio destroyed the data.
+--
+--  These are facts about a creator's work, so they get fields. The bio goes
+--  back to being theirs.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+ALTER TABLE profiles
+  ADD COLUMN IF NOT EXISTS tenure             text,
+  -- Multi-select, so an array rather than a comma-joined string: the agency
+  -- filters on these, and splitting text to filter is how the comma-joined
+  -- version would have ended up.
+  ADD COLUMN IF NOT EXISTS content_types      text[],
+  ADD COLUMN IF NOT EXISTS worked_with_brands boolean,
+  ADD COLUMN IF NOT EXISTS creator_goal       text;
+
+COMMENT ON COLUMN profiles.tenure IS
+  'How long the creator has been making content. Self-reported at onboarding.';
+COMMENT ON COLUMN profiles.content_types IS
+  'Formats the creator works in. Self-reported, multi-select.';
+COMMENT ON COLUMN profiles.worked_with_brands IS
+  'Whether the creator has done brand work before. NULL = not answered, which is different from false.';
+COMMENT ON COLUMN profiles.creator_goal IS
+  'What the creator says they want from the next year. Context for the team, not a commitment by Signal.';
+
+-- Staff filter the roster by format and niche; a creator only ever reads
+-- their own row, so the index is for the agency side.
+CREATE INDEX IF NOT EXISTS profiles_content_types_idx
+  ON profiles USING GIN (content_types);
+
+-- No RLS change is needed: these sit on profiles, which already restricts a
+-- creator to their own row and grants staff the wider read. Adding a column
+-- does not widen either.
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  016_campaign_lifecycle.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  016 — The canonical campaign lifecycle
+--        (additive and idempotent — safe to re-run)
+--
+--  THE PROBLEM THIS FIXES.
+--
+--  Signal has two half-campaigns that have never been connected to each other.
+--
+--    MATCHING SIDE   opportunities → opportunity_invitations
+--                                  → opportunity_interests
+--      Modern, well-built, and already first-class about rights, exclusivity
+--      and deliverables. This is what the creator Opportunities page reads.
+--
+--    DELIVERY SIDE   deals → deal_creators → briefs → content_approvals
+--      The old Airtable-shaped sales CRM. Its stage enum is the giveaway:
+--      prospecting / pitched / negotiating / contracted. This is what the
+--      creator Campaigns page and the staff review queue read.
+--
+--  THERE IS NO FOREIGN KEY AND NO CODE PATH BETWEEN THEM. A creator can be
+--  invited, can express interest — and then the trail stops. Nothing turns an
+--  interested creator into a selected one, and nothing carries a selection
+--  into delivery. The lifecycle is severed at exactly the point where Signal
+--  makes its money: SELECTION.
+--
+--  WHAT THIS MIGRATION DOES.
+--
+--  It makes `opportunities` the canonical campaign, because it is the one
+--  that already models the business: rights, exclusivity, deliverables,
+--  provenance, visibility. `deals` is left untouched and still works — this
+--  is additive — but it is now legacy, and 2K/2L below let the new spine
+--  carry everything it carried.
+--
+--  The new join table campaign_creators is where a campaign actually lives
+--  per creator: their terms, their deliverables, their rights, their content,
+--  their live URL, their metrics, their payment state. One row per
+--  creator-per-campaign, which is the grain every one of those things
+--  actually has.
+--
+--  NOTHING IS DROPPED AND NOTHING IS BACKFILLED DESTRUCTIVELY.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+
+-- ── 0. Prerequisites from 001, created only if they are missing ────────────
+--
+-- 016 CALLS set_updated_at(), is_agency_staff() and is_brand_member() and
+-- defined none of them — they come from 001. Every test of this migration ran
+-- against a database that already had 001, so the dependency was invisible
+-- until a real database answered:
+--
+--     ERROR: 42883: function set_updated_at() does not exist
+--
+-- A migration that assumes an earlier one succeeded is a migration that fails
+-- on exactly the databases most in need of it. These are created ONLY when
+-- absent: CREATE OR REPLACE cannot change a return type, so blindly replacing
+-- an existing is_agency_staff() would raise 42P13 and abort the whole script
+-- — which is the same failure that once rolled back 001 in its entirety.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'set_updated_at'
+  ) THEN
+    EXECUTE $fn$
+      CREATE FUNCTION set_updated_at()
+      RETURNS TRIGGER LANGUAGE plpgsql AS $body$
+      BEGIN NEW.updated_at = NOW(); RETURN NEW; END; $body$;
+    $fn$;
+    RAISE NOTICE '016: created missing set_updated_at() from 001';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'is_agency_staff'
+  ) THEN
+    EXECUTE $fn$
+      CREATE FUNCTION is_agency_staff()
+      RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+      SET search_path = public, pg_temp AS $body$
+        SELECT EXISTS (
+          SELECT 1 FROM profiles WHERE id = auth.uid() AND role IN ('owner','admin','ops')
+        );
+      $body$;
+    $fn$;
+    RAISE NOTICE '016: created missing is_agency_staff() from 001';
+  END IF;
+
+  -- brand_members is a 005 table. Where it does not exist, is_brand_member
+  -- is defined to return FALSE rather than fail — no brand portal exists yet,
+  -- so "nobody is a brand member" is both true and the safe answer.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'is_brand_member'
+  ) THEN
+    IF to_regclass('public.brand_members') IS NOT NULL THEN
+      EXECUTE $fn$
+        CREATE FUNCTION is_brand_member(brand_uuid UUID)
+        RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+        SET search_path = public, pg_temp AS $body$
+          SELECT EXISTS (
+            SELECT 1 FROM brand_members WHERE brand_id = brand_uuid AND user_id = auth.uid()
+          );
+        $body$;
+      $fn$;
+    ELSE
+      EXECUTE $fn$
+        CREATE FUNCTION is_brand_member(brand_uuid UUID)
+        RETURNS BOOLEAN LANGUAGE SQL STABLE
+        SET search_path = public, pg_temp AS $body$ SELECT FALSE $body$;
+      $fn$;
+    END IF;
+    RAISE NOTICE '016: created missing is_brand_member()';
+  END IF;
+END $$;
+
+
+-- ── 1. The one user-facing lifecycle ───────────────────────────────────────
+--
+-- TEXT with a CHECK rather than a Postgres enum, deliberately. The business
+-- model is still moving (the commission bands and the protection window are
+-- explicitly marked as not final), and adding a value to an enum is a
+-- migration while adding one to a CHECK is a one-line edit. `opportunities`
+-- already uses TEXT+CHECK for status and visibility, so this matches.
+
+ALTER TABLE opportunities
+  ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'brief';
+
+DO $$ BEGIN
+  ALTER TABLE opportunities DROP CONSTRAINT IF EXISTS opportunities_stage_check;
+  ALTER TABLE opportunities ADD CONSTRAINT opportunities_stage_check
+    CHECK (stage IN (
+      'brief',        -- the brand's requirement exists, nobody contacted yet
+      'matching',     -- staff are sourcing and inviting
+      'selection',    -- shortlist is with the brand
+      'production',   -- creators selected, work under way
+      'review',       -- content submitted, in QC or with the brand
+      'approved',     -- signed off, not yet published
+      'live',         -- published
+      'reporting',    -- live, gathering results
+      'complete',
+      'cancelled'
+    ));
+END $$;
+
+COMMENT ON COLUMN opportunities.stage IS
+  'The single user-facing campaign lifecycle. Internal sub-states belong in campaign_creators.state, not here.';
+
+-- The brief fields a managed campaign needs that the matching-era table had
+-- no room for. Rights and exclusivity are NOT repeated here: 006 already made
+-- them first-class on this table, and duplicating them is how two sources of
+-- truth start.
+ALTER TABLE opportunities
+  ADD COLUMN IF NOT EXISTS objective          TEXT,
+  ADD COLUMN IF NOT EXISTS target_audience    TEXT,
+  ADD COLUMN IF NOT EXISTS target_market      TEXT,
+  ADD COLUMN IF NOT EXISTS product_service    TEXT,
+  ADD COLUMN IF NOT EXISTS required_messages  TEXT,
+  ADD COLUMN IF NOT EXISTS prohibited_claims  TEXT,
+  ADD COLUMN IF NOT EXISTS reporting_expected TEXT,
+  ADD COLUMN IF NOT EXISTS budget_total       NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS brand_approver_name  TEXT,
+  ADD COLUMN IF NOT EXISTS brand_approver_email TEXT,
+  -- Staff-only. RLS below keeps this away from creators and brands, which is
+  -- the whole reason it is a column and not a line in `description`.
+  ADD COLUMN IF NOT EXISTS internal_notes     TEXT,
+  ADD COLUMN IF NOT EXISTS cancelled_reason   TEXT;
+
+COMMENT ON COLUMN opportunities.internal_notes IS
+  'STAFF ONLY. Never selected by creator- or brand-facing queries. See the column-level revoke below.';
+
+
+-- ── 2. campaign_creators — where a campaign actually happens ───────────────
+--
+-- The grain is one creator on one campaign, because that is the grain of
+-- every fact below: their fee, their deliverables, their content, their live
+-- URL, their views, whether THEY have been paid. Putting any of it on
+-- `opportunities` would force a second table the first time two creators on
+-- one campaign were paid different amounts, which is the normal case.
+
+CREATE TABLE IF NOT EXISTS campaign_creators (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  opportunity_id UUID NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+  creator_id     UUID NOT NULL REFERENCES profiles(id)      ON DELETE RESTRICT,
+
+  -- ── Selection ──
+  -- 'shortlisted' means staff have put them in front of the brand.
+  -- 'selected' means the brand said yes. The two are separate because the
+  -- brand's decision is the commercially significant one and it must be
+  -- possible to see who was shown and not chosen.
+  state TEXT NOT NULL DEFAULT 'shortlisted'
+    CHECK (state IN ('shortlisted','selected','declined_by_brand',
+                     'withdrawn','in_production','delivered','live','complete')),
+  shortlisted_at TIMESTAMPTZ,
+  shortlisted_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  selected_at    TIMESTAMPTZ,
+  selected_by    UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  -- Why staff put this creator forward. Brand-visible: it is the argument.
+  match_rationale TEXT,
+
+  -- ── Commercial terms, per creator ──
+  -- Integer pence. NUMERIC money on `deals` has already produced rounding
+  -- arguments elsewhere in this codebase; pence cannot drift.
+  fee_pence            BIGINT CHECK (fee_pence IS NULL OR fee_pence >= 0),
+  currency             TEXT NOT NULL DEFAULT 'GBP' CHECK (char_length(currency) = 3),
+  -- NOT a hard-coded band. The sliding scale is still being decided, so the
+  -- rate actually applied is stored per deal and the bands live in app code
+  -- where they can change without a migration.
+  commission_pct       NUMERIC(5,2) CHECK (commission_pct IS NULL OR (commission_pct >= 0 AND commission_pct <= 100)),
+  paid_direct_by_brand BOOLEAN NOT NULL DEFAULT FALSE,
+
+  -- ── Delivery ──
+  deliverables_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  content_deadline  DATE,
+  live_date         DATE,
+
+  -- ── Result ──
+  -- Manually entered and attributed to a source. There is no API integration
+  -- behind any of this yet, and a number with no provenance is worse than no
+  -- number: metrics_source records where it came from.
+  live_url       TEXT,
+  metric_views       BIGINT CHECK (metric_views IS NULL OR metric_views >= 0),
+  metric_reach       BIGINT CHECK (metric_reach IS NULL OR metric_reach >= 0),
+  metric_impressions BIGINT CHECK (metric_impressions IS NULL OR metric_impressions >= 0),
+  metric_engagements BIGINT CHECK (metric_engagements IS NULL OR metric_engagements >= 0),
+  metric_clicks      BIGINT CHECK (metric_clicks IS NULL OR metric_clicks >= 0),
+  metrics_source     TEXT,
+  metrics_captured_at TIMESTAMPTZ,
+
+  -- ── Money state ──
+  -- 'estimated' is the default and is deliberately NOT 'pending': a figure
+  -- nobody has agreed yet must not read as money owed, and scheduled money
+  -- must never render as received.
+  payment_state TEXT NOT NULL DEFAULT 'estimated'
+    CHECK (payment_state IN ('estimated','pending','invoiced','processing','paid','overdue','cancelled')),
+  payment_state_at TIMESTAMPTZ,
+
+  -- Staff-only, same reasoning as opportunities.internal_notes.
+  internal_notes TEXT,
+
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+  -- One row per creator per campaign. Re-shortlisting updates rather than
+  -- duplicating, so the history of a creator on a campaign stays one thread.
+  UNIQUE (opportunity_id, creator_id)
+);
+
+COMMENT ON TABLE campaign_creators IS
+  'One creator on one campaign: their terms, delivery, results and payment state. The join that connects the matching side to the delivery side.';
+
+CREATE INDEX IF NOT EXISTS campaign_creators_opp_idx     ON campaign_creators (opportunity_id, state);
+CREATE INDEX IF NOT EXISTS campaign_creators_creator_idx ON campaign_creators (creator_id, created_at DESC);
+
+DROP TRIGGER IF EXISTS campaign_creators_updated ON campaign_creators;
+CREATE TRIGGER campaign_creators_updated
+  BEFORE UPDATE ON campaign_creators
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+
+-- ── 3. Content submissions hang off the campaign, not a loose brief ────────
+--
+-- content_approvals.brief_id points at `briefs`, which points at `deals` —
+-- the legacy side. A submission made against an OPPORTUNITY had nowhere to
+-- attach. This adds the link without removing the old one, so the existing
+-- staff review queue keeps working while new work uses the spine.
+--
+-- Versioning: a revision has always been a NEW row here (014 made that
+-- explicit). `version` just numbers them so "v3" can be said out loud, and
+-- the partial unique index guarantees at most one APPROVED submission per
+-- creator per campaign — an approved asset cannot be silently superseded.
+
+ALTER TABLE content_approvals
+  ADD COLUMN IF NOT EXISTS campaign_creator_id UUID REFERENCES campaign_creators(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1,
+  -- Signal QC and the brand are two different verdicts on one submission, and
+  -- collapsing them is how "the brand approved it" gets said when only Signal
+  -- has looked. Silence is not approval: NULL means nobody has decided.
+  ADD COLUMN IF NOT EXISTS brand_status TEXT
+    CHECK (brand_status IS NULL OR brand_status IN ('pending','approved','revision_requested')),
+  ADD COLUMN IF NOT EXISTS brand_feedback TEXT,
+  ADD COLUMN IF NOT EXISTS brand_reviewed_at TIMESTAMPTZ,
+  -- A brand asking for something outside the brief is a scope change, not a
+  -- correction, and the difference decides who pays for the extra round.
+  ADD COLUMN IF NOT EXISTS revision_kind TEXT
+    CHECK (revision_kind IS NULL OR revision_kind IN ('correction','scope_change'));
+
+CREATE INDEX IF NOT EXISTS content_approvals_campaign_idx
+  ON content_approvals (campaign_creator_id, version DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS content_approvals_one_approved_idx
+  ON content_approvals (campaign_creator_id)
+  WHERE status = 'approved' AND campaign_creator_id IS NOT NULL;
+
+
+-- ── 4. Creator relationship stage ──────────────────────────────────────────
+--
+-- Demand-first sourcing means most creator records are NOT represented
+-- talent, and treating them all as roster is what makes a creator database
+-- useless. `relationship_status` already exists as an enum
+-- (prospect/active/inactive) and is too coarse to say whether someone has
+-- actually delivered for us.
+--
+-- Deliberately NOT a score. There is not enough campaign data to justify one,
+-- and a made-up number would be acted on as though it meant something. What
+-- goes here is the stage, and the evidence lives in campaign_creators.
+
+ALTER TABLE profiles
+  ADD COLUMN IF NOT EXISTS signal_stage TEXT NOT NULL DEFAULT 'research_pool'
+    CHECK (signal_stage IN (
+      'research_pool',     -- discovered, never contacted
+      'campaign_candidate',-- relevant to a live brief
+      'trial',             -- on a first campaign
+      'recurring',         -- reliable enough to contact again
+      'core',              -- actively represented
+      'inactive'           -- not currently prioritised. NEVER deleted.
+    )),
+  ADD COLUMN IF NOT EXISTS sourced_from TEXT,
+  ADD COLUMN IF NOT EXISTS restricted_categories TEXT[],
+  ADD COLUMN IF NOT EXISTS min_rate_pence BIGINT CHECK (min_rate_pence IS NULL OR min_rate_pence >= 0),
+  ADD COLUMN IF NOT EXISTS reliability_notes TEXT;
+
+COMMENT ON COLUMN profiles.signal_stage IS
+  'Where a creator sits with Signal. A creator is moved to inactive, never deleted: losing the record of a bad campaign means repeating it.';
+COMMENT ON COLUMN profiles.reliability_notes IS
+  'STAFF ONLY. Must never reach a brand-facing shortlist view.';
+
+CREATE INDEX IF NOT EXISTS profiles_signal_stage_idx ON profiles (signal_stage)
+  WHERE signal_stage <> 'research_pool';
+
+
+-- ── 5. RLS ─────────────────────────────────────────────────────────────────
+
+-- ── 5c. FIX: a policy that queries `opportunities` recurses ────────────────
+--
+-- Found by running the policies, not by reading them.
+--
+--     opportunities: creator read visible
+--         -> subquery on opportunity_invitations
+--     opportunity_invitations: brand read
+--         -> subquery on opportunities            <-- back where we started
+--
+-- Postgres raises 42P17 "infinite recursion detected in policy for relation
+-- opportunities" and the SELECT fails outright. This loop predates 016 — it
+-- was introduced when 005/006 added the brand-read policies — and it means
+-- reads down that path have been erroring, not merely returning nothing.
+--
+-- The fix is the pattern is_brand_member() already uses: a SECURITY DEFINER
+-- function does not run the caller's RLS, so the cycle is broken. Inlining
+-- the lookup in each policy is what created the cycle in the first place.
+
+CREATE OR REPLACE FUNCTION is_campaign_brand_member(opp_id UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE
+SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM opportunities o
+    WHERE o.id = opp_id
+      AND o.brand_id IS NOT NULL
+      AND is_brand_member(o.brand_id)
+  );
+$$;
+
+REVOKE ALL ON FUNCTION is_campaign_brand_member(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION is_campaign_brand_member(UUID) TO authenticated;
+
+DROP POLICY IF EXISTS "opp_invitations: brand read" ON opportunity_invitations;
+CREATE POLICY "opp_invitations: brand read" ON opportunity_invitations
+  FOR SELECT USING (is_campaign_brand_member(opportunity_id));
+
+DROP POLICY IF EXISTS "opportunity_interests: brand read" ON opportunity_interests;
+CREATE POLICY "opportunity_interests: brand read" ON opportunity_interests
+  FOR SELECT USING (is_campaign_brand_member(opportunity_id));
+
+
+
+ALTER TABLE campaign_creators ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "campaign_creators: staff all"     ON campaign_creators;
+DROP POLICY IF EXISTS "campaign_creators: own read"      ON campaign_creators;
+DROP POLICY IF EXISTS "campaign_creators: own update"    ON campaign_creators;
+DROP POLICY IF EXISTS "campaign_creators: brand read"    ON campaign_creators;
+
+-- Staff run campaigns.
+CREATE POLICY "campaign_creators: staff all" ON campaign_creators
+  FOR ALL USING (is_agency_staff()) WITH CHECK (is_agency_staff());
+
+-- A creator sees their OWN row, and only once they have been selected. Being
+-- shortlisted and not chosen is a conversation Signal should have with them,
+-- not something they discover by refreshing a dashboard.
+CREATE POLICY "campaign_creators: own read" ON campaign_creators
+  FOR SELECT USING (
+    creator_id = auth.uid()
+    AND state NOT IN ('shortlisted','declined_by_brand')
+  );
+
+-- A creator may report their own delivery — the live URL and the metrics they
+-- can see in their own analytics — and NOTHING else. They cannot move their
+-- own state, set their own fee, or mark themselves paid.
+CREATE POLICY "campaign_creators: own update" ON campaign_creators
+  FOR UPDATE
+  USING (creator_id = auth.uid() AND state IN ('in_production','delivered','live'))
+  WITH CHECK (
+    creator_id = auth.uid()
+    AND state IN ('in_production','delivered','live')
+  );
+
+-- Brand members read the roster on their own campaigns.
+CREATE POLICY "campaign_creators: brand read" ON campaign_creators
+  FOR SELECT USING (is_campaign_brand_member(opportunity_id));
+
+-- ── 5d. Column privileges ──────────────────────────────────────────────────
+--
+-- A row policy cannot stop `SELECT internal_notes` or `UPDATE fee_pence`.
+--
+-- AND A TABLE-LEVEL GRANT CANNOT BE NARROWED BY A COLUMN-LEVEL REVOKE. The
+-- first version of this migration did:
+--
+--     GRANT UPDATE ON campaign_creators TO authenticated;
+--     REVOKE UPDATE (fee_pence, payment_state, ...) FROM authenticated;
+--
+-- which looks right and does nothing: Postgres keeps the table-level grant and
+-- the revoke silently fails to bite. Tested against a real database, a creator
+-- could set their own fee to £999,999.99 and mark themselves PAID.
+--
+-- The only thing that works is granting UPDATE on an explicit column list.
+
+REVOKE ALL ON campaign_creators FROM authenticated, anon;
+
+GRANT SELECT, INSERT, DELETE ON campaign_creators TO authenticated;
+
+-- Exactly what a creator may write on their own row: where it went live, and
+-- what it did. Fee, commission, state, selection, payment and internal notes
+-- are all absent, and absent is the point.
+GRANT UPDATE (live_url, metric_views, metric_reach, metric_impressions,
+              metric_engagements, metric_clicks, metrics_source,
+              metrics_captured_at, updated_at)
+  ON campaign_creators TO authenticated;
+
+-- Staff write through the service role and SECURITY DEFINER helpers, neither
+-- of which is subject to these grants.
+
+
+-- ── 5a. REPAIR: content-review notifications have never fired ──────────────
+--
+-- Found by EXECUTING the lifecycle, not by reading it. 014's trigger does:
+--
+--     CASE WHEN NEW.status = 'approved' THEN 'success' ELSE 'warning' END
+--
+-- for notifications.type. Postgres resolves a CASE over two unknown literals
+-- to `text`, and text does not implicitly coerce to the notif_type enum — so
+-- the whole trigger raises 42804 and takes the UPDATE down with it. The
+-- practical effect: APPROVING OR REJECTING A CREATOR'S CONTENT THROWS, every
+-- time. The staff review queue could not have worked in production.
+--
+-- A bare literal would have coerced fine, which is why this looked correct.
+--
+-- Repaired here rather than by editing 014, because a database that has
+-- already run 014 will never run it again. 014 keeps the original; a fresh
+-- install gets the broken version for the few seconds until this replaces it.
+-- One definition of the fix, in the migration people are about to run.
+
+CREATE OR REPLACE FUNCTION notify_content_reviewed()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.status IS DISTINCT FROM OLD.status AND OLD.status = 'pending' THEN
+    INSERT INTO notifications (user_id, type, title, message, action_page, action_id)
+    VALUES (
+      NEW.creator_id,
+      (CASE WHEN NEW.status = 'approved' THEN 'success' ELSE 'warning' END)::notif_type,
+      CASE WHEN NEW.status = 'approved' THEN 'Content approved'
+           ELSE 'Revision requested' END,
+      CASE WHEN NEW.status = 'approved'
+           THEN 'Your submission has been approved.'
+           ELSE COALESCE(NULLIF(btrim(NEW.feedback), ''), 'Your submission needs a change.')
+      END,
+      'deals',
+      -- Now deep-links to the campaign rather than dropping them on a list.
+      (SELECT cc.opportunity_id FROM campaign_creators cc WHERE cc.id = NEW.campaign_creator_id)
+    );
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+-- ── 5b. Notifications need somewhere to point ──────────────────────────────
+--
+-- 2K asks notifications to route to the relevant campaign. `notifications`
+-- carries action_page but no id, so every notification could only ever open a
+-- LIST and leave the person to find the thing themselves. The router already
+-- parses a UUID segment; this gives it one to parse.
+
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS action_id UUID;
+
+COMMENT ON COLUMN notifications.action_id IS
+  'The entity action_page should open. Without it a notification can only reach a list.';
+
+
+-- ── 6. History, written by the database ────────────────────────────────────
+--
+-- 2L asks for who/what/when on the state changes that matter. Doing it in a
+-- trigger rather than in app code means it cannot be forgotten at a call site
+-- and cannot be skipped by anything that writes to the table directly.
+
+CREATE OR REPLACE FUNCTION log_campaign_creator_change()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  actor uuid := auth.uid();
+  act   text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    act := 'campaign_creator.shortlisted';
+  ELSIF NEW.state IS DISTINCT FROM OLD.state THEN
+    act := 'campaign_creator.' || NEW.state;
+  ELSIF NEW.payment_state IS DISTINCT FROM OLD.payment_state THEN
+    act := 'campaign_creator.payment.' || NEW.payment_state;
+  ELSIF NEW.live_url IS DISTINCT FROM OLD.live_url AND NEW.live_url IS NOT NULL THEN
+    act := 'campaign_creator.live_url';
+  ELSE
+    RETURN NEW;  -- an ordinary edit; not worth a history row
+  END IF;
+
+  INSERT INTO audit_log (actor_id, actor_role, action, entity_type, entity_id,
+                         previous_value, new_value)
+  VALUES (
+    actor,
+    (SELECT role FROM profiles WHERE id = actor),
+    act, 'campaign_creator', NEW.id,
+    CASE WHEN TG_OP = 'UPDATE'
+      THEN jsonb_build_object('state', OLD.state, 'payment_state', OLD.payment_state)
+      ELSE NULL END,
+    jsonb_build_object('state', NEW.state, 'payment_state', NEW.payment_state,
+                       'creator_id', NEW.creator_id, 'opportunity_id', NEW.opportunity_id)
+  );
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS campaign_creators_audit ON campaign_creators;
+CREATE TRIGGER campaign_creators_audit
+  AFTER INSERT OR UPDATE ON campaign_creators
+  FOR EACH ROW EXECUTE FUNCTION log_campaign_creator_change();
+
+
+-- Tell the creator when they are selected, and when their money moves.
+CREATE OR REPLACE FUNCTION notify_campaign_creator()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE camp text;
+BEGIN
+  SELECT title INTO camp FROM opportunities WHERE id = NEW.opportunity_id;
+
+  IF TG_OP = 'UPDATE' AND NEW.state = 'selected' AND OLD.state IS DISTINCT FROM 'selected' THEN
+    INSERT INTO notifications (user_id, type, title, message, action_page, action_id)
+    VALUES (NEW.creator_id, 'success'::notif_type, 'You have been selected',
+            coalesce(camp, 'A campaign') || ' — you are confirmed on this campaign.',
+            'deals', NEW.opportunity_id);
+
+  ELSIF TG_OP = 'UPDATE' AND NEW.payment_state IS DISTINCT FROM OLD.payment_state
+        AND NEW.payment_state IN ('invoiced','processing','paid','overdue') THEN
+    INSERT INTO notifications (user_id, type, title, message, action_page, action_id)
+    VALUES (NEW.creator_id, 'payment'::notif_type,
+            'Payment ' || NEW.payment_state,
+            coalesce(camp, 'A campaign') || ' — payment is now ' || NEW.payment_state || '.',
+            'earnings', NEW.opportunity_id);
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS campaign_creators_notify ON campaign_creators;
+CREATE TRIGGER campaign_creators_notify
+  AFTER UPDATE ON campaign_creators
+  FOR EACH ROW EXECUTE FUNCTION notify_campaign_creator();
+

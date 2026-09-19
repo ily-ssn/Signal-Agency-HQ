@@ -19,7 +19,8 @@
  * layout.
  */
 
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { trackPageView } from './observability';
 import type { AgencyPage, CreatorPage } from './permissions';
 import { APP_ROOT } from './routes';
 
@@ -45,14 +46,43 @@ const SLUGS: Record<AppPage, string> = {
   documents:       'documents',
   team:            'team',
   security:        'security',
+  // NOT 'campaigns': the creator page `deals` already owns that slug. Two
+  // pages mapping to one slug does not fail loudly — BY_SLUG is built by
+  // iterating this map, so the last entry silently wins and the other page
+  // becomes unreachable by URL. assertUniqueSlugs below now catches that.
+  campaigns:       'manage-campaigns',
 };
+
+/**
+ * Two pages must never share a slug.
+ *
+ * BY_SLUG is a reverse map, so a collision does not throw — the last entry
+ * wins and the earlier page quietly stops being addressable. That is exactly
+ * how the staff Campaigns page took `deals` off the creators: silently, and
+ * only visible because a round-trip test happened to cover it. Exported so a
+ * test can assert it rather than relying on one firing at import time.
+ */
+export function duplicateSlugs(): string[] {
+  const seen = new Map<string, AppPage>();
+  const dupes: string[] = [];
+  for (const [page, slug] of Object.entries(SLUGS) as [AppPage, string][]) {
+    if (seen.has(slug)) dupes.push(`${slug} (${seen.get(slug)} and ${page})`);
+    else seen.set(slug, page);
+  }
+  return dupes;
+}
+
+if (import.meta.env?.DEV) {
+  const dupes = duplicateSlugs();
+  if (dupes.length) console.error('[router] duplicate slugs — a page is unreachable:', dupes);
+}
 
 const BY_SLUG: Record<string, AppPage> = Object.fromEntries(
   Object.entries(SLUGS).map(([page, slug]) => [slug, page as AppPage]),
 ) as Record<string, AppPage>;
 
 /** Pages that address a single record, as /<slug>/<id>. */
-const DETAIL_PAGES: AppPage[] = ['opportunities', 'deals'];
+const DETAIL_PAGES: AppPage[] = ['opportunities', 'deals', 'campaigns'];
 
 // A real UUID, not merely "hex-ish". Record ids are Supabase UUIDs, and the
 // deep-link reader this replaces enforced exactly this — loosening it would
@@ -148,6 +178,10 @@ export function navigate(page: AppPage, id?: string | null, opts?: { replace?: b
 /** The current route, plus a stable navigate for this component. */
 export function useRoute(): [AppRoute, (page: AppPage, id?: string | null) => void] {
   const route = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  // Sent from here rather than PostHog's capture_pageview, which fires on
+  // history changes and would report the raw path — and Signal's paths carry
+  // record uuids. The page NAME is what a funnel needs; the id is not.
+  useEffect(() => { trackPageView(route.page); }, [route.page]);
   const go = useCallback((page: AppPage, id?: string | null) => navigate(page, id), []);
   return [route, go];
 }

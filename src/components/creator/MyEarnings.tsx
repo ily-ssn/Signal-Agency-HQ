@@ -10,7 +10,7 @@ import {
 import type { Profile, Deal, DealStage } from '../../types';
 import { StatStrip } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
-import { getDeals } from '../../lib/db';
+import { getCreatorPayouts } from '../../lib/db';
 
 interface Props {
   user: Profile;
@@ -204,7 +204,7 @@ export default function MyEarnings({ user }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    getDeals({ creatorId: user.id }).then(d => {
+    getCreatorPayouts(user.id).then(d => {
       if (!cancelled) { setAllDeals(d); setLoading(false); }
     });
     return () => { cancelled = true; };

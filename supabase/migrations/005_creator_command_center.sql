@@ -252,7 +252,13 @@ GRANT EXECUTE ON FUNCTION public_brand_logo(UUID) TO authenticated;
 -- Provenance-enriched projection. security_invoker keeps the caller's RLS
 -- in force on the underlying opportunities table; display fields come from
 -- the narrow definer functions above.
-CREATE OR REPLACE VIEW opportunity_feed
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS opportunity_feed CASCADE;
+CREATE VIEW opportunity_feed
 WITH (security_invoker = true) AS
 SELECT
   o.*,

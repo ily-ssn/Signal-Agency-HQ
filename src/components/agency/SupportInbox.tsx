@@ -20,7 +20,7 @@ import { MessageCircle, SendHorizonal } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   listSupportThreads, getSupportThread, sendSupportMessage,
-  markSupportThreadRead, subscribeToSupportThread, getProfile, getDeals,
+  markSupportThreadRead, subscribeToSupportThread, getProfile, getCreatorPayouts,
   type SupportThread, type SupportMessage,
 } from '../../lib/db';
 import type { Deal } from '../../types';
@@ -86,7 +86,7 @@ export default function SupportInbox({ user }: Props) {
     if (!openId) { setWho(null); setDeals([]); return; }
     let cancelled = false;
     void (async () => {
-      const [p, d] = await Promise.all([getProfile(openId), getDeals({ creatorId: openId })]);
+      const [p, d] = await Promise.all([getProfile(openId), getCreatorPayouts(openId)]);
       if (cancelled) return;
       setWho(p);
       setDeals(d);

@@ -602,17 +602,41 @@ CREATE POLICY "growth_data: staff all" ON growth_data FOR ALL    USING (is_agenc
 --  REALTIME
 -- ─────────────────────────────────────────────────────────────────────────────
 
-ALTER PUBLICATION supabase_realtime ADD TABLE notifications;
-ALTER PUBLICATION supabase_realtime ADD TABLE comms_messages;
-ALTER PUBLICATION supabase_realtime ADD TABLE deals;
-ALTER PUBLICATION supabase_realtime ADD TABLE deal_creators;
-ALTER PUBLICATION supabase_realtime ADD TABLE content_approvals;
+-- ALTER PUBLICATION ... ADD TABLE is NOT idempotent: adding a table that is
+-- already a member raises 42710 and, inside the SQL Editor's single
+-- transaction, aborts everything after it. That made re-running 001 — the
+-- whole point of an idempotent migration — impossible.
+DO $$
+DECLARE t text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    RAISE NOTICE '001: publication supabase_realtime not present; skipping realtime';
+    RETURN;
+  END IF;
+  FOREACH t IN ARRAY ARRAY['notifications','comms_messages','deals','deal_creators','content_approvals']
+  LOOP
+    IF to_regclass('public.' || t) IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_publication_tables
+         WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = t
+       )
+    THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+    END IF;
+  END LOOP;
+END $$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 --  VIEWS
 -- ─────────────────────────────────────────────────────────────────────────────
 
-CREATE OR REPLACE VIEW creator_roster AS
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS creator_roster CASCADE;
+CREATE VIEW creator_roster AS
 SELECT
   p.id, p.full_name, p.username, p.email, p.niche, p.tier,
   p.health_score, p.xp, p.level,
@@ -629,7 +653,13 @@ LEFT JOIN deals d          ON d.id = dc.deal_id
 WHERE p.role = 'creator'
 GROUP BY p.id, m.full_name;
 
-CREATE OR REPLACE VIEW pipeline_summary AS
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS pipeline_summary CASCADE;
+CREATE VIEW pipeline_summary AS
 SELECT
   d.id, d.title, d.brand_name, d.stage, d.deal_value, d.creator_payout,
   d.platform, d.deadline, d.created_at, d.updated_at,
@@ -640,7 +670,13 @@ JOIN deal_creators dc ON dc.deal_id = d.id
 JOIN profiles p       ON p.id = dc.creator_id
 GROUP BY d.id;
 
-CREATE OR REPLACE VIEW unread_notification_counts AS
+-- DROP-then-CREATE, not CREATE OR REPLACE. A replace can only APPEND
+-- columns to a view; when a later migration adds a column to a base table
+-- that this selects with *, the new column lands mid-list and Postgres
+-- refuses with 'cannot change name of view column'. A view holds no data,
+-- so dropping it costs nothing.
+DROP VIEW IF EXISTS unread_notification_counts CASCADE;
+CREATE VIEW unread_notification_counts AS
 SELECT user_id, COUNT(*) AS unread_count
 FROM notifications
 WHERE is_read = FALSE

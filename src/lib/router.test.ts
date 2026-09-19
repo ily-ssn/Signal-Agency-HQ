@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { appPath, parseAppPath } from './router';
+import { appPath, parseAppPath, duplicateSlugs } from './router';
 
 describe('appPath', () => {
   it('renders Home as the bare app root, with no trailing slug', () => {
@@ -75,5 +75,21 @@ describe('parseAppPath', () => {
 
   it('tolerates a path outside the app root', () => {
     expect(parseAppPath('/')).toEqual({ page: 'home', id: null });
+  });
+});
+
+describe('slug uniqueness', () => {
+  it('never lets two pages share a slug', () => {
+    // A collision is silent: BY_SLUG is a reverse map, so the last entry wins
+    // and the earlier page becomes unreachable by URL. The staff Campaigns
+    // page did exactly this to the creator `deals` page.
+    expect(duplicateSlugs()).toEqual([]);
+  });
+
+  it('keeps the creator campaigns URL and gives staff their own', () => {
+    expect(appPath('deals')).toBe('/dashboard/campaigns');
+    expect(appPath('campaigns')).toBe('/dashboard/manage-campaigns');
+    expect(parseAppPath('/dashboard/campaigns')).toEqual({ page: 'deals', id: null });
+    expect(parseAppPath('/dashboard/manage-campaigns')).toEqual({ page: 'campaigns', id: null });
   });
 });

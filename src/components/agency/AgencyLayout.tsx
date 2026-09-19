@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users,
-  X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck,
+  X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck, Megaphone,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -18,6 +18,7 @@ import { EASE_OUT } from '../shared/ui';
 const SupportInbox           = React.lazy(() => import('./SupportInbox'));
 const Team                   = React.lazy(() => import('./Team'));
 const Security               = React.lazy(() => import('./Security'));
+const Campaigns              = React.lazy(() => import('./Campaigns'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
 const InvoiceStudio          = React.lazy(() => import('./InvoiceStudio'));
 const DocumentStudio         = React.lazy(() => import('./DocumentStudio'));
@@ -29,6 +30,7 @@ const EmailStudio            = React.lazy(() => import('./EmailStudio'));
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   registrations: UserCheck,
+  campaigns:     Megaphone,
   approval:      FileText,
   comms:         MessageCircle,
   invoices:      DollarSign,
@@ -39,7 +41,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['registrations', 'approval', 'comms', 'email'];
+const MOBILE_TABS: AgencyPage[] = ['campaigns', 'registrations', 'approval', 'comms'];
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -189,6 +191,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'security':      return <S fallback={F}><Security user={user} /></S>;
+      case 'campaigns':     return <S fallback={F}><Campaigns user={user} /></S>;
       case 'email':         return <S fallback={F}><EmailStudio user={user} /></S>;
       case 'invoices':      return <S fallback={F}><InvoiceStudio user={user} /></S>;
       case 'documents':     return <S fallback={F}><DocumentStudio user={user} /></S>;

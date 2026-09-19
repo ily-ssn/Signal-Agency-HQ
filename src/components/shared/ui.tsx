@@ -269,7 +269,11 @@ export function Button({
       transition={{ duration: 0.12, ease: EASE_OUT }}
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-        minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-md)',
+        // 44, not 40. This is the shared button behind nearly every action in
+        // the app, so it set the floor for all of them — and 40 is under the
+        // 44px touch target the rest of the codebase is held to. Padding is
+        // unchanged, so only the hit area grows.
+        minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-md)',
         fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.55 : 1,

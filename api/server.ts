@@ -2,6 +2,9 @@ import express from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
+import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
+import { complete as aiComplete, chainStatus } from './ai-providers.js';
+import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
@@ -165,6 +168,15 @@ function buildSystemBlocks(req: AIRequest): Anthropic.TextBlockParam[] {
   return [{ type: 'text', text, cache_control: { type: 'ephemeral' } } as Anthropic.TextBlockParam];
 }
 
+/** The system prompt as plain text, for providers without block caching. */
+function buildSystemText(req: AIRequest): string {
+  if (req.moduleSystemPrompt) {
+    return [SIGNAL_PERSONALITY, req.moduleSystemPrompt, req.userContext]
+      .filter(Boolean).join('\n\n');
+  }
+  return req.system || SIGNAL_PERSONALITY;
+}
+
 function buildMessages(req: AIRequest): Anthropic.MessageParam[] {
   const history: Anthropic.MessageParam[] = (req.history ?? []).slice(-10).map(m => ({
     role: m.role,
@@ -179,21 +191,23 @@ app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
   if (!body.prompt) return res.status(400).json({ error: 'prompt required' });
 
   try {
-    if (process.env.ANTHROPIC_API_KEY) {
-      const response = await anthropic.messages.create({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 1500,
-        system: buildSystemBlocks(body) as Anthropic.TextBlockParam[],
-        messages: buildMessages(body),
-      });
-      const text = response.content[0].type === 'text' ? response.content[0].text : '';
-      return res.json({ text });
-    }
+    // The chain, not a single provider: OpenRouter's free allowance first,
+    // then whatever fallback is configured, then Anthropic. A provider that
+    // is rate-limited or out of credit answers 429/402 and the next one takes
+    // over within seconds, without anyone noticing.
+    const result = await aiComplete({
+      system: buildSystemText(body),
+      messages: buildMessages(body) as { role: 'user' | 'assistant'; content: string }[],
+      maxTokens: 1500,
+    });
+    // `provider` is returned so a caller can see WHICH model answered. Useful
+    // when a draft reads oddly and the question is "which model wrote this".
+    return res.json({ text: result.text, provider: result.provider });
   } catch (err) {
-    console.error('[Signal AI] Claude error:', err);
+    const status = (err as { status?: number }).status ?? 503;
+    console.error('[Signal AI] all providers failed:', (err as Error).message);
+    return res.status(status).json({ error: 'AI is unavailable right now.' });
   }
-
-  res.status(503).json({ error: 'No AI provider configured' });
 });
 
 // ── POST /api/ai/stream  (SSE streaming) ─────────────────────────────────────
@@ -372,14 +386,181 @@ app.get('/api/deal-tracker', generalLimiter, verifyAuth, async (_req, res) => {
 });
 
 // ── GET /api/health ───────────────────────────────────────────────────────────
+// ── Structured AI tasks ───────────────────────────────────────────────────────
+/**
+ * Named tasks, not a free-form prompt endpoint.
+ *
+ * `/api/ai` takes whatever prompt it is handed, which is fine for a chat box
+ * and wrong here: these tasks have a fixed system prompt the SERVER owns, so
+ * a client cannot rewrite the rules that keep a model from inventing rights
+ * terms or budgets. The client sends data; the wording is not negotiable.
+ */
+app.post('/api/ai/task', aiLimiter, verifyAuth, async (req, res) => {
+  const { task, input } = req.body ?? {};
+
+  try {
+    if (task === 'brief_from_notes') {
+      const notes = typeof input?.notes === 'string' ? input.notes : '';
+      if (notes.trim().length < 20) {
+        return res.status(400).json({ ok: false, error: 'Paste a few lines of notes first.' });
+      }
+      return res.json(await draftBrief(notes));
+    }
+
+    if (task === 'match_rationale') {
+      if (typeof input?.campaignTitle !== 'string' || !input.campaignTitle.trim()) {
+        return res.status(400).json({ ok: false, error: 'A campaign is required.' });
+      }
+      return res.json(await draftMatchRationale(input));
+    }
+
+    if (task === 'consolidate_feedback') {
+      const feedback = Array.isArray(input?.feedback)
+        ? input.feedback.filter((f: unknown): f is string => typeof f === 'string' && f.trim().length > 0)
+        : [];
+      if (feedback.length === 0) {
+        return res.status(400).json({ ok: false, error: 'There is no feedback to consolidate.' });
+      }
+      return res.json(await consolidateFeedback({ brief: input?.brief, feedback }));
+    }
+
+    return res.status(400).json({ ok: false, error: 'Unknown task.' });
+  } catch (err) {
+    console.error('[ai/task] failed:', (err as Error).message);
+    // 200-with-ok-false is deliberate: every one of these is ASSISTIVE, and a
+    // failure must read to the client as "no draft this time", never as the
+    // underlying form being broken.
+    return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
+  }
+});
+
+// ── Turnstile ─────────────────────────────────────────────────────────────────
+/**
+ * Verify a Turnstile token.
+ *
+ * Deliberately NOT behind verifyAuth: this protects the sign-in and
+ * password-reset forms, which by definition have no session yet. It is behind
+ * the rate limiter, which is what stops it becoming a way to burn through
+ * Cloudflare quota.
+ */
+app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  // Behind Cloudflare's proxy the socket address is Cloudflare, not the
+  // visitor, so prefer the forwarded header when present.
+  const forwarded = req.headers['x-forwarded-for'];
+  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim()
+    ?? req.socket.remoteAddress;
+
+  const result = await verifyTurnstile(token, ip);
+  if (!result.ok) {
+    // 403, not 400: the request was well-formed and was refused.
+    return res.status(403).json({ ok: false, error: "That didn't verify. Please try again." });
+  }
+  return res.json({ ok: true });
+});
+
+// ── Transactional email ───────────────────────────────────────────────────────
+/**
+ * Send one of Signal's OWN emails.
+ *
+ * Behind verifyAuth AND a template allowlist. An authenticated endpoint that
+ * takes arbitrary `to`, `subject` and `html` is an open relay for anyone with
+ * a creator account — they would be able to send anything, to anyone, from
+ * withsignal.agency. The caller picks a template and supplies data; the
+ * server owns the wording.
+ *
+ * Password resets are NOT here. Supabase Auth sends those from its own SMTP.
+ */
+const EMAIL_TEMPLATES = {
+  shortlisted: (v: Record<string, string>) => ({
+    subject: `You've been put forward for ${v.campaign ?? 'a campaign'}`,
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>We've put you forward for <strong>${esc(v.campaign ?? 'a campaign')}</strong>. Nothing is confirmed yet — we'll let you know as soon as the brand comes back.</p>
+<p>You can see the details in your Signal dashboard.</p>
+<p>— Signal</p>`,
+  }),
+  selected: (v: Record<string, string>) => ({
+    subject: `You're confirmed on ${v.campaign ?? 'a campaign'}`,
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>Good news — you're confirmed on <strong>${esc(v.campaign ?? 'a campaign')}</strong>.</p>
+<p>The brief, deliverables, deadlines and usage rights are all in your Signal dashboard. Reply to this email if anything is unclear.</p>
+<p>— Signal</p>`,
+  }),
+  content_approved: (v: Record<string, string>) => ({
+    subject: `Your content for ${v.campaign ?? 'a campaign'} is approved`,
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>Your submission for <strong>${esc(v.campaign ?? 'a campaign')}</strong> has been approved. You're clear to publish.</p>
+<p>— Signal</p>`,
+  }),
+  revision_requested: (v: Record<string, string>) => ({
+    subject: `A change was asked for on ${v.campaign ?? 'a campaign'}`,
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>There's a change requested on your submission for <strong>${esc(v.campaign ?? 'a campaign')}</strong>. The full feedback is in your Signal dashboard.</p>
+<p>— Signal</p>`,
+  }),
+} as const;
+
+type TemplateKey = keyof typeof EMAIL_TEMPLATES;
+
+/** Values land inside HTML, so they are escaped. */
+function esc(v: string): string {
+  return String(v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
+app.post('/api/email/send', generalLimiter, verifyAuth, async (req, res) => {
+  const { template, to, vars } = req.body ?? {};
+
+  if (typeof template !== 'string' || !(template in EMAIL_TEMPLATES)) {
+    return res.status(400).json({ ok: false, error: 'Unknown email template.' });
+  }
+  if (typeof to !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+    return res.status(400).json({ ok: false, error: 'A valid recipient is required.' });
+  }
+
+  const built = EMAIL_TEMPLATES[template as TemplateKey](
+    (vars && typeof vars === 'object' ? vars : {}) as Record<string, string>,
+  );
+
+  const result = await sendEmail({
+    to,
+    subject: built.subject,
+    html: built.html,
+    from: FROM.notifications,
+    replyTo: REPLY_TO,
+  });
+
+  // A failed send is reported, not thrown: the campaign change it describes
+  // has already happened and must not be rolled back by a mail problem.
+  return res.status(result.ok ? 200 : 502).json(result);
+});
+
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
   service: 'Signal Agency API',
   claude: Boolean(process.env.ANTHROPIC_API_KEY),
   supabase: Boolean(process.env.SUPABASE_URL && !process.env.SUPABASE_URL.includes('placeholder')),
+  resend: Boolean(process.env.RESEND_API_KEY),
+  turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
+  // Which providers are configured, and which are currently cooling off
+  // after a rate limit. This is how you see failover without reading logs.
+  ai: chainStatus(),
 }));
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => console.log(`Signal API running on port ${PORT}`));
+/**
+ * Listen ONLY when this file is run directly.
+ *
+ * On Vercel the module is IMPORTED and the exported app is invoked per
+ * request; calling listen() there binds a port nothing will ever connect to
+ * and, on some runtimes, throws. Locally `tsx api/server.ts` still needs a
+ * real server, so the distinction is made explicitly rather than by guessing
+ * at NODE_ENV.
+ */
+const isServerless = Boolean(process.env.VERCEL);
+
+if (!isServerless) {
+  const PORT = process.env.PORT || 3001;
+  app.listen(PORT, () => console.log(`Signal API running on port ${PORT}`));
+}
 
 export default app;

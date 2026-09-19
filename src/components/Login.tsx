@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { appRootUrl } from '../lib/routes';
 import EditorialImage from './public/EditorialImage';
+import Turnstile, { turnstileEnabled, verifyTurnstileToken } from './shared/Turnstile';
 import type { EditorialAsset } from './public/EditorialImage';
 import './public/public.css';
 import './public/portal.css';
@@ -88,7 +89,7 @@ function LoginForm({
   email, setEmail, password, setPassword,
   showPass, setShowPass, busy, errorText,
   loginType, setLoginType,
-  handleLogin, handleGoogleLogin, handleReset, resetNote,
+  handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken,
 }: {
   email: string; setEmail: (v: string) => void;
   password: string; setPassword: (v: string) => void;
@@ -99,6 +100,7 @@ function LoginForm({
   handleGoogleLogin: () => void;
   handleReset: () => void;
   resetNote: string;
+  setCaptchaToken: (v: string) => void;
 }) {
   const isInfluencer = loginType === 'influencer';
   const prefersReduced = useReducedMotion();
@@ -231,6 +233,13 @@ function LoginForm({
           )}
         </AnimatePresence>
 
+        {/* Managed mode: most visitors see nothing here at all. Placed above
+            the button so an interactive challenge does not shove the submit
+            control off the fold when it does appear. */}
+        <div style={{ marginTop: 2 }}>
+          <Turnstile onToken={setCaptchaToken} theme="dark" />
+        </div>
+
         <button
           type="submit"
           disabled={busy}
@@ -351,6 +360,8 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const [errorText, setErrorText] = useState(initialError);
   const [loginType, setLoginType] = useState<LoginType>('influencer');
   const [resetNote, setResetNote] = useState('');
+  // Empty until Turnstile passes, and emptied again when the token lapses.
+  const [captchaToken, setCaptchaToken] = useState('');
   const prefersReduced = useReducedMotion();
 
   // The portal is a real destination people bookmark and land on directly,
@@ -373,6 +384,19 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText('');
+
+    // Checked SERVER-side. The token alone proves nothing — it is a string
+    // the browser handed us, and only Cloudflare can say whether it is real.
+    if (turnstileEnabled) {
+      setBusy(true);
+      const human = await verifyTurnstileToken(captchaToken);
+      setBusy(false);
+      if (!human) {
+        setErrorText("That didn't verify. Refresh the page and try again.");
+        return;
+      }
+    }
+
     // Agency email/password goes through the same guard as agency Google:
     // the intent flag makes App.tsx enforce staff/allowlist authorization
     // after authentication. Which login page was used never grants a role.
@@ -426,12 +450,17 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       return;
     }
     setBusy(true);
+    if (turnstileEnabled && !(await verifyTurnstileToken(captchaToken))) {
+      setBusy(false);
+      setResetNote("That didn't verify. Refresh the page and try again.");
+      return;
+    }
     await supabase.auth.resetPasswordForEmail(addr, { redirectTo: appRootUrl() }).catch(() => null);
     setBusy(false);
     setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
   };
 
-  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote };
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken };
 
   // Grid cells are declared as data so the stagger index and the markup
   // cannot fall out of step. Crops are anchored per photograph; none of

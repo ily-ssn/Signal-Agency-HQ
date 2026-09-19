@@ -12,8 +12,10 @@ import type {
   AppNotification, Message, GrowthDataPoint, HealthFlag,
   Opportunity, Resource, Assignment, PendingRegistration,
   AuditEntry, Brief, ContentApproval, UserRole,
+  CampaignCreator, CampaignCreatorState, CampaignStage, PaymentState, SignalStage,
 } from '../types';
 import type { OpportunityInterest } from './opportunities';
+import { track, feeBand } from './observability';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -471,6 +473,11 @@ export async function setOpportunityInterest(
     new_value: { status, ...(declineReason ? { decline_reason: declineReason } : {}) },
   });
 
+  // The ANSWER, never the reason they gave. A decline reason is something a
+  // creator wrote to Signal in confidence.
+  if (status === 'interested')    track('opportunity_interest_expressed', { opportunity_id: opportunityId, creator_id: creator.id });
+  else if (status === 'declined') track('opportunity_declined', { opportunity_id: opportunityId, creator_id: creator.id });
+
   return { ok: true };
 }
 
@@ -513,6 +520,12 @@ export async function createOpportunity(
     visibility?: Opportunity['visibility'];
     status?: Opportunity['status'];
     spots_available?: number;
+    /**
+     * The brief fields added in 016 (objective, audience, rights, internal
+     * notes, stage). Kept as a bag rather than fifteen more parameters, and
+     * passed through verbatim — the columns exist, so Postgres validates it.
+     */
+    extra?: Record<string, unknown>;
   },
   actor: Profile,
 ): Promise<string | null> {
@@ -536,6 +549,7 @@ export async function createOpportunity(
     spots_available: input.spots_available ?? 1,
     created_by: actor.id,
     created_by_role: actor.role,
+    ...(input.extra ?? {}),
   };
   const { data, error } = await supabase.from('opportunities').insert(row).select('id').single();
   if (error || !data) { console.error('[db] createOpportunity:', error?.message); return null; }
@@ -1163,6 +1177,12 @@ export async function submitContent(
   briefId: string | null,
   contentUrl: string,
   caption: string,
+  /**
+   * The campaign row this belongs to (016). Optional only so the legacy
+   * brief-based path keeps working; new submissions should always pass it,
+   * or the staff queue cannot tell which campaign the work is for.
+   */
+  campaignCreatorId?: string | null,
 ): Promise<{ ok: boolean; error?: string }> {
   const url = contentUrl.trim();
   if (!url) return { ok: false, error: 'Add a link to your content.' };
@@ -1171,17 +1191,35 @@ export async function submitContent(
   }
   if (!isSupabaseConfigured) return { ok: true };
 
+  // A revision is a NEW row, never an edit of the one that was sent back, so
+  // the version is one past whatever is already there. Read-then-write races
+  // only matter if one creator submits twice in the same instant, and the
+  // worst case is two rows sharing a version number — not lost work.
+  let version = 1;
+  if (campaignCreatorId) {
+    const { data: prior } = await supabase
+      .from('content_approvals')
+      .select('version')
+      .eq('campaign_creator_id', campaignCreatorId)
+      .order('version', { ascending: false })
+      .limit(1);
+    version = ((prior?.[0]?.version as number) ?? 0) + 1;
+  }
+
   const { error } = await supabase.from('content_approvals').insert({
     creator_id: creatorId,
     brief_id: briefId,
+    campaign_creator_id: campaignCreatorId ?? null,
     content_url: url,
     caption: caption.trim() || null,
     status: 'pending',
+    version,
   });
   if (error) {
     console.error('[db] submitContent:', error.message);
     return { ok: false, error: "That didn't submit. Try again." };
   }
+  track('content_submitted', { campaign_id: campaignCreatorId ?? undefined, version });
   return { ok: true };
 }
 
@@ -1241,4 +1279,505 @@ export async function reviewContent(
   // The creator is notified by a trigger (migration 014) rather than from
   // here, so a review always notifies — including one made outside this UI.
   return { ok: true };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Campaign lifecycle (migration 016)
+//
+//  THE JOINT THAT WAS MISSING. `opportunities` handled matching and `deals`
+//  handled delivery, and nothing connected them — a creator could be invited
+//  and express interest, and the trail stopped. Everything below is the path
+//  from "interested" to "paid", which is where Signal actually earns.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A creator who has responded to a campaign, with their shortlist state. */
+export interface CampaignCandidate {
+  creator_id: string;
+  full_name: string;
+  username: string;
+  avatar_url: string | null;
+  niche: string | null;
+  signal_stage: SignalStage | null;
+  instagram_followers?: number | null;
+  tiktok_followers?: number | null;
+  youtube_subscribers?: number | null;
+  /** Their answer to the invitation. */
+  interest_status: 'interested' | 'declined' | 'withdrawn' | null;
+  decline_reason: string | null;
+  /** Present once staff have shortlisted them. */
+  campaign_creator: CampaignCreator | null;
+}
+
+/**
+ * Everyone who has responded to a campaign, plus where they sit on it.
+ *
+ * Staff-facing: this deliberately joins the creator's private fields, so it
+ * must never back a brand view. `getShortlistForBrand` is the brand one.
+ */
+export async function getCampaignCandidates(opportunityId: string): Promise<CampaignCandidate[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const [interests, placed] = await Promise.all([
+    supabase
+      .from('opportunity_interests')
+      .select('creator_id, status, decline_reason, profiles!inner(id, full_name, username, avatar_url, niche, signal_stage, instagram_followers, tiktok_followers, youtube_subscribers)')
+      .eq('opportunity_id', opportunityId),
+    supabase
+      .from('campaign_creators')
+      .select('*')
+      .eq('opportunity_id', opportunityId),
+  ]);
+
+  if (interests.error) { console.error('[db] getCampaignCandidates:', interests.error.message); return []; }
+
+  const byCreator = new Map<string, CampaignCreator>();
+  for (const row of (placed.data ?? []) as CampaignCreator[]) byCreator.set(row.creator_id, row);
+
+  const out: CampaignCandidate[] = (interests.data ?? []).map((r: Record<string, unknown>) => {
+    const p = (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) as Record<string, unknown>;
+    return {
+      creator_id: String(r.creator_id),
+      full_name: String(p?.full_name ?? 'Unknown'),
+      username: String(p?.username ?? ''),
+      avatar_url: (p?.avatar_url as string) ?? null,
+      niche: (p?.niche as string) ?? null,
+      signal_stage: (p?.signal_stage as SignalStage) ?? null,
+      instagram_followers: (p?.instagram_followers as number) ?? null,
+      tiktok_followers: (p?.tiktok_followers as number) ?? null,
+      youtube_subscribers: (p?.youtube_subscribers as number) ?? null,
+      interest_status: (r.status as CampaignCandidate['interest_status']) ?? null,
+      decline_reason: (r.decline_reason as string) ?? null,
+      campaign_creator: byCreator.get(String(r.creator_id)) ?? null,
+    };
+  });
+
+  // A creator can be shortlisted without having been through the invitation
+  // flow at all — just-in-time sourcing is the normal case now, not the
+  // exception. Those rows have no interest record, so they are added here or
+  // they would be invisible on the very campaign they were sourced for.
+  for (const [creatorId, cc] of byCreator) {
+    if (out.some(c => c.creator_id === creatorId)) continue;
+    out.push({
+      creator_id: creatorId,
+      full_name: cc.creator_name ?? 'Sourced creator',
+      username: cc.creator_username ?? '',
+      avatar_url: cc.creator_avatar ?? null,
+      niche: cc.creator_niche ?? null,
+      signal_stage: null,
+      interest_status: null,
+      decline_reason: null,
+      campaign_creator: cc,
+    });
+  }
+  return out;
+}
+
+export interface MutationResult { ok: boolean; error?: string }
+
+/** Not staff → the database refuses. Said in words a person can act on. */
+function rlsMessage(raw: string): string {
+  return /row-level security|permission denied|violates/i.test(raw)
+    ? 'The database refused this change because your account is not Signal staff.'
+    : raw;
+}
+
+/**
+ * Put a creator in front of the brand.
+ *
+ * Idempotent on (opportunity, creator) — re-shortlisting updates the existing
+ * row rather than creating a second one, so a creator's history on a campaign
+ * stays a single thread.
+ */
+export async function shortlistCreator(
+  opportunityId: string,
+  creatorId: string,
+  staffId: string,
+  matchRationale?: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase
+    .from('campaign_creators')
+    .upsert({
+      opportunity_id: opportunityId,
+      creator_id: creatorId,
+      state: 'shortlisted',
+      shortlisted_at: new Date().toISOString(),
+      shortlisted_by: staffId,
+      match_rationale: matchRationale?.trim() || null,
+    }, { onConflict: 'opportunity_id,creator_id' });
+  if (error) { console.error('[db] shortlistCreator:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  track('creator_shortlisted', { opportunity_id: opportunityId, creator_id: creatorId });
+  return { ok: true };
+}
+
+/** Remove from the shortlist. Only before selection — see the guard. */
+export async function unshortlistCreator(
+  opportunityId: string,
+  creatorId: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  // Deleting a SELECTED creator would erase the record of a commitment that
+  // was made, along with any content and payment state hanging off it. Those
+  // get `withdrawn`, which keeps the history.
+  const { error } = await supabase
+    .from('campaign_creators')
+    .delete()
+    .eq('opportunity_id', opportunityId)
+    .eq('creator_id', creatorId)
+    .eq('state', 'shortlisted');
+  if (error) { console.error('[db] unshortlistCreator:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/**
+ * The brand said yes.
+ *
+ * The commercially significant moment, and the reason shortlisted and
+ * selected are separate states. The notification to the creator is fired by a
+ * database trigger, not from here, so it cannot be skipped by a caller.
+ */
+export async function selectCreator(
+  opportunityId: string,
+  creatorId: string,
+  staffId: string,
+  terms?: { feePence?: number; commissionPct?: number; paidDirectByBrand?: boolean },
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const patch: Record<string, unknown> = {
+    state: 'selected',
+    selected_at: new Date().toISOString(),
+    selected_by: staffId,
+  };
+  if (terms?.feePence !== undefined) patch.fee_pence = terms.feePence;
+  if (terms?.commissionPct !== undefined) patch.commission_pct = terms.commissionPct;
+  if (terms?.paidDirectByBrand !== undefined) patch.paid_direct_by_brand = terms.paidDirectByBrand;
+
+  const { error } = await supabase
+    .from('campaign_creators')
+    .update(patch)
+    .eq('opportunity_id', opportunityId)
+    .eq('creator_id', creatorId);
+  if (error) { console.error('[db] selectCreator:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  // A BAND, never the fee. What a named creator was paid is commercially
+  // sensitive and stays in Supabase.
+  track('creator_selected', {
+    opportunity_id: opportunityId, creator_id: creatorId,
+    fee_band: feeBand(terms?.feePence),
+  });
+  return { ok: true };
+}
+
+/** The brand passed. Kept rather than deleted — who was shown matters. */
+export async function declineCreatorForCampaign(
+  opportunityId: string,
+  creatorId: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase
+    .from('campaign_creators')
+    .update({ state: 'declined_by_brand' })
+    .eq('opportunity_id', opportunityId)
+    .eq('creator_id', creatorId);
+  if (error) { console.error('[db] declineCreatorForCampaign:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Move the campaign along its one lifecycle. */
+export async function setCampaignStage(
+  opportunityId: string,
+  stage: CampaignStage,
+  staffId: string,
+  reason?: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const patch: Record<string, unknown> = { stage };
+  if (stage === 'cancelled') patch.cancelled_reason = reason?.trim() || null;
+
+  const { error } = await supabase.from('opportunities').update(patch).eq('id', opportunityId);
+  if (error) { console.error('[db] setCampaignStage:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+
+  // campaign_creators writes its own history from a trigger; the campaign row
+  // does not have one, so its stage changes are recorded here.
+  await writeAudit({
+    actor_id: staffId, action: `campaign.stage.${stage}`,
+    entity_type: 'opportunity', entity_id: opportunityId,
+    new_value: { stage }, reason: reason ?? null,
+  });
+  track('campaign_stage_changed', { opportunity_id: opportunityId, stage });
+  if (stage === 'live')     track('campaign_live', { opportunity_id: opportunityId });
+  if (stage === 'complete') track('campaign_completed', { opportunity_id: opportunityId });
+  return { ok: true };
+}
+
+/** Record where the work went live and what it did. */
+export async function setCampaignCreatorResult(
+  campaignCreatorId: string,
+  result: {
+    liveUrl?: string | null;
+    views?: number | null;
+    reach?: number | null;
+    impressions?: number | null;
+    engagements?: number | null;
+    clicks?: number | null;
+    /** Required whenever any metric is set — an unsourced number is worse than none. */
+    source?: string | null;
+  },
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+
+  const hasMetric = [result.views, result.reach, result.impressions, result.engagements, result.clicks]
+    .some(v => v !== undefined && v !== null);
+  if (hasMetric && !result.source?.trim()) {
+    return { ok: false, error: 'Say where these numbers came from before saving them.' };
+  }
+
+  const { error } = await supabase
+    .from('campaign_creators')
+    .update({
+      live_url: result.liveUrl ?? null,
+      metric_views: result.views ?? null,
+      metric_reach: result.reach ?? null,
+      metric_impressions: result.impressions ?? null,
+      metric_engagements: result.engagements ?? null,
+      metric_clicks: result.clicks ?? null,
+      metrics_source: result.source?.trim() || null,
+      metrics_captured_at: hasMetric ? new Date().toISOString() : null,
+    })
+    .eq('id', campaignCreatorId);
+  if (error) { console.error('[db] setCampaignCreatorResult:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Move the money state. The creator is notified by a trigger. */
+export async function setPaymentState(
+  campaignCreatorId: string,
+  state: PaymentState,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase
+    .from('campaign_creators')
+    .update({ payment_state: state, payment_state_at: new Date().toISOString() })
+    .eq('id', campaignCreatorId);
+  if (error) { console.error('[db] setPaymentState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  track('payment_state_changed', { campaign_id: campaignCreatorId, payment_state: state });
+  return { ok: true };
+}
+
+/** Where a creator sits with Signal. Moved, never deleted. */
+export async function setSignalStage(
+  creatorId: string,
+  stage: SignalStage,
+  staffId: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.from('profiles').update({ signal_stage: stage }).eq('id', creatorId);
+  if (error) { console.error('[db] setSignalStage:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  await writeAudit({
+    actor_id: staffId, action: `creator.stage.${stage}`,
+    entity_type: 'profile', entity_id: creatorId, new_value: { signal_stage: stage },
+  });
+  return { ok: true };
+}
+
+/** Campaigns, newest first, for the staff list. */
+export async function getCampaigns(stage?: CampaignStage): Promise<Opportunity[]> {
+  if (!isSupabaseConfigured) return [];
+  let q = supabase.from('opportunities').select('*').order('created_at', { ascending: false });
+  if (stage) q = q.eq('stage', stage);
+  const { data, error } = await q;
+  if (error) { console.error('[db] getCampaigns:', error.message); return []; }
+  return (data ?? []) as Opportunity[];
+}
+
+/**
+ * A campaign as the creator sees it: their row, plus the campaign around it.
+ *
+ * REPLACES the `deals` query this page used to run. Nothing in the app has
+ * ever written to `deals` — createDeal has no caller — so the creator
+ * Campaigns page was reading a permanently empty table and rendering nothing,
+ * for everyone, forever.
+ */
+export interface CreatorCampaignView extends CampaignCreator {
+  campaign_title: string;
+  campaign_brand: string;
+  campaign_stage: CampaignStage;
+  campaign_deadline: string | null;
+  /** Rights come from the campaign, where 006 already made them first-class. */
+  usage_organic?: boolean | null;
+  usage_paid_media?: boolean | null;
+  usage_whitelisting?: boolean | null;
+  usage_duration?: string | null;
+  usage_territory?: string | null;
+  exclusivity_category?: string | null;
+  exclusivity_duration?: string | null;
+  /** The creator's own submissions on this campaign, newest first. */
+  submissions: ContentApproval[];
+}
+
+export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCampaignView[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('campaign_creators')
+    .select(`*, opportunities!inner(
+      title, brand_name, stage, deadline,
+      usage_organic, usage_paid_media, usage_whitelisting,
+      usage_duration, usage_territory,
+      exclusivity_category, exclusivity_duration
+    )`)
+    .eq('creator_id', creatorId)
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getCreatorCampaigns:', error.message); return []; }
+
+  const rows = (data ?? []) as Record<string, unknown>[];
+  if (rows.length === 0) return [];
+
+  const { data: subs } = await supabase
+    .from('content_approvals')
+    .select('*')
+    .eq('creator_id', creatorId)
+    .in('campaign_creator_id', rows.map(r => String(r.id)))
+    .order('version', { ascending: false });
+
+  const byCampaign = new Map<string, ContentApproval[]>();
+  for (const sub of (subs ?? []) as ContentApproval[]) {
+    const k = String((sub as unknown as Record<string, unknown>).campaign_creator_id);
+    if (!byCampaign.has(k)) byCampaign.set(k, []);
+    byCampaign.get(k)!.push(sub);
+  }
+
+  return rows.map(r => {
+    const o = (Array.isArray(r.opportunities) ? r.opportunities[0] : r.opportunities) as Record<string, unknown>;
+    return {
+      ...(r as unknown as CampaignCreator),
+      campaign_title:    String(o?.title ?? 'Campaign'),
+      campaign_brand:    String(o?.brand_name ?? ''),
+      campaign_stage:    (o?.stage as CampaignStage) ?? 'production',
+      campaign_deadline: (o?.deadline as string) ?? null,
+      usage_organic:       (o?.usage_organic as boolean) ?? null,
+      usage_paid_media:    (o?.usage_paid_media as boolean) ?? null,
+      usage_whitelisting:  (o?.usage_whitelisting as boolean) ?? null,
+      usage_duration:      (o?.usage_duration as string) ?? null,
+      usage_territory:     (o?.usage_territory as string) ?? null,
+      exclusivity_category: (o?.exclusivity_category as string) ?? null,
+      exclusivity_duration: (o?.exclusivity_duration as string) ?? null,
+      submissions: byCampaign.get(String(r.id)) ?? [],
+    };
+  });
+}
+
+/** Every submission on a campaign, for the staff workspace. */
+export async function getCampaignSubmissions(campaignCreatorId: string): Promise<ContentApproval[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('content_approvals')
+    .select('*')
+    .eq('campaign_creator_id', campaignCreatorId)
+    .order('version', { ascending: false });
+  if (error) { console.error('[db] getCampaignSubmissions:', error.message); return []; }
+  return (data ?? []) as ContentApproval[];
+}
+
+/**
+ * Record the BRAND's verdict, separately from Signal's QC.
+ *
+ * Collapsing the two is how "the brand approved it" gets said when only
+ * Signal has looked. Silence is not approval: until this is called, the
+ * brand's status stays NULL.
+ */
+export async function setBrandVerdict(
+  submissionId: string,
+  verdict: 'approved' | 'revision_requested',
+  feedback: string,
+  revisionKind?: 'correction' | 'scope_change',
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  if (verdict === 'revision_requested' && !feedback.trim()) {
+    return { ok: false, error: 'Say what needs to change before sending it back.' };
+  }
+  const { error } = await supabase
+    .from('content_approvals')
+    .update({
+      brand_status: verdict,
+      brand_feedback: feedback.trim() || null,
+      brand_reviewed_at: new Date().toISOString(),
+      revision_kind: verdict === 'revision_requested' ? (revisionKind ?? 'correction') : null,
+    })
+    .eq('id', submissionId);
+  if (error) { console.error('[db] setBrandVerdict:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  // The verdict and its KIND. The feedback text itself is never sent.
+  track(verdict === 'approved' ? 'content_approved' : 'content_revision_requested',
+        { campaign_id: submissionId, revision_kind: revisionKind });
+  return { ok: true };
+}
+
+/** Move a creator along the delivery states. */
+export async function setCampaignCreatorState(
+  campaignCreatorId: string,
+  state: CampaignCreatorState,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase
+    .from('campaign_creators')
+    .update({ state })
+    .eq('id', campaignCreatorId);
+  if (error) { console.error('[db] setCampaignCreatorState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/**
+ * A creator's campaigns, projected into the legacy `Deal` shape.
+ *
+ * WHY A PROJECTION AND NOT A REWRITE. MyEarnings, MediaKit and SupportInbox
+ * all call getDeals(), and `deals` is a table NOTHING IN THE APP HAS EVER
+ * WRITTEN TO — createDeal has no caller. So the creator's money page showed
+ * £0 to everyone, permanently, and the media kit showed no past brand work.
+ *
+ * The three buckets those pages already compute map cleanly onto payment
+ * reality, so this is a faithful mapping rather than a shim that pretends:
+ *
+ *     paid                          -> closed            ("earned")
+ *     invoiced/processing/overdue   -> payment_pending    ("pending")
+ *     estimated/pending             -> contracted         ("pipeline")
+ *     cancelled                     -> lost
+ *
+ * Note what it CANNOT say: money that has not arrived never lands in the
+ * earned bucket. `deal_value` is the gross fee and `creator_payout` is the
+ * creator's share after the rate agreed ON THAT CAMPAIGN — not today's band.
+ *
+ * Deal money is NUMERIC pounds, so pence are converted once, here.
+ */
+export async function getCreatorPayouts(creatorId: string): Promise<Deal[]> {
+  if (!isSupabaseConfigured) return [];
+  const campaigns = await getCreatorCampaigns(creatorId);
+
+  const STAGE: Partial<Record<PaymentState, Deal['stage']>> = {
+    paid:       'closed',
+    invoiced:   'payment_pending',
+    processing: 'payment_pending',
+    overdue:    'payment_pending',
+    estimated:  'contracted',
+    pending:    'contracted',
+    // `cancelled` is deliberately absent. It is not earned, not pending and
+    // not pipeline, so it is dropped below rather than forced into a bucket
+    // where it would inflate one of the three totals.
+  };
+
+  return campaigns.filter(c => c.payment_state !== 'cancelled').map((c): Deal => {
+    const feePence = c.fee_pence ?? 0;
+    const pct = c.commission_pct ?? 0;
+    const netPence = feePence - Math.round((feePence * pct) / 100);
+    return {
+      id: c.id,
+      brand_id: null,
+      brand_name: c.campaign_brand,
+      title: c.campaign_title,
+      stage: STAGE[c.payment_state] ?? 'contracted',
+      deal_value: feePence / 100,
+      agency_commission_pct: pct,
+      creator_payout: netPence / 100,
+      platform: 'multi',
+      deadline: c.content_deadline ?? c.campaign_deadline ?? null,
+      created_at: c.created_at,
+    } as Deal;
+  });
 }

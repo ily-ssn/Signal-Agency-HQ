@@ -41,7 +41,7 @@
  *     named, is enough.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   ArrowRight, BarChart2, Check, ChevronLeft, Sparkles, UserRound,
@@ -49,6 +49,7 @@ import {
 import type { Profile } from '../../types';
 import { COUNTRIES, flagEmoji } from '../../lib/countries';
 import { EASE_OUT } from '../shared/ui';
+import { track } from '../../lib/observability';
 
 interface Props {
   user: Profile;
@@ -573,6 +574,8 @@ function StepAudience({
 export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
+
+  useEffect(() => { track('creator_onboarding_started'); }, []);
   const [direction, setDirection] = useState(1);
 
   const [name, setName]       = useState(user.full_name ?? '');
@@ -622,6 +625,9 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
     if (primaryPlatform === 'TikTok'    && followers) updates.tiktok_followers    = followers;
     if (primaryPlatform === 'Instagram' && followers) updates.instagram_followers = followers;
     if (primaryPlatform === 'YouTube'   && followers) updates.youtube_subscribers = followers;
+    // The niche and platform are categories, not personal data. The name,
+    // handles and follower count they just typed are deliberately not sent.
+    track('creator_onboarding_completed', { niche: niche || undefined, platform: primaryPlatform });
     onComplete(updates);
   }
 

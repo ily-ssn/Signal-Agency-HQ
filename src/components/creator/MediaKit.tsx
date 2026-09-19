@@ -9,7 +9,7 @@ import {
 import type { Profile, Deal } from '../../types';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
-import { getDeals } from '../../lib/db';
+import { getCreatorPayouts } from '../../lib/db';
 
 interface Props {
   user: Profile;
@@ -461,7 +461,7 @@ export default function MediaKit({ user }: Props) {
   const [loadingDeals, setLoadingDeals] = useState(true);
 
   useEffect(() => {
-    getDeals({ creatorId: user.id })
+    getCreatorPayouts(user.id)
       .then(d => {
         setMyDeals(d);
         setVisibleBrandIds(new Set(d.map(deal => deal.id)));
