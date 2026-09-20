@@ -252,7 +252,15 @@ function AuthenticatedApp() {
           if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
             setShowWelcome(true);
           }
-          writeSessionHint(profile);
+          // A pending or rejected account must not leave a pre-paint hint
+          // behind at all. writeSessionHint now records approval, but an
+          // account approved yesterday and rejected today would otherwise
+          // keep yesterday's hint and go on painting the dashboard chrome.
+          if (profile.approval_status === 'pending' || profile.approval_status === 'rejected') {
+            clearSessionHint();
+          } else {
+            writeSessionHint(profile);
+          }
           identifyUser(profile.id, {
             role: profile.role,
             signal_stage: profile.signal_stage ?? undefined,

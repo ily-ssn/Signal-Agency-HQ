@@ -3,6 +3,11 @@ import { motion } from 'motion/react';
 import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
 import type { Profile } from '../types';
 
+// The real address. This screen pointed at hello@signalagency.app — a
+// domain Signal does not own, so a rejected creator asking for a review
+// was writing to nobody.
+const SIGNAL_CONTACT_EMAIL = 'shayne@withsignal.agency';
+
 interface Props {
   user: Profile;
   onLogout: () => void;
@@ -170,7 +175,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         >
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', lineHeight: 1.6 }}>
             {isRejected
-              ? 'Reach out at hello@signalagency.app to discuss your application.'
+              ? `Reach out at ${SIGNAL_CONTACT_EMAIL} to discuss your application.`
               : `We'll notify ${user.email} as soon as your account is activated. Most reviews take 24–48 hours.`}
           </div>
         </motion.div>
