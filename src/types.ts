@@ -377,6 +377,14 @@ export interface AppNotification {
   created_at: string;
   action_label?: string;   // e.g. "View Deal", "Review Content", "Accept Offer"
   action_page?: string;    // e.g. 'deals', 'approval', 'negotiate'
+  /**
+   * The record action_page should open (migration 016).
+   *
+   * Database triggers write this; older notifications carry the same id in
+   * metadata.opportunity_id instead. Readers must accept both, or every
+   * notification raised before 016 stops deep-linking.
+   */
+  action_id?: string | null;
   priority?: 'urgent' | 'high' | 'normal';
   metadata?: Record<string, string | number>; // flexible extra data
 }

@@ -132,7 +132,12 @@ export function Card({
  */
 export function Skeleton({
   h, w = '100%', r = 'var(--r-md)', style,
-}: { h: number; w?: number | string; r?: number | string; style?: React.CSSProperties }) {
+}: {
+  // This tsconfig has no `strict`, so React's implicit `key` is not folded
+  // into props types and tsc reports it as an unknown prop.
+  key?: React.Key;
+  h: number; w?: number | string; r?: number | string; style?: React.CSSProperties;
+}) {
   return (
     <div
       aria-hidden

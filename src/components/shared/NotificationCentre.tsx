@@ -182,11 +182,16 @@ function NotificationRow({
               // A notification written before a surface was removed still
               // names it, so the destination is checked before we go there.
               if (!isAppPage(notification.action_page)) return;
-              // Invitation notifications carry the opportunity id, which is
-              // part of the destination now rather than a side effect written
-              // to the URL just before navigating.
-              const oppId = notification.metadata?.opportunity_id;
-              onNavigate?.(notification.action_page, typeof oppId === 'string' ? oppId : null);
+              // BOTH sources, in this order. Database triggers added in 016
+              // write action_id; everything raised before that carries the
+              // same id in metadata.opportunity_id. Reading only one of them
+              // silently drops deep-linking for half the notifications.
+              const target =
+                (typeof notification.action_id === 'string' && notification.action_id)
+                || (typeof notification.metadata?.opportunity_id === 'string'
+                      ? notification.metadata.opportunity_id
+                      : null);
+              onNavigate?.(notification.action_page, target);
             }}
             style={{
               marginTop: 7, padding: '3px 12px', borderRadius: 99,

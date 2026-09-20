@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Plus, UserPlus, X,
+  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Plus, Send, UserPlus, X,
 } from 'lucide-react';
 import type {
   Profile, Opportunity, CampaignStage, CampaignCreator, CampaignCreatorState,
@@ -32,12 +32,14 @@ import {
   getCampaigns, getCampaignCandidates, shortlistCreator, unshortlistCreator,
   selectCreator, declineCreatorForCampaign, setCampaignStage,
   getCampaignSubmissions, setBrandVerdict, setCampaignCreatorState,
+  inviteCreatorToOpportunity,
   setCampaignCreatorResult, setPaymentState,
   type CampaignCandidate,
 } from '../../lib/db';
 import { formatPence, proposedCommissionPct, splitCommission } from '../../lib/commission';
 import { useRoute } from '../../lib/router';
 import BriefForm from './BriefForm';
+import InviteCreators from './InviteCreators';
 import {
   Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT,
 } from '../shared/ui';
@@ -537,6 +539,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [inviting, setInviting] = useState(false);
 
   const load = useCallback(async () => {
     const [all, cands] = await Promise.all([getCampaigns(), getCampaignCandidates(id)]);
@@ -630,6 +633,27 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
           { label: 'Interested', value: interested.length },
         ]}
       />
+
+      {inviting ? (
+        <div style={{ marginBottom: 'var(--s-4)' }}>
+          <InviteCreators
+            opportunityId={id}
+            campaignTitle={campaign.title}
+            user={user}
+            // Anyone already on the campaign, however they got here.
+            exclude={new Set(candidates.map(c => c.creator_id))}
+            onDone={() => { setInviting(false); void load(); }}
+            onCancel={() => setInviting(false)}
+          />
+        </div>
+      ) : (
+        <div style={{ marginBottom: 'var(--s-4)' }}>
+          <Button tone="secondary" onClick={() => setInviting(true)}>
+            <Send size={14} strokeWidth={2} aria-hidden />
+            Invite creators
+          </Button>
+        </div>
+      )}
 
       {candidates.length === 0 ? (
         <EmptyState

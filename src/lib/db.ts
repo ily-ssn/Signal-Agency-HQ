@@ -1829,3 +1829,36 @@ export async function getCreatorPayouts(creatorId: string): Promise<Deal[]> {
     } as Deal;
   });
 }
+
+/**
+ * Creators who could be invited to a campaign.
+ *
+ * Reads `profiles` directly rather than the creator_roster view: the view is
+ * built for the roster page and does not carry signal_stage or niches, both of
+ * which are exactly what staff sort by when choosing who to approach.
+ *
+ * Anyone already on the campaign — invited, interested or shortlisted — is
+ * filtered out by the caller, so the list is only people it is still useful
+ * to contact.
+ */
+export async function getInvitableCreators(search?: string): Promise<Profile[]> {
+  if (!isSupabaseConfigured) return [];
+  let q = supabase
+    .from('profiles')
+    .select('id, full_name, username, avatar_url, niche, niches, signal_stage, instagram_followers, tiktok_followers, youtube_subscribers, approval_status')
+    .eq('role', 'creator')
+    // An unapproved creator has no account to receive an invitation into.
+    .eq('approval_status', 'approved')
+    .order('full_name')
+    .limit(60);
+
+  const term = search?.trim();
+  if (term) {
+    // Name OR handle: staff remember a creator by whichever they saw last.
+    q = q.or(`full_name.ilike.%${term}%,username.ilike.%${term}%,niche.ilike.%${term}%`);
+  }
+
+  const { data, error } = await q;
+  if (error) { console.error('[db] getInvitableCreators:', error.message); return []; }
+  return (data ?? []) as Profile[];
+}
