@@ -21,6 +21,11 @@ export interface Profile {
   avatar_url?: string | null;
   // creator-specific
   niche?: string | null;
+  /**
+   * Every niche a creator works in (migration 018). `niche` above is the
+   * FIRST of these and stays the one-word label; this is what matching reads.
+   */
+  niches?: string[] | null;
   tier?: CreatorTier | null;
   instagram_handle?: string | null;
   tiktok_handle?: string | null;

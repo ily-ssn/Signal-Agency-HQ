@@ -472,6 +472,16 @@ app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
  * Password resets are NOT here. Supabase Auth sends those from its own SMTP.
  */
 const EMAIL_TEMPLATES = {
+  creator_approved: (v: Record<string, string>) => ({
+    subject: 'You\'re in — welcome to Signal',
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>Your application has been reviewed and <strong>you're approved</strong>. Your Signal account is live.</p>
+<p><a href="https://withsignal.agency/dashboard" style="display:inline-block;padding:12px 20px;background:#cff723;color:#0a0a0a;font-weight:700;text-decoration:none;border-radius:10px;">Open your dashboard &rarr;</a></p>
+<p>Worth doing first: finish your profile. The niches, formats and audience you add are exactly what we read when matching creators to a brief, so a fuller profile means more relevant work.</p>
+<p>We do not post opportunities you have to compete for. When a brief fits you, we come to you.</p>
+<p>Reply to this email if you have any questions — it reaches a person.</p>
+<p>— Signal</p>`,
+  }),
   shortlisted: (v: Record<string, string>) => ({
     subject: `You've been put forward for ${v.campaign ?? 'a campaign'}`,
     html: `<p>Hi ${esc(v.name ?? 'there')},</p>

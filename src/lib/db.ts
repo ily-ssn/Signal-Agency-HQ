@@ -737,6 +737,39 @@ function explainWriteFailure(message: string): string {
   return message;
 }
 
+/**
+ * Send one of Signal's own emails.
+ *
+ * NEVER THROWS AND NEVER BLOCKS. The caller has already made the change the
+ * email describes — an approval that succeeded must not be reported as failed
+ * because Resend was slow. A send failure is logged and swallowed.
+ *
+ * This is NOT how Supabase Auth mail is sent. Password resets and
+ * confirmations come from Supabase's own SMTP settings.
+ */
+export async function sendSignalEmail(
+  template: 'creator_approved' | 'shortlisted' | 'selected' | 'content_approved' | 'revision_requested',
+  to: string,
+  vars: Record<string, string>,
+): Promise<void> {
+  if (!isSupabaseConfigured || !to) return;
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return;
+    const res = await fetch('/api/email/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ template, to, vars }),
+    });
+    if (!res.ok) console.error('[db] sendSignalEmail:', template, res.status);
+  } catch (e) {
+    console.error('[db] sendSignalEmail failed:', e);
+  }
+}
+
 export async function approveRegistration(
   registrationId: string,
   userId: string | null,
@@ -772,6 +805,18 @@ export async function approveRegistration(
       .update({ status: 'approved', reviewed_at: new Date().toISOString() })
       .eq('id', registrationId);
     if (regError) console.error('[db] approveRegistration reg record:', regError.message);
+  }
+
+  // Tell them. The in-app notification is raised by a database trigger, but a
+  // creator who has been waiting is not sitting in the dashboard refreshing —
+  // an approval they never hear about is an approval that did not happen.
+  // Deliberately not awaited into the result: the approval is already done.
+  const { data: who } = await supabase
+    .from('profiles').select('email, full_name').eq('id', userId).single();
+  if (who?.email) {
+    void sendSignalEmail('creator_approved', who.email, {
+      name: (who.full_name ?? '').split(' ')[0] || 'there',
+    });
   }
 
   return { ok: true };
@@ -843,6 +888,8 @@ export async function createPendingProfile(authUserId: string, reg: {
   tiktok_handle?: string;
   youtube_handle?: string;
   niche?: string;
+  /** Every niche selected. `niche` is the first of these (migration 018). */
+  niches?: string[];
 }): Promise<ReviewResult> {
   if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
   const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
@@ -857,6 +904,7 @@ export async function createPendingProfile(authUserId: string, reg: {
     tiktok_handle: reg.tiktok_handle ?? null,
     youtube_handle: reg.youtube_handle ?? null,
     niche: reg.niche ?? null,
+    niches: reg.niches?.length ? reg.niches : null,
     joined_at: new Date().toISOString(),
   });
   if (error) {

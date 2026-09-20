@@ -271,9 +271,9 @@ function ChipGroup({
 // ── Step 0 — You ───────────────────────────────────────────────
 
 function StepPersonal({
-  name, country, niche, onName, onCountry, onNiche, onNext, onSkip,
+  name, country, niches, onName, onCountry, onNiche, onNext, onSkip,
 }: {
-  name: string; country: string; niche: string;
+  name: string; country: string; niches: string[];
   onName: (v: string) => void; onCountry: (v: string) => void; onNiche: (v: string) => void;
   onNext: () => void; onSkip: () => void;
 }) {
@@ -325,12 +325,13 @@ function StepPersonal({
           </div>
         </Field>
 
-        <Field label="Your main niche">
+        <Field label="Your niches" hint="Pick as many as fit. The first is used as your main label.">
           <div style={{ marginTop: 6 }}>
             <ChipGroup
               options={NICHES}
-              selected={niche ? [niche] : []}
+              selected={niches}
               onSelect={onNiche}
+              multi
             />
           </div>
         </Field>
@@ -580,7 +581,13 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
 
   const [name, setName]       = useState(user.full_name ?? '');
   const [country, setCountry] = useState(user.location ?? '');
-  const [niche, setNiche]     = useState(user.niche ?? '');
+  // Plural, matching registration. The first stays the primary label.
+  const [niches, setNiches]   = useState<string[]>(
+    user.niches?.length ? user.niches : (user.niche ? [user.niche] : []),
+  );
+  function toggleNiche(n: string) {
+    setNiches(prev => prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n]);
+  }
 
   const [primaryPlatform, setPrimaryPlatform] = useState<PrimaryPlatform>('Instagram');
   const [tiktokHandle, setTiktokHandle]       = useState(user.tiktok_handle ?? '');
@@ -608,7 +615,8 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
 
     const updates: Partial<Profile> = {
       full_name:        name.trim() || user.full_name,
-      niche:            niche || undefined,
+      niche:            niches[0] || undefined,
+      niches:           niches.length ? niches : undefined,
       location:         country || undefined,
       tiktok_handle:    tiktokHandle    || undefined,
       instagram_handle: instagramHandle || undefined,
@@ -627,7 +635,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
     if (primaryPlatform === 'YouTube'   && followers) updates.youtube_subscribers = followers;
     // The niche and platform are categories, not personal data. The name,
     // handles and follower count they just typed are deliberately not sent.
-    track('creator_onboarding_completed', { niche: niche || undefined, platform: primaryPlatform });
+    track('creator_onboarding_completed', { niche: niches[0] || undefined, platform: primaryPlatform });
     onComplete(updates);
   }
 
@@ -690,8 +698,8 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
           >
             {step === 0 && (
               <StepPersonal
-                name={name} country={country} niche={niche}
-                onName={setName} onCountry={setCountry} onNiche={setNiche}
+                name={name} country={country} niches={niches}
+                onName={setName} onCountry={setCountry} onNiche={toggleNiche}
                 onNext={goNext} onSkip={onSkip}
               />
             )}

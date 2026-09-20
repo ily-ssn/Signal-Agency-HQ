@@ -75,7 +75,15 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
   const googleAvatar = authUser.user_metadata?.avatar_url ?? '';
 
   const [fullName, setFullName]               = useState(googleName);
-  const [niche, setNiche]                     = useState('');
+  // Plural. A creator who does fashion AND beauty had to pick one and be
+  // wrong about the other — and a brief for beauty would then never surface
+  // them. The first selection stays the primary label.
+  const [niches, setNiches]                   = useState<string[]>([]);
+
+  function toggleNiche(n: string) {
+    const key = n.toLowerCase();
+    setNiches(prev => prev.includes(key) ? prev.filter(x => x !== key) : [...prev, key]);
+  }
   const [primaryPlatform, setPrimaryPlatform] = useState<PlatformKey>('Instagram');
   const [handle, setHandle]                   = useState('');
   const [busy, setBusy]                       = useState(false);
@@ -102,7 +110,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       instagram_handle: primaryPlatform === 'Instagram' ? cleanHandle : undefined,
       tiktok_handle:    primaryPlatform === 'TikTok'    ? cleanHandle : undefined,
       youtube_handle:   primaryPlatform === 'YouTube'   ? cleanHandle : undefined,
-      niche,
+      niche: niches[0],
+      niches,
     });
 
     if (!ok.ok) {
@@ -136,7 +145,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       username: (authUser.email ?? '').split('@')[0],
       role: 'creator',
       approval_status: 'pending',
-      niche,
+      niche: niches[0],
+      niches,
     });
   }
 
@@ -284,15 +294,19 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
 
             {/* Niche */}
             <div>
-              <FieldLabel>Your niche <span style={{ color: 'rgba(255,255,255,0.28)', fontWeight: 500 }}>(optional)</span></FieldLabel>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <FieldLabel>
+                Your niches <span style={{ color: 'rgba(255,255,255,0.28)', fontWeight: 500 }}>(optional — pick as many as fit)</span>
+              </FieldLabel>
+              <div role="group" aria-label="Your niches" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {NICHES.map(n => {
-                  const active = niche === n.toLowerCase();
+                  const active = niches.includes(n.toLowerCase());
                   return (
                     <button
                       key={n}
                       type="button"
-                      onClick={() => setNiche(active ? '' : n.toLowerCase())}
+                      role="checkbox"
+                      aria-checked={active}
+                      onClick={() => toggleNiche(n)}
                       style={{
                         height: 32, padding: '0 14px', borderRadius: 999,
                         fontSize: 12, fontWeight: 600, cursor: 'pointer',
