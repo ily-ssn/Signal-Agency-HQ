@@ -45,8 +45,11 @@ const LEGAL_LINKS = [
 ];
 
 const NAV_LINKS = [
-  { href: '#creators', label: 'For Creators' },
+  // "How it works" first: a brand arriving cold wants the process before it
+  // wants to be sorted into a category.
+  { href: '#process', label: 'How it works' },
   { href: '#brands', label: 'For Brands' },
+  { href: '#creators', label: 'For Creators' },
   { href: '#platform', label: 'Platform' },
   { href: '#about', label: 'About' },
 ];
@@ -429,7 +432,7 @@ function Hero() {
             className="pub-kicker"
             style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 28px' }}
           >
-            Creator management &amp; influencer marketing
+            Managed creator partnerships
           </motion.p>
 
           {/* Clip-reveal, line by line. The <br/> is replaced by two block
@@ -453,7 +456,7 @@ function Hero() {
                 style={{ display: 'block' }}
                 variants={clipVariants(prefersReduced)}
               >
-                without the noise.
+                without the chasing.
               </motion.span>
             </span>
           </h1>
@@ -463,20 +466,20 @@ function Hero() {
             className="pub-lede"
             style={{ color: 'var(--pub-on-ink-mute)', margin: '0 0 40px' }}
           >
-            Signal connects ambitious creators and brands through management,
-            smarter partnerships and campaigns built to perform.
+            Signal sources the right creators, manages the campaign, and keeps
+            briefs, approvals and results moving in one place.
           </motion.p>
 
           <motion.div
             variants={motionVariants(rise, prefersReduced)}
             style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}
           >
-            <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid">
-              I&rsquo;m a Creator
+            <a href={BRAND_BOOKING} className="pub-btn pub-btn-solid">
+              Start a campaign
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
-            <a href={BRAND_BOOKING} className="pub-btn pub-btn-outline">
-              I&rsquo;m a Brand
+            <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-outline">
+              Apply to Signal
             </a>
             <a
               href={LOGIN_ROUTE}
@@ -560,6 +563,111 @@ function Marquee() {
         <MarqueeRow />
       </div>
     </div>
+  );
+}
+
+// ── Process ────────────────────────────────────────────────────────────────
+
+/**
+ * Six steps, because "managed" is a claim and this is the evidence.
+ *
+ * A brand's actual question is not what Signal believes, it is what happens
+ * after they send a brief and who is doing it. Each line names the step and
+ * says WHO DOES THE WORK — that distinction is the product.
+ *
+ * No numbers here, and none anywhere on this page. Signal has run no campaign
+ * it can cite yet, and a made-up reach figure is the fastest way to lose the
+ * first brand that checks.
+ */
+const PROCESS_STEPS: Array<{ step: string; title: string; body: string }> = [
+  {
+    step: 'Brief',
+    title: 'You tell us the objective',
+    body: 'Audience, budget, timing, and what the campaign has to achieve. A call, or a form — whichever is quicker for you.',
+  },
+  {
+    step: 'Match',
+    title: 'We source the creators',
+    body: 'From people we already work with, and from research against your brief. You get a shortlist with the reasoning, not a spreadsheet of follower counts.',
+  },
+  {
+    step: 'Create',
+    title: 'We run the production',
+    body: 'Terms, deliverables, deadlines and usage rights agreed up front, in writing. Creators work to one brief that everybody has actually read.',
+  },
+  {
+    step: 'Approve',
+    title: 'You review in one place',
+    body: 'Every submission, every version, with your feedback consolidated into one instruction. No chasing a creator who has gone quiet.',
+  },
+  {
+    step: 'Launch',
+    title: 'Content goes live',
+    body: 'Scheduled against your dates, with the rights you agreed and nothing you did not.',
+  },
+  {
+    step: 'Measure',
+    title: 'You get the results',
+    body: 'Live links and the figures behind them, sourced and dated. What we cannot verify, we say we cannot verify.',
+  },
+];
+
+function ProcessSpread() {
+  const prefersReduced = useReducedMotion();
+
+  return (
+    <section id="process" className="pub-ink pub-section">
+      <div className="pub-shell">
+        <SectionHead
+          kicker="How it works"
+          title={
+            <>
+              Brief to results,
+              <br />
+              without the chasing.
+            </>
+          }
+          lede="One managed relationship instead of a dozen separate conversations. You approve the work; Signal does everything around it."
+          onInk
+        />
+
+        <motion.ol
+          variants={motionVariants(stagger(0.05), prefersReduced)}
+          initial="hidden"
+          whileInView="show"
+          viewport={inView}
+          className="pub-process"
+        >
+          {PROCESS_STEPS.map((s, i) => (
+            <motion.li
+              key={s.step}
+              variants={motionVariants(riseSmall, prefersReduced)}
+              className="pub-process-step"
+            >
+              <p className="pub-kicker pub-process-num" style={{ color: 'var(--pub-signal)' }}>
+                {String(i + 1).padStart(2, '0')} &middot; {s.step}
+              </p>
+              <h3 className="pub-process-title" style={{ color: 'var(--pub-on-ink)' }}>
+                {s.title}
+              </h3>
+              <p className="pub-process-body" style={{ color: 'var(--pub-on-ink-mute)' }}>
+                {s.body}
+              </p>
+            </motion.li>
+          ))}
+        </motion.ol>
+
+        <div style={{ marginTop: 48, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <a href={BRAND_BOOKING} className="pub-btn pub-btn-solid">
+            Start a campaign
+            <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
+          </a>
+          <a href={BRAND_BOOKING} className="pub-btn pub-btn-outline">
+            Request a creator shortlist
+          </a>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -1228,7 +1336,7 @@ export default function PublicSite() {
     // this keeps the tab correct if a visitor arrives here from the app,
     // which sets its own document title.
     const previous = document.title;
-    document.title = 'Signal — Creator partnerships, without the noise.';
+    document.title = 'Signal — Creator partnerships, without the chasing.';
     return () => {
       document.title = previous;
     };
@@ -1242,6 +1350,7 @@ export default function PublicSite() {
       <PublicNav />
       <main id="main">
         <Hero />
+        <ProcessSpread />
         <CreatorSpread />
         <PlatformSpread />
         <CreatorWall />

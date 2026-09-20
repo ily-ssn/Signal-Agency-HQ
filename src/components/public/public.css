@@ -1002,3 +1002,69 @@
     transform: none !important;
   }
 }
+
+/* ── Process ─────────────────────────────────────────────────────────────
+   Six steps in a grid that goes one column on a phone, two on a tablet and
+   three on a desktop. Hairline dividers rather than cards: the page already
+   uses rules to separate editorial blocks, and six boxes would read as a
+   pricing table — which this is not. */
+
+.signal-public .pub-process {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  border-top: 1px solid var(--pub-ink-line-soft);
+}
+
+.signal-public .pub-process-step {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--pub-ink-line-soft);
+}
+
+.signal-public .pub-process-num {
+  margin: 0 0 10px;
+}
+
+.signal-public .pub-process-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  font-size: clamp(17px, 4.4vw, 21px);
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+
+.signal-public .pub-process-body {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0;
+  max-width: 42ch;
+}
+
+@media (min-width: 640px) {
+  .signal-public .pub-process {
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 40px;
+  }
+  /* Only the last row loses its rule, and on two columns that is the final
+     TWO items — hence nth-last-child rather than :last-child. */
+  .signal-public .pub-process-step:nth-last-child(-n + 2) {
+    border-bottom: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .signal-public .pub-process {
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 48px;
+  }
+  .signal-public .pub-process-step {
+    padding: 32px 0;
+  }
+  .signal-public .pub-process-step:nth-last-child(-n + 3) {
+    border-bottom: none;
+  }
+}
