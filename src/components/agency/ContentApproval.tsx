@@ -15,12 +15,19 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { CheckCircle2, ExternalLink, FileCheck, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, FileCheck, RotateCcw, Sparkles } from 'lucide-react';
 import type { Profile } from '../../types';
-import { getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
+import { getFeedbackHistory, getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
+import { aiTask } from '../../lib/ai';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
 
 interface Props { user: Profile }
+
+interface FeedbackSummary {
+  summary: string;
+  changes: string[];
+  scope_concern: string;
+}
 
 function initials(name: string): string {
   const p = name.trim().split(/\s+/);
@@ -51,6 +58,16 @@ export default function ContentApproval({ user }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Consolidation state, per open item. By the third round the notes are
+  // spread over three rows nobody reads together, and the thing that matters
+  // — whether the brand has started asking for work beyond the brief — is
+  // exactly what gets lost in that spread.
+  const [rounds, setRounds] = useState<string[]>([]);
+  const [brief, setBrief] = useState<string | null>(null);
+  const [summary, setSummary] = useState<FeedbackSummary | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+
   const load = useCallback(async () => {
     setItems(await getReviewQueue(scope));
     setLoading(false);
@@ -64,6 +81,41 @@ export default function ContentApproval({ user }: Props) {
     revisions: items.filter(i => i.status === 'revision_requested').length,
   }), [items]);
 
+  /**
+   * Close the panel and drop everything that belonged to it. A summary left
+   * behind would reappear over the NEXT submission opened, attached to a
+   * thread that is not its own.
+   */
+  function closePanel() {
+    setOpenId(null); setError('');
+    setRounds([]); setBrief(null); setSummary(null); setAiError('');
+  }
+
+  /** Open the review panel and fetch what has already been said. */
+  async function openReview(it: ReviewItem) {
+    setOpenId(it.id);
+    setFeedback(''); setError('');
+    setRounds([]); setBrief(null); setSummary(null); setAiError('');
+    const h = await getFeedbackHistory(it.creator_id, it.brief_id, it.created_at);
+    // Guard against a different card having been opened while this was in
+    // flight, or the history lands under the wrong submission.
+    setOpenId(cur => {
+      if (cur === it.id) { setRounds(h.notes); setBrief(h.brief); }
+      return cur;
+    });
+  }
+
+  async function consolidate() {
+    setAiBusy(true); setAiError(''); setSummary(null);
+    const res = await aiTask<FeedbackSummary>('consolidate_feedback', {
+      brief: brief ?? undefined,
+      feedback: rounds,
+    });
+    setAiBusy(false);
+    if (!res.ok || !res.data) { setAiError(res.error ?? 'No summary this time.'); return; }
+    setSummary(res.data);
+  }
+
   async function decide(id: string, decision: 'approved' | 'revision_requested') {
     setBusy(true);
     setError('');
@@ -71,7 +123,7 @@ export default function ContentApproval({ user }: Props) {
     setBusy(false);
     if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
     setFeedback('');
-    setOpenId(null);
+    closePanel();
     await load();
   }
 
@@ -207,7 +259,7 @@ export default function ContentApproval({ user }: Props) {
                     </div>
 
                     {it.status === 'pending' && !open && (
-                      <Button onClick={() => { setOpenId(it.id); setFeedback(''); setError(''); }}>
+                      <Button onClick={() => void openReview(it)}>
                         Review
                       </Button>
                     )}
@@ -215,6 +267,94 @@ export default function ContentApproval({ user }: Props) {
 
                   {open && (
                     <div style={{ marginTop: 'var(--s-4)', paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)' }}>
+                      {/*
+                        Only offered from the second round on. Consolidating a
+                        single note is just a slower way to read it, and every
+                        call costs money and a wait.
+                      */}
+                      {rounds.length >= 2 && (
+                        <div style={{ marginBottom: 'var(--s-4)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
+                            <Button tone="secondary" onClick={() => void consolidate()} disabled={aiBusy}>
+                              <Sparkles size={14} strokeWidth={2} aria-hidden />
+                              {aiBusy ? 'Reading the thread…' : `Consolidate ${rounds.length} rounds of feedback`}
+                            </Button>
+                            {summary && (
+                              <Button tone="ghost" onClick={() => setSummary(null)}>Hide</Button>
+                            )}
+                          </div>
+
+                          {aiError && (
+                            <p role="alert" style={{ fontSize: 12.5, color: 'var(--danger)', margin: '8px 0 0' }}>
+                              {aiError}
+                            </p>
+                          )}
+
+                          {summary && (
+                            <div style={{
+                              marginTop: 'var(--s-3)', padding: 'var(--s-3)',
+                              background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                              borderRadius: 'var(--r-md)',
+                            }}>
+                              {summary.summary && (
+                                <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
+                                  {summary.summary}
+                                </p>
+                              )}
+
+                              {summary.changes.length > 0 && (
+                                <ul style={{ margin: '10px 0 0', paddingLeft: 18 }}>
+                                  {summary.changes.map((c, i) => (
+                                    <li key={i} style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+                                      {c}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              {/*
+                                The commercially important part. Work beyond
+                                the brief is a paid extra round, not goodwill,
+                                and it is the thing that quietly erodes a
+                                campaign's margin when nobody names it.
+                              */}
+                              {summary.scope_concern && (
+                                <div style={{
+                                  display: 'flex', gap: 8, marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)',
+                                  borderTop: '1px solid var(--border)',
+                                }}>
+                                  <AlertTriangle
+                                    size={15} strokeWidth={2} aria-hidden
+                                    style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 1 }}
+                                  />
+                                  <p style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
+                                    <strong style={{ color: 'var(--text-primary)' }}>Beyond the brief: </strong>
+                                    {summary.scope_concern}
+                                  </p>
+                                </div>
+                              )}
+
+                              <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                                <Button
+                                  tone="ghost"
+                                  onClick={() => setFeedback(
+                                    summary.changes.map(c => `• ${c}`).join('\n'),
+                                  )}
+                                  disabled={summary.changes.length === 0}
+                                >
+                                  Use as the feedback
+                                </Button>
+                              </div>
+
+                              <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '10px 0 0', lineHeight: 1.5 }}>
+                                Drafted from {rounds.length} earlier notes. Read it before you send it — it
+                                goes to the creator in your name.
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <label
                         htmlFor={`fb-${it.id}`}
                         style={{
@@ -250,7 +390,7 @@ export default function ContentApproval({ user }: Props) {
                           <RotateCcw size={14} strokeWidth={2} aria-hidden />
                           Request a revision
                         </Button>
-                        <Button tone="ghost" onClick={() => { setOpenId(null); setError(''); }}>
+                        <Button tone="ghost" onClick={closePanel}>
                           Cancel
                         </Button>
                       </div>

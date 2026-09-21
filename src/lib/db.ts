@@ -1292,6 +1292,55 @@ export async function submitContent(
   return { ok: true };
 }
 
+export interface FeedbackHistory {
+  /** Oldest first — the order the brand actually said these things in. */
+  notes: string[];
+  /** The brief body, so the assistant can tell in-scope from out-of-scope. */
+  brief: string | null;
+}
+
+/**
+ * Every note already sent back on this piece of work.
+ *
+ * A revision is a NEW row rather than an edit (see ContentApproval), so the
+ * rounds are siblings: same creator, same brief, earlier than the one being
+ * reviewed. Read in submission order, because "they asked for X, then changed
+ * their mind and asked for Y" only makes sense in sequence.
+ *
+ * A null brief_id means a legacy submission with nothing to group on, so this
+ * returns nothing rather than sweeping up an unrelated creator's history.
+ */
+export async function getFeedbackHistory(
+  creatorId: string,
+  briefId: string | null | undefined,
+  beforeIso: string,
+): Promise<FeedbackHistory> {
+  const empty: FeedbackHistory = { notes: [], brief: null };
+  if (!isSupabaseConfigured || !briefId) return empty;
+
+  const [rounds, brief] = await Promise.all([
+    supabase
+      .from('content_approvals')
+      .select('feedback, created_at')
+      .eq('creator_id', creatorId)
+      .eq('brief_id', briefId)
+      .lt('created_at', beforeIso)
+      .not('feedback', 'is', null)
+      .order('created_at', { ascending: true })
+      .limit(20),
+    supabase.from('briefs').select('content').eq('id', briefId).maybeSingle(),
+  ]);
+
+  if (rounds.error) { console.error('[db] getFeedbackHistory:', rounds.error.message); return empty; }
+
+  return {
+    notes: (rounds.data ?? [])
+      .map(r => (r.feedback ?? '').trim())
+      .filter(Boolean),
+    brief: brief.data?.content ?? null,
+  };
+}
+
 /** The staff review queue. `pending` only, unless asked for everything. */
 export async function getReviewQueue(status: 'pending' | 'all' = 'pending'): Promise<ReviewItem[]> {
   if (!isSupabaseConfigured) return [];
