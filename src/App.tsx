@@ -23,6 +23,8 @@ const PendingApproval  = React.lazy(() => import('./components/PendingApproval')
 const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
 
 const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
+const SharedLineup = React.lazy(() => import('./components/public/SharedLineup'));
+const SharedReview = React.lazy(() => import('./components/public/SharedReview'));
 const PublicSite     = React.lazy(() => import('./components/public/PublicSite'));
 const LegalPage      = React.lazy(() => import('./components/public/LegalPage'));
 
@@ -652,6 +654,19 @@ export default function App() {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0f', minHeight: '100vh' }} />}>
         <PublicMediaKit />
+      </React.Suspense>
+    );
+  }
+
+  // Brand share links (021). Checked here, beside the media kit, because they
+  // are the same kind of thing: a page for somebody with no account who was
+  // sent a URL. The token is never read or validated in the browser — it is
+  // passed to a database function that decides what, if anything, it opens.
+  if (path.startsWith('/lineup/') || path.startsWith('/review/')) {
+    const Shared = path.startsWith('/lineup/') ? SharedLineup : SharedReview;
+    return (
+      <React.Suspense fallback={<div style={{ background: 'var(--bg-base)', minHeight: '100vh' }} />}>
+        <Shared />
       </React.Suspense>
     );
   }

@@ -40,6 +40,7 @@ import { formatPence, proposedCommissionPct, splitCommission } from '../../lib/c
 import { useRoute } from '../../lib/router';
 import BriefForm from './BriefForm';
 import InviteCreators from './InviteCreators';
+import ShareLinks from './ShareLinks';
 import {
   Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT,
 } from '../shared/ui';
@@ -633,6 +634,8 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
           { label: 'Interested', value: interested.length },
         ]}
       />
+
+      <ShareLinks opportunityId={id} />
 
       {inviting ? (
         <div style={{ marginBottom: 'var(--s-4)' }}>

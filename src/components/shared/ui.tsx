@@ -260,6 +260,12 @@ export function Button({
   style?: React.CSSProperties;
   title?: string;
   'aria-label'?: string;
+  /**
+   * Declared because this project's tsconfig has no `strict`, so React's
+   * implicit `key` is not in the inferred props type and `<Button key=…/>`
+   * inside a .map() fails to compile. Never read here — React strips it.
+   */
+  key?: React.Key;
 }) {
   const reduce = useReducedMotion();
   return (

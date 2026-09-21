@@ -1932,3 +1932,146 @@ export async function getInvitableCreators(search?: string): Promise<Profile[]> 
   if (error) { console.error('[db] getInvitableCreators:', error.message); return []; }
   return (data ?? []) as Profile[];
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Share links — what a brand sees without an account
+//
+//  Every function here goes through an RPC rather than a table query. The
+//  tables stay closed to `anon`; the database functions check the token and
+//  return an explicit list of fields. See migration 021 for why that way round.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type ShareKind = 'lineup' | 'review';
+
+export interface ShareLink {
+  id: string;
+  kind: ShareKind;
+  token: string;
+  label: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
+  created_at: string;
+}
+
+export interface SharedCreator {
+  name: string;
+  username: string;
+  avatar_url: string | null;
+  niche: string | null;
+  niches: string[] | null;
+  bio: string | null;
+  location: string | null;
+  instagram_followers: number | null;
+  tiktok_followers: number | null;
+  youtube_subscribers: number | null;
+  engagement_rate: number | null;
+}
+
+export interface SharedLineup {
+  campaign: { title: string; description: string | null; deliverables: unknown };
+  creators: SharedCreator[];
+}
+
+export interface SharedSubmission {
+  id: string;
+  creator: string;
+  avatar_url: string | null;
+  content_url: string | null;
+  caption: string | null;
+  version: number | null;
+  brand_status: 'pending' | 'approved' | 'revision_requested' | null;
+  submitted_at: string;
+}
+
+export interface SharedReview {
+  campaign: { title: string; description: string | null };
+  submissions: SharedSubmission[];
+}
+
+/** The public URL for a token, ready to paste into an email. */
+export function shareUrl(kind: ShareKind, token: string): string {
+  return `${window.location.origin}/${kind}/${token}`;
+}
+
+export async function createShareLink(
+  opportunityId: string,
+  kind: ShareKind,
+  label?: string,
+  days = 30,
+): Promise<{ ok: boolean; token?: string; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: false, error: 'Not connected.' };
+  const { data, error } = await supabase.rpc('create_share_link', {
+    p_opportunity_id: opportunityId,
+    p_kind: kind,
+    p_label: label ?? null,
+    p_days: days,
+  });
+  if (error) {
+    console.error('[db] createShareLink:', error.message);
+    return { ok: false, error: 'That link could not be created.' };
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  return row?.token ? { ok: true, token: row.token } : { ok: false, error: 'No token came back.' };
+}
+
+export async function getShareLinks(opportunityId: string): Promise<ShareLink[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('campaign_share_links')
+    .select('id, kind, token, label, expires_at, revoked_at, view_count, last_viewed_at, created_at')
+    .eq('opportunity_id', opportunityId)
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getShareLinks:', error.message); return []; }
+  return (data ?? []) as ShareLink[];
+}
+
+/**
+ * Revoke rather than delete.
+ *
+ * The row is the record that this brand was sent this campaign on this date
+ * and opened it this many times. Deleting it would destroy that, and a
+ * revoked link is already unusable — resolve_share_token ignores it.
+ */
+export async function revokeShareLink(id: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { error } = await supabase
+    .from('campaign_share_links')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) { console.error('[db] revokeShareLink:', error.message); return false; }
+  return true;
+}
+
+/** Null means unknown, revoked or expired — deliberately indistinguishable. */
+export async function getSharedLineup(token: string): Promise<SharedLineup | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('shared_lineup', { p_token: token });
+  if (error) { console.error('[db] getSharedLineup:', error.message); return null; }
+  return (data as SharedLineup) ?? null;
+}
+
+export async function getSharedReview(token: string): Promise<SharedReview | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('shared_review', { p_token: token });
+  if (error) { console.error('[db] getSharedReview:', error.message); return null; }
+  return (data as SharedReview) ?? null;
+}
+
+export async function decideSharedReview(
+  token: string,
+  approvalId: string,
+  decision: 'approved' | 'revision_requested',
+  note?: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { data, error } = await supabase.rpc('shared_review_decide', {
+    p_token: token,
+    p_approval_id: approvalId,
+    p_decision: decision,
+    p_note: note ?? null,
+  });
+  if (error) { console.error('[db] decideSharedReview:', error.message); return false; }
+  return data === true;
+}

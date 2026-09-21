@@ -220,13 +220,45 @@ export default function PublicMediaKit() {
   useEffect(() => {
     async function load() {
       try {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('username', username)
-          .single();
+        // An RPC, not `from('profiles')`.
+        //
+        // This page is viewed by ANON — that is its whole purpose — and
+        // `profiles` is closed to anon, so the old query returned "permission
+        // denied for table profiles" and every media kit link a creator had
+        // sent rendered the not-found state below. Verified against the real
+        // policies, not inferred.
+        //
+        // Opening `profiles` to anon would have been worse than the bug:
+        // `select('*')` would then have handed an anonymous visitor email,
+        // health_score, manager_id and every column added afterwards.
+        // public_media_kit (021) returns a fixed public list and checks that
+        // the creator is actually approved.
+        const { data, error } = await supabase
+          .rpc('public_media_kit', { p_username: username })
+          .maybeSingle();
+        if (error) console.error('[media kit]', error.message);
         if (data) {
-          setProfile(data as PublicProfile);
+          // The RPC returns real NULLs where the old `select('*')` happened to
+          // return them too — but this page formats numbers and slices
+          // strings, and `formatFollowers(null)` renders "null" on a page a
+          // brand is looking at. Normalised once, here, rather than guarded at
+          // every use site.
+          const r = data as Record<string, unknown>;
+          setProfile({
+            full_name: (r.full_name as string) ?? '',
+            username: (r.username as string) ?? '',
+            niche: (r.niche as string) ?? '',
+            bio: (r.bio as string) ?? '',
+            location: (r.location as string) ?? '',
+            instagram_handle: (r.instagram_handle as string) ?? '',
+            tiktok_handle: (r.tiktok_handle as string) ?? '',
+            instagram_followers: Number(r.instagram_followers ?? 0),
+            tiktok_followers: Number(r.tiktok_followers ?? 0),
+            youtube_subscribers: Number(r.youtube_subscribers ?? 0),
+            engagement_rate: Number(r.engagement_rate ?? 0),
+            avatar_url: (r.avatar_url as string) ?? null,
+            banner_url: (r.banner_url as string) ?? null,
+          });
         } else {
           setNotFound(true);
         }
