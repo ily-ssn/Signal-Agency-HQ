@@ -3426,3 +3426,50 @@ WHERE niche IS NOT NULL AND btrim(niche) <> ''
 -- `@>` on an array fast enough to do that interactively.
 CREATE INDEX IF NOT EXISTS profiles_niches_idx ON profiles USING GIN (niches);
 
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  ↓↓↓  019_notification_dismiss.sql
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  019 — Let people delete their own notifications
+--        (idempotent — safe to re-run)
+--
+--  `notifications` had policies for SELECT, INSERT and UPDATE and none for
+--  DELETE, so "Dismiss" and "Clear read" could never remove anything. RLS
+--  refuses a DELETE by returning ZERO ROWS AFFECTED rather than raising, so
+--  the call looked successful, the row vanished from the local array, and it
+--  came straight back on the next refresh.
+--
+--  Scoped to the owner. A notification is addressed to one person and nobody
+--  else has any business removing it — including staff, who have no DELETE
+--  policy here either. If a staff member needs to withdraw something they
+--  sent, that is a different feature with a different audit trail.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+DROP POLICY IF EXISTS "notifications: own delete" ON notifications;
+
+CREATE POLICY "notifications: own delete" ON notifications
+  FOR DELETE USING (user_id = auth.uid());
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  020 — A banner for the media kit
+--        (additive and idempotent — safe to re-run)
+--
+--  The media kit header was a flat block of the accent colour with initials
+--  on it. That is fine as a fallback and poor as a default: a media kit is
+--  the page a creator sends to a brand, and a solid acid rectangle says
+--  nothing about the person or their work.
+--
+--  Stored as a URL, like avatar_url, pointing at the same public `avatars`
+--  bucket. One bucket rather than two: the access rules are identical — both
+--  are images a creator intends to be publicly visible on their media kit —
+--  and a second bucket would be a second set of policies to keep in step.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+ALTER TABLE profiles
+  ADD COLUMN IF NOT EXISTS banner_url TEXT;
+
+COMMENT ON COLUMN profiles.banner_url IS
+  'Media kit header image. Public by intent — the media kit is shown to brands.';

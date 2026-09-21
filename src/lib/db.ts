@@ -232,6 +232,27 @@ export async function createNotification(
 }
 
 // Subscribe to real-time notifications for a user
+/**
+ * Remove a notification for good.
+ *
+ * "Dismiss" and "Clear read" previously only filtered the local array, so a
+ * refresh brought everything back. A control that undoes itself is worse than
+ * one that is not there — it teaches people the app does not remember.
+ */
+export async function deleteNotifications(userId: string, ids: string[]): Promise<boolean> {
+  if (!isSupabaseConfigured || ids.length === 0) return true;
+  const { error } = await supabase
+    .from('notifications')
+    .delete()
+    // Scoped to the owner as well as the ids: RLS enforces this too, but a
+    // query that could in principle address someone else's row is one edit
+    // away from doing so.
+    .eq('user_id', userId)
+    .in('id', ids);
+  if (error) { console.error('[db] deleteNotifications:', error.message); return false; }
+  return true;
+}
+
 export function subscribeToNotifications(
   userId: string,
   onNew: (notif: AppNotification) => void

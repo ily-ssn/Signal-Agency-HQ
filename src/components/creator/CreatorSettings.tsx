@@ -5,6 +5,7 @@ import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { supabase } from '../../lib/supabaseClient';
 import { updateProfile } from '../../lib/db';
+import { uploadProfileImage } from '../../lib/uploadImage';
 import { COUNTRIES, flagEmoji } from '../../lib/countries';
 import { Skeleton } from '../shared/ui';
 
@@ -165,6 +166,8 @@ function RowInput({
   onChange,
   placeholder,
   type = 'text',
+  inputMode,
+  inputRef,
   last,
 }: {
   label: string;
@@ -172,6 +175,10 @@ function RowInput({
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
+  /** Numeric keypad on phones for the audience figures. */
+  inputMode?: 'text' | 'numeric' | 'decimal';
+  /** So a Profile Strength row can focus THIS field, not the section. */
+  inputRef?: React.RefObject<HTMLInputElement | null>;
   last?: boolean;
 }) {
   return (
@@ -189,7 +196,9 @@ function RowInput({
         {label}
       </span>
       <input
+        ref={inputRef}
         type={type}
+        inputMode={inputMode}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
@@ -238,8 +247,51 @@ function RowSocialInput({
   );
 }
 
+/**
+ * "45,000", "45k" and "  45000 " are all things people type into a follower
+ * box. Only digits survive, and undefined (not 0) is returned for an empty
+ * field — writing 0 would claim the creator has no followers rather than
+ * that they have not said.
+ */
+function toCount(v: string): number | undefined {
+  const digits = v.replace(/[^\d]/g, '');
+  if (!digits) return undefined;
+  const n = Number(digits);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/** A percentage. Anything outside 0–100 is a typo, not a rate. */
+function toRate(v: string): number | undefined {
+  const n = Number(v.replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : undefined;
+}
+
 // ── Profile Strength Widget ───────────────────────────────────
-interface StrengthItem { label: string; hint: string; done: boolean; pts: number }
+/**
+ * `target` is what makes a row DO something.
+ *
+ * These rows were a div and a span styled like actions — accent colour, an
+ * arrow, no handler. Worse, two of them ("Add follower count", "Add
+ * engagement rate") pointed at fields that did not exist anywhere on this
+ * page: they were collected once during onboarding and never editable again,
+ * which is wrong for numbers that change every week.
+ */
+/**
+ * `audience` and `engagement` sit in the same section but are deliberately
+ * separate targets. Focusing the first field in the section sent somebody who
+ * tapped "Add engagement rate" to the Instagram followers box — near enough to
+ * scroll to, wrong enough to type in.
+ */
+type StrengthTarget = 'bio' | 'niche' | 'social' | 'audience' | 'engagement' | 'photo';
+
+/** Kept in step with onboarding's list — see CreatorOnboarding's NICHES. */
+const SETTINGS_NICHES = [
+  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
+  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+] as const;
+interface StrengthItem {
+  label: string; hint: string; done: boolean; pts: number; target: StrengthTarget;
+}
 
 function getProfileStrength(
   user: Profile,
@@ -262,42 +314,49 @@ function getProfileStrength(
       hint: 'Add your full name →',
       done: !!(localState.displayName || user.full_name),
       pts: 10,
+      target: 'bio',
     },
     {
       label: 'Social handle',
       hint: 'Connect a social account →',
       done: hasSocial,
       pts: 20,
+      target: 'social',
     },
     {
       label: 'Niche',
       hint: 'Set your content niche →',
-      done: !!user.niche,
+      done: !!(user.niches?.length || user.niche),
       pts: 15,
+      target: 'niche',
     },
     {
       label: 'Bio',
       hint: 'Write a short bio →',
       done: !!(localState.bio || (user as any).bio),
       pts: 15,
+      target: 'bio',
     },
     {
       label: 'Follower count',
       hint: 'Add follower count →',
       done: hasFollowers,
       pts: 20,
+      target: 'audience',
     },
     {
       label: 'Engagement rate',
       hint: 'Add engagement rate →',
       done: (user.engagement_rate ?? 0) > 0,
       pts: 10,
+      target: 'engagement',
     },
     {
       label: 'Profile photo',
       hint: 'Upload a profile photo →',
       done: localState.avatarUploaded || !!user.avatar_url,
       pts: 10,
+      target: 'photo',
     },
   ];
 
@@ -308,6 +367,7 @@ function getProfileStrength(
 function ProfileStrengthCard({
   user,
   localState,
+  onGoTo,
 }: {
   user: Profile;
   localState: {
@@ -318,6 +378,8 @@ function ProfileStrengthCard({
     youtube: string;
     avatarUploaded: boolean;
   };
+  /** Sends the reader to the field that fixes this item. */
+  onGoTo?: (target: StrengthTarget) => void;
 }) {
   const { score, items } = getProfileStrength(user, localState);
   const incomplete = items.filter(i => !i.done);
@@ -368,10 +430,16 @@ function ProfileStrengthCard({
         {incomplete.length > 0 && (
           <div className="flex flex-col gap-1.5">
             {incomplete.map(item => (
-              <div
+              <button
                 key={item.label}
-                className="flex items-center justify-between px-3 py-2 rounded-xl"
-                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}
+                type="button"
+                onClick={() => onGoTo?.(item.target)}
+                className="flex items-center justify-between px-3 rounded-xl w-full text-left"
+                style={{
+                  minHeight: 44,
+                  background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                  cursor: 'pointer', fontFamily: 'inherit',
+                }}
               >
                 <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                   {item.label}
@@ -379,7 +447,7 @@ function ProfileStrengthCard({
                 <span className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
                   {item.hint}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         )}
@@ -403,6 +471,7 @@ function ProfileStrengthCard({
 // ── Main component ────────────────────────────────────────────
 export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const bannerRef = useRef<HTMLInputElement>(null);
 
   // Profile state, seeded from the SAVED profile.
   //
@@ -414,11 +483,29 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   const [username, setUsername] = useState(user.username ?? '');
   const [bio, setBio] = useState(user.bio ?? '');
   const [location, setLocation] = useState(user.location ?? '');
-  const [niche, setNiche] = useState(user.niche ?? '');
+  // Niches were chosen at onboarding and then frozen: the checklist said "Set
+  // your content niche →" and Settings had no field for it. Multi-select, to
+  // match onboarding — the first is the main label brands see.
+  const [niches, setNiches] = useState<string[]>(
+    user.niches?.length ? user.niches : (user.niche ? [user.niche] : []),
+  );
 
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarUploaded, setAvatarUploaded] = useState(Boolean(user.avatar_url));
   const [avatarUrl, setAvatarUrl] = useState(user.avatar_url ?? '');
+  const [bannerUrl, setBannerUrl] = useState(user.banner_url ?? '');
+  // Follower counts and engagement were collected ONCE at onboarding and were
+  // not editable anywhere afterwards — for numbers that change every week.
+  const [igFollowers, setIgFollowers] = useState(user.instagram_followers ? String(user.instagram_followers) : '');
+  const [ttFollowers, setTtFollowers] = useState(user.tiktok_followers ? String(user.tiktok_followers) : '');
+  const [ytSubs, setYtSubs] = useState(user.youtube_subscribers ? String(user.youtube_subscribers) : '');
+  const [engagement, setEngagement] = useState(user.engagement_rate ? String(user.engagement_rate) : '');
+  const audienceRef = useRef<HTMLDivElement>(null);
+  const socialRef = useRef<HTMLDivElement>(null);
+  const bioRef = useRef<HTMLTextAreaElement>(null);
+  const engagementRef = useRef<HTMLInputElement>(null);
+  const nicheRef = useRef<HTMLDivElement>(null);
+  const [bannerLoading, setBannerLoading] = useState(false);
 
   // Social links
   const [instagram, setInstagram] = useState(user.instagram_handle ?? '');
@@ -543,28 +630,82 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
 
     setAvatarLoading(true);
     setSaveError('');
-    try {
-      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from('avatars')
-        .upload(path, file, { upsert: true, contentType: file.type });
-      if (upErr) throw upErr;
-
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-      const url = data.publicUrl;
-      const ok = await updateProfile(user.id, { avatar_url: url });
-      if (!ok) throw new Error('profile update failed');
-
-      setAvatarUrl(url);
+    // Shared with the banner. The validation is the interesting part, and two
+    // copies would be two places to forget a size or type check.
+    const res = await uploadProfileImage(user.id, file, 'avatar');
+    if (!res.ok || !res.url) {
+      setSaveError(res.error ?? "Couldn't upload that image.");
+    } else if (!(await updateProfile(user.id, { avatar_url: res.url }))) {
+      setSaveError('Uploaded, but saving it to your profile failed.');
+    } else {
+      setAvatarUrl(res.url);
       setAvatarUploaded(true);
       showToast('Profile picture updated');
-    } catch {
-      setSaveError("Couldn't upload that image. Try again, or a different file.");
-    } finally {
-      setAvatarLoading(false);
-      e.target.value = '';
     }
+    setAvatarLoading(false);
+    e.target.value = '';
+  }
+
+  /** Same flow for the media kit header. */
+  async function handleBannerChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBannerLoading(true);
+    setSaveError('');
+    const res = await uploadProfileImage(user.id, file, 'banner');
+    if (!res.ok || !res.url) {
+      setSaveError(res.error ?? "Couldn't upload that image.");
+    } else if (!(await updateProfile(user.id, { banner_url: res.url }))) {
+      setSaveError('Uploaded, but saving it to your profile failed.');
+    } else {
+      setBannerUrl(res.url);
+      showToast('Banner updated');
+    }
+    setBannerLoading(false);
+    e.target.value = '';
+  }
+
+  async function removeBanner() {
+    setBannerLoading(true);
+    if (await updateProfile(user.id, { banner_url: null })) {
+      setBannerUrl('');
+      showToast('Banner removed');
+    } else {
+      setSaveError('That did not save.');
+    }
+    setBannerLoading(false);
+  }
+
+  /**
+   * Take the reader to the thing that fixes a Profile Strength item.
+   *
+   * Scroll AND focus, not just scroll: landing near a field still leaves
+   * somebody hunting for which one was meant, and the focus ring answers
+   * that. The photo row opens the picker outright, since there is no field
+   * to fill in — the action IS the answer.
+   */
+  function goToSection(target: StrengthTarget) {
+    if (target === 'photo') { fileRef.current?.click(); return; }
+    const el = target === 'engagement' ? engagementRef.current
+      : target === 'niche' ? nicheRef.current
+      : target === 'audience' ? audienceRef.current
+      : target === 'social' ? socialRef.current
+      : bioRef.current;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // After the scroll settles, or the focus fights it.
+    setTimeout(() => {
+      // The target may BE the field (engagement rate, bio) or merely contain
+      // it (a whole section). Searching only inside silently focused nothing
+      // when it was the field itself.
+      // Fields first, then chips — the niche section has no input at all, and
+      // a section that has one should never land on a button instead.
+      const focusable = el.matches('input, textarea, select')
+        ? el
+        : el.querySelector<HTMLElement>('input, textarea, select')
+          ?? el.querySelector<HTMLElement>('button');
+      focusable?.focus();
+    }, 380);
   }
 
   /** Strip a leading @ and surrounding space; store handles bare. */
@@ -586,7 +727,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       username: username.trim().replace(/^@+/, '') || user.username,
       bio: bio.trim() || null,
       location: location.trim() || null,
-      niche: niche.trim() || null,
+      niche: niches[0] ?? null,
+      niches: niches.length ? niches : null,
       instagram_handle: handle(instagram),
       tiktok_handle: handle(tiktok),
       youtube_handle: handle(youtube),
@@ -594,6 +736,12 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       threads_handle: handle(threads),
       linkedin_handle: handle(linkedin),
       website_url: website.trim() || null,
+      // Digits only: "45,000" and "45k" are both things people type, and a
+      // NaN written to the column would read as zero followers.
+      instagram_followers: toCount(igFollowers),
+      tiktok_followers: toCount(ttFollowers),
+      youtube_subscribers: toCount(ytSubs),
+      engagement_rate: toRate(engagement),
     });
 
     setSaving(false);
@@ -679,6 +827,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
 
       {/* ── PROFILE STRENGTH ─────────────────────────────────── */}
       <ProfileStrengthCard
+        onGoTo={goToSection}
         user={user}
         localState={{
           displayName,
@@ -755,10 +904,73 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           <button
             onClick={handleAvatarClick}
             className="text-xs mt-0.5"
-            style={{ color: 'var(--accent-text)' }}
+            style={{ color: 'var(--accent-text)', minHeight: 32 }}
           >
-            Change photo
+            {avatarLoading ? 'Uploading…' : 'Change photo'}
           </button>
+        </div>
+      </div>
+
+      {/* ── Media kit banner ─────────────────────────────────────
+          The media kit is the page a creator sends to a brand, and its header
+          was a flat block of accent colour. A preview is shown at the real
+          aspect ratio, because a banner that looks right in a square picker
+          and wrong on the page is not much use. */}
+      <div className="px-4 py-4" style={{ background: 'var(--bg-surface)' }}>
+        <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+          <div>
+            <div className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+              Media kit banner
+            </div>
+            <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
+              The header on the page you send to brands. Wide images work best.
+            </div>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button
+              onClick={() => bannerRef.current?.click()}
+              className="text-xs font-semibold px-3 rounded-lg"
+              style={{
+                minHeight: 32, background: 'var(--accent-dim)', color: 'var(--accent-text)',
+                border: '1px solid rgba(207,247,35,0.3)',
+              }}
+            >
+              {bannerLoading ? 'Uploading…' : bannerUrl ? 'Replace' : 'Upload'}
+            </button>
+            {bannerUrl && !bannerLoading && (
+              <button
+                onClick={removeBanner}
+                className="text-xs font-semibold px-3 rounded-lg"
+                style={{
+                  minHeight: 32, background: 'var(--bg-elevated)',
+                  color: 'var(--text-secondary)', border: '1px solid var(--border)',
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
+        <input
+          ref={bannerRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          onChange={handleBannerChange}
+          className="hidden"
+        />
+
+        <div
+          style={{
+            width: '100%', aspectRatio: '3 / 1', borderRadius: 'var(--r-md)',
+            overflow: 'hidden', border: '1px solid var(--border)',
+            background: bannerUrl ? 'var(--bg-elevated)' : 'var(--accent)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          {bannerUrl
+            ? <img src={bannerUrl} alt="Your media kit banner" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-accent)' }}>No banner yet</span>}
         </div>
       </div>
 
@@ -790,6 +1002,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           </span>
         </div>
         <textarea
+          ref={bioRef}
           value={bio}
           onChange={e => { if (e.target.value.length <= 150) setBio(e.target.value); }}
           placeholder="Tell brands about yourself..."
@@ -797,6 +1010,48 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           className="bg-transparent text-sm outline-none resize-none leading-relaxed"
           style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
         />
+      </div>
+
+      {/* Niches — the same fourteen offered at onboarding, so a profile
+          cannot drift into a label the roster filters do not know. */}
+      <div
+        ref={nicheRef}
+        className="flex flex-col gap-2 py-3 px-4"
+        style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-surface)' }}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Niches</span>
+          <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+            {niches.length ? `First shown to brands: ${niches[0]}` : 'Pick as many as fit'}
+          </span>
+        </div>
+        <div role="group" aria-label="Your niches" className="flex flex-wrap gap-2">
+          {SETTINGS_NICHES.map(n => {
+            const active = niches.includes(n);
+            return (
+              <button
+                key={n}
+                type="button"
+                role="checkbox"
+                aria-checked={active}
+                onClick={() => setNiches(prev =>
+                  prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n],
+                )}
+                style={{
+                  minHeight: 36, padding: '0 12px',
+                  borderRadius: 'var(--r-pill)',
+                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                  background: active ? 'var(--accent-dim)' : 'var(--bg-elevated)',
+                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                  transition: 'border-color 150ms, background-color 150ms, color 150ms',
+                }}
+              >
+                {n}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <RowCountry label="Country" value={location} onChange={setLocation} last />
@@ -807,7 +1062,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       {/* ── SOCIAL LINKS ─────────────────────────────────────── */}
       <SectionHeader label="Social Links" />
 
-      <div className="rounded-xl overflow-hidden">
+      <div ref={socialRef} className="rounded-xl overflow-hidden">
         <RowSocialInput
           platform="instagram"
           value={instagram}
@@ -859,6 +1114,57 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           }
         />
       </div>
+
+      {/*
+        ── AUDIENCE ─────────────────────────────────────────────
+        These four numbers were collected once during onboarding and then had
+        nowhere to be changed. Profile Strength asked for them, the media kit
+        showed them to brands, and a creator whose following had grown had no
+        way to say so. Editable here, at the same address the checklist points
+        at.
+      */}
+      <SectionHeader label="Audience" />
+
+      <div ref={audienceRef} className="rounded-xl overflow-hidden">
+        <RowInput
+          label="Instagram followers"
+          value={igFollowers}
+          onChange={setIgFollowers}
+          placeholder="e.g. 24800"
+          inputMode="numeric"
+        />
+        <RowInput
+          label="TikTok followers"
+          value={ttFollowers}
+          onChange={setTtFollowers}
+          placeholder="e.g. 51200"
+          inputMode="numeric"
+        />
+        <RowInput
+          label="YouTube subscribers"
+          value={ytSubs}
+          onChange={setYtSubs}
+          placeholder="e.g. 8900"
+          inputMode="numeric"
+        />
+        <RowInput
+          label="Engagement rate"
+          value={engagement}
+          onChange={setEngagement}
+          placeholder="e.g. 4.2 (%)"
+          inputMode="decimal"
+          inputRef={engagementRef}
+          last
+        />
+      </div>
+
+      <p
+        className="text-[11px] leading-relaxed px-4 pt-2"
+        style={{ color: 'var(--text-faint)' }}
+      >
+        Brands see these on your media kit. Keep them honest — Signal checks
+        them against your accounts before putting you forward.
+      </p>
 
       {/* ── SECURITY ─────────────────────────────────────────── */}
       <SectionHeader label="Security" />

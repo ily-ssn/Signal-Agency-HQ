@@ -218,7 +218,18 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'opportunities': return <Opportunities user={user} onNavigate={navigate} openId={route.id} />;
       case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
       case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
-      case 'notifications': return <S fallback={F}><NotificationCentre user={user} onNavigate={navigate} /></S>;
+      case 'notifications': return (
+        <S fallback={F}>
+          <NotificationCentre
+            user={user}
+            onNavigate={navigate}
+            // The badge here holds its own copy of the list, so a read that
+            // was persisted elsewhere has to be reflected or the count stays
+            // stale — which is most of why tapping looked like a no-op.
+            onChanged={() => { void getNotifications(user.id, 30).then(setNotifications); }}
+          />
+        </S>
+      );
       case 'support':       return <S fallback={F}><Support user={user} /></S>;
       case 'settings':      return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
     }

@@ -7,6 +7,7 @@ import {
   Image, ExternalLink, Copy, Check,
 } from 'lucide-react';
 import type { Profile, Deal } from '../../types';
+import PlatformLogo from '../shared/PlatformLogo';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
 import { getCreatorPayouts } from '../../lib/db';
@@ -179,6 +180,8 @@ interface PreviewCardProps {
   ytRate: number;
   visibleBrandIds: Set<string>;
   allDeals: Deal[];
+  avatarUrl?: string | null;
+  bannerUrl?: string | null;
 }
 function PreviewCard({
   displayName,
@@ -198,6 +201,8 @@ function PreviewCard({
   ytRate,
   visibleBrandIds,
   allDeals,
+  avatarUrl,
+  bannerUrl,
 }: PreviewCardProps) {
   const tierCfg = tier ? TIER_CONFIG[tier as keyof typeof TIER_CONFIG] : null;
   const initials = nameInitials(displayName || 'Creator');
@@ -217,20 +222,25 @@ function PreviewCard({
         border: '1px solid var(--border-hi)',
       }}
     >
-      {/* Header band */}
+      {/* Header band — the creator's banner when they have uploaded one.
+          Flat acid is the FALLBACK, not the default: this is the page that
+          goes to a brand, and a solid rectangle says nothing about the work.
+          Was a three-stop fade through purple and pink, two colours that
+          exist nowhere else in Signal. */}
       <div
         className="h-16"
         style={{
-          // Flat acid. Was a three-stop fade through purple and pink —
-          // two colours that exist nowhere else in Signal.
           background: 'var(--accent)',
+          backgroundImage: bannerUrl ? `url(${JSON.stringify(bannerUrl)})` : undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
         }}
       />
 
       <div className="px-5 pb-5 -mt-8">
         {/* Avatar */}
         <div
-          className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-black mb-3 border-[3px]"
+          className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-black mb-3 border-[3px] overflow-hidden"
           style={{
             background: 'var(--accent)',
             borderColor: 'var(--bg-base)',
@@ -238,7 +248,11 @@ function PreviewCard({
             fontFamily: 'Syne, sans-serif',
           }}
         >
-          {initials}
+          {/* Initials remain the fallback: a missing photo should look
+              deliberate, not broken. */}
+          {avatarUrl
+            ? <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+            : initials}
         </div>
 
         {/* Name + badges */}
@@ -277,7 +291,7 @@ function PreviewCard({
           <div className="flex gap-2 mb-4">
             {showInstagram && (
               <PlatformStatBox
-                icon={<Instagram size={11} strokeWidth={2} />}
+                icon={<PlatformLogo platform="instagram" size={12} />}
                 label="Instagram"
                 value={formatFollowers(igFollowers)}
                 color={PLATFORM_CONFIG.instagram.color}
@@ -285,7 +299,7 @@ function PreviewCard({
             )}
             {showTikTok && (
               <PlatformStatBox
-                icon={<Music2 size={11} strokeWidth={2} />}
+                icon={<PlatformLogo platform="tiktok" size={12} />}
                 label="TikTok"
                 value={formatFollowers(ttFollowers)}
                 color={PLATFORM_CONFIG.tiktok.color}
@@ -293,7 +307,7 @@ function PreviewCard({
             )}
             {showYouTube && (
               <PlatformStatBox
-                icon={<Youtube size={11} strokeWidth={2} />}
+                icon={<PlatformLogo platform="youtube" size={12} />}
                 label="Engagement"
                 value={`${engagementRate}%`}
                 color={PLATFORM_CONFIG.youtube.color}
@@ -557,6 +571,8 @@ export default function MediaKit({ user }: Props) {
           className="w-full lg:w-[360px] shrink-0"
         >
           <PreviewCard
+            avatarUrl={user.avatar_url}
+            bannerUrl={user.banner_url}
             displayName={displayName}
             bio={bio}
             location={location}

@@ -4,6 +4,7 @@ import {
   Instagram, Music2, Youtube, MapPin, Mail, ExternalLink,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
+import PlatformLogo from '../shared/PlatformLogo';
 
 interface PublicProfile {
   full_name: string;
@@ -17,6 +18,11 @@ interface PublicProfile {
   instagram_handle: string;
   tiktok_handle: string;
   location: string;
+  avatar_url?: string | null;
+  /** Media kit header (migration 020). Optional — initials and flat acid
+      remain the fallback, so a creator who has uploaded nothing still gets a
+      page that looks deliberate. */
+  banner_url?: string | null;
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -334,7 +340,13 @@ export default function PublicMediaKit() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           style={{
-            background: 'var(--accent)',
+            // The creator's banner when they have one; flat acid otherwise.
+            // A dark scrim sits over an uploaded image so the name stays
+            // readable whatever they chose — a photo that swallows the
+            // creator's own name is worse than no photo.
+            background: profile.banner_url
+              ? `linear-gradient(rgba(10,10,10,0.55), rgba(10,10,10,0.75)), url(${JSON.stringify(profile.banner_url)}) center/cover`
+              : 'var(--accent)',
             borderRadius: '0 0 28px 28px',
             padding: '36px 28px 28px',
             marginBottom: 32,
@@ -363,10 +375,14 @@ export default function PublicMediaKit() {
               fontFamily: 'Syne, sans-serif',
               border: '3px solid rgba(255,255,255,0.12)',
               flexShrink: 0,
+              overflow: 'hidden',
               marginBottom: 4,
             }}
           >
-            {initials}
+            {profile.avatar_url
+              ? <img src={profile.avatar_url} alt=""
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : initials}
           </div>
 
           {/* Name */}
@@ -405,14 +421,14 @@ export default function PublicMediaKit() {
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
             {profile.instagram_handle && (
               <PlatformBadge
-                icon={<Instagram size={13} strokeWidth={2} />}
+                icon={<PlatformLogo platform="instagram" size={14} />}
                 handle={profile.instagram_handle}
                 color="#e1306c"
               />
             )}
             {profile.tiktok_handle && (
               <PlatformBadge
-                icon={<Music2 size={13} strokeWidth={2} />}
+                icon={<PlatformLogo platform="tiktok" size={14} />}
                 handle={profile.tiktok_handle}
                 color="#ff0050"
               />
@@ -429,7 +445,7 @@ export default function PublicMediaKit() {
         >
           {(profile.instagram_followers ?? 0) > 0 && (
             <StatBox
-              icon={<Instagram size={13} strokeWidth={2} />}
+              icon={<PlatformLogo platform="instagram" size={14} />}
               label="Instagram"
               value={formatFollowers(profile.instagram_followers ?? 0)}
               color="#e1306c"
@@ -445,7 +461,7 @@ export default function PublicMediaKit() {
           )}
           {(profile.tiktok_followers ?? 0) > 0 && (
             <StatBox
-              icon={<Music2 size={13} strokeWidth={2} />}
+              icon={<PlatformLogo platform="tiktok" size={14} />}
               label="TikTok"
               value={formatFollowers(profile.tiktok_followers ?? 0)}
               color="#ff0050"
@@ -453,7 +469,7 @@ export default function PublicMediaKit() {
           )}
           {(profile.youtube_subscribers ?? 0) > 0 && (
             <StatBox
-              icon={<Youtube size={13} strokeWidth={2} />}
+              icon={<PlatformLogo platform="youtube" size={14} />}
               label="YouTube"
               value={formatFollowers(profile.youtube_subscribers ?? 0)}
               color="#ff0000"

@@ -19,6 +19,8 @@ export interface Profile {
   email: string;
   role: UserRole;
   avatar_url?: string | null;
+  /** Media kit header image (migration 020). Public by intent. */
+  banner_url?: string | null;
   // creator-specific
   niche?: string | null;
   /**

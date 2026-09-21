@@ -9,13 +9,25 @@ import {
 import type { Profile, AppNotification } from '../../types';
 import { isAppPage, type AppPage } from '../../lib/router';
 import { PageSkeleton } from './ui';
-import { getNotifications, subscribeToNotifications } from '../../lib/db';
+import {
+  getNotifications, subscribeToNotifications,
+  markNotificationsRead, deleteNotifications,
+} from '../../lib/db';
 
 // ── Types ─────────────────────────────────────────────────────
 
 interface Props {
   user: Profile;
   onNavigate?: (page: AppPage, id?: string | null) => void;
+  /**
+   * Fired after a read or a dismissal has been PERSISTED.
+   *
+   * The unread badge lives in the layout, which holds its own copy of the
+   * notifications. Without this it kept showing a count for things that had
+   * already been read — which is most of why tapping a notification looked
+   * like it had done nothing at all.
+   */
+  onChanged?: () => void;
 }
 
 type FilterTab = 'all' | 'deal' | 'payment' | 'content' | 'training' | 'growth' | 'warning';
@@ -302,7 +314,7 @@ function EmptyNotifications() {
 
 // ── Main component ────────────────────────────────────────────
 
-export default function NotificationCentre({ user, onNavigate }: Props) {
+export default function NotificationCentre({ user, onNavigate, onChanged }: Props) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   // Without this the component started from [] and rendered "You're all set —
   // no notifications" while the request was still in flight, which is a claim
@@ -352,18 +364,38 @@ export default function NotificationCentre({ user, onNavigate }: Props) {
     return order.map((label) => ({ label, items: groups[label] }));
   }, [paginatedNotifications]);
 
+  // ── All three of these PERSIST now ──────────────────────────────────────
+  //
+  // They previously changed the local array and nothing else, so tapping a
+  // notification appeared to do nothing (the unread tint is subtle and the
+  // bell badge lives in another component), and anything "dismissed" or
+  // "cleared" came straight back on refresh. A control that undoes itself is
+  // worse than one that is not there.
+  //
+  // The local update happens FIRST so the row responds immediately, and is
+  // rolled back if the write fails — optimistic, but not dishonest.
+
   function markAsRead(id: string) {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-    );
+    const target = notifications.find(n => n.id === id);
+    if (!target || target.is_read) return;           // nothing to do
+    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, is_read: true } : n)));
+    void markNotificationsRead(user.id, [id]).then(() => onChanged?.());
   }
 
   function dismissNotification(id: string) {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    const snapshot = notifications;
+    setNotifications(prev => prev.filter(n => n.id !== id));
+    void deleteNotifications(user.id, [id]).then(ok => {
+      if (!ok) setNotifications(snapshot);           // put it back
+      else onChanged?.();
+    });
   }
 
   function markAllRead() {
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    const unread = notifications.filter(n => !n.is_read).map(n => n.id);
+    if (unread.length === 0) return;
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    void markNotificationsRead(user.id, unread).then(() => onChanged?.());
   }
 
   function clearAllRead() {
