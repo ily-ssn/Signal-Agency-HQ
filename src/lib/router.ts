@@ -42,6 +42,7 @@ const SLUGS: Record<AppPage, string> = {
   approval:        'approvals',
   comms:           'messages',
   invoices:        'invoices',
+  payouts:         'payouts',
   email:           'email',
   documents:       'documents',
   team:            'team',

@@ -1,0 +1,222 @@
+/**
+ * Signal — what Signal owes creators (staff).
+ *
+ * The other side of the invoice. `invoices` is what the BRAND owes Signal;
+ * this is what SIGNAL owes the CREATOR, and the gap between them is the
+ * commission. They are deliberately not two views of one number — a brand can
+ * pay a creator directly, in which case there is a commission to invoice and
+ * no payout to make.
+ *
+ * A payout is a RECEIPT, not a calculation. The fee and the rate are copied
+ * onto it at the moment it is recorded, so a later change to the bands — or
+ * to the deal — cannot restate what somebody was already paid. That is also
+ * why the fee locks once a payment is sent.
+ *
+ * Nothing here computes money in the browser. `record_payout` takes the deal
+ * id and works the split out in the database from the fee and rate on that
+ * deal, so a payout cannot disagree with the thing it settles.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BanknoteArrowUp, Check, RotateCcw, Wallet } from 'lucide-react';
+import type { Profile } from '../../types';
+import {
+  getPayouts, setPayoutStatus, type PayoutStatus, type PayoutWithCreator,
+} from '../../lib/db';
+import { formatPence } from '../../lib/commission';
+import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip } from '../shared/ui';
+
+interface Props { user: Profile }
+
+const STATUS_LABEL: Record<PayoutStatus, string> = {
+  owed: 'Owed',
+  scheduled: 'Scheduled',
+  sent: 'Sent',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+};
+
+const STATUS_TONE: Record<PayoutStatus, string> = {
+  owed: 'var(--warning)',
+  scheduled: 'var(--text-secondary)',
+  sent: 'var(--success)',
+  failed: 'var(--danger)',
+  cancelled: 'var(--text-faint)',
+};
+
+export default function Payouts({ user }: Props) {
+  const [rows, setRows] = useState<PayoutWithCreator[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [refs, setRefs] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    setRows(await getPayouts());
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const totals = useMemo(() => {
+    const owed = rows.filter(r => r.status === 'owed' || r.status === 'scheduled');
+    return {
+      owedCount: owed.length,
+      owedPence: owed.reduce((t, r) => t + r.net_pence, 0),
+      // Commission on money that has actually moved. Counting it before the
+      // creator is paid would flatter the number.
+      earnedPence: rows.filter(r => r.status === 'sent').reduce((t, r) => t + r.commission_pence, 0),
+    };
+  }, [rows]);
+
+  async function move(row: PayoutWithCreator, status: PayoutStatus) {
+    setBusy(row.id); setError('');
+    const res = await setPayoutStatus(row.id, status, refs[row.id]?.trim() || undefined);
+    setBusy(null);
+    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    await load();
+  }
+
+  if (loading) return <PageSkeleton rows={3} />;
+
+  return (
+    <Page>
+      <PageHeader
+        title="Payouts"
+        subtitle="What Signal owes creators, from the fee and rate agreed on each deal."
+      />
+
+      {error && (
+        <p role="alert" style={{ fontSize: 13, color: 'var(--danger)', margin: '0 0 var(--s-3)' }}>
+          {error}
+        </p>
+      )}
+
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={Wallet}
+          title="Nothing to pay yet"
+          body="A payout is created from a campaign once the fee is set and the work is done. Set fees on the campaign page."
+        />
+      ) : (
+        <>
+          <StatStrip
+            primary={{
+              label: 'Owed to creators',
+              value: formatPence(totals.owedPence),
+              tone: totals.owedCount > 0 ? 'warning' : 'default',
+            }}
+            stats={[
+              { label: 'Awaiting payment', value: totals.owedCount },
+              { label: 'Commission on paid work', value: formatPence(totals.earnedPence), tone: 'success' },
+            ]}
+          />
+
+          <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
+            {rows.map(r => (
+              <Card key={r.id} style={{ padding: 'var(--s-4) var(--s-5)' }}>
+                <div style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {r.creator_name}
+                      </span>
+                      <span style={{
+                        fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+                        padding: '2px 7px', borderRadius: 'var(--r-pill)',
+                        border: '1px solid var(--border)', color: STATUS_TONE[r.status],
+                      }}>
+                        {STATUS_LABEL[r.status]}
+                      </span>
+                    </div>
+                    {r.campaign_title && (
+                      <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
+                        {r.campaign_title}
+                      </p>
+                    )}
+                    <p className="num" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.6 }}>
+                      {formatPence(r.gross_fee_pence, r.currency)} fee · {r.commission_pct}% to Signal
+                      ({formatPence(r.commission_pence, r.currency)})
+                    </p>
+                    {r.reference && (
+                      <p className="num" style={{ fontSize: 12, color: 'var(--text-faint)', margin: '2px 0 0' }}>
+                        Reference {r.reference}
+                      </p>
+                    )}
+                  </div>
+
+                  <div style={{ textAlign: 'right' }}>
+                    <p style={{
+                      fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
+                      color: 'var(--text-faint)', margin: 0,
+                    }}>
+                      Creator receives
+                    </p>
+                    <p className="num" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-primary)', margin: '2px 0 0' }}>
+                      {formatPence(r.net_pence, r.currency)}
+                    </p>
+                  </div>
+                </div>
+
+                {r.status !== 'sent' && r.status !== 'cancelled' && (
+                  <div style={{
+                    display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'center',
+                    marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)',
+                  }}>
+                    <input
+                      value={refs[r.id] ?? ''}
+                      onChange={e => setRefs(m => ({ ...m, [r.id]: e.target.value }))}
+                      placeholder="Payment reference"
+                      aria-label={`Payment reference for ${r.creator_name}`}
+                      style={{
+                        flex: '1 1 160px', minHeight: 44, boxSizing: 'border-box', padding: '0 11px',
+                        background: 'var(--bg-surface)', border: '1px solid var(--border)',
+                        borderRadius: 'var(--r-md)', fontSize: 14, color: 'var(--text-primary)',
+                        fontFamily: 'inherit', outline: 'none',
+                      }}
+                    />
+                    <Button onClick={() => void move(r, 'sent')} disabled={busy === r.id}>
+                      <Check size={14} strokeWidth={2.4} aria-hidden />
+                      {busy === r.id ? 'Saving…' : 'Mark sent'}
+                    </Button>
+                    {r.status !== 'scheduled' && (
+                      <Button tone="secondary" onClick={() => void move(r, 'scheduled')} disabled={busy === r.id}>
+                        Schedule
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {r.status === 'sent' && (
+                  <div style={{
+                    display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap',
+                    marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)',
+                  }}>
+                    <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', alignSelf: 'center' }}>
+                      Sent{r.sent_at ? ` on ${new Date(r.sent_at).toLocaleDateString('en-GB')}` : ''}.
+                    </span>
+                    {/*
+                      A payment can bounce after it is marked sent. Moving it
+                      back to failed clears sent_at, so the timestamp can never
+                      describe a payment that was undone.
+                    */}
+                    <Button tone="ghost" onClick={() => void move(r, 'failed')} disabled={busy === r.id}>
+                      <RotateCcw size={13} strokeWidth={2} aria-hidden />
+                      It bounced
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+
+          <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 'var(--s-4) 0 0', lineHeight: 1.6 }}>
+            <BanknoteArrowUp size={12} strokeWidth={2} aria-hidden style={{ verticalAlign: '-2px' }} />
+            {' '}Marking a payout sent records that it left Signal. It does not move money —
+            that still happens in your bank.
+          </p>
+        </>
+      )}
+    </Page>
+  );
+}

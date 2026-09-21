@@ -10,7 +10,8 @@ import {
 import type { Profile, Deal, DealStage } from '../../types';
 import { StatStrip } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
-import { getCreatorPayouts } from '../../lib/db';
+import { getCreatorPayouts, getMyPayouts, type Payout } from '../../lib/db';
+import { formatPence } from '../../lib/commission';
 
 interface Props {
   user: Profile;
@@ -201,12 +202,18 @@ export default function MyEarnings({ user }: Props) {
   const [forecastLoading, setForecastLoading] = useState(false);
   const [allDeals, setAllDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
+  // The actual payment records (022). The figures above are what the deals
+  // ADD UP TO; these are what Signal has said it owes and whether it has
+  // gone. "Has it been paid?" is the question this page is really opened for,
+  // and until there were payout rows it could not be answered here at all.
+  const [payouts, setPayouts] = useState<Payout[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     getCreatorPayouts(user.id).then(d => {
       if (!cancelled) { setAllDeals(d); setLoading(false); }
     });
+    getMyPayouts(user.id).then(p => { if (!cancelled) setPayouts(p); });
     return () => { cancelled = true; };
   }, [user.id]);
 
@@ -305,6 +312,56 @@ export default function MyEarnings({ user }: Props) {
           Your deal payouts and financial overview
         </p>
       </div>
+
+      {payouts.length > 0 && (
+        <div
+          style={{
+            padding: 'var(--s-4)', background: 'var(--bg-surface)',
+            border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
+          }}
+        >
+          <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 var(--s-3)' }}>
+            Payments
+          </h2>
+          <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
+            {payouts.map(p => (
+              <div
+                key={p.id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 'var(--s-3)', flexWrap: 'wrap',
+                  padding: 'var(--s-3)', background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
+                }}
+              >
+                <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                  <p className="num" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    {formatPence(p.net_pence, p.currency)}
+                  </p>
+                  <p className="num" style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '2px 0 0' }}>
+                    from {formatPence(p.gross_fee_pence, p.currency)} · Signal&rsquo;s {p.commission_pct}%
+                  </p>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{
+                    fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+                    padding: '2px 7px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)',
+                    color: p.status === 'sent' ? 'var(--success)'
+                      : p.status === 'failed' ? 'var(--danger)' : 'var(--warning)',
+                  }}>
+                    {p.status === 'sent' ? 'Paid' : p.status === 'failed' ? 'Payment failed' : 'Awaiting payment'}
+                  </span>
+                  {p.sent_at && (
+                    <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '4px 0 0' }}>
+                      {new Date(p.sent_at).toLocaleDateString('en-GB')}
+                      {p.reference && ` · ${p.reference}`}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Total earned leads — it is the figure a creator actually opens this
           page for. Pending and pipeline are context; four equal cards gave

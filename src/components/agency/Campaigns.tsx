@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Plus, Send, UserPlus, X,
+  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Plus, Send, UserPlus, Wallet, X,
 } from 'lucide-react';
 import type {
   Profile, Opportunity, CampaignStage, CampaignCreator, CampaignCreatorState,
@@ -33,7 +33,7 @@ import {
   selectCreator, declineCreatorForCampaign, setCampaignStage,
   getCampaignSubmissions, setBrandVerdict, setCampaignCreatorState,
   inviteCreatorToOpportunity,
-  setCampaignCreatorResult, setPaymentState,
+  setCampaignCreatorResult, setPaymentState, recordPayout,
   type CampaignCandidate,
 } from '../../lib/db';
 import { formatPence, proposedCommissionPct, splitCommission } from '../../lib/commission';
@@ -41,6 +41,8 @@ import { useRoute } from '../../lib/router';
 import BriefForm from './BriefForm';
 import InviteCreators from './InviteCreators';
 import ShareLinks from './ShareLinks';
+import DealTerms from './DealTerms';
+import CampaignReport from './CampaignReport';
 import {
   Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT,
 } from '../shared/ui';
@@ -162,7 +164,7 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
 // ── Candidate row ──────────────────────────────────────────────
 
 function CandidateRow({
-  c, user, busy, onRun, onShortlist, onUnshortlist, onSelect, onDecline,
+  c, user, busy, onRun, onShortlist, onUnshortlist, onSelect, onDecline, onSaved,
 }: {
   // This tsconfig has no `strict`, so React's implicit `key` is not folded
   // into props types and tsc reports it as an unknown prop. Declared, as the
@@ -176,6 +178,8 @@ function CandidateRow({
   onUnshortlist: () => void;
   onSelect: () => void;
   onDecline: () => void;
+  /** Reload after terms change, so the row shows what was stored. */
+  onSaved: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [rationale, setRationale] = useState('');
@@ -237,14 +241,21 @@ function CandidateRow({
             </p>
           )}
 
-          {cc?.fee_pence != null && (
-            <p className="num" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0' }}>
-              {formatPence(cc.fee_pence, cc.currency ?? 'GBP')} fee
-              {cc.commission_pct != null && (() => {
-                const s = splitCommission(cc.fee_pence!, cc.commission_pct!);
-                return ` · ${cc.commission_pct}% to Signal (${formatPence(s.signalFeePence)}) · creator keeps ${formatPence(s.creatorNetPence)}`;
-              })()}
-            </p>
+          {/*
+            Was a read-only line that rendered only when a fee existed — and a
+            fee could never exist, because nothing in the product could write
+            one. It is an editor now, shown from the moment there is a deal
+            row to attach terms to.
+          */}
+          {cc?.id && (
+            <DealTerms
+              campaignCreatorId={cc.id}
+              feePence={cc.fee_pence ?? null}
+              commissionPct={cc.commission_pct ?? null}
+              paidDirectByBrand={cc.paid_direct_by_brand ?? null}
+              currency={cc.currency}
+              onSaved={onSaved}
+            />
           )}
         </div>
 
@@ -369,11 +380,32 @@ function Workspace({
         </select>
       </div>
 
-      {cc.paid_direct_by_brand && (
+      {cc.paid_direct_by_brand ? (
         <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
           The brand pays this creator directly, so Signal&rsquo;s commission only falls
           due once they have actually been paid.
         </p>
+      ) : (
+        /*
+          Creates the payout record — what Signal owes this creator — from the
+          fee and rate on THIS deal. The split is worked out in the database,
+          not here, so the receipt cannot disagree with the deal it settles.
+          Recording it also locks the fee once the money has gone.
+        */
+        <div style={{ margin: '0 0 var(--s-4)' }}>
+          <Button
+            tone="secondary"
+            onClick={() => onRun(() => recordPayout(cc.id))}
+            disabled={busy || cc.fee_pence == null}
+            title={cc.fee_pence == null ? 'Set the fee first' : undefined}
+          >
+            <Wallet size={14} strokeWidth={2} aria-hidden />
+            {cc.fee_pence == null ? 'Set a fee to record a payout' : 'Record the payout'}
+          </Button>
+          <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.5 }}>
+            Adds it to Payouts. Re-running updates the figures until the money is sent.
+          </p>
+        </div>
       )}
 
       {/* ── Submissions ── */}
@@ -635,6 +667,8 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
         ]}
       />
 
+      <CampaignReport opportunityId={id} />
+
       <ShareLinks opportunityId={id} />
 
       {inviting ? (
@@ -684,6 +718,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
                         : undefined),
               }))}
               onDecline={() => void run(() => declineCreatorForCampaign(id, c.creator_id))}
+              onSaved={() => void load()}
             />
           ))}
         </div>

@@ -1494,9 +1494,17 @@ export interface MutationResult { ok: boolean; error?: string }
 
 /** Not staff → the database refuses. Said in words a person can act on. */
 function rlsMessage(raw: string): string {
-  return /row-level security|permission denied|violates/i.test(raw)
-    ? 'The database refused this change because your account is not Signal staff.'
-    : raw;
+  if (/row-level security|permission denied|violates/i.test(raw)) {
+    return 'The database refused this change because your account is not Signal staff.';
+  }
+  // A dropped connection arrives as "TypeError: Failed to fetch", which was
+  // being rendered verbatim into the UI — caught driving the fee form with
+  // the network unreachable. It tells a staff member nothing and reads like
+  // the page is broken rather than the connection.
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) {
+    return "Couldn't reach the server. Check your connection and try again.";
+  }
+  return raw;
 }
 
 /**
@@ -1513,17 +1521,12 @@ export async function shortlistCreator(
   matchRationale?: string,
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  const { error } = await supabase
-    .from('campaign_creators')
-    .upsert({
-      opportunity_id: opportunityId,
-      creator_id: creatorId,
-      state: 'shortlisted',
-      shortlisted_at: new Date().toISOString(),
-      shortlisted_by: staffId,
-      match_rationale: matchRationale?.trim() || null,
-    }, { onConflict: 'opportunity_id,creator_id' });
-  if (error) { console.error('[db] shortlistCreator:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  // Through the RPC, not a direct upsert. `campaign_creators` grants UPDATE
+  // on nine columns (live_url and the metrics) and `state` is not one of
+  // them, so the on-conflict branch of the old upsert failed with
+  // "permission denied for table campaign_creators" — for staff too.
+  const res = await setDealState(opportunityId, creatorId, 'shortlisted', matchRationale, staffId);
+  if (!res.ok) { console.error('[db] shortlistCreator:', res.error); return res; }
   track('creator_shortlisted', { opportunity_id: opportunityId, creator_id: creatorId });
   return { ok: true };
 }
@@ -1561,21 +1564,33 @@ export async function selectCreator(
   terms?: { feePence?: number; commissionPct?: number; paidDirectByBrand?: boolean },
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  const patch: Record<string, unknown> = {
-    state: 'selected',
-    selected_at: new Date().toISOString(),
-    selected_by: staffId,
-  };
-  if (terms?.feePence !== undefined) patch.fee_pence = terms.feePence;
-  if (terms?.commissionPct !== undefined) patch.commission_pct = terms.commissionPct;
-  if (terms?.paidDirectByBrand !== undefined) patch.paid_direct_by_brand = terms.paidDirectByBrand;
+  // Two calls, because they are two different permissions and two different
+  // facts: the state change is the commitment, the terms are the money. The
+  // direct UPDATE this replaces could write neither — `state`, `fee_pence`
+  // and `commission_pct` are all outside the granted column list.
+  const moved = await setDealState(opportunityId, creatorId, 'selected', undefined, staffId);
+  if (!moved.ok) { console.error('[db] selectCreator:', moved.error); return moved; }
 
-  const { error } = await supabase
-    .from('campaign_creators')
-    .update(patch)
-    .eq('opportunity_id', opportunityId)
-    .eq('creator_id', creatorId);
-  if (error) { console.error('[db] selectCreator:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  const hasTerms = terms?.feePence !== undefined
+    || terms?.commissionPct !== undefined
+    || terms?.paidDirectByBrand !== undefined;
+  if (hasTerms) {
+    const { data: row } = await supabase
+      .from('campaign_creators').select('id')
+      .eq('opportunity_id', opportunityId).eq('creator_id', creatorId).maybeSingle();
+    if (row?.id) {
+      const priced = await setDealTerms(
+        row.id,
+        terms?.feePence ?? null,
+        terms?.commissionPct ?? null,
+        terms?.paidDirectByBrand ?? null,
+      );
+      // The selection stands even if the terms are refused (a sent payout
+      // locks the fee). Reporting it is better than rolling back a
+      // commitment that was legitimately made.
+      if (!priced.ok) return priced;
+    }
+  }
   // A BAND, never the fee. What a named creator was paid is commercially
   // sensitive and stays in Supabase.
   track('creator_selected', {
@@ -1591,12 +1606,8 @@ export async function declineCreatorForCampaign(
   creatorId: string,
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  const { error } = await supabase
-    .from('campaign_creators')
-    .update({ state: 'declined_by_brand' })
-    .eq('opportunity_id', opportunityId)
-    .eq('creator_id', creatorId);
-  if (error) { console.error('[db] declineCreatorForCampaign:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  const res = await setDealState(opportunityId, creatorId, 'declined_by_brand');
+  if (!res.ok) { console.error('[db] declineCreatorForCampaign:', res.error); return res; }
   return { ok: true };
 }
 
@@ -1672,11 +1683,11 @@ export async function setPaymentState(
   state: PaymentState,
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  const { error } = await supabase
-    .from('campaign_creators')
-    .update({ payment_state: state, payment_state_at: new Date().toISOString() })
-    .eq('id', campaignCreatorId);
-  if (error) { console.error('[db] setPaymentState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  // `payment_state` is not a granted column, so the direct update this
+  // replaces failed for everyone, staff included — the dropdown moved on
+  // screen and nothing was written.
+  const res = await setDealPaymentState(campaignCreatorId, state);
+  if (!res.ok) { console.error('[db] setPaymentState:', res.error); return res; }
   track('payment_state_changed', { campaign_id: campaignCreatorId, payment_state: state });
   return { ok: true };
 }
@@ -1834,10 +1845,10 @@ export async function setCampaignCreatorState(
   state: CampaignCreatorState,
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  const { error } = await supabase
-    .from('campaign_creators')
-    .update({ state })
-    .eq('id', campaignCreatorId);
+  const { error } = await supabase.rpc('set_deal_state_by_id', {
+    p_campaign_creator: campaignCreatorId,
+    p_state: state,
+  });
   if (error) { console.error('[db] setCampaignCreatorState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
   return { ok: true };
 }
@@ -2074,4 +2085,417 @@ export async function decideSharedReview(
   });
   if (error) { console.error('[db] decideSharedReview:', error.message); return false; }
   return data === true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Money (022)
+//
+//  Every write here is an RPC. `campaign_creators` grants UPDATE on nine
+//  columns only — live_url and the metrics, which are the creator's own
+//  reporting — and PostgREST refuses everything else for staff as well as
+//  creators. The functions check is_agency_staff() themselves.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type PayoutStatus = 'owed' | 'scheduled' | 'sent' | 'failed' | 'cancelled';
+export type InvoiceStatus = 'draft' | 'issued' | 'paid' | 'void';
+
+export interface Payout {
+  id: string;
+  campaign_creator_id: string;
+  creator_id: string;
+  gross_fee_pence: number;
+  commission_pct: number;
+  commission_pence: number;
+  net_pence: number;
+  currency: string;
+  status: PayoutStatus;
+  reference: string | null;
+  note: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface InvoiceRow {
+  id: string;
+  invoice_number: string | null;
+  opportunity_id: string | null;
+  bill_to: string;
+  bill_to_address: string | null;
+  status: InvoiceStatus;
+  currency: string;
+  subtotal_pence: number;
+  adjustment_pence: number;
+  adjustment_label: string | null;
+  total_pence: number;
+  notes: string | null;
+  issue_date: string | null;
+  due_date: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface InvoiceLineRow {
+  id?: string;
+  campaign_creator_id?: string | null;
+  description: string;
+  quantity: number;
+  unit_pence: number;
+  position: number;
+}
+
+/** Set the agreed fee and rate on a deal. The write that did not exist. */
+export async function setDealTerms(
+  campaignCreatorId: string,
+  feePence: number | null,
+  commissionPct?: number | null,
+  paidDirectByBrand?: boolean | null,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { data, error } = await supabase.rpc('set_deal_terms', {
+    p_campaign_creator: campaignCreatorId,
+    p_fee_pence: feePence,
+    p_commission_pct: commissionPct ?? null,
+    p_paid_direct: paidDirectByBrand ?? null,
+  });
+  if (error) { console.error('[db] setDealTerms:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  // FALSE, not an error, when the deal is locked because a payout has already
+  // been sent. Saying so is the whole point — silently doing nothing here is
+  // how a fee appears to change and does not.
+  if (data !== true) {
+    return { ok: false, error: 'That fee is locked: a payout has already been sent against it.' };
+  }
+  return { ok: true };
+}
+
+export async function setDealState(
+  opportunityId: string,
+  creatorId: string,
+  state: CampaignCreatorState,
+  matchRationale?: string,
+  staffId?: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('set_deal_state', {
+    p_opportunity: opportunityId,
+    p_creator: creatorId,
+    p_state: state,
+    p_rationale: matchRationale ?? null,
+    p_staff: staffId ?? null,
+  });
+  if (error) { console.error('[db] setDealState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+export async function setDealPaymentState(
+  campaignCreatorId: string,
+  state: PaymentState,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('set_deal_payment_state', {
+    p_campaign_creator: campaignCreatorId,
+    p_state: state,
+  });
+  if (error) { console.error('[db] setDealPaymentState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/**
+ * Record what a creator is owed.
+ *
+ * Takes the deal, never the numbers — the split is computed in the database
+ * from the fee and the rate on that deal, so a payout cannot disagree with
+ * the thing it settles.
+ */
+export async function recordPayout(campaignCreatorId: string, note?: string): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('record_payout', {
+    p_campaign_creator: campaignCreatorId,
+    p_note: note ?? null,
+  });
+  if (error) { console.error('[db] recordPayout:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+export async function setPayoutStatus(
+  payoutId: string,
+  status: PayoutStatus,
+  reference?: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('set_payout_status', {
+    p_payout: payoutId,
+    p_status: status,
+    p_reference: reference ?? null,
+  });
+  if (error) { console.error('[db] setPayoutStatus:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+export interface PayoutWithCreator extends Payout {
+  creator_name: string;
+  campaign_title: string | null;
+}
+
+export async function getPayouts(status?: PayoutStatus): Promise<PayoutWithCreator[]> {
+  if (!isSupabaseConfigured) return [];
+  let q = supabase
+    .from('creator_payouts')
+    .select('*, creator:profiles!creator_id(full_name), deal:campaign_creators!campaign_creator_id(opportunities(title))')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (status) q = q.eq('status', status);
+  const { data, error } = await q;
+  if (error) { console.error('[db] getPayouts:', error.message); return []; }
+  return ((data ?? []) as any[]).map(r => ({
+    ...r,
+    creator_name: r.creator?.full_name ?? 'Creator',
+    campaign_title: r.deal?.opportunities?.title ?? null,
+  })) as PayoutWithCreator[];
+}
+
+/** A creator's own payouts. RLS restricts this to them; no filter needed. */
+export async function getMyPayouts(creatorId: string): Promise<Payout[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('creator_payouts')
+    .select('*')
+    .eq('creator_id', creatorId)
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getMyPayouts:', error.message); return []; }
+  return (data ?? []) as Payout[];
+}
+
+// ── Invoices ────────────────────────────────────────────────────────────────
+
+export async function getInvoices(): Promise<InvoiceRow[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) { console.error('[db] getInvoices:', error.message); return []; }
+  return (data ?? []) as InvoiceRow[];
+}
+
+export async function getInvoiceLines(invoiceId: string): Promise<InvoiceLineRow[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('invoice_lines')
+    .select('id, campaign_creator_id, description, quantity, unit_pence, position')
+    .eq('invoice_id', invoiceId)
+    .order('position', { ascending: true });
+  if (error) { console.error('[db] getInvoiceLines:', error.message); return []; }
+  return (data ?? []) as InvoiceLineRow[];
+}
+
+/**
+ * Save a draft, header and lines together.
+ *
+ * Lines are replaced wholesale rather than diffed. An invoice is a small,
+ * ordered list that a person edits as a unit, and matching up edits by id
+ * would be more code guarding against a case — two people editing the same
+ * draft simultaneously — that a two-person agency does not have.
+ *
+ * The TOTAL is never sent. The database computes it from the lines, so what
+ * is stored cannot disagree with what the lines add up to.
+ */
+export async function saveInvoice(
+  header: Partial<InvoiceRow> & { bill_to: string },
+  lines: InvoiceLineRow[],
+  createdBy: string,
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: true };
+
+  const patch = {
+    bill_to: header.bill_to,
+    bill_to_address: header.bill_to_address ?? null,
+    opportunity_id: header.opportunity_id ?? null,
+    adjustment_pence: header.adjustment_pence ?? 0,
+    adjustment_label: header.adjustment_label ?? null,
+    notes: header.notes ?? null,
+    issue_date: header.issue_date || null,
+    due_date: header.due_date || null,
+    currency: header.currency ?? 'GBP',
+  };
+
+  let id = header.id;
+  if (id) {
+    const { error } = await supabase.from('invoices').update(patch).eq('id', id);
+    if (error) { console.error('[db] saveInvoice update:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  } else {
+    const { data, error } = await supabase
+      .from('invoices').insert({ ...patch, created_by: createdBy }).select('id').single();
+    if (error) { console.error('[db] saveInvoice insert:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+    id = data.id;
+  }
+
+  const { error: delErr } = await supabase.from('invoice_lines').delete().eq('invoice_id', id);
+  if (delErr) { console.error('[db] saveInvoice clear lines:', delErr.message); return { ok: false, error: rlsMessage(delErr.message) }; }
+
+  const keep = lines.filter(l => l.description.trim() || l.unit_pence > 0);
+  if (keep.length > 0) {
+    const { error: insErr } = await supabase.from('invoice_lines').insert(
+      keep.map((l, i) => ({
+        invoice_id: id,
+        campaign_creator_id: l.campaign_creator_id ?? null,
+        description: l.description.trim() || 'Item',
+        quantity: l.quantity || 1,
+        unit_pence: Math.max(0, Math.round(l.unit_pence)),
+        position: i,
+      })),
+    );
+    if (insErr) { console.error('[db] saveInvoice lines:', insErr.message); return { ok: false, error: rlsMessage(insErr.message) }; }
+  }
+  return { ok: true, id };
+}
+
+/** Assigns the number. Issuing twice returns the same one. */
+export async function issueInvoice(invoiceId: string): Promise<{ ok: boolean; number?: string; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { data, error } = await supabase.rpc('issue_invoice', { p_invoice: invoiceId });
+  if (error) { console.error('[db] issueInvoice:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true, number: data as string };
+}
+
+export async function setInvoiceStatus(
+  invoiceId: string,
+  status: InvoiceStatus,
+  reason?: string,
+): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const patch: Record<string, unknown> = { status };
+  if (status === 'paid') patch.paid_at = new Date().toISOString();
+  if (status === 'void') { patch.voided_at = new Date().toISOString(); patch.void_reason = reason ?? null; }
+  const { error } = await supabase.from('invoices').update(patch).eq('id', invoiceId);
+  if (error) { console.error('[db] setInvoiceStatus:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/**
+ * Turn a campaign's selected creators into invoice lines.
+ *
+ * The reason the fee had to exist. Retyping figures that are already recorded
+ * is how an invoice comes to disagree with the deal it bills for.
+ */
+export async function invoiceLinesFromCampaign(opportunityId: string): Promise<InvoiceLineRow[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('campaign_creators')
+    .select('id, fee_pence, paid_direct_by_brand, state, profiles!creator_id(full_name)')
+    .eq('opportunity_id', opportunityId)
+    .in('state', ['selected', 'in_production', 'delivered', 'live', 'complete']);
+  if (error) { console.error('[db] invoiceLinesFromCampaign:', error.message); return []; }
+  return ((data ?? []) as any[])
+    // Nothing to bill for a creator the brand pays directly, and a deal with
+    // no fee yet would become a £0 line that looks like a decision.
+    .filter(r => !r.paid_direct_by_brand && r.fee_pence != null)
+    .map((r, i) => ({
+      campaign_creator_id: r.id,
+      description: `${r.profiles?.full_name ?? 'Creator'} — campaign fee`,
+      quantity: 1,
+      unit_pence: r.fee_pence,
+      position: i,
+    }));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Campaign reporting
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CampaignCreatorResult {
+  creator_name: string;
+  avatar_url: string | null;
+  live_url: string | null;
+  views: number | null;
+  reach: number | null;
+  impressions: number | null;
+  engagements: number | null;
+  clicks: number | null;
+  source: string | null;
+  fee_pence: number | null;
+}
+
+export interface CampaignReport {
+  title: string;
+  brand_name: string | null;
+  creators: CampaignCreatorResult[];
+  totals: {
+    creators: number;
+    reported: number;
+    views: number;
+    reach: number;
+    impressions: number;
+    engagements: number;
+    clicks: number;
+    spendPence: number;
+  };
+  /**
+   * Both are null until there is something real to divide.
+   *
+   * A campaign with two of five creators reported would otherwise show a CPM
+   * computed from the WHOLE spend against a fifth of the delivery, which
+   * reads as catastrophic and is simply incomplete. `reported` above is how a
+   * reader knows which it is.
+   */
+  cpmPence: number | null;
+  engagementRate: number | null;
+}
+
+export async function getCampaignReport(opportunityId: string): Promise<CampaignReport | null> {
+  if (!isSupabaseConfigured) return null;
+
+  const [campaign, rows] = await Promise.all([
+    supabase.from('opportunities').select('title, brand_name').eq('id', opportunityId).maybeSingle(),
+    supabase
+      .from('campaign_creators')
+      .select('live_url, metric_views, metric_reach, metric_impressions, metric_engagements, metric_clicks, metrics_source, fee_pence, state, profiles!creator_id(full_name, avatar_url)')
+      .eq('opportunity_id', opportunityId)
+      .in('state', ['selected', 'in_production', 'delivered', 'live', 'complete']),
+  ]);
+
+  if (campaign.error) { console.error('[db] getCampaignReport:', campaign.error.message); return null; }
+  if (!campaign.data) return null;
+
+  const creators: CampaignCreatorResult[] = ((rows.data ?? []) as any[]).map(r => ({
+    creator_name: r.profiles?.full_name ?? 'Creator',
+    avatar_url: r.profiles?.avatar_url ?? null,
+    live_url: r.live_url ?? null,
+    views: r.metric_views, reach: r.metric_reach, impressions: r.metric_impressions,
+    engagements: r.metric_engagements, clicks: r.metric_clicks,
+    source: r.metrics_source ?? null,
+    fee_pence: r.fee_pence ?? null,
+  }));
+
+  const sum = (pick: (c: CampaignCreatorResult) => number | null) =>
+    creators.reduce((t, c) => t + (pick(c) ?? 0), 0);
+
+  const totals = {
+    creators: creators.length,
+    // "Reported" means a metric was actually entered, not that the row exists.
+    reported: creators.filter(c => c.views != null || c.reach != null || c.impressions != null).length,
+    views: sum(c => c.views),
+    reach: sum(c => c.reach),
+    impressions: sum(c => c.impressions),
+    engagements: sum(c => c.engagements),
+    clicks: sum(c => c.clicks),
+    spendPence: sum(c => c.fee_pence),
+  };
+
+  // Impressions where they exist, views otherwise — mixing the two in one
+  // denominator would produce a number that means neither.
+  const denominator = totals.impressions || totals.views;
+
+  return {
+    title: campaign.data.title,
+    brand_name: campaign.data.brand_name ?? null,
+    creators,
+    totals,
+    cpmPence: denominator > 0 && totals.spendPence > 0
+      ? Math.round((totals.spendPence / denominator) * 1000)
+      : null,
+    engagementRate: denominator > 0 && totals.engagements > 0
+      ? (totals.engagements / denominator) * 100
+      : null,
+  };
 }

@@ -1,0 +1,163 @@
+/**
+ * Signal — what a campaign actually did.
+ *
+ * Per-creator metrics were being captured and then never added up. A brand
+ * asking "how did it go?" got a staff member opening six rows and a
+ * calculator, which is both slow and the kind of arithmetic that goes wrong
+ * quietly.
+ *
+ * TWO NUMBERS HERE ARE EASY TO GET WRONG, so they are computed in db.ts and
+ * guarded there:
+ *
+ *   - CPM is null until there is both spend and delivery. A campaign with two
+ *     of five creators reported would otherwise divide the WHOLE spend by a
+ *     fifth of the delivery and read as a disaster rather than as incomplete.
+ *   - The denominator is impressions where they exist and views otherwise,
+ *     never a mix — a sum of the two means neither.
+ *
+ * The count of who has reported is shown next to the totals for the same
+ * reason. A total is only as honest as the share of the campaign it covers.
+ */
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { BarChart3, ExternalLink } from 'lucide-react';
+import { getCampaignReport, type CampaignReport as Report } from '../../lib/db';
+import { formatPence } from '../../lib/commission';
+import { Card, Button, Skeleton } from '../shared/ui';
+
+interface Props { opportunityId: string }
+
+function compact(n: number): string {
+  if (!n) return '—';
+  return new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}
+
+function Metric({ label, value, hint }: { label: string; value: string; hint?: string; key?: React.Key }) {
+  return (
+    <div style={{ minWidth: 84 }}>
+      <p style={{
+        fontSize: 9.5, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
+        color: 'var(--text-faint)', margin: 0,
+      }}>
+        {label}
+      </p>
+      <p className="num" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '2px 0 0' }}>
+        {value}
+      </p>
+      {hint && (
+        <p style={{ fontSize: 10.5, color: 'var(--text-faint)', margin: '1px 0 0' }}>{hint}</p>
+      )}
+    </div>
+  );
+}
+
+export default function CampaignReport({ opportunityId }: Props) {
+  const [report, setReport] = useState<Report | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setReport(await getCampaignReport(opportunityId));
+    setLoading(false);
+  }, [opportunityId]);
+
+  useEffect(() => { if (open) void load(); }, [open, load]);
+
+  if (!open) {
+    return (
+      <div style={{ marginBottom: 'var(--s-4)' }}>
+        <Button tone="secondary" onClick={() => setOpen(true)}>
+          <BarChart3 size={14} strokeWidth={2} aria-hidden />
+          Campaign results
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--s-3)' }}>
+        <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+          Campaign results
+        </h3>
+        <Button tone="ghost" onClick={() => setOpen(false)}>Hide</Button>
+      </div>
+
+      {loading ? (
+        <div style={{ marginTop: 'var(--s-4)' }}><Skeleton h={80} /></div>
+      ) : !report || report.totals.creators === 0 ? (
+        <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 'var(--s-3) 0 0', lineHeight: 1.6 }}>
+          Nobody is confirmed on this campaign yet, so there is nothing to report.
+        </p>
+      ) : (
+        <>
+          <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 var(--s-4)', lineHeight: 1.6 }}>
+            {report.totals.reported} of {report.totals.creators} creators have reported.
+            {report.totals.reported < report.totals.creators
+              && ' Totals below cover only those, so read them as a partial picture.'}
+          </p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
+            <Metric label="Views" value={compact(report.totals.views)} />
+            <Metric label="Reach" value={compact(report.totals.reach)} />
+            <Metric label="Impressions" value={compact(report.totals.impressions)} />
+            <Metric label="Engagements" value={compact(report.totals.engagements)} />
+            <Metric label="Clicks" value={compact(report.totals.clicks)} />
+            <Metric label="Spend" value={formatPence(report.totals.spendPence)} />
+            <Metric
+              label="CPM"
+              value={report.cpmPence != null ? formatPence(report.cpmPence) : '—'}
+              hint={report.cpmPence == null ? 'needs spend and delivery' : undefined}
+            />
+            <Metric
+              label="Engagement"
+              value={report.engagementRate != null ? `${report.engagementRate.toFixed(2)}%` : '—'}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
+            {report.creators.map(c => {
+              const reported = c.views != null || c.reach != null || c.impressions != null;
+              return (
+                <div
+                  key={c.creator_name + (c.live_url ?? '')}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 'var(--s-3)', flexWrap: 'wrap',
+                    padding: 'var(--s-3)', background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
+                  }}
+                >
+                  <span style={{ flex: '1 1 150px', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {c.creator_name}
+                  </span>
+                  <span className="num" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                    {reported
+                      ? `${compact(c.views ?? c.impressions ?? 0)} views · ${compact(c.engagements ?? 0)} engagements`
+                      : 'No results reported yet'}
+                  </span>
+                  {c.source && (
+                    <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>via {c.source}</span>
+                  )}
+                  {c.live_url && (
+                    <a
+                      href={c.live_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32,
+                        fontSize: 12.5, fontWeight: 600, color: 'var(--accent-text)',
+                      }}
+                    >
+                      Live post <ExternalLink size={12} strokeWidth={2} aria-hidden />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}

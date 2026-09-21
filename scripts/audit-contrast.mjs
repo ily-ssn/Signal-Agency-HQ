@@ -44,6 +44,7 @@ const PATHS = {
   comms: '/dashboard/messages',
   email: '/dashboard/email',
   invoices: '/dashboard/invoices',
+  payouts: '/dashboard/payouts',
   documents: '/dashboard/documents',
   team: '/dashboard/team',
   security: '/dashboard/security',
@@ -62,7 +63,7 @@ const ROLES = [
   // The staff side has to be audited too: it shares the tokens but not the
   // layouts, so a contrast failure here is invisible to a creator-only pass.
   { role: 'owner', uid: '22222222-2222-2222-2222-222222222222', email: 'craigh859@gmail.com',
-    pages: ['registrations', 'approval', 'comms', 'email', 'invoices', 'documents', 'team', 'security', 'campaigns'] },
+    pages: ['registrations', 'approval', 'comms', 'email', 'invoices', 'payouts', 'documents', 'team', 'security', 'campaigns'] },
 ];
 
 const AUDIT = () => {

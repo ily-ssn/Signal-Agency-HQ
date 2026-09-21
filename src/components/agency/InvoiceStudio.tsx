@@ -5,10 +5,18 @@
  * the Email Studio: one approved template, staff editing values rather than
  * layout, and what is on screen is exactly what the client receives.
  *
- * IT DOES NOT TRACK INVOICES. The component this replaces was a list of
- * invoices derived from demo fixtures — a second, fake ledger. Finance lives
- * in Airtable now, so this does the one thing Airtable cannot: produce a
- * correct Signal document that someone with no design knowledge can generate.
+ * IT NOW TRACKS INVOICES — and the earlier decision not to was right at the
+ * time. The component this replaced listed invoices derived from DEMO
+ * FIXTURES: a second, fake ledger. What changed is that fees are real (022),
+ * so an invoice can be generated FROM the deal rather than retyped beside it,
+ * and retyping is how an invoice comes to disagree with the campaign it bills.
+ *
+ * Totals are computed in the database from the lines. The figure on screen is
+ * a live preview; the stored one is authoritative, and nothing the browser
+ * sends is trusted as a total.
+ *
+ * If Airtable remains the book of record, `invoices` here is the issuance log
+ * — what was sent, when, for how much — not the accounts.
  *
  * Download prints the same iframe the preview renders, so there is no second
  * layout to keep in step. The browser's print dialog is one extra keystroke
@@ -16,14 +24,20 @@
  * is a document nobody has actually checked.
  */
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Plus, Printer, RotateCcw, Trash2, TriangleAlert } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, FileText, Plus, Printer, RotateCcw, Save, Trash2, TriangleAlert } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   DEFAULT_INVOICE, renderInvoiceHtml, invoiceTotals, invoiceWarnings,
   formatPence, parsePoundsToPence, lineTotalPence,
   type InvoiceModel, type LineItem,
 } from '../../lib/templates/invoice';
+import {
+  getInvoices, getInvoiceLines, saveInvoice, issueInvoice, setInvoiceStatus,
+  invoiceLinesFromCampaign, getCampaigns,
+  type InvoiceRow, type InvoiceStatus,
+} from '../../lib/db';
+import type { Opportunity } from '../../types';
 import { Page, PageHeader, Card, Button } from '../shared/ui';
 
 interface Props { user: Profile }
@@ -67,6 +81,19 @@ export default function InvoiceStudio({ user }: Props) {
   const [rateText, setRateText] = useState<string[]>(['']);
   const frameRef = useRef<HTMLIFrameElement>(null);
 
+  // Persistence state. `editingId` is null for a draft that has never been
+  // saved, which is what separates "Save" from "Update".
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<InvoiceRow[]>([]);
+  const [campaigns, setCampaigns] = useState<Opportunity[]>([]);
+  const [linkedCampaign, setLinkedCampaign] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => { setSaved(await getInvoices()); }, []);
+  useEffect(() => { void reload(); void getCampaigns().then(setCampaigns); }, [reload]);
+
   const totals = useMemo(() => invoiceTotals(inv), [inv]);
   const warnings = useMemo(() => invoiceWarnings(inv), [inv]);
   const previewHtml = useMemo(
@@ -100,7 +127,107 @@ export default function InvoiceStudio({ user }: Props) {
   const reset = useCallback(() => {
     setInv({ ...DEFAULT_INVOICE, issueDate: todayIso(), dueDate: todayIso(30), accountName: DEFAULT_INVOICE.payeeName });
     setRateText(['']);
+    setEditingId(null);
+    setLinkedCampaign('');
+    setNote(''); setError('');
   }, []);
+
+  /**
+   * Pull the campaign's agreed fees in as lines.
+   *
+   * The reason the fee field had to exist. Creators the brand pays directly
+   * are left out — Signal has nothing to bill for them beyond commission,
+   * and a £0 line reads like a decision rather than an omission.
+   */
+  const prefillFrom = useCallback(async (opportunityId: string) => {
+    setLinkedCampaign(opportunityId);
+    if (!opportunityId) return;
+    setBusy(true); setError('');
+    const lines = await invoiceLinesFromCampaign(opportunityId);
+    const campaign = campaigns.find(c => c.id === opportunityId);
+    setBusy(false);
+    if (lines.length === 0) {
+      setError('No billable fees on that campaign yet. Set the fees on the campaign first.');
+      return;
+    }
+    setInv(v => ({
+      ...v,
+      billTo: v.billTo || campaign?.brand_name || '',
+      items: lines.map(l => ({ description: l.description, quantity: l.quantity, unitPence: l.unit_pence })),
+    }));
+    setRateText(lines.map(l => (l.unit_pence / 100).toFixed(2)));
+  }, [campaigns]);
+
+  const persist = useCallback(async () => {
+    if (!inv.billTo.trim()) { setError('Who is this billed to?'); return; }
+    setBusy(true); setError(''); setNote('');
+    const res = await saveInvoice(
+      {
+        id: editingId ?? undefined,
+        bill_to: inv.billTo.trim(),
+        bill_to_address: inv.billToAddress,
+        opportunity_id: linkedCampaign || null,
+        adjustment_pence: inv.adjustmentPence,
+        adjustment_label: inv.adjustmentLabel,
+        notes: inv.notes,
+        issue_date: inv.issueDate,
+        due_date: inv.dueDate,
+      },
+      inv.items.map((it, i) => ({
+        description: it.description, quantity: it.quantity, unit_pence: it.unitPence, position: i,
+      })),
+      user.id,
+    );
+    setBusy(false);
+    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    setEditingId(res.id ?? null);
+    setNote('Saved.');
+    await reload();
+  }, [inv, editingId, linkedCampaign, user.id, reload]);
+
+  const issue = useCallback(async () => {
+    if (!editingId) { setError('Save the draft first.'); return; }
+    setBusy(true); setError(''); setNote('');
+    const res = await issueInvoice(editingId);
+    setBusy(false);
+    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    // The NUMBER comes back from the database, which is the only place it is
+    // allocated. Two people drafting at once cannot produce the same one.
+    if (res.number) setInv(v => ({ ...v, invoiceNumber: res.number! }));
+    setNote(`Issued as ${res.number}.`);
+    await reload();
+  }, [editingId, reload]);
+
+  const openSaved = useCallback(async (row: InvoiceRow) => {
+    setBusy(true); setError(''); setNote('');
+    const lines = await getInvoiceLines(row.id);
+    setBusy(false);
+    setEditingId(row.id);
+    setLinkedCampaign(row.opportunity_id ?? '');
+    setInv(v => ({
+      ...v,
+      invoiceNumber: row.invoice_number ?? '',
+      billTo: row.bill_to,
+      billToAddress: row.bill_to_address ?? '',
+      issueDate: row.issue_date ?? todayIso(),
+      dueDate: row.due_date ?? todayIso(30),
+      adjustmentPence: row.adjustment_pence,
+      adjustmentLabel: row.adjustment_label ?? 'Adjustment',
+      notes: row.notes ?? '',
+      items: lines.length
+        ? lines.map(l => ({ description: l.description, quantity: Number(l.quantity), unitPence: l.unit_pence }))
+        : [{ description: '', quantity: 1, unitPence: 0 }],
+    }));
+    setRateText((lines.length ? lines : [{ unit_pence: 0 }]).map(l => (l.unit_pence / 100).toFixed(2)));
+  }, []);
+
+  const mark = useCallback(async (row: InvoiceRow, status: InvoiceStatus) => {
+    setBusy(true); setError('');
+    const res = await setInvoiceStatus(row.id, status);
+    setBusy(false);
+    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    await reload();
+  }, [reload]);
 
   return (
     <Page width="wide">
@@ -110,7 +237,14 @@ export default function InvoiceStudio({ user }: Props) {
         actions={
           <>
             <Button tone="secondary" onClick={reset}>
-              <RotateCcw size={14} strokeWidth={2} aria-hidden /> Reset
+              <RotateCcw size={14} strokeWidth={2} aria-hidden /> New
+            </Button>
+            <Button tone="secondary" onClick={() => void persist()} disabled={busy}>
+              <Save size={14} strokeWidth={2} aria-hidden />
+              {editingId ? 'Update draft' : 'Save draft'}
+            </Button>
+            <Button tone="secondary" onClick={() => void issue()} disabled={busy || !editingId}>
+              <Check size={14} strokeWidth={2.2} aria-hidden /> Issue
             </Button>
             <Button onClick={download}>
               <Printer size={15} strokeWidth={2.2} aria-hidden /> Download PDF
@@ -118,6 +252,77 @@ export default function InvoiceStudio({ user }: Props) {
           </>
         }
       />
+
+      {(error || note) && (
+        <p
+          role={error ? 'alert' : 'status'}
+          style={{
+            fontSize: 13, margin: '0 0 var(--s-3)', lineHeight: 1.55,
+            color: error ? 'var(--danger)' : 'var(--accent-text)',
+          }}
+        >
+          {error || note}
+        </p>
+      )}
+
+      {/*
+        Build from the campaign rather than retyping it. Every figure here is
+        already recorded against a deal; typing it again is how an invoice and
+        the campaign it bills for come to disagree.
+      */}
+      <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
+        <label style={{ ...labelStyle }} htmlFor="inv-campaign">Build from a campaign</label>
+        <select
+          id="inv-campaign"
+          value={linkedCampaign}
+          onChange={e => void prefillFrom(e.target.value)}
+          style={{ ...fieldStyle, minHeight: 44 }}
+        >
+          <option value="">Not linked to a campaign</option>
+          {campaigns.map(c => (
+            <option key={c.id} value={c.id}>{c.title} — {c.brand_name}</option>
+          ))}
+        </select>
+      </Card>
+
+      {saved.length > 0 && (
+        <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
+          <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 var(--s-3)' }}>
+            Invoices
+          </h3>
+          <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
+            {saved.slice(0, 12).map(row => (
+              <div
+                key={row.id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 'var(--s-3)', flexWrap: 'wrap',
+                  padding: 'var(--s-3)', background: 'var(--bg-elevated)',
+                  border: `1px solid ${row.id === editingId ? 'var(--accent)' : 'var(--border)'}`,
+                  borderRadius: 'var(--r-md)',
+                }}
+              >
+                <FileText size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                  <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                    {row.invoice_number ?? 'Draft'} · {row.bill_to}
+                  </p>
+                  <p className="num" style={{ fontSize: 12, color: 'var(--text-faint)', margin: '2px 0 0' }}>
+                    {formatPence(row.total_pence)} · {row.status}
+                    {row.due_date && row.status === 'issued' && ` · due ${row.due_date}`}
+                  </p>
+                </div>
+                <Button tone="ghost" onClick={() => void openSaved(row)} disabled={busy}>Open</Button>
+                {row.status === 'issued' && (
+                  <Button tone="ghost" onClick={() => void mark(row, 'paid')} disabled={busy}>Mark paid</Button>
+                )}
+                {row.status !== 'void' && row.status !== 'paid' && (
+                  <Button tone="ghost" onClick={() => void mark(row, 'void')} disabled={busy}>Void</Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="email-studio">
         {/* ── Fields ─────────────────────────────────────────── */}
