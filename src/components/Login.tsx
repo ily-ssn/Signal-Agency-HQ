@@ -94,7 +94,7 @@ function riseIn(prefersReduced: boolean | null, delay = 0) {
 function LoginForm({
   email, setEmail, password, setPassword,
   showPass, setShowPass, busy, errorText,
-  loginType, setLoginType, signingUp, setSigningUp, notice, setErrorText,
+  loginType, setLoginType, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText,
   handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken,
 }: {
   email: string; setEmail: (v: string) => void;
@@ -102,6 +102,7 @@ function LoginForm({
   showPass: boolean; setShowPass: (v: boolean) => void;
   busy: boolean; errorText: string;
   loginType: LoginType; setLoginType: (v: LoginType) => void;
+  setCaptchaDown: (v: boolean) => void;
   signingUp: boolean; setSigningUp: (v: boolean) => void; notice: string;
   setErrorText: (v: string) => void;
   handleLogin: (e: React.FormEvent) => void;
@@ -252,7 +253,7 @@ function LoginForm({
             the button so an interactive challenge does not shove the submit
             control off the fold when it does appear. */}
         <div style={{ marginTop: 2 }}>
-          <Turnstile onToken={setCaptchaToken} theme="dark" />
+          <Turnstile onToken={setCaptchaToken} onUnavailable={setCaptchaDown} theme="dark" />
         </div>
 
         <button
@@ -382,6 +383,13 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const [resetNote, setResetNote] = useState('');
   // Empty until Turnstile passes, and emptied again when the token lapses.
   const [captchaToken, setCaptchaToken] = useState('');
+  /**
+   * The challenge could not run. Distinct from "no token yet": one means the
+   * person has not solved it, the other means there is nothing to solve.
+   * Sending an empty token to be verified can only fail, and that is what was
+   * locking people out of the live site.
+   */
+  const [captchaDown, setCaptchaDown] = useState(false);
   const prefersReduced = useReducedMotion();
 
   /**
@@ -429,7 +437,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
 
     // Checked SERVER-side. The token alone proves nothing — it is a string
     // the browser handed us, and only Cloudflare can say whether it is real.
-    if (turnstileEnabled) {
+    if (turnstileEnabled && !captchaDown) {
       setBusy(true);
       const human = await verifyTurnstileToken(captchaToken);
       setBusy(false);
@@ -513,7 +521,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       return;
     }
     setBusy(true);
-    if (turnstileEnabled && !(await verifyTurnstileToken(captchaToken))) {
+    if (turnstileEnabled && !captchaDown && !(await verifyTurnstileToken(captchaToken))) {
       setBusy(false);
       setResetNote("That didn't verify. Refresh the page and try again.");
       return;
@@ -523,7 +531,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
   };
 
-  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, signingUp, setSigningUp, notice, setErrorText };
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText };
 
   // Grid cells are declared as data so the stagger index and the markup
   // cannot fall out of step. Crops are anchored per photograph; none of

@@ -15,6 +15,21 @@
  *
  * Managed mode with pre-clearance off, so most people see nothing at all and
  * only a suspicious session gets an interactive challenge.
+ *
+ * IT CANNOT BE ALLOWED TO LOCK PEOPLE OUT. Whether a challenge is REQUIRED was
+ * originally "is a site key configured", not "did the challenge actually run".
+ * So when Cloudflare's script did not load — an ad blocker, a corporate DNS
+ * filter, a CSP mistake, a bad minute on the network — the form still sent an
+ * empty token to be verified, which can only fail, and the person saw "that
+ * didn't verify, refresh and try again" for ever. Observed on the live site
+ * blocking account creation completely.
+ *
+ * `onUnavailable` is how the widget now says "I could not run". A caller that
+ * gets it must SKIP verification rather than send a token it knows is empty.
+ * That is a deliberate trade: every Signal application is read by a human
+ * before it means anything, so a bot reaching the review queue costs a
+ * moment's attention, while failing closed costs real creators at the front
+ * door and tells them to go and reconfigure their browser.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -63,11 +78,16 @@ function loadScript(): Promise<void> {
 interface Props {
   /** Fires with a token when the challenge passes, and with '' when it lapses. */
   onToken: (token: string) => void;
+  /**
+   * Fires when the challenge could not run at all — script blocked, network
+   * down, Cloudflare erroring. The caller must stop requiring a token.
+   */
+  onUnavailable?: (unavailable: boolean) => void;
   /** 'auto' follows the page; Signal's portal is dark by default. */
   theme?: 'auto' | 'light' | 'dark';
 }
 
-export default function Turnstile({ onToken, theme = 'auto' }: Props) {
+export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -76,6 +96,11 @@ export default function Turnstile({ onToken, theme = 'auto' }: Props) {
   // re-render the widget, which would make the person solve it twice.
   const cb = useRef(onToken);
   useEffect(() => { cb.current = onToken; }, [onToken]);
+  const down = useRef(onUnavailable);
+  useEffect(() => { down.current = onUnavailable; }, [onUnavailable]);
+
+  /** Say it once, from wherever the failure surfaced. */
+  const markUnavailable = () => { setFailed(true); down.current?.(true); };
 
   useEffect(() => {
     if (!SITE_KEY) return;
@@ -92,13 +117,21 @@ export default function Turnstile({ onToken, theme = 'auto' }: Props) {
           // or the form would submit a token the server will reject.
           'expired-callback': () => cb.current(''),
           'timeout-callback': () => cb.current(''),
-          'error-callback': () => { cb.current(''); setFailed(true); },
+          'error-callback': () => { cb.current(''); markUnavailable(); },
         });
       })
-      .catch(() => { if (!cancelled) setFailed(true); });
+      .catch(() => { if (!cancelled) markUnavailable(); });
+
+    // A blocked script can fail SILENTLY: no load event, no error callback,
+    // just nothing. Without this the form waits for a token that will never
+    // arrive and the person is stuck on a button that refuses them.
+    const giveUp = setTimeout(() => {
+      if (!cancelled && !widgetId.current) markUnavailable();
+    }, 6000);
 
     return () => {
       cancelled = true;
+      clearTimeout(giveUp);
       if (widgetId.current && window.turnstile) {
         try { window.turnstile.remove(widgetId.current); } catch { /* already gone */ }
       }
@@ -112,8 +145,7 @@ export default function Turnstile({ onToken, theme = 'auto' }: Props) {
       <div ref={ref} />
       {failed && (
         <p role="alert" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.5 }}>
-          The verification check could not load. Disable any ad blocker for this
-          page, or try again.
+          Couldn&rsquo;t run the bot check &mdash; carrying on without it.
         </p>
       )}
     </div>
