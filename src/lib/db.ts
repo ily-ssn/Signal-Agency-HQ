@@ -924,23 +924,54 @@ export async function createPendingProfile(authUserId: string, reg: {
 }): Promise<ReviewResult> {
   if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
   const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
-  const { error } = await supabase.from('profiles').upsert({
-    id: authUserId,
-    username,
+
+  // What the person actually filled in. NOT role, NOT approval_status.
+  //
+  // This was an upsert that asserted role:'creator' and
+  // approval_status:'pending' every time. The `handle_new_user` trigger has
+  // ALREADY created the profile row by the time anyone reaches this form, so
+  // the upsert lands as an UPDATE — and an update that moves approval_status
+  // is exactly what prevent_self_privilege_escalation (007) exists to refuse.
+  // Anyone whose row was not already 'pending' got "You cannot change your
+  // own approval status" and could not complete registration at all.
+  //
+  // The trigger is right and stays. Who somebody is, and whether they have
+  // been approved, are the database's to decide — a client that states them
+  // is either redundant or wrong.
+  const details = {
     full_name: reg.full_name,
     email: reg.email,
-    role: 'creator',
-    approval_status: 'pending',
     instagram_handle: reg.instagram_handle ?? null,
     tiktok_handle: reg.tiktok_handle ?? null,
     youtube_handle: reg.youtube_handle ?? null,
     niche: reg.niche ?? null,
     niches: reg.niches?.length ? reg.niches : null,
+  };
+
+  const { data: updated, error: updateErr } = await supabase
+    .from('profiles').update(details).eq('id', authUserId).select('id');
+
+  if (updateErr) {
+    console.error('[db] createPendingProfile update:', updateErr.message);
+    return { ok: false, reason: explainWriteFailure(updateErr.message) };
+  }
+  if (updated && updated.length > 0) return { ok: true };
+
+  // No row yet — the signup trigger is missing or did not fire. Insert it,
+  // and only HERE are role and approval_status stated, because there is no
+  // existing value to contradict. The self-insert policy (010) pins both to
+  // 'creator'/'pending' anyway, so a tampered client gains nothing.
+  const { error: insertErr } = await supabase.from('profiles').insert({
+    id: authUserId,
+    username,
+    role: 'creator',
+    approval_status: 'pending',
     joined_at: new Date().toISOString(),
+    ...details,
   });
-  if (error) {
-    console.error('[db] createPendingProfile:', error.message);
-    return { ok: false, reason: explainWriteFailure(error.message) };
+  if (insertErr) {
+    console.error('[db] createPendingProfile insert:', insertErr.message);
+    return { ok: false, reason: explainWriteFailure(insertErr.message) };
   }
   return { ok: true };
 }
