@@ -168,8 +168,19 @@ export async function verifyTurnstileToken(token: string): Promise<boolean> {
       body: JSON.stringify({ token }),
     });
     const data = await res.json().catch(() => ({ ok: false }));
-    return res.ok && data.ok === true;
-  } catch {
+    if (res.ok && data.ok === true) return true;
+    // 503 = the SERVER could not perform the check (secret missing, or
+    // Cloudflare unreachable). That is not evidence about this visitor, and
+    // refusing them for it is a loop they cannot get out of. Distinct from
+    // 403, which means a real token was genuinely rejected.
+    if (res.status === 503 || data?.code === 'unavailable') {
+      console.error('[turnstile] server could not verify — proceeding without the check');
+      return true;
+    }
     return false;
+  } catch {
+    // A network failure reaching our OWN endpoint. Same reasoning.
+    console.error('[turnstile] could not reach the verifier — proceeding without the check');
+    return true;
   }
 }

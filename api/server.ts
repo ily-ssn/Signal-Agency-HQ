@@ -453,7 +453,25 @@ app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
 
   const result = await verifyTurnstile(token, ip);
   if (!result.ok) {
-    // 403, not 400: the request was well-formed and was refused.
+    // SIGNAL'S FAULT vs THE VISITOR'S FAULT — two different answers.
+    //
+    // A missing secret, or Cloudflare being unreachable, is a deploy problem.
+    // Answering 403 to that told a legitimate creator "that didn't verify,
+    // refresh and try again" in a loop they could never escape, because
+    // nothing they did could fix a variable in Vercel. Shayne hit exactly
+    // this on the live site with a VALID token and a widget showing Success.
+    //
+    // 503 says "we could not check", which the client treats as "no check
+    // available" — the same path as a widget that never loaded. /api/health
+    // still reports turnstile:false, which is the loud channel for this.
+    const cannotCheck = result.codes?.some(c =>
+      c === 'not-configured' || c === 'verification-unavailable');
+    if (cannotCheck) {
+      console.error('[turnstile] cannot verify:', result.codes);
+      return res.status(503).json({ ok: false, code: 'unavailable' });
+    }
+    // A token that WAS presented and was genuinely rejected. 403, not 400:
+    // the request was well-formed and was refused.
     return res.status(403).json({ ok: false, error: "That didn't verify. Please try again." });
   }
   return res.json({ ok: true });
