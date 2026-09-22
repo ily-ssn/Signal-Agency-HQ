@@ -24,12 +24,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, ArrowRight, Check, Loader2, Send, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, Send, Upload } from 'lucide-react';
 import type { PendingRegistration, CreatorType } from '../types';
 import { CREATOR_TYPE_LABEL } from '../types';
 import { getMyApplication, saveApplication, type ApplicationDraft } from '../lib/db';
 import { uploadProfileImage } from '../lib/uploadImage';
-import { COUNTRIES } from '../lib/countries';
+import { COUNTRIES, flagEmoji } from '../lib/countries';
 import { Button, EASE_OUT } from './shared/ui';
 
 interface Props {
@@ -66,15 +66,22 @@ const STEPS = ['You', 'Your work', 'Where to find you', 'How you work', 'Your au
 // ── Field primitives ──────────────────────────────────────────
 
 const FIELD: React.CSSProperties = {
-  width: '100%', minHeight: 48, boxSizing: 'border-box', padding: '0 13px',
+  width: '100%', minHeight: 52, boxSizing: 'border-box', padding: '0 15px',
   background: 'var(--bg-surface)', border: '1px solid var(--border)',
-  borderRadius: 'var(--r-md)', fontSize: 16, color: 'var(--text-primary)',
+  // --r-lg, not --r-md. This is the most public-facing surface in the whole
+  // product — the first thing a creator Signal has never met touches — and it
+  // reads softer next to the pill-shaped chips it sits among.
+  borderRadius: 'var(--r-lg)',
+  // 16px minimum: anything smaller and iOS Safari zooms the viewport on
+  // focus, which throws a five-step form around under the person's thumb.
+  fontSize: 16, color: 'var(--text-primary)',
   fontFamily: 'inherit', outline: 'none', caretColor: 'var(--accent)',
+  transition: 'border-color 150ms',
 };
 
 const AREA: React.CSSProperties = {
-  ...FIELD, minHeight: 92, padding: '11px 13px', resize: 'vertical',
-  fontSize: 15, lineHeight: 1.55,
+  ...FIELD, minHeight: 96, padding: '13px 15px', resize: 'vertical',
+  fontSize: 16, lineHeight: 1.6,
 };
 
 function Label({ children, hint, htmlFor }: { children: React.ReactNode; hint?: string; htmlFor?: string }) {
@@ -127,6 +134,77 @@ function Area({
       <Label htmlFor={id} hint={hint}>{label}</Label>
       <textarea id={id} value={value} placeholder={placeholder}
         onChange={e => onChange(e.target.value)} style={AREA} />
+    </div>
+  );
+}
+
+/**
+ * A country picker that is readable when it is OPEN.
+ *
+ * The native <select> is kept deliberately — it is keyboard-operable,
+ * screen-reader-announced, and on a phone it opens the platform's own wheel,
+ * all of which a custom listbox has to reimplement and usually gets wrong.
+ * A creator filling this in on a phone gets the best control by NOT replacing
+ * it.
+ *
+ * But the POPUP is drawn by the operating system, not by this page, and it
+ * does not inherit the field's dark background — only its light text colour.
+ * White popup, near-white options: the list was effectively invisible, which
+ * is what Shayne hit. Chrome does respect background-color and color set on
+ * <option>, so the fix is to state both explicitly rather than let half the
+ * styling carry over.
+ *
+ * Colours are LITERAL here, not var(--…). An OS-rendered popup resolves
+ * custom properties inconsistently across platforms, and a token that fails
+ * to resolve lands back on the unreadable default.
+ */
+function SelectField({
+  id, label, hint, value, onChange, placeholder, options,
+}: {
+  id: string; label: string; hint?: string;
+  value: string; onChange: (v: string) => void; placeholder: string;
+  options: Array<{ value: string; label: string }>;
+}) {
+  const empty = value === '';
+  return (
+    <div style={{ marginBottom: 'var(--s-4)' }}>
+      <Label htmlFor={id} hint={hint}>{label}</Label>
+      <div style={{ position: 'relative' }}>
+        <select
+          id={id}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          style={{
+            ...FIELD,
+            // Room for the chevron, which is ours now — appearance:none drops
+            // the OS arrow so there are not two.
+            paddingRight: 42,
+            appearance: 'none',
+            WebkitAppearance: 'none',
+            MozAppearance: 'none',
+            borderRadius: 'var(--r-lg)',
+            cursor: 'pointer',
+            // The placeholder should read as a prompt, not as an answer.
+            color: empty ? 'var(--text-faint)' : 'var(--text-primary)',
+          }}
+        >
+          <option value="" style={{ background: '#141414', color: '#8a8a85' }}>
+            {placeholder}
+          </option>
+          {options.map(o => (
+            <option key={o.value} value={o.value} style={{ background: '#141414', color: '#f5f5f0' }}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={16} strokeWidth={2} aria-hidden
+          style={{
+            position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+            color: 'var(--text-faint)', pointerEvents: 'none',
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -353,15 +431,19 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
               <Field id="phone" label="Phone (optional)" type="tel" inputMode="tel"
                 value={a.phone ?? ''} onChange={v => set('phone', v)} placeholder="+44 …" />
 
-              <div style={{ marginBottom: 'var(--s-4)' }}>
-                <Label htmlFor="country">Country</Label>
-                <select id="country" value={a.country ?? ''} onChange={e => set('country', e.target.value)} style={FIELD}>
-                  <option value="">Select a country</option>
-                  {COUNTRIES.map(c => (
-                    <option key={c.code} value={c.name}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                id="country"
+                label="Country"
+                value={a.country ?? ''}
+                onChange={v => set('country', v)}
+                placeholder="Select a country"
+                options={COUNTRIES.map(c => ({
+                  value: c.name,
+                  // Flag from the ISO code — emoji, so there is no image to
+                  // load and nothing to go missing on a slow connection.
+                  label: `${flagEmoji(c.code)}  ${c.name}`,
+                }))}
+              />
               <Field id="city" label="City or region (optional)"
                 value={a.city ?? ''} onChange={v => set('city', v)} placeholder="Durham" />
             </>
