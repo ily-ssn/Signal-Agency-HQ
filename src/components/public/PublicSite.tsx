@@ -30,7 +30,11 @@ const BRAND_BOOKING = 'https://cal.com/signal-agency/';
 // them apart. Applying is a form anyone can fill in; the portal is for people
 // already on the roster. Routing "Join Signal" at the login screen was the old
 // shape, and it quietly required a Google account to so much as apply.
-const APPLY_FORM = 'https://airtable.com/appTuHGZ1IVuAOZy6/pag5z8iMLfnxiYkFW/form';
+// The application lives INSIDE Signal now (migration 023). It was an
+// Airtable form, which meant the data a manager reviews and the data that
+// becomes a creator's profile were in two different systems, and an approved
+// creator was asked for all of it a second time on the way in.
+const APPLY_FORM = '/apply';
 const LINKTREE   = 'https://linktr.ee/signalagency';
 
 // Written contact, used in the footer and by the legal pages. Imported

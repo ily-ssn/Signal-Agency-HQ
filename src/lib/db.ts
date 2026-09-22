@@ -2499,3 +2499,112 @@ export async function getCampaignReport(opportunityId: string): Promise<Campaign
       : null,
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Creator applications (023)
+//
+//  The application IS pending_registrations — the table already held the
+//  submission, the status, the reviewer and the notes, and had RLS for
+//  own-read and own-insert. 023 widened it from six fields to the forty a
+//  manager needs. A second table would have meant two inboxes.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Everything an applicant may write. Decision fields are not here. */
+export type ApplicationDraft = Partial<Omit<PendingRegistration,
+  'id' | 'created_at' | 'reviewed_at' | 'reviewed_by' | 'internal_notes' |
+  'review_notes' | 'info_requested' | 'info_requested_at'>>;
+
+/**
+ * The applicant's own view of their application.
+ *
+ * Reads the `my_application` VIEW, not the table. A policy can restrict rows
+ * but cannot hide a column, and `internal_notes` must never reach the person
+ * being written about. The view omits it; the column grants are the backstop.
+ */
+export async function getMyApplication(): Promise<PendingRegistration | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.from('my_application').select('*').maybeSingle();
+  if (error) { console.error('[db] getMyApplication:', error.message); return null; }
+  return (data as PendingRegistration) ?? null;
+}
+
+/**
+ * Save the application without submitting it.
+ *
+ * Upserted on user_id rather than email: a person can change the email on
+ * their own application, and conflicting on email would then create a second
+ * row rather than update theirs.
+ */
+export async function saveApplication(
+  userId: string,
+  draft: ApplicationDraft,
+  submit: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured) return { ok: true };
+
+  const patch: Record<string, unknown> = { ...draft, user_id: userId };
+  if (submit) {
+    patch.status = 'pending';
+    patch.submitted_at = new Date().toISOString();
+  } else if (!draft.status) {
+    patch.status = 'draft';
+  }
+
+  const { error } = await supabase
+    .from('pending_registrations')
+    .upsert(patch, { onConflict: 'user_id' });
+
+  if (error) {
+    console.error('[db] saveApplication:', error.message);
+    // A duplicate email is the one failure an applicant can act on.
+    if (/unique_email_registration|duplicate key/i.test(error.message)) {
+      return { ok: false, error: 'There is already an application with that email address.' };
+    }
+    return { ok: false, error: rlsMessage(error.message) };
+  }
+  return { ok: true };
+}
+
+/** Staff: approve, and copy the application onto the profile. */
+export async function approveApplication(
+  registrationId: string,
+  internalNote?: string,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('approve_application', {
+    p_registration: registrationId,
+    p_internal: internalNote ?? null,
+  });
+  if (error) { console.error('[db] approveApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Staff: move to under review, ask for more, or decline. */
+export async function reviewApplication(
+  registrationId: string,
+  decision: 'under_review' | 'needs_more_info' | 'rejected',
+  message?: string,
+  internalNote?: string,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('review_application', {
+    p_registration: registrationId,
+    p_decision: decision,
+    p_message: message ?? null,
+    p_internal: internalNote ?? null,
+  });
+  if (error) { console.error('[db] reviewApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Staff: add a note without making a decision. */
+export async function addApplicationNote(
+  registrationId: string,
+  note: string,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  // 'under_review' with only an internal note: the note is the point, and
+  // moving an untouched application into review is the honest side effect of
+  // a manager having started to look at it.
+  return reviewApplication(registrationId, 'under_review', undefined, note);
+}

@@ -93,12 +93,92 @@ export interface PendingRegistration {
   website_url?: string | null;
   primary_platform?: string | null;
   oauth_provider: 'google' | 'email';
-  status: ApprovalStatus;
+  status: ApplicationStatus;
   review_notes?: string | null;
   created_at: string;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
+
+  // ── The application proper (023) ──────────────────────────────
+  // Identity
+  legal_name?: string | null;
+  display_name?: string | null;
+  phone?: string | null;
+  country?: string | null;
+  city?: string | null;
+  timezone?: string | null;
+  avatar_url?: string | null;
+  // Creator identity
+  bio?: string | null;
+  primary_niche?: string | null;
+  niches?: string[] | null;
+  languages?: string[] | null;
+  content_formats?: string[] | null;
+  creator_type?: CreatorType | null;
+  portfolio_url?: string | null;
+  media_kit_url?: string | null;
+  // Socials
+  instagram_url?: string | null;
+  tiktok_url?: string | null;
+  youtube_url?: string | null;
+  other_social_urls?: string[] | null;
+  // Business
+  rate_card?: string | null;
+  preferred_currency?: string | null;
+  preferred_campaign_types?: string[] | null;
+  preferred_brand_categories?: string[] | null;
+  excluded_categories?: string[] | null;
+  previous_brands?: string | null;
+  dream_brands?: string | null;
+  available_for_paid?: boolean | null;
+  // Audience — SELF-REPORTED at application time. Do not present these as
+  // verified; a provider-backed figure arrives separately.
+  instagram_followers?: number | null;
+  tiktok_followers?: number | null;
+  youtube_subscribers?: number | null;
+  average_views?: number | null;
+  audience_countries?: string[] | null;
+  audience_age_range?: string | null;
+  audience_gender_split?: string | null;
+  // Consent — timestamps, not booleans
+  terms_accepted_at?: string | null;
+  review_consent_at?: string | null;
+  agreement_signed_at?: string | null;
+  // Review
+  submitted_at?: string | null;
+  /** STAFF ONLY. Never rendered on a creator-facing surface. */
+  internal_notes?: string | null;
+  /** Applicant-visible: what the manager still needs. */
+  info_requested?: string | null;
+  info_requested_at?: string | null;
 }
+
+/**
+ * The application lifecycle.
+ *
+ * `pending` IS the submitted state — it predates the others and
+ * profiles.approval_status mirrors it, so renaming it would be a data
+ * migration for a synonym. See migration 023.
+ */
+export type ApplicationStatus =
+  | 'draft' | 'pending' | 'under_review' | 'approved' | 'rejected' | 'needs_more_info';
+
+export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
+  draft:           'Draft',
+  pending:         'Submitted',
+  under_review:    'Under review',
+  approved:        'Approved',
+  rejected:        'Declined',
+  needs_more_info: 'More information needed',
+};
+
+export type CreatorType = 'ugc' | 'influencer' | 'both';
+
+export const CREATOR_TYPE_LABEL: Record<CreatorType, string> = {
+  ugc:        'UGC creator',
+  influencer: 'Influencer',
+  both:       'Both',
+};
 
 // ── Brand ─────────────────────────────────────────────────────
 export interface Brand {

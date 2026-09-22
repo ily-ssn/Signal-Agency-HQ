@@ -650,6 +650,16 @@ function isAuthCallback(): boolean {
 export default function App() {
   const path = window.location.pathname;
 
+  // /apply is the front door for a new creator. It is not its own page: a
+  // person needs an account before they have an application to fill in, so
+  // this is the sign-in screen, and the application itself is what a pending
+  // account sees once they are through it (see PendingApproval).
+  if (path === '/apply' || path === '/apply/') {
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem('signal_new_creator', 'true'); } catch { /* private mode */ }
+    }
+  }
+
   if (path.startsWith('/kit/')) {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0f', minHeight: '100vh' }} />}>

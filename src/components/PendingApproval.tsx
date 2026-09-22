@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
-import type { Profile } from '../types';
+import type { Profile, PendingRegistration } from '../types';
+import { getMyApplication } from '../lib/db';
+
+const CreatorApplication = React.lazy(() => import('./CreatorApplication'));
 
 // The real address. This screen pointed at hello@signalagency.app — a
 // domain Signal does not own, so a rejected creator asking for a review
@@ -17,6 +20,72 @@ interface Props {
 export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
   const isRejected = user.approval_status === 'rejected';
   const firstName = user.full_name.split(' ')[0];
+
+  /**
+   * A pending account is in one of three places, and the old screen showed the
+   * same "under review" message for all of them:
+   *
+   *   - application not finished  -> they should be FILLING IT IN, not waiting
+   *   - submitted / under review  -> wait
+   *   - more information asked for-> they should be ANSWERING, not waiting
+   *
+   * Two of those three were dead ends. Somebody sent back for a rate card had
+   * no way to supply one; they saw "your application is under review" and no
+   * mention of the question that was actually blocking them.
+   */
+  const [application, setApplication] = useState<PendingRegistration | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void getMyApplication().then(a => { if (live) { setApplication(a); setChecked(true); } });
+    return () => { live = false; };
+  }, []);
+
+  const needsAction = !isRejected && checked
+    && (!application || application.status === 'draft' || application.status === 'needs_more_info');
+
+  if (needsAction) {
+    return (
+      <React.Suspense fallback={<div style={{ background: 'var(--bg-base)', minHeight: '100vh' }} />}>
+        {application?.info_requested && (
+          <div style={{
+            background: 'var(--bg-base)', padding: 'var(--s-5) var(--s-4) 0',
+          }}>
+            <div style={{
+              maxWidth: 620, margin: '0 auto', padding: 'var(--s-4)',
+              background: 'var(--bg-surface)', border: '1px solid var(--warning)',
+              borderRadius: 'var(--r-lg)',
+            }}>
+              <p style={{
+                fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase',
+                color: 'var(--warning)', margin: 0,
+              }}>
+                Signal asked for
+              </p>
+              <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--text-primary)', margin: '8px 0 0' }}>
+                {application.info_requested}
+              </p>
+              <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '10px 0 0' }}>
+                Add it below and submit again — everything you already entered is
+                still here.
+              </p>
+            </div>
+          </div>
+        )}
+        <CreatorApplication
+          userId={user.id}
+          email={user.email}
+          onSubmitted={() => { void onRefresh?.(); setApplication(a => (a ? { ...a, status: 'pending' } : a)); }}
+        />
+      </React.Suspense>
+    );
+  }
+
+  // Still loading the application: hold rather than flash the wrong screen.
+  if (!checked && !isRejected) {
+    return <div style={{ background: 'var(--bg-base)', minHeight: '100svh' }} />;
+  }
 
   return (
     <div

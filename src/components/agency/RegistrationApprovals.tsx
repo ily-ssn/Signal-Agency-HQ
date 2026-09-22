@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw } from 'lucide-react';
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
+import ApplicationDetail from './ApplicationDetail';
 
 interface Props {
   user: Profile;
@@ -20,7 +21,12 @@ function timeAgo(iso: string): string {
 const STATUS_CONFIG = {
   pending:  { label: 'Pending',  color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)',  border: 'rgba(245,165,36,0.2)'  },
   approved: { label: 'Approved', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)', border: 'rgba(62,207,142,0.2)' },
-  rejected: { label: 'Rejected', color: 'var(--danger)', bg: 'rgba(240,68,56,0.10)',   border: 'rgba(240,68,56,0.2)'  },
+  rejected: { label: 'Declined', color: 'var(--danger)', bg: 'rgba(240,68,56,0.10)',   border: 'rgba(240,68,56,0.2)'  },
+  // Added with migration 023. Without entries here STATUS_CONFIG[reg.status]
+  // is undefined and the row throws on `cfg.label`.
+  draft:           { label: 'Draft',            color: 'var(--text-faint)',     bg: 'transparent',           border: 'var(--border)' },
+  under_review:    { label: 'Under review',     color: 'var(--text-secondary)', bg: 'transparent',           border: 'var(--border)' },
+  needs_more_info: { label: 'Info requested',   color: 'var(--warning)',        bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.25)' },
 };
 
 type FilterTab = 'pending' | 'approved' | 'rejected' | 'all';
@@ -33,6 +39,9 @@ export default function RegistrationApprovals({ user }: Props) {
   const [rejectId, setRejectId]           = useState<string | null>(null);
   const [rejectNotes, setRejectNotes]     = useState('');
   const [actionError, setActionError]     = useState('');
+  // The row that is open in full. The list alone was never enough to decide
+  // on somebody — see ApplicationDetail's header.
+  const [openId, setOpenId]               = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -87,6 +96,24 @@ export default function RegistrationApprovals({ user }: Props) {
     { key: 'rejected', label: 'Rejected' },
     { key: 'all',      label: 'All'      },
   ];
+
+  const open = openId ? registrations.find(r => r.id === openId) ?? null : null;
+
+  // The full application, in place of the list. A separate route would let a
+  // manager land on a detail page with no list loaded behind it; this keeps
+  // one loaded set and one back button.
+  if (open) {
+    return (
+      <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 820, paddingBottom: 80 }}>
+        <ApplicationDetail
+          application={open}
+          user={user}
+          onBack={() => setOpenId(null)}
+          onChanged={() => { void load(); }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 80 }}>
@@ -217,7 +244,7 @@ export default function RegistrationApprovals({ user }: Props) {
         <div className="flex flex-col gap-3">
           {filtered.map((reg, i) => {
             const cfg = STATUS_CONFIG[reg.status];
-            const isPending = reg.status === 'pending';
+            const isDecided = reg.status === 'approved' || reg.status === 'rejected';
             const handle = reg.instagram_handle || reg.tiktok_handle || reg.youtube_handle;
             const platform = reg.primary_platform || (reg.instagram_handle ? 'Instagram' : reg.tiktok_handle ? 'TikTok' : 'YouTube');
             const initials = reg.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -277,43 +304,33 @@ export default function RegistrationApprovals({ user }: Props) {
                   </div>
                 </div>
 
-                {/* Actions (pending only) */}
-                {isPending && (
+                {/*
+                  ONE action, and it opens the application.
+                  Approve and Reject used to sit here, on a row showing a name,
+                  an email and a handle — a manager was deciding somebody's
+                  place on the roster from three fields. The decision now lives
+                  next to the rates, the audience and the categories they
+                  refuse, where it can actually be made.
+                */}
+                {!isDecided && (
                   <div
                     className="flex gap-2 px-4 pb-4"
                     style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}
                   >
                     <motion.button
                       whileTap={{ scale: 0.96 }}
-                      onClick={() => handleApprove(reg)}
-                      disabled={actioning === reg.id || !reg.user_id}
+                      onClick={() => setOpenId(reg.id)}
+                      disabled={!reg.user_id}
                       className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
                       style={{
-                        background: 'rgba(62,207,142,0.12)',
-                        color: 'var(--success)',
-                        border: '1px solid rgba(62,207,142,0.25)',
+                        background: 'var(--accent-dim)',
+                        color: 'var(--accent-text)',
+                        border: '1px solid var(--accent)',
                         cursor: reg.user_id ? 'pointer' : 'not-allowed',
-                        opacity: actioning === reg.id ? 0.6 : 1,
+                        minHeight: 44,
                       }}
                     >
-                      <Check size={14} strokeWidth={2.5} />
-                      Approve
-                    </motion.button>
-                    <motion.button
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setRejectId(reg.id)}
-                      disabled={actioning === reg.id || !reg.user_id}
-                      className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
-                      style={{
-                        background: 'rgba(240,68,56,0.08)',
-                        color: 'var(--danger)',
-                        border: '1px solid rgba(240,68,56,0.2)',
-                        cursor: reg.user_id ? 'pointer' : 'not-allowed',
-                        opacity: actioning === reg.id ? 0.6 : 1,
-                      }}
-                    >
-                      <X size={14} strokeWidth={2.5} />
-                      Reject
+                      Review application
                     </motion.button>
                   </div>
                 )}

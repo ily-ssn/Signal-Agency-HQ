@@ -1,0 +1,454 @@
+/**
+ * Signal — one creator application, in full (staff).
+ *
+ * WHAT THIS ADDS. The approvals page was a LIST with an Approve and a Reject
+ * button on each row. A manager could see a name, an email and a handle, and
+ * was expected to decide from that. Everything a decision actually rests on —
+ * rates, audience, the categories somebody refuses, what they have already
+ * done — either was not collected or was not shown.
+ *
+ * THREE DECISIONS, NOT TWO. "Needs more information" is the one that was
+ * missing and the one that gets used most: an application that is 90% right
+ * and missing a rate card had to be rejected outright, which loses the
+ * creator. Asking now sends them a note and reopens their form.
+ *
+ * INTERNAL NOTES ARE INTERNAL. They are appended with a timestamp, never
+ * replaced, and the applicant cannot read them — `my_application` omits the
+ * column and the table grant does not include it. The note a manager writes
+ * about somebody is not a message to them; `info_requested` is.
+ *
+ * LINKS OPEN IN A NEW TAB. The job here is to go and look at the person's
+ * actual work, so every handle and URL is clickable and none of them take the
+ * manager away from a half-finished review.
+ */
+
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ArrowLeft, Check, ExternalLink, Info, Mail, MapPin, MessageSquareWarning, Phone, X,
+} from 'lucide-react';
+import type { PendingRegistration, Profile } from '../../types';
+import { APPLICATION_STATUS_LABEL, CREATOR_TYPE_LABEL } from '../../types';
+import { approveApplication, reviewApplication, addApplicationNote } from '../../lib/db';
+import { Card, Button } from '../shared/ui';
+
+interface Props {
+  application: PendingRegistration;
+  user: Profile;
+  onBack: () => void;
+  onChanged: () => void;
+}
+
+type Pending = 'approve' | 'decline' | 'info' | 'note' | null;
+
+const AREA: React.CSSProperties = {
+  width: '100%', minHeight: 84, boxSizing: 'border-box', resize: 'vertical',
+  background: 'var(--bg-surface)', border: '1px solid var(--border)',
+  borderRadius: 'var(--r-md)', padding: '10px 12px',
+  fontSize: 14, lineHeight: 1.55, color: 'var(--text-primary)',
+  outline: 'none', fontFamily: 'inherit',
+};
+
+function socialUrl(kind: 'instagram' | 'tiktok' | 'youtube', handle: string, explicit?: string | null): string {
+  if (explicit) return explicit;
+  const h = handle.replace(/^@+/, '');
+  if (kind === 'instagram') return `https://instagram.com/${h}`;
+  if (kind === 'tiktok') return `https://tiktok.com/@${h}`;
+  return `https://youtube.com/@${h}`;
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode; key?: React.Key }) {
+  return (
+    <div style={{ display: 'flex', gap: 'var(--s-3)', padding: '9px 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{
+        flex: '0 0 150px', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+        textTransform: 'uppercase', color: 'var(--text-faint)', paddingTop: 2,
+      }}>
+        {label}
+      </span>
+      <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.6 }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Renders a value, or says plainly that it was not given. */
+function Val({ v }: { v?: string | number | null }) {
+  const empty = v === null || v === undefined || String(v).trim() === '';
+  return empty
+    ? <span style={{ color: 'var(--text-faint)' }}>Not given</span>
+    : <>{String(v)}</>;
+}
+
+function Tags({ list }: { list?: string[] | null }) {
+  if (!list?.length) return <span style={{ color: 'var(--text-faint)' }}>Not given</span>;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      {list.map(t => (
+        <span key={t} style={{
+          fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 'var(--r-pill)',
+          background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)',
+        }}>
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Link({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href} target="_blank" rel="noopener noreferrer"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32,
+        fontSize: 14, fontWeight: 600, color: 'var(--accent-text)', wordBreak: 'break-all',
+      }}
+    >
+      {children}
+      <ExternalLink size={12} strokeWidth={2} aria-hidden style={{ flexShrink: 0 }} />
+    </a>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
+      <h3 style={{
+        fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase',
+        color: 'var(--text-faint)', margin: '0 0 var(--s-2)',
+      }}>
+        {title}
+      </h3>
+      {children}
+    </Card>
+  );
+}
+
+export default function ApplicationDetail({ application: a, user, onBack, onChanged }: Props) {
+  const [pending, setPending] = useState<Pending>(null);
+  const [message, setMessage] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const decided = a.status === 'approved' || a.status === 'rejected';
+
+  const run = useCallback(async (fn: () => Promise<{ ok: boolean; reason?: string }>) => {
+    setBusy(true); setError('');
+    const res = await fn();
+    setBusy(false);
+    if (!res.ok) { setError(res.reason ?? 'That did not save.'); return; }
+    setPending(null); setMessage(''); setNote('');
+    onChanged();
+  }, [onChanged]);
+
+  const socials = useMemo(() => ([
+    { kind: 'instagram' as const, handle: a.instagram_handle, url: a.instagram_url, label: 'Instagram', followers: a.instagram_followers },
+    { kind: 'tiktok' as const, handle: a.tiktok_handle, url: a.tiktok_url, label: 'TikTok', followers: a.tiktok_followers },
+    { kind: 'youtube' as const, handle: a.youtube_handle, url: a.youtube_url, label: 'YouTube', followers: a.youtube_subscribers },
+  ].filter(s => s.handle || s.url)), [a]);
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', marginBottom: 'var(--s-4)', flexWrap: 'wrap' }}>
+        <Button tone="ghost" onClick={onBack}>
+          <ArrowLeft size={15} strokeWidth={2} aria-hidden /> All applications
+        </Button>
+        <span style={{
+          fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+          padding: '3px 9px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)',
+          color: a.status === 'approved' ? 'var(--success)'
+            : a.status === 'rejected' ? 'var(--danger)'
+            : a.status === 'needs_more_info' ? 'var(--warning)' : 'var(--text-secondary)',
+        }}>
+          {APPLICATION_STATUS_LABEL[a.status]}
+        </span>
+      </div>
+
+      {/* ── Who ── */}
+      <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
+        <div style={{ display: 'flex', gap: 'var(--s-4)', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div aria-hidden style={{
+            width: 72, height: 72, flexShrink: 0, borderRadius: 'var(--r-lg)', overflow: 'hidden',
+            background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 22, fontWeight: 800, color: 'var(--text-secondary)',
+          }}>
+            {a.avatar_url
+              ? <img src={a.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : (a.display_name ?? a.full_name ?? '?').slice(0, 2).toUpperCase()}
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
+              {a.display_name || a.full_name}
+            </h2>
+            {a.legal_name && a.legal_name !== a.display_name && (
+              <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '2px 0 0' }}>
+                Legally {a.legal_name}
+              </p>
+            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-3)', marginTop: 8 }}>
+              <a href={`mailto:${a.email}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, fontSize: 13.5, color: 'var(--accent-text)' }}>
+                <Mail size={13} strokeWidth={2} aria-hidden /> {a.email}
+              </a>
+              {a.phone && (
+                <a href={`tel:${a.phone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                  <Phone size={13} strokeWidth={2} aria-hidden /> {a.phone}
+                </a>
+              )}
+              {(a.city || a.country) && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                  <MapPin size={13} strokeWidth={2} aria-hidden />
+                  {[a.city, a.country].filter(Boolean).join(', ')}
+                </span>
+              )}
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '10px 0 0' }}>
+              Applied {new Date(a.submitted_at ?? a.created_at).toLocaleDateString('en-GB', {
+                day: 'numeric', month: 'long', year: 'numeric',
+              })}
+            </p>
+          </div>
+        </div>
+
+        {a.bio && (
+          <p style={{
+            fontSize: 14.5, lineHeight: 1.65, color: 'var(--text-secondary)',
+            margin: 'var(--s-4) 0 0', paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)',
+            whiteSpace: 'pre-wrap',
+          }}>
+            {a.bio}
+          </p>
+        )}
+      </Card>
+
+      {/* ── Go and look at them ── */}
+      <Section title="Where to look">
+        {socials.length === 0 && !a.portfolio_url && !a.media_kit_url ? (
+          <p style={{ fontSize: 14, color: 'var(--text-faint)', margin: 0 }}>
+            Nothing to look at — worth asking for before deciding.
+          </p>
+        ) : (
+          <>
+            {socials.map(s => (
+              <Row key={s.kind} label={s.label}>
+                <Link href={socialUrl(s.kind, s.handle ?? '', s.url)}>
+                  @{(s.handle ?? '').replace(/^@+/, '') || s.url}
+                </Link>
+                {s.followers != null && (
+                  <span className="num" style={{ fontSize: 13, color: 'var(--text-faint)', marginLeft: 8 }}>
+                    {new Intl.NumberFormat('en-GB').format(s.followers)} claimed
+                  </span>
+                )}
+              </Row>
+            ))}
+            {a.portfolio_url && <Row label="Portfolio"><Link href={a.portfolio_url}>{a.portfolio_url}</Link></Row>}
+            {a.media_kit_url && <Row label="Media kit"><Link href={a.media_kit_url}>{a.media_kit_url}</Link></Row>}
+            {a.other_social_urls?.map(u => (
+              <Row key={u} label="Also"><Link href={u}>{u}</Link></Row>
+            ))}
+          </>
+        )}
+        <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 'var(--s-3) 0 0', lineHeight: 1.55 }}>
+          Follower counts are the creator&rsquo;s own figures, not verified.
+        </p>
+      </Section>
+
+      <Section title="What they make">
+        <Row label="Main category"><Val v={a.primary_niche} /></Row>
+        <Row label="Also covers"><Tags list={a.niches} /></Row>
+        <Row label="Creator type"><Val v={a.creator_type ? CREATOR_TYPE_LABEL[a.creator_type] : null} /></Row>
+        <Row label="Formats"><Tags list={a.content_formats} /></Row>
+        <Row label="Languages"><Tags list={a.languages} /></Row>
+      </Section>
+
+      <Section title="How they work">
+        <Row label="Rates"><Val v={a.rate_card} /></Row>
+        <Row label="Wants"><Tags list={a.preferred_campaign_types} /></Row>
+        <Row label="Likes working with"><Tags list={a.preferred_brand_categories} /></Row>
+        {/* Given its own colour: putting a creator in front of a brand they
+            have refused costs Signal both relationships at once. */}
+        <Row label="Will NOT promote">
+          {a.excluded_categories?.length
+            ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {a.excluded_categories.map(t => (
+                  <span key={t} style={{
+                    fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-pill)',
+                    background: 'var(--bg-elevated)', border: '1px solid var(--danger)', color: 'var(--danger)',
+                  }}>
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )
+            : <span style={{ color: 'var(--text-faint)' }}>Nothing excluded</span>}
+        </Row>
+        <Row label="Worked with"><Val v={a.previous_brands} /></Row>
+        <Row label="Would love"><Val v={a.dream_brands} /></Row>
+        <Row label="Available now">
+          {a.available_for_paid == null
+            ? <span style={{ color: 'var(--text-faint)' }}>Not said</span>
+            : a.available_for_paid ? 'Yes' : 'Not right now'}
+        </Row>
+      </Section>
+
+      <Section title="Their audience (self-reported)">
+        <Row label="Average views"><Val v={a.average_views != null ? new Intl.NumberFormat('en-GB').format(a.average_views) : null} /></Row>
+        <Row label="Age range"><Val v={a.audience_age_range} /></Row>
+        <Row label="Gender split"><Val v={a.audience_gender_split} /></Row>
+        <Row label="Countries"><Tags list={a.audience_countries} /></Row>
+      </Section>
+
+      <Section title="Consent">
+        <Row label="Terms accepted">
+          <Val v={a.terms_accepted_at ? new Date(a.terms_accepted_at).toLocaleString('en-GB') : null} />
+        </Row>
+        <Row label="Review consent">
+          <Val v={a.review_consent_at ? new Date(a.review_consent_at).toLocaleString('en-GB') : null} />
+        </Row>
+        <Row label="Creator agreement">
+          {a.agreement_signed_at
+            ? new Date(a.agreement_signed_at).toLocaleString('en-GB')
+            : <span style={{ color: 'var(--text-faint)' }}>Not signed — separate from the application</span>}
+        </Row>
+      </Section>
+
+      {/* ── Internal notes: staff only ── */}
+      <Section title="Internal notes — not shown to the creator">
+        {a.internal_notes ? (
+          <p style={{
+            fontSize: 13.5, lineHeight: 1.65, color: 'var(--text-secondary)',
+            whiteSpace: 'pre-wrap', margin: '0 0 var(--s-3)',
+          }}>
+            {a.internal_notes}
+          </p>
+        ) : (
+          <p style={{ fontSize: 13.5, color: 'var(--text-faint)', margin: '0 0 var(--s-3)' }}>
+            Nothing yet.
+          </p>
+        )}
+        <textarea
+          value={note} onChange={e => setNote(e.target.value)}
+          placeholder="What you found when you looked. Appended with a timestamp, never overwritten."
+          aria-label="Add an internal note"
+          style={AREA}
+        />
+        <div style={{ marginTop: 'var(--s-2)' }}>
+          <Button
+            tone="secondary"
+            onClick={() => void run(() => addApplicationNote(a.id, note.trim()))}
+            disabled={busy || !note.trim()}
+          >
+            Add note
+          </Button>
+        </div>
+      </Section>
+
+      {a.info_requested && (
+        <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)', borderColor: 'var(--warning)' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
+            <strong style={{ color: 'var(--text-primary)' }}>Asked for: </strong>
+            {a.info_requested}
+          </p>
+        </Card>
+      )}
+
+      {/* ── The decision ── */}
+      {error && (
+        <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: '0 0 var(--s-3)' }}>
+          {error}
+        </p>
+      )}
+
+      {decided ? (
+        <Card style={{ padding: 'var(--s-4)' }}>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
+            {a.status === 'approved'
+              ? 'Approved. Their profile was built from this application and they have creator access.'
+              : `Declined${a.review_notes ? `: ${a.review_notes}` : '.'}`}
+          </p>
+        </Card>
+      ) : (
+        <Card style={{ padding: 'var(--s-5)' }}>
+          {pending === null && (
+            <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
+              <Button onClick={() => setPending('approve')} disabled={busy}>
+                <Check size={15} strokeWidth={2.4} aria-hidden /> Approve
+              </Button>
+              <Button tone="secondary" onClick={() => setPending('info')} disabled={busy}>
+                <Info size={14} strokeWidth={2} aria-hidden /> Request more information
+              </Button>
+              <Button tone="ghost" onClick={() => setPending('decline')} disabled={busy}>
+                <X size={14} strokeWidth={2} aria-hidden /> Decline
+              </Button>
+            </div>
+          )}
+
+          {pending === 'approve' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 var(--s-3)', lineHeight: 1.6 }}>
+                This gives {a.display_name || a.full_name} creator access and builds
+                their profile from this application. They will not be asked for any
+                of it again.
+              </p>
+              <textarea value={note} onChange={e => setNote(e.target.value)}
+                placeholder="An internal note about why, optional." aria-label="Internal note" style={AREA} />
+              <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                <Button onClick={() => void run(() => approveApplication(a.id, note.trim() || undefined))} disabled={busy}>
+                  {busy ? 'Approving…' : 'Approve and activate'}
+                </Button>
+                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              </div>
+            </>
+          )}
+
+          {pending === 'info' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 var(--s-3)', lineHeight: 1.6 }}>
+                This goes straight to them and reopens their application so they can
+                answer. Be specific about what is missing.
+              </p>
+              <textarea value={message} onChange={e => setMessage(e.target.value)}
+                placeholder="Could you add a rate card, and the link to your TikTok?"
+                aria-label="What information is needed" style={AREA} />
+              <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                <Button
+                  onClick={() => void run(() => reviewApplication(a.id, 'needs_more_info', message.trim(), note.trim() || undefined))}
+                  disabled={busy || !message.trim()}
+                >
+                  <MessageSquareWarning size={14} strokeWidth={2} aria-hidden />
+                  {busy ? 'Sending…' : 'Send the request'}
+                </Button>
+                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              </div>
+            </>
+          )}
+
+          {pending === 'decline' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 var(--s-3)', lineHeight: 1.6 }}>
+                A reason is optional, and it is shown to them. If the application is
+                simply incomplete, ask for more information instead — declining is
+                harder to undo than asking.
+              </p>
+              <textarea value={message} onChange={e => setMessage(e.target.value)}
+                placeholder="Optional. Shown to the creator." aria-label="Reason for declining" style={AREA} />
+              <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                <Button
+                  onClick={() => void run(() => reviewApplication(a.id, 'rejected', message.trim() || undefined, note.trim() || undefined))}
+                  disabled={busy}
+                >
+                  {busy ? 'Saving…' : 'Decline this application'}
+                </Button>
+                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
