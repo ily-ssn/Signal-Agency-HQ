@@ -2601,7 +2601,24 @@ export async function saveApplication(
     if (/unique_email_registration|duplicate key/i.test(error.message)) {
       return { ok: false, error: 'There is already an application with that email address.' };
     }
-    return { ok: false, error: rlsMessage(error.message) };
+    // NOT rlsMessage. That text — "your account is not Signal staff" — was
+    // written for a STAFF action being refused. A creator saving their own
+    // application is not attempting a staff action, so it is both confusing
+    // and untrue, and it sends them looking for a permissions problem that
+    // does not exist.
+    //
+    // The real cause is the own-update policy (023): it reads the EXISTING
+    // row's status, so once an application is approved or declined its owner
+    // can no longer edit it. Correct, but it produces a form that renders and
+    // cannot save, which has to be said plainly and with a way out.
+    if (/row-level security|permission denied|violates/i.test(error.message)) {
+      return {
+        ok: false,
+        error: 'This application has already been decided, so it can no longer be edited. '
+             + 'Reopen it from your application status page to start a fresh one.',
+      };
+    }
+    return { ok: false, error: error.message };
   }
   return { ok: true };
 }
