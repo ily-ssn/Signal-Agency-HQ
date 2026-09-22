@@ -65,8 +65,14 @@ function SectionHeader({ title, actionLabel, onAction }: {
           onClick={onAction}
           className="ch-link"
           style={{
+            // minHeight 44. These are the creator's primary way into
+            // campaigns, opportunities and money from their landing page, and
+            // they were 27px — under the floor the rest of the app holds to,
+            // and measurably fiddly on a 390px screen. The text does not
+            // move; the hit area grows around it.
             display: 'inline-flex', alignItems: 'center', gap: 3,
-            background: 'none', border: 'none', cursor: 'pointer', padding: '4px 2px',
+            background: 'none', border: 'none', cursor: 'pointer',
+            padding: '0 2px', minHeight: 44,
             fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)',
           }}
         >
@@ -762,7 +768,11 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                   className="ch-link"
                   style={{
                     fontSize: 12.5, fontWeight: 700, color: GREEN,
-                    background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+                    // 19px tall before this. It is the call to action on the
+                    // profile-completion card — the one thing that page is
+                    // asking a new creator to do.
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    padding: 0, minHeight: 44,
                     display: 'inline-flex', alignItems: 'center', gap: 5,
                   }}
                 >

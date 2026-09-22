@@ -80,8 +80,13 @@ export interface CommissionSplit {
  * something new.
  */
 export function splitCommission(feePence: number, pct: number): CommissionSplit {
-  const fee = Math.max(0, Math.round(feePence));
-  const rate = Math.min(100, Math.max(0, pct));
+  // Number.isFinite, not just a null check. Math.round(NaN) is NaN and
+  // Math.max(0, NaN) is NaN, so a single bad value propagated all the way to
+  // "£NaN" on a creator's earnings page. Callers do guard, but this is the
+  // last thing between bad data and a number somebody reads, and a money
+  // function should be total.
+  const fee = Number.isFinite(feePence) ? Math.max(0, Math.round(feePence)) : 0;
+  const rate = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0;
   // Round the commission, then subtract — so the two parts always sum back to
   // the fee exactly. Rounding both independently can lose or gain a penny.
   const signalFeePence = Math.round((fee * rate) / 100);

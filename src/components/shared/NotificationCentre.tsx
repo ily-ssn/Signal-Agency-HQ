@@ -438,7 +438,10 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             disabled={unreadCount === 0}
             style={{
               background: 'none', border: 'none', cursor: unreadCount === 0 ? 'default' : 'pointer',
+              // 20px tall before this, and it is the only bulk action on the
+              // page. Padding, so the label stays where it was.
               display: 'flex', alignItems: 'center', gap: 5,
+              minHeight: 44, padding: '0 2px',
               fontSize: 13, fontWeight: 600,
               color: unreadCount === 0 ? 'var(--text-faint)' : 'var(--accent-text)',
             }}

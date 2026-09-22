@@ -2,8 +2,10 @@
  * Signal — Cloudflare Turnstile widget.
  *
  * Protects the two forms that have no session behind them yet: sign-in and
- * password reset. The apply-to-Signal form lives on Airtable and is outside
- * this app entirely, so it is NOT covered here — Airtable's own controls are
+ * password reset. The apply-to-Signal form is now /apply, inside this app
+ * (P0), and is NOT yet covered here — it sits behind authentication, so a
+ * bot would need an account first. Worth revisiting if open signup arrives.
+ * The old note said Airtable's controls were
  * what guard that.
  *
  * THE TOKEN IS NOT THE PROTECTION. A token produced here means nothing until

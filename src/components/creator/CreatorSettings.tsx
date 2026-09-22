@@ -49,34 +49,52 @@ function Toast({ message, onDone }: ToastProps) {
 }
 
 // ── Toggle ─────────────────────────────────────────────────────
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
       onClick={() => onChange(!on)}
-      className="relative inline-flex items-center shrink-0 rounded-full transition-colors duration-200"
+      className="relative inline-flex items-center shrink-0 transition-colors duration-200"
       style={{
+        // The TRACK stays 44x26 — that is the control people see. The BUTTON
+        // is 44x44 with transparent padding, because a 26px-high switch is
+        // under the 44px touch target the rest of this codebase holds to and
+        // was measurably fiddly on a 390px screen.
         width: 44,
-        height: 26,
-        background: on ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
+        height: 44,
+        background: 'none',
         border: 'none',
-        padding: 0,
+        padding: '9px 0',
         cursor: 'pointer',
+        boxSizing: 'border-box',
       }}
       aria-checked={on}
+      // These had NO accessible name at all: no text, no aria-label. A screen
+      // reader announced four identical unlabelled switches on this page.
+      aria-label={label}
       role="switch"
     >
-      <motion.span
-        layout
-        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-        className="inline-block rounded-full"
+      <span
+        aria-hidden
+        className="relative inline-flex items-center rounded-full transition-colors duration-200"
         style={{
-          width: 20,
-          height: 20,
-          background: '#fff',
-          marginLeft: on ? 21 : 3,
-          boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+          width: 44,
+          height: 26,
+          background: on ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
         }}
-      />
+      >
+        <motion.span
+          layout
+          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+          className="inline-block rounded-full"
+          style={{
+            width: 20,
+            height: 20,
+            background: '#fff',
+            marginLeft: on ? 21 : 3,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+          }}
+        />
+      </span>
     </button>
   );
 }
@@ -1438,19 +1456,19 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       <div className="rounded-xl overflow-hidden">
         <Row>
           <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>New deal alerts</span>
-          <Toggle on={notifDeals} onChange={setNotifDeals} />
+          <Toggle on={notifDeals} onChange={setNotifDeals} label="New deal alerts" />
         </Row>
         <Row>
           <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Content deadline reminders</span>
-          <Toggle on={notifDeadlines} onChange={setNotifDeadlines} />
+          <Toggle on={notifDeadlines} onChange={setNotifDeadlines} label="Content deadline reminders" />
         </Row>
         <Row>
           <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Payment received</span>
-          <Toggle on={notifPayments} onChange={setNotifPayments} />
+          <Toggle on={notifPayments} onChange={setNotifPayments} label="Payment received" />
         </Row>
         <Row last>
           <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Training reminders</span>
-          <Toggle on={notifTraining} onChange={setNotifTraining} />
+          <Toggle on={notifTraining} onChange={setNotifTraining} label="Training reminders" />
         </Row>
       </div>
 

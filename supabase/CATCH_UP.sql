@@ -4910,3 +4910,405 @@ AS
 -- application to anyone who selected from it.
 
 GRANT SELECT ON my_application TO authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  024 — The primary niche belongs in the niches array
+--        (idempotent — safe to re-run)
+--
+--  THE DEFECT. Migration 018 states the contract plainly:
+--
+--      "profiles.niche holds the first of these as the primary label;
+--       this is what matching should read."   -- on profiles.niches
+--
+--  So `niches` is meant to CONTAIN the primary, with `niche` as a convenience
+--  label for the first of them. The creator application (023) broke that: it
+--  asks for a main category and "anything else you cover" as two separate
+--  chip groups, so an applicant who picks Fashion as their main category and
+--  Lifestyle + Beauty as extras produces
+--
+--      primary_niche = 'Fashion'
+--      niches        = {Lifestyle, Beauty}
+--
+--  and approve_application copied both across verbatim. The resulting profile
+--  says niche='Fashion' while niches excludes Fashion entirely — so a Fashion
+--  campaign filtering on `niches` does not match the Fashion creator. Found
+--  by driving the real application form and reading the row it produced.
+--
+--  FIXED IN THE DATABASE, not only in the form. The invariant is a property
+--  of the data, and approve_application is not the only thing that will ever
+--  write these columns. Doing it here means a future caller cannot reopen the
+--  same hole by forgetting.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. The merge, as a function both the trigger and the backfill use ──────
+
+-- The primary first, then the rest in the order they were chosen, with
+-- duplicates (including case variants) and blanks dropped. ORDER MATTERS:
+-- several surfaces show niches[1] as the label, so the primary must stay
+-- first — which is why this re-sorts by original position after DISTINCT ON,
+-- whose own ordering is by the dedup key, not by choice order.
+CREATE OR REPLACE FUNCTION merge_primary_niche(p_niche TEXT, p_niches TEXT[])
+RETURNS TEXT[]
+LANGUAGE SQL
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+  WITH src AS (
+    SELECT n, ord
+      FROM unnest(
+        CASE WHEN COALESCE(btrim(p_niche), '') = '' THEN COALESCE(p_niches, '{}')
+             ELSE ARRAY[btrim(p_niche)] || COALESCE(p_niches, '{}')
+        END
+      ) WITH ORDINALITY AS t(n, ord)
+     WHERE COALESCE(btrim(n), '') <> ''
+  ),
+  firsts AS (
+    SELECT n, MIN(ord) AS ord FROM src GROUP BY lower(btrim(n)), n
+  ),
+  deduped AS (
+    SELECT DISTINCT ON (lower(btrim(n))) n, ord FROM firsts ORDER BY lower(btrim(n)), ord
+  )
+  SELECT COALESCE(ARRAY(SELECT n FROM deduped ORDER BY ord), '{}');
+$$;
+
+REVOKE ALL ON FUNCTION merge_primary_niche(TEXT, TEXT[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION merge_primary_niche(TEXT, TEXT[]) TO authenticated;
+
+-- ── 2. Hold the invariant on every write to profiles ───────────────────────
+
+CREATE OR REPLACE FUNCTION profiles_niche_invariant()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  -- Only act when there is a primary to merge. A profile with niches and no
+  -- primary is left alone; nothing is invented.
+  IF COALESCE(btrim(NEW.niche), '') <> '' THEN
+    NEW.niches := merge_primary_niche(NEW.niche, NEW.niches);
+  ELSIF NEW.niches IS NOT NULL AND cardinality(NEW.niches) > 0 THEN
+    -- The reverse case: niches set, no primary label. 018 says `niche` is the
+    -- first of them, so make that true rather than leaving it blank.
+    NEW.niche := NEW.niches[1];
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS profiles_niche_invariant_trg ON profiles;
+CREATE TRIGGER profiles_niche_invariant_trg
+  BEFORE INSERT OR UPDATE OF niche, niches ON profiles
+  FOR EACH ROW EXECUTE FUNCTION profiles_niche_invariant();
+
+-- ── 3. Repair the rows already written ─────────────────────────────────────
+
+UPDATE profiles
+   SET niches = merge_primary_niche(niche, niches)
+ WHERE COALESCE(btrim(niche), '') <> ''
+   AND (niches IS NULL OR NOT (lower(btrim(niche)) = ANY (SELECT lower(btrim(x)) FROM unnest(niches) x)));
+
+UPDATE profiles
+   SET niche = niches[1]
+ WHERE COALESCE(btrim(niche), '') = ''
+   AND niches IS NOT NULL AND cardinality(niches) > 0;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  025 — Internal notes must not be readable by the applicant
+--        (idempotent — safe to re-run)
+--
+--  THE DEFECT, and it is a real one. 023 put staff-only notes on
+--  pending_registrations and relied on two things to keep them private:
+--
+--    1. `my_application`, a view that omits the column, and
+--    2. "the column grants are the backstop"
+--
+--  The second was simply not true. 023 issued
+--
+--      GRANT SELECT, INSERT ON pending_registrations TO authenticated;
+--
+--  and a SELECT grant with no column list is a grant on EVERY column. The
+--  "reg: own read" policy lets an applicant read their own row, so their own
+--  row included internal_notes. A creator did not need the UI to see what
+--  their manager had written about them — this was enough:
+--
+--      GET /rest/v1/pending_registrations?select=internal_notes
+--
+--  Caught by querying the column directly as the creator role, rather than
+--  only checking that the view omitted it. Testing the view proved the view;
+--  it did not prove the table.
+--
+--  THE FIX has two halves, because both roles are `authenticated`:
+--
+--    - the table's SELECT grant is narrowed to an explicit column list that
+--      does not include internal_notes, so NOBODY reads it through the table
+--    - staff read it through `staff_applications`, a view that runs as its
+--      owner and checks is_agency_staff() in its own WHERE clause
+--
+--  A creator calling the staff view gets zero rows; a creator calling the
+--  table cannot name the column. There is no longer a path that depends on
+--  the client having hidden a field.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- ── 1. Narrow the table's SELECT grant ─────────────────────────────────────
+--
+-- REVOKE first. A plain GRANT does not narrow anything — 009 grants full
+-- privileges on every future table by default, and 022 learned the same
+-- lesson on creator_payouts. The REVOKE is what does the work.
+
+REVOKE SELECT ON pending_registrations FROM authenticated;
+
+-- Granted from the CATALOG rather than a hand-written list.
+--
+-- The first version of this named four columns that live on `profiles` but
+-- not here (twitter_handle, threads_handle, linkedin_handle, website_url).
+-- Postgres aborted the statement — AFTER the REVOKE above had already taken
+-- effect — leaving the table readable by nobody, staff included. A grant that
+-- can half-apply and lock everyone out is worse than the hole it closes.
+--
+-- Everything except the denylist below is granted, so a column added later is
+-- visible by default and a STAFF-ONLY column must be added to DENY explicitly.
+DO $$
+DECLARE
+  deny TEXT[] := ARRAY['internal_notes'];
+  cols TEXT;
+BEGIN
+  SELECT string_agg(quote_ident(column_name), ', ')
+    INTO cols
+    FROM information_schema.columns
+   WHERE table_schema = 'public'
+     AND table_name = 'pending_registrations'
+     AND NOT (column_name = ANY (deny));
+  EXECUTE format('GRANT SELECT (%s) ON pending_registrations TO authenticated', cols);
+  RAISE NOTICE 'granted SELECT on % columns, withholding %', array_length(string_to_array(cols, ','), 1), deny;
+END $$;
+
+-- The original explicit list, kept only as documentation of what that means
+-- in practice at the time of writing:
+--
+-- GRANT SELECT (
+--   id, user_id, email, full_name, oauth_provider, status, created_at,
+--   reviewed_at, reviewed_by, submitted_at,
+  -- Shown to the applicant on purpose: why they were declined, and what is
+  -- still needed. These are MESSAGES to them, unlike internal_notes.
+--   review_notes, info_requested, info_requested_at,
+--   legal_name, display_name, phone, country, city, timezone, avatar_url,
+--   bio, primary_niche, niches, languages, content_formats, creator_type,
+--   portfolio_url, media_kit_url,
+--   instagram_handle, tiktok_handle, youtube_handle, primary_platform,
+--   instagram_url, tiktok_url, youtube_url, other_social_urls,
+--   rate_card, preferred_currency, preferred_campaign_types,
+--   preferred_brand_categories, excluded_categories,
+--   previous_brands, dream_brands, available_for_paid,
+--   instagram_followers, tiktok_followers, youtube_subscribers, average_views,
+--   audience_countries, audience_age_range, audience_gender_split,
+--   terms_accepted_at, review_consent_at, agreement_signed_at
+-- ) ON pending_registrations TO authenticated;
+
+-- internal_notes is absent from that list, deliberately and permanently.
+-- Adding a staff-only column to this table in future means adding it to
+-- `staff_applications` below, NOT to the grant above.
+
+-- ── 2. The staff inbox ─────────────────────────────────────────────────────
+--
+-- security_invoker is NOT set, so the view runs as its owner and is not
+-- bound by the caller's column grants. That is the point: it is the one path
+-- to internal_notes, and it gates itself.
+
+DROP VIEW IF EXISTS staff_applications;
+CREATE VIEW staff_applications AS
+  SELECT * FROM pending_registrations WHERE is_agency_staff();
+
+GRANT SELECT ON staff_applications TO authenticated;
+
+COMMENT ON VIEW staff_applications IS
+  'The manager inbox. Runs as owner and checks is_agency_staff() itself, so it '
+  'is the only route to internal_notes. A creator selecting from it gets zero rows.';
+
+-- ── 3. my_application must not depend on the caller''s table grants ────────
+--
+-- It was created WITH (security_invoker = true), which means it needs the
+-- CALLER to hold SELECT on every column it names. That worked only because
+-- the grant was wide. Now that the grant is narrow, the view keeps working
+-- because it names no forbidden column — but pinning it as a definer view
+-- would silently re-open the hole if someone later added internal_notes to
+-- it, so it deliberately stays an INVOKER view: the narrowed grant is then a
+-- second lock on the same door.
+--
+-- Recreated here only so a database that ran 023 and not 025 ends up in the
+-- same place as one that ran both.
+
+DROP VIEW IF EXISTS my_application;
+CREATE VIEW my_application
+WITH (security_invoker = true)
+AS
+  SELECT
+    id, user_id, email, status, submitted_at, created_at, reviewed_at,
+    review_notes, info_requested, info_requested_at,
+    legal_name, display_name, full_name, phone, country, city, timezone, avatar_url,
+    bio, primary_niche, niches, languages, content_formats, creator_type,
+    portfolio_url, media_kit_url,
+    instagram_handle, tiktok_handle, youtube_handle, primary_platform,
+    instagram_url, tiktok_url, youtube_url, other_social_urls,
+    rate_card, preferred_currency, preferred_campaign_types,
+    preferred_brand_categories, excluded_categories,
+    previous_brands, dream_brands, available_for_paid,
+    instagram_followers, tiktok_followers, youtube_subscribers, average_views,
+    audience_countries, audience_age_range, audience_gender_split,
+    terms_accepted_at, review_consent_at, agreement_signed_at
+  FROM pending_registrations
+  WHERE user_id = auth.uid();
+
+GRANT SELECT ON my_application TO authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+--  026 — Activation happens once, and cannot be undone by a status change
+--        (idempotent — safe to re-run)
+--
+--  THE DEFECT. 023 copies the application onto the profile on approval. That
+--  copy must happen exactly once, or it overwrites edits the creator has made
+--  since. The guard added for that was:
+--
+--      IF r.status = 'approved' THEN ... RETURN TRUE; END IF;
+--
+--  which keys on the APPLICATION'S CURRENT STATUS — and a manager can move
+--  that backwards. This sequence wipes a creator's profile:
+--
+--      approve                      -> profile built from the application
+--      creator rewrites their bio   -> profile now differs from the application
+--      manager takes another look   -> review_application(..., 'under_review')
+--      manager approves again       -> status is no longer 'approved', so the
+--                                      guard does not fire and the ORIGINAL
+--                                      application bio is copied back over
+--
+--  Reproduced exactly that way. "Take another look at an approved creator" is
+--  an ordinary thing for a manager to do, and it silently destroyed creator
+--  data. The earlier fix held only for the path it was tested on.
+--
+--  THE FIX. Guard on a fact that only ever moves forwards: the moment the
+--  application was used to build a profile. A status can go backwards;
+--  `activated_at` cannot.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+ALTER TABLE pending_registrations
+  ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
+
+COMMENT ON COLUMN pending_registrations.activated_at IS
+  'When this application was copied onto the profile. Set once, by '
+  'approve_application. Its presence — not the status — is what stops a '
+  'second copy overwriting the creator''s own edits.';
+
+-- Backfill: anything already approved has, by definition, been activated.
+-- Without this an existing approved application would be copied again on the
+-- next approval, which is the exact bug this migration closes.
+UPDATE pending_registrations
+   SET activated_at = COALESCE(reviewed_at, NOW())
+ WHERE status = 'approved' AND activated_at IS NULL;
+
+CREATE OR REPLACE FUNCTION approve_application(
+  p_registration UUID,
+  p_internal     TEXT DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  r pending_registrations%ROWTYPE;
+BEGIN
+  IF NOT is_agency_staff() THEN
+    RAISE EXCEPTION 'Only Signal staff can approve an application.';
+  END IF;
+
+  SELECT * INTO r FROM pending_registrations WHERE id = p_registration;
+  IF r.id IS NULL THEN RAISE EXCEPTION 'No such application.'; END IF;
+  IF r.user_id IS NULL THEN
+    RAISE EXCEPTION 'That application has no Signal account attached yet.';
+  END IF;
+
+  -- ALREADY ACTIVATED: restore access and stop. After the first approval the
+  -- PROFILE is the record and the application is history. Note this checks
+  -- activated_at, not status — status is reversible, this is not.
+  IF r.activated_at IS NOT NULL THEN
+    UPDATE profiles SET approval_status = 'approved' WHERE id = r.user_id;
+    UPDATE pending_registrations SET
+      status      = 'approved',
+      reviewed_at = NOW(),
+      reviewed_by = auth.uid(),
+      internal_notes = CASE
+        WHEN COALESCE(trim(p_internal), '') = '' THEN internal_notes
+        ELSE COALESCE(internal_notes || E'\n\n', '')
+             || to_char(NOW(), 'YYYY-MM-DD HH24:MI') || ' — ' || trim(p_internal)
+      END
+    WHERE id = p_registration;
+    RETURN TRUE;
+  END IF;
+
+  UPDATE profiles p SET
+    approval_status     = 'approved',
+    full_name           = COALESCE(NULLIF(r.display_name, ''), NULLIF(r.full_name, ''), p.full_name),
+    legal_name          = COALESCE(NULLIF(r.legal_name, ''), p.legal_name),
+    phone               = COALESCE(NULLIF(r.phone, ''), p.phone),
+    location            = COALESCE(NULLIF(r.country, ''), p.location),
+    city                = COALESCE(NULLIF(r.city, ''), p.city),
+    timezone            = COALESCE(NULLIF(r.timezone, ''), p.timezone),
+    avatar_url          = COALESCE(NULLIF(r.avatar_url, ''), p.avatar_url),
+    bio                 = COALESCE(NULLIF(r.bio, ''), p.bio),
+    niche               = COALESCE(NULLIF(r.primary_niche, ''), r.niches[1], p.niche),
+    -- Merged, not copied: the primary belongs IN the array (018's contract,
+    -- restored by 024). The trigger would do this anyway; doing it here too
+    -- keeps the intent visible at the call site.
+    niches              = merge_primary_niche(
+                            COALESCE(NULLIF(r.primary_niche, ''), r.niches[1], p.niche),
+                            COALESCE(r.niches, p.niches)),
+    languages           = COALESCE(r.languages, p.languages),
+    content_formats     = COALESCE(r.content_formats, p.content_formats),
+    creator_type        = COALESCE(NULLIF(r.creator_type, ''), p.creator_type),
+    portfolio_url       = COALESCE(NULLIF(r.portfolio_url, ''), p.portfolio_url),
+    media_kit_url       = COALESCE(NULLIF(r.media_kit_url, ''), p.media_kit_url),
+    instagram_handle    = COALESCE(NULLIF(r.instagram_handle, ''), p.instagram_handle),
+    tiktok_handle       = COALESCE(NULLIF(r.tiktok_handle, ''), p.tiktok_handle),
+    youtube_handle      = COALESCE(NULLIF(r.youtube_handle, ''), p.youtube_handle),
+    rate_card           = COALESCE(NULLIF(r.rate_card, ''), p.rate_card),
+    preferred_currency  = COALESCE(r.preferred_currency, p.preferred_currency),
+    preferred_campaign_types   = COALESCE(r.preferred_campaign_types, p.preferred_campaign_types),
+    preferred_brand_categories = COALESCE(r.preferred_brand_categories, p.preferred_brand_categories),
+    excluded_categories = COALESCE(r.excluded_categories, p.excluded_categories),
+    previous_brands     = COALESCE(NULLIF(r.previous_brands, ''), p.previous_brands),
+    dream_brands        = COALESCE(NULLIF(r.dream_brands, ''), p.dream_brands),
+    available_for_paid  = COALESCE(r.available_for_paid, p.available_for_paid),
+    instagram_followers = COALESCE(r.instagram_followers, p.instagram_followers),
+    tiktok_followers    = COALESCE(r.tiktok_followers, p.tiktok_followers),
+    youtube_subscribers = COALESCE(r.youtube_subscribers, p.youtube_subscribers),
+    average_views       = COALESCE(r.average_views, p.average_views),
+    audience_countries  = COALESCE(r.audience_countries, p.audience_countries),
+    audience_age_range  = COALESCE(NULLIF(r.audience_age_range, ''), p.audience_age_range),
+    audience_gender_split = COALESCE(NULLIF(r.audience_gender_split, ''), p.audience_gender_split)
+  WHERE p.id = r.user_id;
+
+  UPDATE pending_registrations SET
+    status       = 'approved',
+    activated_at = NOW(),
+    reviewed_at  = NOW(),
+    reviewed_by  = auth.uid(),
+    internal_notes = CASE
+      WHEN COALESCE(trim(p_internal), '') = '' THEN internal_notes
+      ELSE COALESCE(internal_notes || E'\n\n', '')
+           || to_char(NOW(), 'YYYY-MM-DD HH24:MI') || ' — ' || trim(p_internal)
+    END
+  WHERE id = p_registration;
+
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION approve_application(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION approve_application(UUID, TEXT) TO authenticated;
+
+-- `activated_at` is staff-only information about the account, not a message
+-- to the applicant, so it stays out of both the applicant's grant and
+-- my_application. staff_applications selects * and picks it up.
+REVOKE SELECT (activated_at) ON pending_registrations FROM authenticated;

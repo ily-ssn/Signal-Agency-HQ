@@ -685,7 +685,12 @@ export async function getPendingRegistrations(): Promise<PendingRegistration[]> 
   // but creators whose row was lost / never created still show in profiles.
   const [regRes, profRes] = await Promise.all([
     supabase
-      .from('pending_registrations')
+      // staff_applications, not the table. 025 removed `internal_notes` from
+      // the table's SELECT grant — a creator could otherwise read what their
+      // manager wrote about them straight from PostgREST — and a column the
+      // caller cannot read makes `select('*')` fail for EVERYONE, staff too.
+      // The view runs as its owner and checks is_agency_staff() itself.
+      .from('staff_applications')
       .select('*')
       .order('created_at', { ascending: false }),
     supabase

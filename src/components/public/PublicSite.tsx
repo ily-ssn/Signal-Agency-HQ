@@ -232,8 +232,6 @@ function PublicNav() {
                 </a>
                 <a
                   href={APPLY_FORM}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="pub-btn pub-btn-solid-plain"
                   style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
                 >
@@ -349,7 +347,7 @@ function PublicNav() {
                   </a>
                 ) : (
                   <>
-                    <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
+                    <a href={APPLY_FORM} className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
                       Apply to Signal
                     </a>
                     <a href={LOGIN_ROUTE} className="pub-btn pub-btn-outline" style={{ width: '100%' }}>
@@ -482,7 +480,7 @@ function Hero() {
               Start a campaign
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
-            <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-outline">
+            <a href={APPLY_FORM} className="pub-btn pub-btn-outline">
               Apply to Signal
             </a>
             <a
@@ -886,7 +884,7 @@ function CreatorSpread() {
         </div>
 
         <div style={{ marginTop: 56 }}>
-          <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid-inv">
+          <a href={APPLY_FORM} className="pub-btn pub-btn-solid-inv">
             Apply to Signal
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
@@ -1160,7 +1158,7 @@ function JoinSpread() {
                 Signal&rsquo;s roster is invite-reviewed. Send us your handles
                 and what you make — we read every application.
               </p>
-              <a href={APPLY_FORM} target="_blank" rel="noopener noreferrer" className="pub-btn pub-btn-solid">
+              <a href={APPLY_FORM} className="pub-btn pub-btn-solid">
                 Apply to Signal
                 <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
               </a>
@@ -1262,8 +1260,6 @@ function PublicFooter() {
               <li>
                 <a
                   href={APPLY_FORM}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   style={footerLink}
                 >
                   Apply to Signal

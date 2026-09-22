@@ -97,4 +97,26 @@ describe('the stated commercial terms', () => {
     expect(commissionDueAfterCreatorPaid(true)).toBe(true);
     expect(commissionDueAfterCreatorPaid(false)).toBe(false);
   });
+
+  /**
+   * Found in the P0 acceptance pass: splitCommission(NaN, 15) returned
+   * NaN/NaN, which formats as "£NaN" on a creator's earnings page. Call sites
+   * do guard, but a money function has to be total — this is the last thing
+   * between bad data and a number somebody reads.
+   */
+  it('never returns NaN, whatever it is handed', () => {
+    const junk: unknown[] = [NaN, undefined, null, Infinity, -Infinity, 'abc'];
+    for (const bad of junk) {
+      const s = splitCommission(bad as number, 15);
+      expect(Number.isFinite(s.signalFeePence)).toBe(true);
+      expect(Number.isFinite(s.creatorNetPence)).toBe(true);
+      expect(s.signalFeePence + s.creatorNetPence).toBe(s.feePence);
+    }
+    for (const bad of junk) {
+      const s = splitCommission(60000, bad as number);
+      expect(Number.isFinite(s.signalFeePence)).toBe(true);
+      expect(Number.isFinite(s.creatorNetPence)).toBe(true);
+      expect(s.signalFeePence + s.creatorNetPence).toBe(60000);
+    }
+  });
 });

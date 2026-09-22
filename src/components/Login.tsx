@@ -25,19 +25,25 @@ import './public/portal.css';
  *     grants a role, and removing the control would disable that guard.
  *   - signal_new_creator marks a Google sign-in as a creator signup so the
  *     registration form is shown once a session exists.
- *   - APPLYING IS NOT SIGNING IN. Applications go to the Airtable form, which
- *     anyone can fill in. Google remains the way an accepted creator gets into
- *     the portal, but it is no longer the front door — pointing "Apply to
- *     join" at an OAuth button meant a creator without a Google account could
- *     not so much as apply, and it asked for an account before we had agreed
+ *   - APPLYING IS NOT SIGNING IN. Applying goes to /apply, Signal's own
+ *     application (migration 023) — it was an Airtable form until P0. Google
+ *     remains the way an accepted creator gets into the portal, but it is no
+ *     longer the front door — pointing "Apply to join" at an OAuth button
+ *     meant a creator without a Google account could not so much as apply,
+ *     and it asked for an account before we had agreed
  *     to give them one. Password RESET is Supabase's own
  *     resetPasswordForEmail, so no additional authentication is introduced by
  *     offering it.
  */
 
-// The public application form. Kept here as well as on the marketing site
-// because both are front doors and neither should own the other's URL.
-const APPLY_FORM = 'https://airtable.com/appTuHGZ1IVuAOZy6/pag5z8iMLfnxiYkFW/form';
+// The application. Kept here as well as on the marketing site because both
+// are front doors and neither should own the other's URL.
+//
+// This pointed at Airtable until P0 and was MISSED when the marketing site
+// was repointed — so the sign-in screen, which is exactly where a creator who
+// has been sent a link but has no account lands, was still sending them to
+// the old external form.
+const APPLY_FORM = '/apply';
 
 // Map raw Supabase auth errors to messages a creator can act on
 function friendlyAuthError(message: string): string {
@@ -325,12 +331,12 @@ function LoginForm({
             }}
           >
             Not on the roster yet?{' '}
-            {/* An external form, not an auth call: applying does not create an
-                account, and the label should not imply that it does. */}
+            {/* Applying is not an auth call, and the label should not imply
+                that it is. Same tab: /apply is part of this app now, and
+                opening an internal route in a new tab strands the back
+                button. */}
             <a
               href={APPLY_FORM}
-              target="_blank"
-              rel="noopener noreferrer"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
