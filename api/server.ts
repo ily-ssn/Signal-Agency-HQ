@@ -482,6 +482,33 @@ const EMAIL_TEMPLATES = {
 <p>Reply to this email if you have any questions — it reaches a person.</p>
 <p>— Signal</p>`,
   }),
+  /**
+   * Added after tracing what actually emails a creator in the beta flow: the
+   * new manager review panel (the only way to approve now) called
+   * approve_application, which sent nothing. Only the LEGACY approveRegistration
+   * path emailed, and it is no longer reachable from the UI.
+   *
+   * "More information needed" was worse than silent approval: a manager asks a
+   * question the creator only discovers by logging back in unprompted.
+   */
+  info_requested: (v: Record<string, string>) => ({
+    subject: 'One more thing on your Signal application',
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>We've looked at your application and there's a bit more we need before we can decide:</p>
+<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #cff723;background:#f7f7f5;">${esc(v.request ?? '')}</blockquote>
+<p>Your application is open again, and everything you already filled in is still there — you only need to add the missing part and submit it again.</p>
+<p><a href="https://withsignal.agency/apply" style="display:inline-block;padding:12px 20px;background:#cff723;color:#0a0a0a;font-weight:700;text-decoration:none;border-radius:10px;">Finish your application &rarr;</a></p>
+<p>Reply to this email if anything is unclear — it reaches a person.</p>
+<p>— Signal</p>`,
+  }),
+  application_declined: (v: Record<string, string>) => ({
+    subject: 'About your Signal application',
+    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
+<p>Thanks for applying to Signal. We're not able to take this one forward.</p>
+${v.reason ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #d0d0cc;background:#f7f7f5;">${esc(v.reason)}</blockquote>` : ''}
+<p>This is about fit right now, not about the quality of your work, and it is not permanent — you're welcome to apply again as your channels grow or your focus shifts.</p>
+<p>— Signal</p>`,
+  }),
   shortlisted: (v: Record<string, string>) => ({
     subject: `You've been put forward for ${v.campaign ?? 'a campaign'}`,
     html: `<p>Hi ${esc(v.name ?? 'there')},</p>

@@ -773,8 +773,13 @@ function explainWriteFailure(message: string): string {
  * This is NOT how Supabase Auth mail is sent. Password resets and
  * confirmations come from Supabase's own SMTP settings.
  */
+/** Mirrors EMAIL_TEMPLATES in api/server.ts — the server owns the wording. */
+export type EmailTemplate =
+  | 'creator_approved' | 'info_requested' | 'application_declined'
+  | 'shortlisted' | 'selected' | 'content_approved' | 'revision_requested';
+
 export async function sendSignalEmail(
-  template: 'creator_approved' | 'shortlisted' | 'selected' | 'content_approved' | 'revision_requested',
+  template: EmailTemplate,
   to: string,
   vars: Record<string, string>,
 ): Promise<void> {
@@ -2570,6 +2575,33 @@ export async function saveApplication(
   return { ok: true };
 }
 
+/**
+ * Email the person an application belongs to.
+ *
+ * Looks the address up from the application rather than taking it from the
+ * caller, so a decision can never be mailed to somebody else's inbox. Never
+ * throws and never blocks the decision it follows: the database write has
+ * already happened by the time this runs.
+ */
+async function notifyApplicant(
+  registrationId: string,
+  template: EmailTemplate,
+  vars: Record<string, string>,
+): Promise<void> {
+  try {
+    const { data } = await supabase
+      .from('staff_applications')
+      .select('email, display_name, full_name')
+      .eq('id', registrationId)
+      .maybeSingle();
+    if (!data?.email) return;
+    const name = (data.display_name || data.full_name || '').split(' ')[0] || 'there';
+    void sendSignalEmail(template, data.email, { name, ...vars });
+  } catch (e) {
+    console.error('[db] notifyApplicant failed:', e);
+  }
+}
+
 /** Staff: approve, and copy the application onto the profile. */
 export async function approveApplication(
   registrationId: string,
@@ -2581,6 +2613,16 @@ export async function approveApplication(
     p_internal: internalNote ?? null,
   });
   if (error) { console.error('[db] approveApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+
+  // Tell them. The in-app notification is raised by a trigger, but somebody
+  // who has been waiting on a decision is not sitting in the dashboard
+  // refreshing — an approval they never hear about is an approval that did
+  // not happen. The legacy approveRegistration path did this; this one, which
+  // replaced it as the only route from the UI, did not.
+  //
+  // Not awaited into the result: the approval is already committed, and a
+  // mail failure must not read as a failed approval.
+  void notifyApplicant(registrationId, 'creator_approved', {});
   return { ok: true };
 }
 
@@ -2599,6 +2641,14 @@ export async function reviewApplication(
     p_internal: internalNote ?? null,
   });
   if (error) { console.error('[db] reviewApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+
+  // Only the two decisions the applicant needs to act on or hear about.
+  // `under_review` is an internal step and emailing it would be noise.
+  if (decision === 'needs_more_info') {
+    void notifyApplicant(registrationId, 'info_requested', { request: message ?? '' });
+  } else if (decision === 'rejected') {
+    void notifyApplicant(registrationId, 'application_declined', { reason: message ?? '' });
+  }
   return { ok: true };
 }
 
