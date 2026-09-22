@@ -2694,3 +2694,21 @@ export async function addApplicationNote(
   // a manager having started to look at it.
   return reviewApplication(registrationId, 'under_review', undefined, note);
 }
+
+/**
+ * Reopen a declined application.
+ *
+ * The decline email tells the creator, in Signal's own words, that it "is not
+ * permanent — you're welcome to apply again". Until 027 the software gave
+ * them a dead end, so the only route back was emailing Shayne to have a row
+ * edited by hand.
+ *
+ * The database checks all of it: own row, only from declined, only back to
+ * pending. Nothing here is trusted.
+ */
+export async function reapplyToSignal(): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('reapply_to_signal');
+  if (error) { console.error('[db] reapplyToSignal:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}

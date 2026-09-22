@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
 import type { Profile, PendingRegistration } from '../types';
-import { getMyApplication } from '../lib/db';
+import { getMyApplication, reapplyToSignal } from '../lib/db';
 
 const CreatorApplication = React.lazy(() => import('./CreatorApplication'));
 
@@ -35,6 +35,21 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
    */
   const [application, setApplication] = useState<PendingRegistration | null>(null);
   const [checked, setChecked] = useState(false);
+  const [reapplying, setReapplying] = useState(false);
+  const [reapplyError, setReapplyError] = useState('');
+
+  /**
+   * The decline email says "you're welcome to apply again". This is the
+   * button that makes that true — before 027 the screen was a dead end and
+   * the only route back was emailing Signal to have a row edited by hand.
+   */
+  async function reapply() {
+    setReapplying(true); setReapplyError('');
+    const res = await reapplyToSignal();
+    setReapplying(false);
+    if (!res.ok) { setReapplyError(res.error ?? 'That did not work. Email us and we will sort it.'); return; }
+    await onRefresh?.();
+  }
 
   useEffect(() => {
     let live = true;
@@ -244,10 +259,42 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         >
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', lineHeight: 1.6 }}>
             {isRejected
-              ? `Reach out at ${SIGNAL_CONTACT_EMAIL} to discuss your application.`
+              ? `This is about fit right now, not the quality of your work. You can apply again whenever something changes — a new focus, a bigger audience, work you are prouder of. Or reach out at ${SIGNAL_CONTACT_EMAIL}.`
               : `We'll notify ${user.email} as soon as your account is activated. Most reviews take 24–48 hours.`}
           </div>
         </motion.div>
+
+        {/*
+          The decline email promises "you're welcome to apply again". This is
+          what makes that true. Without it the screen was a dead end and the
+          only way back was emailing Signal to have a row edited by hand.
+        */}
+        {isRejected && (
+          <div style={{ marginBottom: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <button
+              onClick={() => void reapply()}
+              disabled={reapplying}
+              style={{
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                minHeight: 44, padding: '0 22px', borderRadius: 12,
+                background: 'var(--accent)', color: 'var(--on-accent)',
+                border: 'none', cursor: reapplying ? 'not-allowed' : 'pointer',
+                fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
+                opacity: reapplying ? 0.65 : 1,
+              }}
+            >
+              {reapplying ? 'Reopening…' : 'Apply again'}
+            </button>
+            {reapplyError && (
+              <p role="alert" style={{ fontSize: 12.5, color: 'var(--danger)', margin: 0, textAlign: 'center' }}>
+                {reapplyError}
+              </p>
+            )}
+            <p style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.3)', margin: 0, textAlign: 'center', lineHeight: 1.5 }}>
+              Everything you already filled in is still there.
+            </p>
+          </div>
+        )}
 
         {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
