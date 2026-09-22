@@ -25,8 +25,9 @@
 --
 --  THE FIX has two halves, because both roles are `authenticated`:
 --
---    - the table's SELECT grant is narrowed to an explicit column list that
---      does not include internal_notes, so NOBODY reads it through the table
+--    - the table's SELECT *and INSERT* grants are narrowed to a column list
+--      that excludes internal_notes, so nobody reads it through the table and
+--      no applicant can plant one on the way in
 --    - staff read it through `staff_applications`, a view that runs as its
 --      owner and checks is_agency_staff() in its own WHERE clause
 --
@@ -53,6 +54,8 @@ REVOKE SELECT ON pending_registrations FROM authenticated;
 --
 -- Everything except the denylist below is granted, so a column added later is
 -- visible by default and a STAFF-ONLY column must be added to DENY explicitly.
+REVOKE INSERT ON pending_registrations FROM authenticated;
+
 DO $$
 DECLARE
   deny TEXT[] := ARRAY['internal_notes'];
@@ -65,7 +68,17 @@ BEGIN
      AND table_name = 'pending_registrations'
      AND NOT (column_name = ANY (deny));
   EXECUTE format('GRANT SELECT (%s) ON pending_registrations TO authenticated', cols);
-  RAISE NOTICE 'granted SELECT on % columns, withholding %', array_length(string_to_array(cols, ','), 1), deny;
+  -- INSERT is narrowed for the same reason, and it is a SEPARATE hole.
+  --
+  -- Withholding SELECT stops a creator READING the notes. It does not stop
+  -- them WRITING one: 023's `GRANT SELECT, INSERT` covered every column on
+  -- the insert path too, so an applicant could create their own application
+  -- with internal_notes already filled in — "Fast-track this one — Shayne" —
+  -- and a manager would read it in the staff-only panel as something a
+  -- colleague had written. Demonstrated against a real database before this
+  -- line was added. UPDATE was already column-scoped by 023 and is untouched.
+  EXECUTE format('GRANT INSERT (%s) ON pending_registrations TO authenticated', cols);
+  RAISE NOTICE 'granted SELECT+INSERT on % columns, withholding %', array_length(string_to_array(cols, ','), 1), deny;
 END $$;
 
 -- The original explicit list, kept only as documentation of what that means
