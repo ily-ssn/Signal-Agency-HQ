@@ -94,7 +94,7 @@ function riseIn(prefersReduced: boolean | null, delay = 0) {
 function LoginForm({
   email, setEmail, password, setPassword,
   showPass, setShowPass, busy, errorText,
-  loginType, setLoginType,
+  loginType, setLoginType, signingUp, setSigningUp, notice, setErrorText,
   handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken,
 }: {
   email: string; setEmail: (v: string) => void;
@@ -102,6 +102,8 @@ function LoginForm({
   showPass: boolean; setShowPass: (v: boolean) => void;
   busy: boolean; errorText: string;
   loginType: LoginType; setLoginType: (v: LoginType) => void;
+  signingUp: boolean; setSigningUp: (v: boolean) => void; notice: string;
+  setErrorText: (v: string) => void;
   handleLogin: (e: React.FormEvent) => void;
   handleGoogleLogin: () => void;
   handleReset: () => void;
@@ -207,7 +209,7 @@ function LoginForm({
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              autoComplete="current-password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
               style={{ paddingRight: 82 }}
             />
             <button
@@ -239,6 +241,13 @@ function LoginForm({
           )}
         </AnimatePresence>
 
+        {notice && (
+          <div className="portal-error" role="status" aria-live="polite"
+            style={{ background: 'rgba(207,247,35,0.10)', borderColor: 'var(--accent)', color: 'var(--pub-on-ink)' }}>
+            {notice}
+          </div>
+        )}
+
         {/* Managed mode: most visitors see nothing here at all. Placed above
             the button so an interactive challenge does not shove the submit
             control off the fold when it does appear. */}
@@ -258,11 +267,11 @@ function LoginForm({
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              Signing in…
+              {signingUp ? 'Creating your account…' : 'Signing in…'}
             </>
           ) : (
             <>
-              Sign in
+              {signingUp ? 'Create account and apply' : 'Sign in'}
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </>
           )}
@@ -330,17 +339,22 @@ function LoginForm({
               margin: '24px 0 0',
             }}
           >
-            Not on the roster yet?{' '}
-            {/* Applying is not an auth call, and the label should not imply
-                that it is. Same tab: /apply is part of this app now, and
-                opening an internal route in a new tab strands the back
-                button. */}
-            <a
-              href={APPLY_FORM}
+            {/* This read "Not on the roster yet? Apply to Signal" and linked to
+                /apply — which, on /apply, was the page you were already on.
+                A loop with no way out for the one person it was written for.
+                It is a MODE SWITCH now, not a link. */}
+            {signingUp ? 'Already have an account? ' : 'Not on the roster yet? '}
+            <button
+              type="button"
+              onClick={() => { setSigningUp(!signingUp); setErrorText(''); }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 minHeight: 44,
+                padding: 0,
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
                 font: 'inherit',
                 fontWeight: 700,
                 color: 'var(--pub-on-ink)',
@@ -348,8 +362,8 @@ function LoginForm({
                 textUnderlineOffset: 3,
               }}
             >
-              Apply to Signal
-            </a>
+              {signingUp ? 'Sign in instead' : 'Apply to Signal'}
+            </button>
           </p>
         )}
       </motion.div>
@@ -369,6 +383,28 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   // Empty until Turnstile passes, and emptied again when the token lapses.
   const [captchaToken, setCaptchaToken] = useState('');
   const prefersReduced = useReducedMotion();
+
+  /**
+   * APPLYING AND SIGNING IN ARE DIFFERENT THINGS, and until now only one of
+   * them was possible.
+   *
+   * /apply routed here, and here had no way to create an account: the form
+   * called signInWithPassword and nothing anywhere called signUp. So a
+   * creator with no Google account could not apply at all, and the "Apply to
+   * Signal" link at the bottom pointed back at /apply — a loop. Exactly the
+   * problem the Airtable form was chosen to avoid, reintroduced when the
+   * application moved in-house.
+   *
+   * `signingUp` starts true when the visitor arrived at /apply, so the front
+   * door asks them to create an account rather than prove they already have
+   * one. They can still switch to signing in, and vice versa.
+   */
+  const [signingUp, setSigningUp] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.location.pathname.replace(/\/+$/, '') === '/apply') return true;
+    try { return localStorage.getItem('signal_new_creator') === 'true'; } catch { return false; }
+  });
+  const [notice, setNotice] = useState('');
 
   // The portal is a real destination people bookmark and land on directly,
   // so it needs its own tab title rather than inheriting whichever one the
@@ -411,6 +447,27 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       localStorage.removeItem('signal_new_creator');
     }
     setBusy(true);
+    if (signingUp) {
+      // Creating the account is step one of applying. The application itself
+      // is what a pending account is shown once it exists — see
+      // PendingApproval, which routes to the form.
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: appRootUrl() },
+      });
+      setBusy(false);
+      if (error) { setErrorText(friendlyAuthError(error.message)); return; }
+      try { localStorage.setItem('signal_new_creator', 'true'); } catch { /* private mode */ }
+      // No session means Supabase is set to confirm addresses first. Say so
+      // plainly — otherwise the page looks like it did nothing.
+      if (!data.session) {
+        setNotice(
+          `Check ${email} for a link to confirm your address. Once you have, come back and your application is waiting.`,
+        );
+      }
+      return;
+    }
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) setErrorText(friendlyAuthError(error.message));
     setBusy(false);
@@ -466,7 +523,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
   };
 
-  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken };
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, signingUp, setSigningUp, notice, setErrorText };
 
   // Grid cells are declared as data so the stagger index and the markup
   // cannot fall out of step. Crops are anchored per photograph; none of
