@@ -5421,16 +5421,28 @@ BEGIN
   END IF;
 
   SELECT approval_status INTO v_status FROM profiles WHERE id = auth.uid();
-  IF v_status IS DISTINCT FROM 'rejected' THEN
-    -- Not a decline, so there is nothing to reopen. Says so rather than
-    -- quietly succeeding, which would be a way to reset a PENDING
-    -- application a manager is part-way through reading.
+  SELECT id INTO v_reg FROM pending_registrations WHERE user_id = auth.uid();
+
+  -- EITHER side being declined counts.
+  --
+  -- The profile and the application can disagree — a status reset by hand
+  -- touches one and not the other, and the result is a genuinely stuck
+  -- account: the profile says pending so the form renders, the application
+  -- says rejected so the own-update policy refuses every save, and the
+  -- person gets a form that cannot be saved with no way out of it. Treating
+  -- either as grounds to reopen makes this the button that unsticks it.
+  IF v_status IS DISTINCT FROM 'rejected'
+     AND NOT EXISTS (SELECT 1 FROM pending_registrations
+                      WHERE id = v_reg AND status = 'rejected')
+  THEN
     RAISE EXCEPTION 'Only a declined application can be reopened.';
   END IF;
 
-  UPDATE profiles SET approval_status = 'pending' WHERE id = auth.uid();
-
-  SELECT id INTO v_reg FROM pending_registrations WHERE user_id = auth.uid();
+  -- Guarded: the trigger permits rejected -> pending only, so do not touch a
+  -- profile that is already pending.
+  IF v_status = 'rejected' THEN
+    UPDATE profiles SET approval_status = 'pending' WHERE id = auth.uid();
+  END IF;
   IF v_reg IS NOT NULL THEN
     UPDATE pending_registrations SET
       status           = 'draft',

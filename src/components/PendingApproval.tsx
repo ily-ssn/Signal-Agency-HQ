@@ -60,6 +60,21 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
   const needsAction = !isRejected && checked
     && (!application || application.status === 'draft' || application.status === 'needs_more_info');
 
+  /**
+   * The profile says pending, but the APPLICATION was already decided.
+   *
+   * The two can disagree — a status changed by hand touches one and not the
+   * other. The result used to be the worst of both: the form rendered,
+   * because the profile looked pending, and every save was refused, because
+   * the own-update policy reads the application's status. A form that cannot
+   * be saved, with no way out.
+   *
+   * Offering the reopen here is the way out, and 027 accepts either side
+   * being declined as grounds for it.
+   */
+  const stuck = !isRejected && checked && !needsAction
+    && (application?.status === 'rejected');
+
   if (needsAction) {
     return (
       <React.Suspense fallback={<div style={{ background: 'var(--bg-base)', minHeight: '100vh' }} />}>
@@ -269,7 +284,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
           what makes that true. Without it the screen was a dead end and the
           only way back was emailing Signal to have a row edited by hand.
         */}
-        {isRejected && (
+        {(isRejected || stuck) && (
           <div style={{ marginBottom: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <button
               onClick={() => void reapply()}
