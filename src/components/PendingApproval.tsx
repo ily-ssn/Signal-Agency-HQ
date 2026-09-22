@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
-import type { Profile, PendingRegistration } from '../types';
-import { getMyApplication, reapplyToSignal } from '../lib/db';
+import type { Profile, PendingRegistration, ApplicationStatus } from '../types';
+import { getMyApplication, getMyApplicationStatus, reapplyToSignal } from '../lib/db';
 
 const CreatorApplication = React.lazy(() => import('./CreatorApplication'));
 
@@ -34,6 +34,16 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
    * mention of the question that was actually blocking them.
    */
   const [application, setApplication] = useState<PendingRegistration | null>(null);
+  /**
+   * Read from the TABLE, not the view.
+   *
+   * `application` above can come back null because the view failed, not
+   * because there is nothing there — and treating that as "no application
+   * yet" is what rendered a five-step form over a decided row that refused
+   * every save. This is the authoritative answer to "has a decision been
+   * made", and it is the one the branching below keys on.
+   */
+  const [status, setStatus] = useState<ApplicationStatus | null>(null);
   const [checked, setChecked] = useState(false);
   const [reapplying, setReapplying] = useState(false);
   const [reapplyError, setReapplyError] = useState('');
@@ -53,12 +63,24 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
 
   useEffect(() => {
     let live = true;
-    void getMyApplication().then(a => { if (live) { setApplication(a); setChecked(true); } });
+    void Promise.all([getMyApplication(), getMyApplicationStatus()]).then(([a, st]) => {
+      if (!live) return;
+      setApplication(a);
+      setStatus(st ?? a?.status ?? null);
+      setChecked(true);
+    });
     return () => { live = false; };
   }, []);
 
-  const needsAction = !isRejected && checked
-    && (!application || application.status === 'draft' || application.status === 'needs_more_info');
+  // A decision having been made is the thing that stops the form rendering —
+  // whether or not the application itself could be read.
+  const decided = status === 'approved' || status === 'rejected';
+
+  // The three states where the applicant has something to DO:
+  // no application at all, a draft, or one sent back for more information.
+  // A submitted ('pending') one shows the waiting screen instead.
+  const needsAction = !isRejected && checked && !decided
+    && (status === null || status === 'draft' || status === 'needs_more_info');
 
   /**
    * The profile says pending, but the APPLICATION was already decided.
@@ -72,8 +94,9 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
    * Offering the reopen here is the way out, and 027 accepts either side
    * being declined as grounds for it.
    */
-  const stuck = !isRejected && checked && !needsAction
-    && (application?.status === 'rejected');
+  // Covers BOTH decided states. The first version only checked 'rejected',
+  // so an approved-but-unreadable application fell through to neither branch.
+  const stuck = !isRejected && checked && decided;
 
   if (needsAction) {
     return (

@@ -13,6 +13,7 @@ import type {
   Opportunity, Resource, Assignment, PendingRegistration,
   AuditEntry, Brief, ContentApproval, UserRole,
   CampaignCreator, CampaignCreatorState, CampaignStage, PaymentState, SignalStage,
+  ApplicationStatus,
 } from '../types';
 import type { OpportunityInterest } from './opportunities';
 import { track, feeBand } from './observability';
@@ -2549,6 +2550,34 @@ export async function getCampaignReport(opportunityId: string): Promise<Campaign
 //  own-read and own-insert. 023 widened it from six fields to the forty a
 //  manager needs. A second table would have meant two inboxes.
 // ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Just the status of my application, read straight from the table.
+ *
+ * `getMyApplication` goes through the my_application VIEW, and a view can
+ * fail to return a row for reasons that are not "there is no application" —
+ * a column it names that the caller cannot read, for one. PendingApproval was
+ * treating that null as "no application yet" and rendering the five-step
+ * form, while the database held a DECIDED row that refused every save. A form
+ * that cannot be saved, shown because a read failed.
+ *
+ * `status` is plainly granted to the row's owner (025), so this is the
+ * narrowest possible question and the least that can go wrong answering it.
+ */
+export async function getMyApplicationStatus(): Promise<ApplicationStatus | null> {
+  if (!isSupabaseConfigured) return null;
+  // No auth.getUser() and no user_id filter. RLS ("reg: own read") already
+  // restricts this table to the caller's own row, so the filter would be
+  // redundant — and calling getUser() first adds a second thing that can
+  // fail and make a decided application look like no application at all,
+  // which is the failure this function exists to prevent.
+  const { data, error } = await supabase
+    .from('pending_registrations')
+    .select('status')
+    .limit(1);
+  if (error) { console.error('[db] getMyApplicationStatus:', error.message); return null; }
+  return ((data?.[0]?.status) as ApplicationStatus) ?? null;
+}
 
 /** Everything an applicant may write. Decision fields are not here. */
 export type ApplicationDraft = Partial<Omit<PendingRegistration,
