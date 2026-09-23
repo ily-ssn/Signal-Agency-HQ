@@ -2612,7 +2612,7 @@ export async function saveApplication(
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured) return { ok: true };
 
-  const patch: Record<string, unknown> = { ...draft, user_id: userId };
+  const patch: Record<string, unknown> = { ...draft };
   if (submit) {
     patch.status = 'pending';
     patch.submitted_at = new Date().toISOString();
@@ -2620,9 +2620,27 @@ export async function saveApplication(
     patch.status = 'draft';
   }
 
-  const { error } = await supabase
+  // UPDATE first, and WITHOUT user_id.
+  //
+  // This was an upsert with user_id in the payload. Postgres refuses an
+  // UPDATE that NAMES any column outside the grant, whatever the value — and
+  // user_id is deliberately not grantable, because rewriting it means handing
+  // your application to somebody else. So every save of an existing
+  // application was refused, at every step, for everyone.
+  //
+  // user_id is only needed to CREATE the row, so it belongs on the insert
+  // alone. RLS scopes the update to the caller's own row without it.
+  const { data: updated, error: updateErr } = await supabase
     .from('pending_registrations')
-    .upsert(patch, { onConflict: 'user_id' });
+    .update(patch)
+    .eq('user_id', userId)
+    .select('id');
+
+  if (!updateErr && updated && updated.length > 0) return { ok: true };
+
+  const error = updateErr ?? (await supabase
+    .from('pending_registrations')
+    .insert({ ...patch, user_id: userId })).error;
 
   if (error) {
     console.error('[db] saveApplication:', error.message);
