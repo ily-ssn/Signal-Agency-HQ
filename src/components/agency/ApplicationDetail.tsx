@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import type { PendingRegistration, Profile } from '../../types';
 import { APPLICATION_STATUS_LABEL, CREATOR_TYPE_LABEL } from '../../types';
-import { approveApplication, reviewApplication, addApplicationNote } from '../../lib/db';
+import { approveApplication, reviewApplication, addApplicationNote, ensureApplicationId } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
 
 interface Props {
@@ -134,14 +134,29 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
 
   const decided = a.status === 'approved' || a.status === 'rejected';
 
-  const run = useCallback(async (fn: () => Promise<{ ok: boolean; reason?: string }>) => {
+  /**
+   * Every action goes through here, and every action needs a REAL id.
+   *
+   * A creator with a profile but no application row appears in the queue
+   * under a synthetic `profile-<uuid>` id. Passing that to a decision
+   * function failed with "invalid input syntax for type uuid" — the manager
+   * could read the application and not act on it. Resolving it first means
+   * the rest of this component never has to know the difference.
+   */
+  const run = useCallback(async (fn: (id: string) => Promise<{ ok: boolean; reason?: string }>) => {
     setBusy(true); setError('');
-    const res = await fn();
+    const id = await ensureApplicationId(a.id, a.user_id);
+    if (!id) {
+      setBusy(false);
+      setError('Could not open this application for review. Try reloading the page.');
+      return;
+    }
+    const res = await fn(id);
     setBusy(false);
     if (!res.ok) { setError(res.reason ?? 'That did not save.'); return; }
     setPending(null); setMessage(''); setNote('');
     onChanged();
-  }, [onChanged]);
+  }, [a.id, a.user_id, onChanged]);
 
   const socials = useMemo(() => ([
     { kind: 'instagram' as const, handle: a.instagram_handle, url: a.instagram_url, label: 'Instagram', followers: a.instagram_followers },
@@ -339,7 +354,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         <div style={{ marginTop: 'var(--s-2)' }}>
           <Button
             tone="secondary"
-            onClick={() => void run(() => addApplicationNote(a.id, note.trim()))}
+            onClick={() => void run(id => addApplicationNote(id, note.trim()))}
             disabled={busy || !note.trim()}
           >
             Add note
@@ -397,7 +412,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               <textarea value={note} onChange={e => setNote(e.target.value)}
                 placeholder="An internal note about why, optional." aria-label="Internal note" style={AREA} />
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
-                <Button onClick={() => void run(() => approveApplication(a.id, note.trim() || undefined))} disabled={busy}>
+                <Button onClick={() => void run(id => approveApplication(id, note.trim() || undefined))} disabled={busy}>
                   {busy ? 'Approving…' : 'Approve and activate'}
                 </Button>
                 <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
@@ -416,7 +431,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 aria-label="What information is needed" style={AREA} />
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                 <Button
-                  onClick={() => void run(() => reviewApplication(a.id, 'needs_more_info', message.trim(), note.trim() || undefined))}
+                  onClick={() => void run(id => reviewApplication(id, 'needs_more_info', message.trim(), note.trim() || undefined))}
                   disabled={busy || !message.trim()}
                 >
                   <MessageSquareWarning size={14} strokeWidth={2} aria-hidden />
@@ -438,7 +453,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 placeholder="Optional. Shown to the creator." aria-label="Reason for declining" style={AREA} />
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                 <Button
-                  onClick={() => void run(() => reviewApplication(a.id, 'rejected', message.trim() || undefined, note.trim() || undefined))}
+                  onClick={() => void run(id => reviewApplication(id, 'rejected', message.trim() || undefined, note.trim() || undefined))}
                   disabled={busy}
                 >
                   {busy ? 'Saving…' : 'Decline this application'}

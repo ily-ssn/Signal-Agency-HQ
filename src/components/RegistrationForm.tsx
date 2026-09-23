@@ -120,7 +120,16 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       return;
     }
 
-    // Audit-trail record for the admin approvals queue (non-blocking)
+    // The application record for the review queue.
+    //
+    // Still non-blocking — a creator who has an account must not be turned
+    // away because a second row failed — but NO LONGER SILENT. This
+    // `.catch(() => null)` is how creators ended up with a profile and no
+    // application: they appeared in the queue under a synthetic
+    // `profile-<uuid>` id that no decision function would accept, so a
+    // manager could read them and not act on them. 028 repairs those and
+    // rebuilds one on demand; this logs the cause so it can be seen rather
+    // than inferred from a broken queue row weeks later.
     await createPendingRegistration({
       user_id: authUser.id,
       email: authUser.email ?? '',
@@ -130,7 +139,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       youtube_handle:   primaryPlatform === 'YouTube'   ? cleanHandle : undefined,
       primary_platform: primaryPlatform,
       oauth_provider: (authUser.app_metadata?.provider as string) === 'google' ? 'google' : 'email',
-    }).catch(() => null);
+    }).catch(e => { console.error('[registration] application row not saved:', e); return null; });
 
     // A code left over from before codes were retired would otherwise sit in
     // storage forever.

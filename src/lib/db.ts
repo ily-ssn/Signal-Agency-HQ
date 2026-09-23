@@ -2679,6 +2679,26 @@ async function notifyApplicant(
   }
 }
 
+/**
+ * Turn a synthetic queue entry into a real application row.
+ *
+ * getPendingRegistrations synthesises `profile-<uuid>` placeholders for
+ * creators who have a profile but no application, so they still appear in
+ * the queue. Those ids are not UUIDs, and handing one to a decision function
+ * fails with "invalid input syntax for type uuid" — a person a manager could
+ * open, read, and not decide on.
+ *
+ * Returns the real id, creating the row from the profile if needed.
+ */
+export async function ensureApplicationId(registrationId: string, userId?: string | null): Promise<string | null> {
+  if (!registrationId.startsWith('profile-')) return registrationId;
+  const uid = userId ?? registrationId.slice('profile-'.length);
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('ensure_application_for_user', { p_user: uid });
+  if (error) { console.error('[db] ensureApplicationId:', error.message); return null; }
+  return (data as string) ?? null;
+}
+
 /** Staff: approve, and copy the application onto the profile. */
 export async function approveApplication(
   registrationId: string,
