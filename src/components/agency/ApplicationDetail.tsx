@@ -24,11 +24,15 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ArrowLeft, Check, ExternalLink, Info, Mail, MapPin, MessageSquareWarning, Phone, X,
+  ArrowLeft, Check, ExternalLink, Info, Mail, MapPin, MessageSquareWarning,
+  Phone, RotateCcw, Trash2, X,
 } from 'lucide-react';
 import type { PendingRegistration, Profile } from '../../types';
 import { APPLICATION_STATUS_LABEL, CREATOR_TYPE_LABEL } from '../../types';
-import { approveApplication, reviewApplication, addApplicationNote, ensureApplicationId } from '../../lib/db';
+import {
+  approveApplication, reviewApplication, addApplicationNote, ensureApplicationId,
+  staffResetApplication, staffDeleteApplication,
+} from '../../lib/db';
 import { Card, Button } from '../shared/ui';
 
 interface Props {
@@ -38,7 +42,7 @@ interface Props {
   onChanged: () => void;
 }
 
-type Pending = 'approve' | 'decline' | 'info' | 'note' | null;
+type Pending = 'approve' | 'decline' | 'info' | 'note' | 'reset' | 'remove' | null;
 
 const AREA: React.CSSProperties = {
   width: '100%', minHeight: 84, boxSizing: 'border-box', resize: 'vertical',
@@ -379,12 +383,71 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
       )}
 
       {decided ? (
-        <Card style={{ padding: 'var(--s-4)' }}>
+        <Card style={{ padding: 'var(--s-5)' }}>
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
             {a.status === 'approved'
               ? 'Approved. Their profile was built from this application and they have creator access.'
               : `Declined${a.review_notes ? `: ${a.review_notes}` : '.'}`}
           </p>
+
+          {/*
+            A decided application cannot be edited by the person who submitted
+            it — correct, but it leaves a manager with no way to let somebody
+            start again short of editing rows by hand, which is how two
+            accounts ended up half-reset during testing.
+          */}
+          {pending === null && (
+            <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', marginTop: 'var(--s-4)' }}>
+              <Button tone="secondary" onClick={() => setPending('reset')} disabled={busy}>
+                <RotateCcw size={14} strokeWidth={2} aria-hidden /> Let them apply again
+              </Button>
+              <Button tone="ghost" onClick={() => setPending('remove')} disabled={busy}>
+                <Trash2 size={14} strokeWidth={2} aria-hidden /> Delete the application
+              </Button>
+            </div>
+          )}
+
+          {pending === 'reset' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 'var(--s-4) 0 var(--s-3)', lineHeight: 1.6 }}>
+                Puts this back to a draft {a.display_name || a.full_name} can edit and
+                submit again. Everything they wrote stays. Your internal notes stay too,
+                so the history of this decision is not lost.
+              </p>
+              <textarea value={note} onChange={e => setNote(e.target.value)}
+                placeholder="Why, for the record. Optional." aria-label="Reason for the reset" style={AREA} />
+              <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
+                <Button
+                  onClick={() => void run(() => staffResetApplication(a.user_id ?? '', note.trim() || undefined))}
+                  disabled={busy || !a.user_id}
+                >
+                  {busy ? 'Resetting…' : 'Reopen their application'}
+                </Button>
+                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              </div>
+            </>
+          )}
+
+          {pending === 'remove' && (
+            <>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 'var(--s-4) 0 var(--s-3)', lineHeight: 1.6 }}>
+                Removes this application and everything in it, including your internal
+                notes. Their ACCOUNT stays — they become someone with no application,
+                and a blank one is what they see next.
+                <strong style={{ color: 'var(--text-primary)' }}> This cannot be undone.</strong>
+                {' '}If you only want them to start again, reopen it instead.
+              </p>
+              <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
+                <Button
+                  onClick={() => void run(() => staffDeleteApplication(a.user_id ?? ''))}
+                  disabled={busy || !a.user_id}
+                >
+                  {busy ? 'Deleting…' : 'Yes, delete it'}
+                </Button>
+                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              </div>
+            </>
+          )}
         </Card>
       ) : (
         <Card style={{ padding: 'var(--s-5)' }}>

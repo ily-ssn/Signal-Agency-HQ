@@ -2749,6 +2749,37 @@ export async function reviewApplication(
   return { ok: true };
 }
 
+/**
+ * Staff: put an application back to a draft the creator can edit.
+ *
+ * Resets BOTH the profile and the application. Resetting one and not the
+ * other is how an account becomes unusable — the profile decides whether the
+ * form renders, the application decides whether it can be saved — and doing
+ * it by hand in the SQL editor is how that happened twice during testing.
+ */
+export async function staffResetApplication(userId: string, reason?: string): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('staff_reset_application', {
+    p_user: userId, p_reason: reason ?? null,
+  });
+  if (error) { console.error('[db] staffResetApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/**
+ * Staff: remove the application entirely.
+ *
+ * The ACCOUNT survives — deleting the profile would orphan campaigns,
+ * payouts and content that reference it. They become someone with no
+ * application, and the next thing they see is a blank one.
+ */
+export async function staffDeleteApplication(userId: string): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('staff_delete_application', { p_user: userId });
+  if (error) { console.error('[db] staffDeleteApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
 /** Staff: add a note without making a decision. */
 export async function addApplicationNote(
   registrationId: string,
