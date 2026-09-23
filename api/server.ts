@@ -434,6 +434,160 @@ app.post('/api/ai/task', aiLimiter, verifyAuth, async (req, res) => {
   }
 });
 
+// ── Creators added by Signal, not by applying ────────────────────────────────
+/**
+ * Signal sources creators. Demand-first means Shayne meets somebody, or a
+ * brand asks for them by name, and they need to be on the roster without
+ * having filled in an application first.
+ *
+ * THIS IS THE ONLY PLACE THAT CAN DO IT. Creating an auth account needs the
+ * service-role key, which exists on the server and must never reach a
+ * browser — so no amount of client code could have offered this, which is
+ * why there was no way to add a creator by hand at all.
+ *
+ * `staffOnly` below is not decoration. verifyAuth proves WHO is calling; it
+ * says nothing about whether they are allowed to mint accounts, and a signed-
+ * in creator hitting this endpoint directly is exactly the case to refuse.
+ */
+async function staffOnly(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = (req as AuthRequest).verifiedUser;
+  if (!user) {
+    if (ALLOW_DEMO_AUTH) return next();
+    return res.status(401).json({ error: 'Sign in to use this.' });
+  }
+  const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  if (!data || !['owner', 'admin', 'ops'].includes(data.role)) {
+    return res.status(403).json({ error: 'Only Signal staff can do this.' });
+  }
+  next();
+}
+
+app.post('/api/creators/add', generalLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const b = req.body ?? {};
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  const name = typeof b.full_name === 'string' ? b.full_name.trim() : '';
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ error: 'That does not look like an email address.' });
+  }
+  if (name.length < 2) {
+    return res.status(400).json({ error: 'Give them a name.' });
+  }
+
+  try {
+    // Invite rather than create-with-password: they set their own, and the
+    // link is what tells them they have been added at all. Signal never
+    // holds a password it chose for somebody.
+    const { data: invited, error: inviteErr } = await supabase.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: name },
+      redirectTo: `${b.origin || 'https://withsignal.agency'}/dashboard`,
+    });
+
+    let userId = invited?.user?.id;
+
+    if (inviteErr) {
+      // Already registered is not a failure — it is the common case of
+      // adding somebody who already signed up. Find them and carry on.
+      const { data: list } = await supabase.auth.admin.listUsers();
+      // Typed explicitly: the SDK's listUsers return does not narrow here and
+      // tsc widens `users` to never[], which would make `.email` an error.
+      const users = (list?.users ?? []) as Array<{ id: string; email?: string }>;
+      const existing = users.find(u => (u.email ?? '').toLowerCase() === email);
+      if (!existing) {
+        console.error('[creators/add] invite failed:', inviteErr.message);
+        return res.status(400).json({ error: inviteErr.message });
+      }
+      userId = existing.id;
+    }
+    if (!userId) return res.status(500).json({ error: 'No account came back.' });
+
+    // Service role, so RLS and the self-escalation trigger do not apply —
+    // which is correct here: this is staff acting on somebody else, and the
+    // check that matters already happened in staffOnly.
+    const details = {
+      full_name: name,
+      email,
+      role: 'creator',
+      approval_status: b.approved === false ? 'pending' : 'approved',
+      niche: b.niche || null,
+      niches: b.niche ? [b.niche] : null,
+      instagram_handle: b.instagram_handle || null,
+      tiktok_handle: b.tiktok_handle || null,
+      youtube_handle: b.youtube_handle || null,
+      location: b.country || null,
+      bio: b.bio || null,
+    };
+    const { error: profErr } = await supabase.from('profiles')
+      .upsert({ id: userId, username: email.split('@')[0] + Math.floor(Math.random() * 9000 + 1000), ...details },
+              { onConflict: 'id' });
+    if (profErr) {
+      console.error('[creators/add] profile:', profErr.message);
+      return res.status(500).json({ error: 'The account was created but the profile was not saved.' });
+    }
+
+    // An application row too, so they are not the "profile with no
+    // application" case that 028 exists to repair.
+    await supabase.from('pending_registrations').upsert({
+      user_id: userId, email, full_name: name, display_name: name,
+      status: details.approval_status === 'approved' ? 'approved' : 'pending',
+      oauth_provider: 'email',
+      bio: b.bio || null, primary_niche: b.niche || null,
+      instagram_handle: b.instagram_handle || null,
+      tiktok_handle: b.tiktok_handle || null,
+      youtube_handle: b.youtube_handle || null,
+      country: b.country || null,
+      submitted_at: new Date().toISOString(),
+      internal_notes: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} — added by Signal, not applied for`,
+    }, { onConflict: 'user_id' });
+
+    return res.json({ ok: true, userId, invited: !inviteErr });
+  } catch (e) {
+    console.error('[creators/add] failed:', (e as Error).message);
+    return res.status(500).json({ error: 'Could not add that creator.' });
+  }
+});
+
+/**
+ * Remove a creator entirely. For test accounts and mistakes.
+ *
+ * Deletes the AUTH USER, which cascades to the profile and everything keyed
+ * to it. Refuses anyone who is on a campaign: deleting them would orphan
+ * fees, payouts and content, and "remove this test account" is never meant to
+ * mean "delete a campaign's history".
+ */
+app.post('/api/creators/remove', generalLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+  if (!userId) return res.status(400).json({ error: 'Which creator?' });
+
+  try {
+    const { data: prof } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (prof && ['owner', 'admin', 'ops'].includes(prof.role)) {
+      return res.status(400).json({ error: 'That is a staff account, not a creator.' });
+    }
+
+    const { count } = await supabase
+      .from('campaign_creators')
+      .select('id', { count: 'exact', head: true })
+      .eq('creator_id', userId);
+    if ((count ?? 0) > 0) {
+      return res.status(400).json({
+        error: `They are on ${count} campaign${count === 1 ? '' : 's'}. Remove them from those first, or their fees and content would be orphaned.`,
+      });
+    }
+
+    await supabase.from('pending_registrations').delete().eq('user_id', userId);
+    const { error } = await supabase.auth.admin.deleteUser(userId);
+    if (error) {
+      console.error('[creators/remove]', error.message);
+      return res.status(500).json({ error: 'Could not remove that account.' });
+    }
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error('[creators/remove] failed:', (e as Error).message);
+    return res.status(500).json({ error: 'Could not remove that account.' });
+  }
+});
+
 // ── Turnstile ─────────────────────────────────────────────────────────────────
 /**
  * Verify a Turnstile token.

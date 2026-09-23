@@ -2798,6 +2798,69 @@ export async function staffDeleteApplication(userId: string): Promise<ReviewResu
   return { ok: true };
 }
 
+/**
+ * Staff: add a creator who never applied, and staff: delete an account outright.
+ *
+ * BOTH GO THROUGH THE SERVER, and they have to. Creating or deleting an auth
+ * account needs the service-role key, which lives on the server and must never
+ * be shipped to a browser — that is the whole reason there was no way to add a
+ * creator by hand. The server re-checks that the caller is staff; the token
+ * below proves who they are, not what they may do.
+ */
+async function staffApi(path: string, body: Record<string, unknown>): Promise<ReviewResult> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return { ok: false, reason: 'Sign in again — your session has expired.' };
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ ...body, origin: window.location.origin }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, reason: json?.error ?? `That did not go through (${res.status}).` };
+    return { ok: true };
+  } catch (e) {
+    console.error('[db] staffApi:', path, e);
+    return { ok: false, reason: 'Could not reach the server. Check your connection and try again.' };
+  }
+}
+
+export interface NewCreator {
+  email: string;
+  full_name: string;
+  niche?: string;
+  country?: string;
+  instagram_handle?: string;
+  tiktok_handle?: string;
+  youtube_handle?: string;
+  bio?: string;
+  /** false leaves them pending, so they still go through review. */
+  approved?: boolean;
+}
+
+/**
+ * Add a creator Signal sourced rather than one who applied.
+ *
+ * They get an INVITE, not a password Signal chose for them: the email is both
+ * how they set a password and how they find out they were added at all.
+ */
+export async function addCreator(c: NewCreator): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  return staffApi('/api/creators/add', c as unknown as Record<string, unknown>);
+}
+
+/**
+ * Delete a creator's ACCOUNT — not just their application.
+ *
+ * For test accounts and mistakes. The server refuses staff accounts, and
+ * refuses anyone on a campaign, because deleting them would orphan fees,
+ * payouts and content and that is never what "remove this test account" means.
+ */
+export async function removeCreatorAccount(userId: string): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  return staffApi('/api/creators/remove', { userId });
+}
+
 /** Staff: add a note without making a decision. */
 export async function addApplicationNote(
   registrationId: string,

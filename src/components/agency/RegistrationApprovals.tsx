@@ -4,6 +4,7 @@ import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw } from
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
 import ApplicationDetail from './ApplicationDetail';
+import AddCreator from './AddCreator';
 
 interface Props {
   user: Profile;
@@ -127,10 +128,14 @@ export default function RegistrationApprovals({ user }: Props) {
       >
         <div>
           <div className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>
-            Registrations
+            {/* Matches the navigation label. They had drifted — the sidebar
+                said Applications and the page it opened said Registrations,
+                which makes a person wonder whether they clicked the wrong
+                thing. */}
+            Applications
           </div>
           <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-            Review and approve creator applications
+            Review creators who applied, and add the ones Signal sourced
           </div>
         </div>
         <motion.button
@@ -142,6 +147,10 @@ export default function RegistrationApprovals({ user }: Props) {
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} style={{ color: 'var(--text-faint)' }} />
         </motion.button>
       </motion.div>
+
+      {/* Adding somebody who never applied — Signal is demand-first, and the
+          roster cannot only be fed by a form. */}
+      <AddCreator onAdded={() => { void load(); }} />
 
       {/* Action error — explains WHY the database refused, in place */}
       {actionError && (
