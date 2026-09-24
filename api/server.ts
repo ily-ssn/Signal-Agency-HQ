@@ -5,6 +5,11 @@ import { rateLimit } from 'express-rate-limit';
 import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
+import {
+  listPage, listAll, getRecord, updateRecord, createRecord,
+  isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q,
+  type TableKey, type AirtableRecord,
+} from './airtable.js';
 
 /**
  * A rejected promise nobody caught KILLS THE PROCESS on Node 18 and later.
@@ -797,6 +802,198 @@ app.post('/api/email/send', generalLimiter, verifyAuth, async (req, res) => {
   return res.status(result.ok ? 200 : 502).json(result);
 });
 
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Signal Management — the Airtable CRM, through Signal's own API
+//
+//  EVERY ROUTE HERE IS verifyAuth + staffOnly. That is not belt and braces:
+//  verifyAuth proves who is calling, staffOnly proves they are Signal team.
+//  A signed-in CREATOR hitting these directly is precisely the case to
+//  refuse — they have a valid token and no business reading the CRM.
+//
+//  The Airtable token never leaves this process. Errors from Airtable are
+//  logged here and replaced with a sentence before they go back, because
+//  Airtable echoes request context in its error bodies.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Airtable is slower than Supabase; give management routes their own budget. */
+const crmLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many CRM requests. Wait a moment.' },
+});
+
+/** Turn any thrown thing into a sentence and the right status. */
+function crmFail(res: express.Response, e: unknown) {
+  if (e instanceof AirtableError) return res.status(e.status).json({ error: e.message });
+  console.error('[crm] unexpected:', (e as Error)?.message);
+  return res.status(502).json({ error: 'Signal could not reach the CRM just now. Try again.' });
+}
+
+/**
+ * Field ids used for searching, per table.
+ *
+ * Only Creators and Brands are known in full. For the others a search term
+ * is refused rather than guessed at — a formula naming a field that does not
+ * exist fails the whole request, and "search is broken" is a worse answer
+ * than "search is not available on this table yet".
+ */
+const SEARCH_FIELDS: Partial<Record<TableKey, string[]>> = {
+  creators: [
+    'fldoZmtG6dSMRS7F4', // Creator Name
+    'fld4TAx5bUfsvnkoU', // Handle
+    'fldN4ERvnQAQ8fCbX', // Email
+    'fldizjJ73ZLW7k9oQ', // Niche
+  ],
+  brands: [
+    'fldOrANvABCzG6aw8', // Company Name
+    'fldoV2n5SSwEdgVRy', // Contact Name
+    'fld7DWNnkV7EPNbbT', // Contact Email
+    'fldBu5mkMGwWTHvVP', // Industry
+  ],
+};
+
+/** A field id, or nothing. Never interpolate a client string into a formula. */
+function safeFieldId(v: unknown): string | null {
+  return typeof v === 'string' && /^fld[A-Za-z0-9]{14,}$/.test(v) ? v : null;
+}
+
+/**
+ * List a table.
+ *
+ * Filters arrive as field id -> value pairs and are matched exactly. Both
+ * halves are validated: the id against Airtable's own id shape, the value
+ * through q() which escapes it into a string literal. A term like  O'Brien
+ * would otherwise end the literal early and the rest would be parsed as
+ * formula syntax.
+ */
+app.get('/api/crm/:table', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const table = req.params.table;
+  if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+
+  try {
+    const term = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const parts: (string | undefined)[] = [];
+
+    if (term) {
+      const fields = SEARCH_FIELDS[table];
+      if (!fields) return res.status(400).json({ error: 'Search is not available on this table yet.' });
+      parts.push(searchFormula(fields, term));
+    }
+
+    // filter=fldXXXX:Value, repeatable.
+    const raw = req.query.filter;
+    for (const f of Array.isArray(raw) ? raw : raw ? [raw] : []) {
+      if (typeof f !== 'string') continue;
+      const at = f.indexOf(':');
+      if (at < 0) continue;
+      const id = safeFieldId(f.slice(0, at));
+      const value = f.slice(at + 1).slice(0, 120);
+      if (!id || !value) continue;
+      parts.push(`{${id}} = ${q(value)}`);
+    }
+
+    const sortField = safeFieldId(req.query.sort);
+    const dir = req.query.dir === 'desc' ? 'desc' : 'asc';
+
+    const page = await listPage(table, {
+      filterByFormula: andFormula(parts),
+      sort: sortField ? [{ field: sortField, direction: dir }] : undefined,
+      pageSize: Math.min(Number(req.query.pageSize) || 50, 100),
+      offset: typeof req.query.offset === 'string' ? req.query.offset : undefined,
+    });
+
+    res.json({ records: page.records, offset: page.offset ?? null });
+  } catch (e) { crmFail(res, e); }
+});
+
+/** Every record, for the views that genuinely need the whole set. */
+app.get('/api/crm/:table/all', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const table = req.params.table;
+  if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+  try {
+    const { records, truncated } = await listAll(table, {}, 1500);
+    res.json({ records, truncated });
+  } catch (e) { crmFail(res, e); }
+});
+
+app.get('/api/crm/:table/record/:id', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const table = req.params.table;
+  if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+  try {
+    res.json({ record: await getRecord(table, req.params.id) });
+  } catch (e) { crmFail(res, e); }
+});
+
+/**
+ * Change a record.
+ *
+ * Only field IDS are accepted as keys. A body that named fields by label
+ * would work against Airtable and break the day somebody renames a column —
+ * and worse, would let a client write to any field it could name.
+ */
+app.post('/api/crm/:table/record/:id', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const table = req.params.table;
+  if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+
+  const incoming = (req.body ?? {}).fields;
+  if (!incoming || typeof incoming !== 'object') {
+    return res.status(400).json({ error: 'Nothing to change.' });
+  }
+
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(incoming as Record<string, unknown>)) {
+    if (safeFieldId(k)) fields[k] = v;
+  }
+  if (Object.keys(fields).length === 0) {
+    return res.status(400).json({ error: 'No recognised fields to change.' });
+  }
+
+  try {
+    res.json({ record: await updateRecord(table, req.params.id, fields) });
+  } catch (e) { crmFail(res, e); }
+});
+
+app.post('/api/crm/:table/create', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const table = req.params.table;
+  if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+  const incoming = (req.body ?? {}).fields;
+  if (!incoming || typeof incoming !== 'object') {
+    return res.status(400).json({ error: 'Nothing to create.' });
+  }
+  const fields: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(incoming as Record<string, unknown>)) {
+    if (safeFieldId(k)) fields[k] = v;
+  }
+  try {
+    res.json({ record: await createRecord(table, fields) });
+  } catch (e) { crmFail(res, e); }
+});
+
+/**
+ * Global search, across the tables Signal knows the shape of.
+ *
+ * Deliberately NOT every table: a formula naming a field that does not exist
+ * fails the request, and a search that 502s on every keystroke is worse than
+ * one that covers two tables well. Debounced on the client too.
+ */
+app.get('/api/crm-search', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
+  const term = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (term.length < 2) return res.json({ results: [] });
+
+  try {
+    const tables = Object.keys(SEARCH_FIELDS) as TableKey[];
+    const pages = await Promise.all(tables.map(t =>
+      listPage(t, { filterByFormula: searchFormula(SEARCH_FIELDS[t]!, term), pageSize: 6 })
+        .then(p => ({ table: t, records: p.records }))
+        // One table failing must not empty the whole result.
+        .catch(() => ({ table: t, records: [] as AirtableRecord[] }))));
+    res.json({ results: pages });
+  } catch (e) { crmFail(res, e); }
+});
+
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
   service: 'Signal Agency API',
@@ -807,6 +1004,10 @@ app.get('/api/health', (_req, res) => res.json({
   // Adding or removing a creator needs this one specifically, and its
   // absence used to show up only as an unexplained 500 on the button.
   serviceRole: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+  // Signal Management reads the Airtable CRM through this server. Without
+  // the token every management page is an empty state with no explanation,
+  // so it is reported here alongside everything else.
+  airtable: hasAirtable,
   // Which providers are configured, and which are currently cooling off
   // after a rate limit. This is how you see failover without reading logs.
   ai: chainStatus(),
