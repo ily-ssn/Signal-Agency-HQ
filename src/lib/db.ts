@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import type { OpportunityInterest } from './opportunities';
 import { track, feeBand } from './observability';
+import { SIGNAL_EMAIL } from './emailTemplate';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2716,7 +2717,13 @@ export async function saveApplication(
     .insert({ ...patch, user_id: userId })).error;
 
   if (error) {
-    console.error('[db] saveApplication:', error.message);
+    // The columns, not just the message. Postgres says "permission denied for
+    // table pending_registrations" and never names which column was outside
+    // the grant, so without this line a refusal is undiagnosable from a
+    // screenshot — which is exactly the position this bug put us in twice.
+    console.error('[db] saveApplication refused:', error.message,
+      '\n  columns sent:', Object.keys(patch).sort().join(', '),
+      '\n  if this says "permission denied", the database has not had migration 030/031 yet.');
     // A duplicate email is the one failure an applicant can act on.
     if (/unique_email_registration|duplicate key/i.test(error.message)) {
       return { ok: false, error: 'There is already an application with that email address.' };
@@ -2745,10 +2752,13 @@ export async function saveApplication(
                + 'Reopen it from your application status page to start a fresh one.',
         };
       }
+      // SIGNAL_EMAIL, not a tenth hand-typed copy of the address — the one I
+      // typed here was hello@, which does not exist, so the sentence offering
+      // help sent people nowhere.
       return {
         ok: false,
         error: 'Signal could not save that. Nothing you typed has been lost — try once more, '
-             + 'and if it happens again tell us at hello@withsignal.agency and we will sort it out.',
+             + `and if it happens again tell us at ${SIGNAL_EMAIL} and we will sort it out.`,
       };
     }
     return { ok: false, error: error.message };
