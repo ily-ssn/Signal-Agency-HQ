@@ -89,7 +89,7 @@ beforeAll(async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'stub';
   process.env.NODE_ENV = 'test';
   delete process.env.ALLOW_DEMO_AUTH;
-  const app = (await import('./server.js')).default;
+  const app = (await import('../api/server.js')).default;
   await new Promise<void>(resolve => {
     server = app.listen(0, () => {
       const addr = server.address();

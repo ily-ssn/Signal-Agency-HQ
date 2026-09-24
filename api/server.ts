@@ -6,6 +6,26 @@ import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 
+/**
+ * A rejected promise nobody caught KILLS THE PROCESS on Node 18 and later.
+ *
+ * On a serverless host that is not one failed request — it is the whole warm
+ * instance dying, so the NEXT request, to any route, comes back as
+ * FUNCTION_INVOCATION_FAILED with no body at all. That is exactly what
+ * happened here: a delete that threw inside async middleware took the
+ * instance down, and /api/health opened seconds later reported the API as
+ * simply unavailable.
+ *
+ * One bad request must not take the API off the air. Logged loudly, because
+ * something still went wrong and it needs finding in the deployment logs.
+ */
+process.on('unhandledRejection', (reason) => {
+  console.error('[api] UNHANDLED REJECTION — kept alive:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[api] UNCAUGHT EXCEPTION — kept alive:', err?.message, err?.stack);
+});
+
 const app = express();
 app.use(express.json({ limit: '64kb' }));
 
