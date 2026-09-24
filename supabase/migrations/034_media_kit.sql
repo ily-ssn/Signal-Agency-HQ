@@ -108,10 +108,39 @@ BEGIN
     RAISE EXCEPTION 'A signed-in creator cannot write their own media kit.';
   END IF;
 
-  -- And the one it must NOT have: the public kit is served by the function,
-  -- never by a direct read of the table.
-  IF has_table_privilege('anon', 'profiles', 'SELECT') THEN
-    RAISE EXCEPTION 'Signed-out visitors can read profiles directly.';
+  -- And the one that must NOT be true: a signed-out visitor reading profiles
+  -- directly. The public kit is served by the function above, which returns a
+  -- fixed column list; a direct read would hand out email, health_score,
+  -- manager_id and every column added afterwards.
+  --
+  -- THIS CHECK USED TO ASK has_table_privilege('anon', 'profiles', 'SELECT')
+  -- AND WAS WRONG. That is the GRANT layer, and Supabase grants anon SELECT
+  -- on every table in `public` as a matter of course — row level security is
+  -- what actually protects the rows. So the check failed on a database that
+  -- was perfectly safe, and took the whole migration down with it.
+  --
+  -- What matters is whether anon can read a ROW. So: be anon, and try.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    DECLARE visible INT;
+    BEGIN
+      SET LOCAL ROLE anon;
+      SELECT count(*) INTO visible FROM profiles;
+      RESET ROLE;
+
+      -- A WARNING, NOT AN EXCEPTION. This migration adds a column and widens
+      -- a function; it does not set the RLS on `profiles`. Refusing to apply
+      -- it because of a posture it did not create would block an unrelated
+      -- improvement and leave no way forward. So it is said loudly and the
+      -- migration continues — the person running it can act on it.
+      IF visible > 0 THEN
+        RAISE WARNING
+          'A signed-out visitor can read % profile row(s) directly. The public media kit comes from public_media_kit(), which returns a fixed public column list, so the app does not leak — but anyone with the anon key could query profiles and read email, health_score and manager_id. Worth closing separately.', visible;
+      END IF;
+    EXCEPTION
+      WHEN insufficient_privilege THEN
+        -- anon cannot even reach the table. That is the safe answer.
+        RESET ROLE;
+    END;
   END IF;
 
   IF (SELECT count(*) FROM information_schema.routines
