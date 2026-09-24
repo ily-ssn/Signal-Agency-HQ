@@ -11,3 +11,7 @@ coverage/
 
 # UI/UX Pro Max skill — Python caches
 .claude/skills/**/__pycache__/
+
+# Screenshots taken while checking a design — not part of the app.
+reg-*.png
+qa-*.png
