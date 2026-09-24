@@ -100,14 +100,106 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 // ── Section header ────────────────────────────────────────────
-function SectionHeader({ label }: { label: string }) {
+/**
+ * A section heading, and the anchor the sub-nav jumps to.
+ *
+ * `scroll-margin-top` matters: without it a jump lands with the heading
+ * under the sticky top bar, and the person arrives looking at the middle of
+ * the section they asked for.
+ */
+function SectionHeader({ label, id }: { label: string; id?: string }) {
   return (
-    <div
+    <h2
+      id={id}
+      data-settings-section={id}
       className="text-[10px] font-black uppercase tracking-[0.18em] px-1 mt-7 mb-1.5"
-      style={{ color: 'var(--text-faint)' }}
+      style={{ color: 'var(--text-faint)', scrollMarginTop: 96 }}
     >
       {label}
-    </div>
+    </h2>
+  );
+}
+
+const SETTINGS_SECTIONS = [
+  { id: 'profile', label: 'Profile' },
+  { id: 'social', label: 'Social links' },
+  { id: 'audience', label: 'Audience' },
+  { id: 'security', label: 'Security' },
+  { id: 'notifications', label: 'Notifications' },
+  { id: 'danger', label: 'Danger zone' },
+] as const;
+
+/**
+ * The left column, from the reference.
+ *
+ * Settings was one long scroll: six unrelated groups, and finding
+ * Notifications meant scrolling past your own bio. The content is unchanged —
+ * this is a way IN to it, which is what the reference actually gets right.
+ *
+ * Sticky, and it follows you: whichever section is on screen is the one lit
+ * up, so the nav answers "where am I" as well as "where can I go".
+ */
+function SettingsNav() {
+  const [active, setActive] = React.useState<string>(SETTINGS_SECTIONS[0].id);
+
+  React.useEffect(() => {
+    const headings = SETTINGS_SECTIONS
+      .map(s => document.getElementById(s.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (headings.length === 0) return;
+
+    const io = new IntersectionObserver(
+      entries => {
+        // The topmost heading currently inside the band wins. Without the
+        // sort, the ACTIVE section flickers between two as you scroll past
+        // a boundary.
+        const visible = entries
+          .filter(e => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) setActive(visible[0].target.id);
+      },
+      { rootMargin: '-88px 0px -62% 0px', threshold: 0 },
+    );
+    headings.forEach(h => io.observe(h));
+    return () => io.disconnect();
+  }, []);
+
+  function jump(id: string) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    setActive(id);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  return (
+    <nav aria-label="Settings sections" style={{ position: 'sticky', top: 88, alignSelf: 'start' }}>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
+        {SETTINGS_SECTIONS.map(s => {
+          const on = active === s.id;
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => jump(s.id)}
+                aria-current={on ? 'true' : undefined}
+                style={{
+                  width: '100%', textAlign: 'left', cursor: 'pointer',
+                  padding: '10px 14px', borderRadius: 12, border: 'none',
+                  background: on ? 'var(--accent-dim)' : 'transparent',
+                  color: on ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  fontSize: 14, fontWeight: on ? 700 : 500, fontFamily: 'inherit',
+                  transition: 'background-color 150ms ease, color 150ms ease',
+                }}
+                onMouseEnter={e => { if (!on) e.currentTarget.style.color = 'var(--text-primary)'; }}
+                onMouseLeave={e => { if (!on) e.currentTarget.style.color = 'var(--text-secondary)'; }}
+              >
+                {s.label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -832,6 +924,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
 
   return (
     <div className="page-pad mobile-nav-pad mx-auto pb-32" style={{ maxWidth: 1180 }}>
+      <style>{`
+        .settings-grid { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+        .settings-nav { display: none; }
+        @media (min-width: 900px) {
+          .settings-grid { grid-template-columns: 208px minmax(0, 1fr); }
+          .settings-nav { display: block; }
+        }
+      `}</style>
 
       {/* Page header */}
       <div className="mb-6 pt-2">
@@ -842,6 +942,16 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           Manage your profile and preferences
         </p>
       </div>
+
+      {/*
+        Two columns on a wide screen, one on a phone.
+        `minmax(0, 1fr)` rather than `1fr`: a grid track's default minimum is
+        its content, so a long social URL in the right-hand column would push
+        the whole grid wider than the page instead of wrapping.
+      */}
+      <div className="settings-grid">
+        <div className="settings-nav"><SettingsNav /></div>
+        <div style={{ minWidth: 0 }}>
 
       {/* ── PROFILE STRENGTH ─────────────────────────────────── */}
       <ProfileStrengthCard
@@ -858,7 +968,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       />
 
       {/* ── PROFILE ──────────────────────────────────────────── */}
-      <SectionHeader label="Profile" />
+      <SectionHeader label="Profile" id="profile" />
 
       {/* Avatar row */}
       <div
@@ -1078,7 +1188,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </div>
 
       {/* ── SOCIAL LINKS ─────────────────────────────────────── */}
-      <SectionHeader label="Social Links" />
+      <SectionHeader label="Social Links" id="social" />
 
       <div ref={socialRef} className="rounded-xl overflow-hidden">
         <RowSocialInput
@@ -1141,7 +1251,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         way to say so. Editable here, at the same address the checklist points
         at.
       */}
-      <SectionHeader label="Audience" />
+      <SectionHeader label="Audience" id="audience" />
 
       <div ref={audienceRef} className="rounded-xl overflow-hidden">
         <RowInput
@@ -1185,7 +1295,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </p>
 
       {/* ── SECURITY ─────────────────────────────────────────── */}
-      <SectionHeader label="Security" />
+      <SectionHeader label="Security" id="security" />
 
       <div className="rounded-xl overflow-hidden">
         {/* Change password row */}
@@ -1451,7 +1561,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </div>
 
       {/* ── NOTIFICATIONS ────────────────────────────────────── */}
-      <SectionHeader label="Notifications" />
+      <SectionHeader label="Notifications" id="notifications" />
 
       <div className="rounded-xl overflow-hidden">
         <Row>
@@ -1473,7 +1583,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </div>
 
       {/* ── DANGER ZONE ──────────────────────────────────────── */}
-      <SectionHeader label="Danger Zone" />
+      <SectionHeader label="Danger Zone" id="danger" />
 
       <div className="rounded-xl overflow-hidden">
         <Row last>
@@ -1538,6 +1648,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           </motion.div>
         )}
       </AnimatePresence>
+        </div>
+      </div>
     </div>
   );
 }

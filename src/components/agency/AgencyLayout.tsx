@@ -228,11 +228,21 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       >
         {/* Logo */}
         <div className="px-5 pt-6 pb-4">
-          <div
-            className="syne text-xl font-black tracking-tight"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            Signal.
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/brand/generated/signal-mark.webp"
+              alt=""
+              aria-hidden
+              width={512}
+              height={217}
+              style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
+            />
+            <span
+              className="syne text-xl font-black"
+              style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}
+            >
+              Signal
+            </span>
           </div>
           <div
             className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5"

@@ -279,18 +279,15 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         {/* Logo row */}
         <div className="flex items-center justify-between px-4 pt-5 pb-4">
           <div className="flex items-center gap-2.5">
-            <div style={{
-              width: 28, height: 28, borderRadius: 'var(--r-md)', flexShrink: 0,
-              background: 'var(--accent)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              // No glow. A coloured halo is emphasis borrowed rather than
-              // earned, and on acid it also bled a lime cast onto the
-              // sidebar behind it.
-            }}>
-              {/* --on-accent, not white: white on acid measures 1.24:1. */}
-              <span className="syne font-black" style={{ fontSize: 13, color: 'var(--on-accent)' }}>S</span>
-            </div>
-            <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.01em' }}>Signal.</span>
+            <img
+              src="/brand/generated/signal-mark.webp"
+              alt=""
+              aria-hidden
+              width={512}
+              height={217}
+              style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
+            />
+            <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.02em' }}>Signal</span>
           </div>
         </div>
 

@@ -11,6 +11,8 @@ import PlatformLogo from '../shared/PlatformLogo';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
 import { getCreatorPayouts } from '../../lib/db';
+import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
+import { createPortal } from 'react-dom';
 
 interface Props {
   user: Profile;
@@ -511,13 +513,44 @@ export default function MediaKit({ user }: Props) {
     showToast('Link copied! Share with brands.');
   }
 
+  /**
+   * A real file, printed by the browser.
+   *
+   * This used to wait 1.5 seconds and show "PDF ready (demo)". Nothing was
+   * produced: a creator pressed Download, was told it had worked, and had no
+   * file. `window.print()` against the A4 sheet below gives a genuine PDF
+   * with selectable text and working links, on every browser, with nothing
+   * installed — the browser already has a typesetter.
+   *
+   * The title is set first because most browsers use document.title as the
+   * suggested filename, and "Signal — Creator partnerships" is not what
+   * anybody wants their media kit called.
+   */
   function handleDownloadPdf() {
     if (pdfLoading) return;
     setPdfLoading(true);
-    setTimeout(() => {
+    const previousTitle = document.title;
+    document.title = `${displayName || user.full_name} — media kit`;
+
+    const done = () => {
+      document.title = previousTitle;
       setPdfLoading(false);
-      showToast('PDF ready (demo)');
-    }, 1500);
+      window.removeEventListener('afterprint', done);
+    };
+    window.addEventListener('afterprint', done);
+
+    // A frame, so React has painted the sheet before the dialogue opens.
+    requestAnimationFrame(() => {
+      try {
+        window.print();
+      } catch {
+        done();
+        showToast('Your browser would not open the print dialogue.');
+        return;
+      }
+      // Safari never fires afterprint in some versions; this is the belt.
+      setTimeout(done, 4000);
+    });
   }
 
   function handlePublish() {
@@ -543,8 +576,87 @@ export default function MediaKit({ user }: Props) {
   const ttFollowers = user.tiktok_followers ?? 0;
   const engagementRate = user.engagement_rate ?? 0;
 
+  /**
+   * What goes on the sheet — built from the SAME state the editor edits, so
+   * the preview and the downloaded file cannot drift apart.
+   *
+   * Only real figures appear. A creator with no engagement rate gets three
+   * statistics rather than a fourth reading 0%, because a zero on a media
+   * kit is worse than a gap.
+   */
+  const kitData: MediaKitData = (() => {
+    const reach = igFollowers + ttFollowers + (user.youtube_subscribers ?? 0);
+    const stats: MediaKitData['stats'] = [];
+    if (reach > 0) stats.push({ value: formatFollowers(reach), label: 'Total reach' });
+    if (igFollowers > 0) stats.push({ value: formatFollowers(igFollowers), label: 'Instagram' });
+    if (ttFollowers > 0) stats.push({ value: formatFollowers(ttFollowers), label: 'TikTok' });
+    if ((user.youtube_subscribers ?? 0) > 0) {
+      stats.push({ value: formatFollowers(user.youtube_subscribers ?? 0), label: 'YouTube' });
+    }
+    if (engagementRate > 0) stats.push({ value: `${engagementRate}%`, label: 'Engagement' });
+
+    const platforms: MediaKitData['platforms'] = [];
+    if (showInstagram && user.instagram_handle) {
+      platforms.push({ kind: 'instagram', handle: user.instagram_handle, followers: igFollowers ? formatFollowers(igFollowers) : undefined });
+    }
+    if (showTikTok && user.tiktok_handle) {
+      platforms.push({ kind: 'tiktok', handle: user.tiktok_handle, followers: ttFollowers ? formatFollowers(ttFollowers) : undefined });
+    }
+    if (showYouTube && user.youtube_handle) {
+      platforms.push({ kind: 'youtube', handle: user.youtube_handle, followers: user.youtube_subscribers ? formatFollowers(user.youtube_subscribers) : undefined });
+    }
+
+    const rates = [
+      { label: 'In-feed post', price: `£${baseRate.toLocaleString('en-GB')}` },
+      { label: 'Story set', price: `£${storyRate.toLocaleString('en-GB')}` },
+      { label: 'Reel or short-form video', price: `£${reelRate.toLocaleString('en-GB')}` },
+      ...(showYouTube ? [{ label: 'YouTube integration', price: `£${ytRate.toLocaleString('en-GB')}` }] : []),
+    ];
+
+    const brands = myDeals
+      .filter(d => visibleBrandIds.has(d.id))
+      .map(d => d.brand_name)
+      .filter((b, i, all): b is string => Boolean(b) && all.indexOf(b) === i)
+      .slice(0, 8);
+
+    return {
+      name: displayName || user.full_name,
+      handleLine: `@${user.username}`,
+      title: [niche, 'Creator'].filter(Boolean).join(' · '),
+      bio,
+      location,
+      email: user.email,
+      avatarUrl: user.avatar_url ?? null,
+      bannerUrl: user.banner_url ?? null,
+      stats: stats.slice(0, 4),
+      platforms,
+      rates,
+      brands,
+      link: typeof window !== 'undefined' ? `${window.location.origin}/kit/${user.username}` : null,
+    };
+  })();
+
+  /**
+   * The sheet lives in a PORTAL on <body>, outside the app's root.
+   *
+   * The print rule hides every direct child of body except this one — which
+   * only works if it IS a direct child of body. Rendered inside the page it
+   * would be hidden along with everything around it, and the printout would
+   * be a blank sheet.
+   */
+  const printSheet = typeof document !== 'undefined'
+    ? createPortal(
+        <div id="signal-kit-print" style={{ display: 'none' }} aria-hidden>
+          <MediaKitDocument data={kitData} />
+        </div>,
+        document.body,
+      )
+    : null;
+
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
+      <style>{MEDIA_KIT_PRINT_CSS}</style>
+      {printSheet}
       {/* Page header */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
