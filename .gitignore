@@ -15,3 +15,5 @@ coverage/
 # Screenshots taken while checking a design — not part of the app.
 reg-*.png
 qa-*.png
+app-*.png
+roster*.png
