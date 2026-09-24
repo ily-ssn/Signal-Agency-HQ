@@ -4,12 +4,13 @@ import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-rea
 import type { Profile, PendingRegistration, ApplicationStatus } from '../types';
 import { getMyApplication, getMyApplicationStatus, reapplyToSignal } from '../lib/db';
 
-const CreatorApplication = React.lazy(() => import('./CreatorApplication'));
+const CreatorApplication = React.lazy(lazyRetry(() => import('./CreatorApplication')));
 
 // The real address. This screen pointed at hello@signalagency.app — a
 // domain Signal does not own, so a rejected creator asking for a review
 // was writing to nobody.
 import { SIGNAL_EMAIL as SIGNAL_CONTACT_EMAIL } from '../lib/contacts';
+import { lazyRetry } from '../lib/lazyWithRetry';
 
 interface Props {
   user: Profile;

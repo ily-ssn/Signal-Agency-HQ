@@ -101,7 +101,15 @@ async function request(
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: init.body ? JSON.stringify(init.body) : undefined,
-      signal: AbortSignal.timeout(20_000),
+      // EIGHT SECONDS, NOT TWENTY. A Vercel function is killed at 10s by
+      // default, so a 20s timeout can never fire: the platform gets there
+      // first and answers with its own 502 HTML page, which carries no JSON
+      // for the client to read. The dashboard then showed "the CRM did not
+      // answer" with no reason, for a request that was still in flight.
+      //
+      // Ours has to expire INSIDE the platform's budget, or it is not a
+      // timeout at all.
+      signal: AbortSignal.timeout(8000),
     });
   } catch (e) {
     const why = (e as Error)?.name === 'TimeoutError' ? 'timed out' : 'could not be reached';
@@ -197,12 +205,26 @@ export async function listAll(
   let offset: string | undefined;
   let pages = 0;
 
+  // A WALL-CLOCK BUDGET, not just a page count. Twenty-five pages at eight
+  // seconds each is over three minutes, and the function is killed at ten —
+  // so a table large enough to need several pages would always die as a 502
+  // rather than returning the rows it already had.
+  //
+  // Six seconds leaves room to serialise the response inside the platform's
+  // budget. Whatever has been fetched by then is returned and flagged as
+  // truncated, which is a partial answer the caller can say something honest
+  // about. A dead function is not.
+  const started = Date.now();
+  const BUDGET_MS = 6000;
+
   do {
     const page = await listPage(table, { ...opts, offset });
     out.push(...page.records);
     offset = page.offset;
     pages++;
-    if (out.length >= cap || pages > 25) {
+
+    const outOfTime = Date.now() - started > BUDGET_MS;
+    if (out.length >= cap || pages > 25 || outOfTime) {
       return { records: out.slice(0, cap), truncated: Boolean(offset) };
     }
   } while (offset);

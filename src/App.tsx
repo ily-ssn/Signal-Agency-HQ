@@ -16,17 +16,18 @@ import { APP_ROOT } from './lib/routes';
 import { appPath, parseAppPath } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 import { identifyUser, resetAnalytics, captureError } from './lib/observability';
+import { lazyRetry } from './lib/lazyWithRetry';
 
-const SetNewPassword   = React.lazy(() => import('./components/SetNewPassword'));
-const MfaChallenge     = React.lazy(() => import('./components/MfaChallenge'));
-const PendingApproval  = React.lazy(() => import('./components/PendingApproval'));
-const RegistrationForm = React.lazy(() => import('./components/RegistrationForm'));
+const SetNewPassword   = React.lazy(lazyRetry(() => import('./components/SetNewPassword')));
+const MfaChallenge     = React.lazy(lazyRetry(() => import('./components/MfaChallenge')));
+const PendingApproval  = React.lazy(lazyRetry(() => import('./components/PendingApproval')));
+const RegistrationForm = React.lazy(lazyRetry(() => import('./components/RegistrationForm')));
 
-const PublicMediaKit = React.lazy(() => import('./components/creator/PublicMediaKit'));
-const SharedLineup = React.lazy(() => import('./components/public/SharedLineup'));
-const SharedReview = React.lazy(() => import('./components/public/SharedReview'));
-const PublicSite     = React.lazy(() => import('./components/public/PublicSite'));
-const LegalPage      = React.lazy(() => import('./components/public/LegalPage'));
+const PublicMediaKit = React.lazy(lazyRetry(() => import('./components/creator/PublicMediaKit')));
+const SharedLineup = React.lazy(lazyRetry(() => import('./components/public/SharedLineup')));
+const SharedReview = React.lazy(lazyRetry(() => import('./components/public/SharedReview')));
+const PublicSite     = React.lazy(lazyRetry(() => import('./components/public/PublicSite')));
+const LegalPage      = React.lazy(lazyRetry(() => import('./components/public/LegalPage')));
 
 // ── Who is staff ──────────────────────────────────────────────
 /**

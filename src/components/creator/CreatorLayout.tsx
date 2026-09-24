@@ -16,18 +16,19 @@ import { updateProfile, getNotifications, subscribeToNotifications, createNotifi
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
 import Opportunities  from './Opportunities';
-const MyEarnings             = React.lazy(() => import('./MyEarnings'));
-const MediaKit               = React.lazy(() => import('./MediaKit'));
-const NotificationCentre     = React.lazy(() => import('../shared/NotificationCentre'));
-const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
-const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
-const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
-const Content                = React.lazy(() => import('./Content'));
-const Performance            = React.lazy(() => import('./Performance'));
-const CreatorProfile         = React.lazy(() => import('./CreatorProfile'));
-const Growth                 = React.lazy(() => import('./Growth'));
-const Support                = React.lazy(() => import('./Support'));
-const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
+import { lazyRetry } from '../../lib/lazyWithRetry';
+const MyEarnings             = React.lazy(lazyRetry(() => import('./MyEarnings')));
+const MediaKit               = React.lazy(lazyRetry(() => import('./MediaKit')));
+const NotificationCentre     = React.lazy(lazyRetry(() => import('../shared/NotificationCentre')));
+const CommandPalette         = React.lazy(lazyRetry(() => import('../shared/CommandPalette')));
+const PushNotificationSetup  = React.lazy(lazyRetry(() => import('../shared/PushNotificationSetup')));
+const CreatorSettings        = React.lazy(lazyRetry(() => import('./CreatorSettings')));
+const Content                = React.lazy(lazyRetry(() => import('./Content')));
+const Performance            = React.lazy(lazyRetry(() => import('./Performance')));
+const CreatorProfile         = React.lazy(lazyRetry(() => import('./CreatorProfile')));
+const Growth                 = React.lazy(lazyRetry(() => import('./Growth')));
+const Support                = React.lazy(lazyRetry(() => import('./Support')));
+const CreatorOnboarding      = React.lazy(lazyRetry(() => import('./CreatorOnboarding')));
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorLayoutProps {

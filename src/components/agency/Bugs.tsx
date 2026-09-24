@@ -19,9 +19,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bug, RefreshCw, Check, X, ChevronDown, ChevronRight, MessageSquare, Clock,
+  Sparkles, Loader2,
 } from 'lucide-react';
 import type { Profile } from '../../types';
-import { getBugReports, setBugStatus, type BugReport } from '../../lib/db';
+import { getBugReports, setBugStatus, explainCrash, type BugReport } from '../../lib/db';
 import { F, S, R, Picker } from '../shared/formKit';
 
 interface Props { user: Profile }
@@ -46,6 +47,91 @@ function when(iso: string): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
+}
+
+/**
+ * What this crash means, in English.
+ *
+ * A STACK TRACE IS NOT AN EXPLANATION. Twelve identical reports of "Failed
+ * to fetch dynamically imported module" sat in this list saying nothing
+ * about what to do, and the answer — the app was redeployed while a tab was
+ * open, and it is not a code fault — is not something a stack can tell you.
+ *
+ * ON DEMAND, NOT AUTOMATIC. A paragraph generated for every report the
+ * moment the page loads costs a request each and would mostly go unread.
+ * This is a button on the one you are actually looking at.
+ *
+ * IT IS NEVER PRESENTED AS FACT. The model is told to say when a stack is
+ * not enough to tell, and the panel says underneath that it is a reading of
+ * the report rather than a diagnosis — because a confident wrong
+ * explanation sends somebody to rewrite the wrong file.
+ */
+function Explain({ report }: { report: BugReport }) {
+  const [text, setText] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+
+  async function run() {
+    setBusy(true);
+    setFailed(false);
+    const t = await explainCrash({
+      message: report.message,
+      stack: [report.stack, report.component_stack].filter(Boolean).join('\n\n') || null,
+      url: report.url ?? null,
+      note: report.note ?? null,
+      kind: report.kind,
+      role: report.user_role ?? null,
+    });
+    setBusy(false);
+    if (t) setText(t); else setFailed(true);
+  }
+
+  if (text) {
+    return (
+      <div style={{
+        background: 'rgba(207,247,35,0.05)', border: '1px solid rgba(207,247,35,0.22)',
+        borderRadius: 14, padding: S[4], marginBottom: S[3],
+      }}>
+        <p style={{
+          display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700,
+          letterSpacing: '0.07em', textTransform: 'uppercase',
+          color: 'var(--accent-text)', margin: `0 0 ${S[2]}px`,
+        }}>
+          <Sparkles size={11} strokeWidth={2.6} aria-hidden /> What this means
+        </p>
+        <div style={{ fontSize: 14, color: F.text, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+          {text}
+        </div>
+        <p style={{ fontSize: 11.5, color: F.faint, margin: `${S[3]}px 0 0`, lineHeight: 1.5 }}>
+          A reading of this report, not a diagnosis. Check it against the stack before acting on it.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginBottom: S[3] }}>
+      <button
+        onClick={run}
+        disabled={busy}
+        style={{
+          height: 36, padding: `0 ${S[3]}px`, borderRadius: R.pill, cursor: busy ? 'default' : 'pointer',
+          background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
+          fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
+          display: 'inline-flex', alignItems: 'center', gap: 6,
+        }}
+      >
+        {busy ? <Loader2 size={13} className="animate-spin" aria-hidden />
+              : <Sparkles size={13} strokeWidth={2.2} aria-hidden />}
+        {busy ? 'Reading it\u2026' : 'What does this mean?'}
+      </button>
+      {failed && (
+        <span style={{ fontSize: 12.5, color: F.faint, marginLeft: S[3] }}>
+          The assistant is unavailable right now — the report itself is unaffected.
+        </span>
+      )}
+    </div>
+  );
 }
 
 export default function Bugs({ user }: Props) {
@@ -204,6 +290,7 @@ export default function Bugs({ user }: Props) {
 
                 {open && (
                   <div style={{ padding: `0 ${S[4]}px ${S[4]}px ${S[4] + 28}px` }}>
+                    <Explain report={r} />
                     {r.note && (
                       <div style={{
                         background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14,

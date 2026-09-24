@@ -3807,6 +3807,44 @@ export async function getBugReports(): Promise<BugReport[]> {
   return (data ?? []) as BugReport[];
 }
 
+/**
+ * Ask the assistant what a crash means.
+ *
+ * Returns null rather than throwing when the assistant is unavailable: the
+ * explanation is a convenience on top of the report, and the report is the
+ * thing that matters. A page that breaks because the AI is rate limited
+ * would be a worse product than one that quietly shows the stack.
+ */
+export async function explainCrash(report: {
+  message: string; stack?: string | null; url?: string | null;
+  note?: string | null; kind?: string; role?: string | null;
+}): Promise<string | null> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return null;
+    const res = await fetch('/api/explain-crash', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        message: report.message,
+        stack: report.stack ?? undefined,
+        url: report.url ?? undefined,
+        note: report.note ?? undefined,
+        kind: report.kind,
+        role: report.role ?? undefined,
+      }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json() as { text?: string };
+    return json.text?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function setBugStatus(
   id: string,
   status: BugReport['status'],
