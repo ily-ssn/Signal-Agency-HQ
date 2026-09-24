@@ -129,6 +129,67 @@ export async function updateCrmRecord(
   return 'error' in r ? r : r.record;
 }
 
+export interface CrmDiagnosis {
+  tokenPresent: boolean;
+  tokenLooksRight: boolean;
+  tokenPrefix: string;
+  baseId: string;
+  tables: { table: string; id: string; status: number | string; ok: boolean; airtableError?: string }[];
+}
+
+/**
+ * Ask the CRM what is actually wrong.
+ *
+ * The endpoint is staff-only, so it cannot be opened in a browser tab —
+ * there is no session header on a plain navigation. Which is why this is a
+ * button rather than a URL to paste.
+ */
+export async function diagnoseCrm(): Promise<CrmDiagnosis | { error: string }> {
+  return crm<CrmDiagnosis>('/api/crm-diagnose');
+}
+
+/** What each answer means, in words rather than a status code. */
+export function explainDiagnosis(d: CrmDiagnosis): string[] {
+  const notes: string[] = [];
+
+  if (!d.tokenPresent) {
+    notes.push('There is no Airtable token on this deployment. Add AIRTABLE_TOKEN in Vercel and redeploy.');
+    return notes;
+  }
+  if (!d.tokenLooksRight) {
+    // Airtable retired API keys in 2024 and they fail in a way no message
+    // explains — this is the only place that would catch it.
+    notes.push(`The token starts "${d.tokenPrefix}" rather than "pat". Personal Access Tokens start with pat; an older API key will never work.`);
+  }
+
+  const bad = d.tables.filter(t => !t.ok);
+  if (bad.length === 0) {
+    notes.push('Every table answered. The CRM connection is healthy — if a page is still failing, the fault is in Signal, not Airtable.');
+    return notes;
+  }
+
+  if (bad.every(t => t.status === 403 || t.airtableError === 'INVALID_PERMISSIONS')) {
+    notes.push('The token is valid but does not have access to this base. In Airtable, open the token and add "Signal Agency Operations CRM" under Access — scopes and base access are set separately, and a token can have the right scopes with no bases attached.');
+    return notes;
+  }
+  if (bad.some(t => t.status === 401)) {
+    notes.push('Airtable rejected the token outright. It may have been revoked or regenerated.');
+  }
+  if (bad.some(t => t.status === 404 || t.airtableError === 'TABLE_NOT_FOUND')) {
+    notes.push(`These tables were not found: ${bad.filter(t => t.status === 404).map(t => t.table).join(', ')}. A table id has changed in Airtable.`);
+  }
+  if (bad.some(t => t.status === 429)) {
+    notes.push('Airtable is rate limiting. Harmless — wait a few seconds and try again.');
+  }
+  if (bad.some(t => t.status === 'timeout' || t.status === 'unreachable')) {
+    notes.push('Airtable could not be reached from the server. That is a network problem rather than a permissions one.');
+  }
+  if (notes.length === 0) {
+    notes.push(`Airtable answered with ${bad.map(t => `${t.table}: ${t.status}`).join(', ')}.`);
+  }
+  return notes;
+}
+
 export async function globalSearch(term: string): Promise<{ table: CrmTable; records: CrmRecord[] }[]> {
   if (term.trim().length < 2) return [];
   const r = await crm<{ results: { table: CrmTable; records: CrmRecord[] }[] }>(

@@ -21,7 +21,56 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Search, X, RefreshCw, ChevronLeft, ChevronRight, Inbox, AlertCircle } from 'lucide-react';
 import { F, S, R } from '../../shared/formKit';
-import type { CrmRecord } from '../../../lib/crm';
+import { diagnoseCrm, explainDiagnosis, type CrmRecord } from '../../../lib/crm';
+
+/**
+ * "Why?" on a CRM failure.
+ *
+ * The diagnosis endpoint is staff-only, so it cannot be opened in a browser
+ * tab — a plain navigation carries no session header. Without this the only
+ * way to run it was pasting a fetch into the console, which is not a thing
+ * to ask of somebody whose dashboard is broken.
+ */
+function WhyPanel() {
+  const [notes, setNotes] = React.useState<string[] | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  async function run() {
+    setBusy(true);
+    const d = await diagnoseCrm();
+    setBusy(false);
+    setNotes('error' in d ? [d.error] : explainDiagnosis(d));
+  }
+
+  return (
+    <div style={{ marginTop: S[3] }}>
+      {notes === null ? (
+        <button
+          onClick={run}
+          disabled={busy}
+          style={{
+            height: 34, padding: `0 ${S[3]}px`, borderRadius: R.pill, cursor: 'pointer',
+            background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
+            fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
+          }}
+        >
+          {busy ? 'Checking\u2026' : 'Why?'}
+        </button>
+      ) : (
+        <div style={{
+          textAlign: 'left', background: F.raised, border: `1px solid ${F.line}`,
+          borderRadius: R.card, padding: S[4], display: 'grid', gap: S[2],
+        }}>
+          {notes.map((n, i) => (
+            <p key={i} style={{ fontSize: 13.5, color: F.text, margin: 0, lineHeight: 1.65 }}>
+              {n}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export interface Column {
   key: string;
@@ -265,6 +314,8 @@ export default function CrmTable(p: Props) {
             >
               Try again
             </button>
+            {/* Trying again does not help when the cause is a token scope. */}
+            <WhyPanel />
           </div>
         ) : p.loading ? (
           <div style={{ display: 'grid', gap: S[2] }}>
