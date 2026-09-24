@@ -1,8 +1,23 @@
 {
+  // The API is ESM, because package.json says "type": "module" and that
+  // applies to everything under it — including whatever the API is compiled
+  // into. This used to say "module": "commonjs", which emitted `exports` and
+  // `require` into .js files that Node then refused to run:
+  //
+  //   ReferenceError: exports is not defined in ES module scope
+  //   ... at /var/task/api/server.js:5:23
+  //
+  // The function died at import, so EVERY /api route answered
+  // FUNCTION_INVOCATION_FAILED — health included. Not one broken endpoint:
+  // no API at all.
+  //
+  // NodeNext is the right setting rather than plain ESNext, because it is
+  // what makes TypeScript resolve the `./services.js` style of import the
+  // source already uses — the extension ESM requires at runtime.
   "compilerOptions": {
-    "target": "ES2020",
-    "module": "commonjs",
-    "moduleResolution": "node",
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "outDir": "./dist",
     "rootDir": ".",
     "strict": true,
