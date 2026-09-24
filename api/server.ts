@@ -449,20 +449,53 @@ app.post('/api/ai/task', aiLimiter, verifyAuth, async (req, res) => {
  * says nothing about whether they are allowed to mint accounts, and a signed-
  * in creator hitting this endpoint directly is exactly the case to refuse.
  */
+const HAS_SERVICE_ROLE = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+/**
+ * These two endpoints are the only ones that mint or destroy an auth account,
+ * and that needs the SERVICE ROLE key. Without it the Supabase client is
+ * built with the string 'placeholder' and every admin call fails in a
+ * different, unhelpful way — which reached the manager as a bare
+ * "That did not go through (500)". Say what is actually wrong instead.
+ */
+function needsServiceRole(_req: express.Request, res: express.Response, next: express.NextFunction) {
+  if (!HAS_SERVICE_ROLE) {
+    return res.status(503).json({
+      error: 'This server has no SUPABASE_SERVICE_ROLE_KEY, so it cannot create or delete accounts. '
+           + 'Add it to the deployment environment and redeploy — /api/health reports whether it is set.',
+    });
+  }
+  next();
+}
+
 async function staffOnly(req: express.Request, res: express.Response, next: express.NextFunction) {
   const user = (req as AuthRequest).verifiedUser;
   if (!user) {
     if (ALLOW_DEMO_AUTH) return next();
     return res.status(401).json({ error: 'Sign in to use this.' });
   }
-  const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-  if (!data || !['owner', 'admin', 'ops'].includes(data.role)) {
-    return res.status(403).json({ error: 'Only Signal staff can do this.' });
+  // WRAPPED, because Express 4 does not catch a rejected promise from async
+  // middleware: the request simply never gets a reply, and the platform
+  // answers with its own 500 and an HTML body — so the client shows a status
+  // code and no reason, which is exactly how this surfaced.
+  try {
+    const { data, error } = await supabase
+      .from('profiles').select('role').eq('id', user.id).maybeSingle();
+    if (error) {
+      console.error('[staffOnly] role lookup:', error.message);
+      return res.status(502).json({ error: 'Could not check your access just now. Try again.' });
+    }
+    if (!data || !['owner', 'admin', 'ops'].includes(data.role)) {
+      return res.status(403).json({ error: 'Only Signal staff can do this.' });
+    }
+    next();
+  } catch (e) {
+    console.error('[staffOnly] failed:', (e as Error).message);
+    return res.status(502).json({ error: 'Could not check your access just now. Try again.' });
   }
-  next();
 }
 
-app.post('/api/creators/add', generalLimiter, verifyAuth, staffOnly, async (req, res) => {
+app.post('/api/creators/add', generalLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
   const b = req.body ?? {};
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
   const name = typeof b.full_name === 'string' ? b.full_name.trim() : '';
@@ -555,7 +588,7 @@ app.post('/api/creators/add', generalLimiter, verifyAuth, staffOnly, async (req,
  * fees, payouts and content, and "remove this test account" is never meant to
  * mean "delete a campaign's history".
  */
-app.post('/api/creators/remove', generalLimiter, verifyAuth, staffOnly, async (req, res) => {
+app.post('/api/creators/remove', generalLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
   const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
   if (!userId) return res.status(400).json({ error: 'Which creator?' });
 
@@ -751,10 +784,32 @@ app.get('/api/health', (_req, res) => res.json({
   supabase: Boolean(process.env.SUPABASE_URL && !process.env.SUPABASE_URL.includes('placeholder')),
   resend: Boolean(process.env.RESEND_API_KEY),
   turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
+  // Adding or removing a creator needs this one specifically, and its
+  // absence used to show up only as an unexplained 500 on the button.
+  serviceRole: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
   // Which providers are configured, and which are currently cooling off
   // after a rate limit. This is how you see failover without reading logs.
   ai: chainStatus(),
 }));
+
+/**
+ * The last word on any request that threw.
+ *
+ * Without this, an exception anywhere leaves the platform to answer with its
+ * own 500 and an HTML body. The client parses that as JSON, finds nothing,
+ * and shows the status code alone — "That did not go through (500)" — which
+ * tells the person nothing and tells us nothing either. Four arguments, and
+ * the unused `next`, because that signature is how Express recognises an
+ * error handler at all.
+ */
+app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[api] unhandled on', req.method, req.path, '—', err?.message, err?.stack);
+  if (res.headersSent) return;
+  res.status(500).json({
+    error: 'Something failed on the Signal server. It has been logged — if it keeps happening, '
+         + 'check /api/health and the deployment logs.',
+  });
+});
 
 /**
  * Listen ONLY when this file is run directly.

@@ -207,6 +207,24 @@ describe('POST /api/creators/add', () => {
   });
 });
 
+describe('failures answer in JSON, always', () => {
+  // The bug this covers: staffOnly was async with no try/catch and there was
+  // no error handler, so a throw left Express with no reply and the platform
+  // answered 500 with an HTML body. The manager saw "That did not go through
+  // (500)" and no reason — and neither did we.
+  it('a thrown error in the staff check still returns a JSON reason', async () => {
+    asStaff();
+    const boom = new Error('connection reset');
+    const spy = vi.spyOn(state, 'roles', 'get').mockImplementation(() => { throw boom; });
+    const r = await post('/api/creators/remove', { userId: 'x' }, 'tok');
+    spy.mockRestore();
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(typeof r.json.error).toBe('string');
+    expect(r.json.error.length).toBeGreaterThan(10);
+    expect(state.deletedUsers).toHaveLength(0);
+  });
+});
+
 describe('POST /api/creators/remove', () => {
   it('refuses a signed-in creator', async () => {
     asCreator();

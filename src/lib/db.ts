@@ -2902,8 +2902,24 @@ async function staffApi(path: string, body: Record<string, unknown>): Promise<Re
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({ ...body, origin: window.location.origin }),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, reason: json?.error ?? `That did not go through (${res.status}).` };
+    // Read as TEXT first. A crash on the server is answered by the platform
+    // with an HTML page, and parsing that as JSON gave an empty object — so
+    // the manager was shown a status code and nothing else, and so were we.
+    const raw = await res.text();
+    let json: { error?: string } = {};
+    try { json = raw ? JSON.parse(raw) : {}; } catch { /* not JSON — see below */ }
+
+    if (!res.ok) {
+      if (json.error) return { ok: false, reason: json.error };
+      if (res.status === 404) {
+        return { ok: false, reason: 'This version of Signal does not have that feature yet — the site needs redeploying.' };
+      }
+      return {
+        ok: false,
+        reason: `The server failed on that (${res.status}) and gave no reason. `
+              + 'Open /api/health in a tab — if "serviceRole" is false, that is the cause.',
+      };
+    }
     return { ok: true };
   } catch (e) {
     console.error('[db] staffApi:', path, e);
