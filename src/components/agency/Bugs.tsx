@@ -1,0 +1,291 @@
+/**
+ * Signal — bugs and errors.
+ *
+ * Everything the product has broken on, with the whole stack, filed
+ * automatically the moment it happened rather than whenever somebody got
+ * round to mentioning it.
+ *
+ * WHY THIS EXISTS. A creator used to see the exception text on screen — a
+ * database refusal, a column name, a stack frame — and Signal saw nothing.
+ * Both halves were the wrong way round. Now the creator sees a sentence and
+ * a way to reach a person, and everything else lands here.
+ *
+ * THE NOTE IS THE IMPORTANT PART. A stack says what failed; a person saying
+ * "I pressed Continue and it went white" says what they were doing, which is
+ * usually the faster route to the cause.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Bug, RefreshCw, Check, X, ChevronDown, ChevronRight, MessageSquare, Clock,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import { getBugReports, setBugStatus, type BugReport } from '../../lib/db';
+import { F, S, R, Picker } from '../shared/formKit';
+
+interface Props { user: Profile }
+
+const KIND_LABEL: Record<BugReport['kind'], string> = {
+  crash: 'Crash',
+  error: 'Error',
+  feedback: 'Feedback',
+};
+
+const KIND_TONE: Record<BugReport['kind'], string> = {
+  crash: '#f0685e',
+  error: '#f5a524',
+  feedback: '#3ecf8e',
+};
+
+function when(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+export default function Bugs({ user }: Props) {
+  const [rows, setRows] = useState<BugReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('open');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setRows(await getBugReports());
+    setLoading(false);
+  }
+  useEffect(() => { void load(); }, []);
+
+  const shown = useMemo(() => rows.filter(r => {
+    if (filter === 'open') return r.status === 'new' || r.status === 'seen';
+    if (filter === 'all') return true;
+    return r.status === filter;
+  }), [rows, filter]);
+
+  const counts = useMemo(() => ({
+    open: rows.filter(r => r.status === 'new' || r.status === 'seen').length,
+    crashes: rows.filter(r => r.kind === 'crash' && (r.status === 'new' || r.status === 'seen')).length,
+    withNote: rows.filter(r => r.note).length,
+  }), [rows]);
+
+  async function mark(id: string, status: BugReport['status']) {
+    setBusy(id);
+    const res = await setBugStatus(id, status);
+    setBusy(null);
+    if (res.ok) setRows(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
+  }
+
+  return (
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1000, paddingBottom: 96 }}>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+        style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[4], marginBottom: S[5] }}
+      >
+        <div>
+          <h1 className="syne" style={{ fontSize: 22, fontWeight: 800, color: F.text, margin: 0, letterSpacing: '-0.02em' }}>
+            Bugs and errors
+          </h1>
+          <p style={{ fontSize: 13.5, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
+            Filed automatically when something breaks. Creators never see any of
+            this — they get a sentence and a way to reach you.
+          </p>
+        </div>
+        <button
+          onClick={() => void load()} disabled={loading} aria-label="Reload"
+          style={{
+            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
+            padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
+          }}
+        >
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} style={{ color: F.faint }} aria-hidden />
+        </button>
+      </motion.div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: S[3], marginBottom: S[5] }}>
+        {[
+          { label: 'Open', value: counts.open },
+          { label: 'Crashes', value: counts.crashes },
+          { label: 'With a note', value: counts.withNote },
+        ].map(s => (
+          <div key={s.label} style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, padding: S[4] }}>
+            <div className="syne" style={{ fontSize: 24, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
+              {s.value}
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: F.faint, marginTop: 2 }}>
+              {s.label}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ maxWidth: 260, marginBottom: S[5] }}>
+        <Picker
+          value={filter}
+          onChange={setFilter}
+          searchable={false}
+          options={[
+            { value: 'open', label: 'Still open' },
+            { value: 'resolved', label: 'Resolved' },
+            { value: 'wont_fix', label: 'Not worth fixing' },
+            { value: 'all', label: 'Everything' },
+          ]}
+        />
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: S[3] }}>
+          {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 76, borderRadius: R.panel }} />)}
+        </div>
+      ) : shown.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[3], padding: `${S[8]}px ${S[4]}px`, textAlign: 'center' }}>
+          <Bug size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />
+          <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
+            {rows.length === 0 ? 'Nothing has broken. Long may it last.' : 'Nothing in that state.'}
+          </p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: S[3] }}>
+          {shown.map(r => {
+            const open = openId === r.id;
+            return (
+              <div key={r.id} style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, overflow: 'hidden' }}>
+                <button
+                  onClick={() => {
+                    setOpenId(open ? null : r.id);
+                    if (!open && r.status === 'new') void mark(r.id, 'seen');
+                  }}
+                  aria-expanded={open}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'flex-start', gap: S[3],
+                    padding: S[4], background: 'none', border: 'none', cursor: 'pointer',
+                    textAlign: 'left', fontFamily: 'inherit',
+                  }}
+                >
+                  {open
+                    ? <ChevronDown size={16} style={{ color: F.faint, marginTop: 3, flexShrink: 0 }} aria-hidden />
+                    : <ChevronRight size={16} style={{ color: F.faint, marginTop: 3, flexShrink: 0 }} aria-hidden />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap', marginBottom: 3 }}>
+                      <span style={{
+                        fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
+                        color: KIND_TONE[r.kind], border: `1px solid ${KIND_TONE[r.kind]}33`,
+                        background: `${KIND_TONE[r.kind]}14`, padding: '2px 7px', borderRadius: R.pill,
+                      }}>
+                        {KIND_LABEL[r.kind]}
+                      </span>
+                      {r.status === 'new' && (
+                        <span style={{ fontSize: 10.5, fontWeight: 700, color: F.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                          New
+                        </span>
+                      )}
+                      {r.note && <MessageSquare size={13} style={{ color: F.ok }} aria-label="Has a note from the person" />}
+                      <span style={{ fontSize: 12, color: F.faint, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Clock size={11} aria-hidden /> {when(r.created_at)}
+                      </span>
+                    </div>
+                    <div style={{
+                      fontSize: 14.5, color: F.text, fontWeight: 600,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'normal' : 'nowrap',
+                    }}>
+                      {r.message}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: F.faint, marginTop: 2 }}>
+                      {r.user_email ?? 'Signed out'}{r.user_role ? ` · ${r.user_role}` : ''}
+                      {r.url ? ` · ${r.url.replace(/^https?:\/\/[^/]+/, '')}` : ''}
+                    </div>
+                  </div>
+                </button>
+
+                {open && (
+                  <div style={{ padding: `0 ${S[4]}px ${S[4]}px ${S[4] + 28}px` }}>
+                    {r.note && (
+                      <div style={{
+                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14,
+                        padding: S[3], marginBottom: S[3],
+                      }}>
+                        <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>
+                          What they said
+                        </p>
+                        <p style={{ fontSize: 14.5, color: F.text, margin: 0, lineHeight: 1.6 }}>{r.note}</p>
+                      </div>
+                    )}
+
+                    {(r.stack || r.component_stack) && (
+                      <pre style={{
+                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14,
+                        padding: S[3], margin: `0 0 ${S[3]}px`, overflowX: 'auto',
+                        fontSize: 11.5, lineHeight: 1.6, color: F.dim, whiteSpace: 'pre-wrap',
+                        maxHeight: 320, overflowY: 'auto',
+                      }}>
+                        {[r.stack, r.component_stack].filter(Boolean).join('\n\n')}
+                      </pre>
+                    )}
+
+                    <p style={{ fontSize: 12, color: F.faint, margin: `0 0 ${S[3]}px`, lineHeight: 1.6 }}>
+                      {r.user_agent}
+                    </p>
+
+                    <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap' }}>
+                      {r.status !== 'resolved' && (
+                        <button
+                          onClick={() => void mark(r.id, 'resolved')}
+                          disabled={busy === r.id}
+                          style={{
+                            height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
+                            background: F.accent, color: F.onAccent, fontSize: 13.5, fontWeight: 700,
+                            cursor: 'pointer', fontFamily: 'inherit',
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                          }}
+                        >
+                          <Check size={14} strokeWidth={2.6} aria-hidden /> Fixed
+                        </button>
+                      )}
+                      {r.status !== 'wont_fix' && (
+                        <button
+                          onClick={() => void mark(r.id, 'wont_fix')}
+                          disabled={busy === r.id}
+                          style={{
+                            height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
+                            background: 'transparent', color: F.dim, border: `1px solid ${F.line}`,
+                            fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                          }}
+                        >
+                          <X size={14} strokeWidth={2.4} aria-hidden /> Not worth fixing
+                        </button>
+                      )}
+                      {r.user_email && (
+                        <a
+                          href={`mailto:${r.user_email}?subject=${encodeURIComponent('About the problem you hit on Signal')}`}
+                          style={{
+                            height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
+                            background: 'transparent', color: F.dim, border: `1px solid ${F.line}`,
+                            fontSize: 13.5, fontWeight: 600, textDecoration: 'none',
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                          }}
+                        >
+                          Reply to them
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <p style={{ fontSize: 12, color: F.faint, marginTop: S[6], lineHeight: 1.6 }}>
+        Signed in as {user.full_name}. Every report also arrives in your
+        notifications.
+      </p>
+    </div>
+  );
+}

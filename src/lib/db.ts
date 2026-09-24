@@ -3158,6 +3158,89 @@ export async function getRoster(): Promise<RosterEntry[]> {
   });
 }
 
+// ── Bug reports ───────────────────────────────────────────────
+/**
+ * File a report, from anywhere, signed in or not.
+ *
+ * Goes through `report_bug` (migration 032), which is SECURITY DEFINER: the
+ * caller may be a signed-out visitor on the public site with rights to
+ * nothing, and writing one notification per staff member is not something a
+ * creator should be able to do directly.
+ *
+ * NEVER THROWS. This is the thing that runs when something has already gone
+ * wrong; a reporter that can itself fail loudly turns one fault into two.
+ */
+export interface BugReportInput {
+  kind?: 'crash' | 'error' | 'feedback';
+  message: string;
+  stack?: string | null;
+  componentStack?: string | null;
+  note?: string | null;
+  context?: Record<string, unknown>;
+}
+
+export async function reportBug(input: BugReportInput): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const { data, error } = await supabase.rpc('report_bug', {
+      p_kind: input.kind ?? 'crash',
+      p_message: input.message,
+      p_stack: input.stack ?? null,
+      p_component_stack: input.componentStack ?? null,
+      p_url: typeof window !== 'undefined' ? window.location.href : null,
+      p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+      p_note: input.note ?? null,
+      p_context: input.context ?? {},
+    });
+    if (error) { console.error('[db] reportBug:', error.message); return null; }
+    return (data as string) ?? null;
+  } catch (e) {
+    console.error('[db] reportBug failed:', e);
+    return null;
+  }
+}
+
+export interface BugReport {
+  id: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  user_role?: string | null;
+  kind: 'crash' | 'error' | 'feedback';
+  message: string;
+  stack?: string | null;
+  component_stack?: string | null;
+  url?: string | null;
+  user_agent?: string | null;
+  note?: string | null;
+  context?: Record<string, unknown> | null;
+  status: 'new' | 'seen' | 'resolved' | 'wont_fix';
+  created_at: string;
+  resolved_at?: string | null;
+  resolution?: string | null;
+}
+
+/** Staff: every report, newest first. RLS returns nothing to anybody else. */
+export async function getBugReports(): Promise<BugReport[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('bug_reports').select('*').order('created_at', { ascending: false }).limit(200);
+  if (error) { console.error('[db] getBugReports:', error.message); return []; }
+  return (data ?? []) as BugReport[];
+}
+
+export async function setBugStatus(
+  id: string,
+  status: BugReport['status'],
+  resolution?: string,
+): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('set_bug_status', {
+    p_id: id, p_status: status, p_resolution: resolution ?? null,
+  });
+  if (error) { console.error('[db] setBugStatus:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
 /** Staff: add a note without making a decision. */
 export async function addApplicationNote(
   registrationId: string,

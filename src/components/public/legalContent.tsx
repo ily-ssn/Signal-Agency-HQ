@@ -22,7 +22,8 @@ import type { ReactNode } from 'react';
  */
 
 export const OPERATOR = 'Signal Agency';
-export const LEGAL_EMAIL = 'shayne@withsignal.agency';
+import { SIGNAL_EMAIL as LEGAL_EMAIL } from '../../lib/contacts';
+export { LEGAL_EMAIL };
 export const LEGAL_PHONE = '+44 7552 881221';
 /**
  * The operator's postal address, supplied by the operator.

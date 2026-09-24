@@ -33,7 +33,8 @@ export const SIGNAL_PAPER = '#f4f3ef';
 export const SIGNAL_OUTER = '#e9e8e3';
 
 export const SIGNAL_LOGO_URL = 'https://withsignal.agency/signal-logo.png';
-export const SIGNAL_EMAIL = 'shayne@withsignal.agency';
+import { SIGNAL_EMAIL } from './contacts';
+export { SIGNAL_EMAIL };
 export const SIGNAL_PHONE = '+44 7552 881221';
 export const SIGNAL_PHONE_TEL = '+447552881221';
 // The postal address, supplied by the operator. It is on outbound mail and in

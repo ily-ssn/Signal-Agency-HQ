@@ -246,6 +246,9 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     (a.youtube_handle ?? '').trim() || (a.portfolio_url ?? '').trim(),
   ), [a.instagram_handle, a.tiktok_handle, a.youtube_handle, a.portfolio_url]);
 
+  /** The country's ISO code, which the phone's dialling code must match. */
+  const countryIso = useMemo(() => dialIsoForCountry(a.country ?? ''), [a.country]);
+
   const emailLooksReal = useMemo(
     () => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((a.email ?? '').trim()),
     [a.email],
@@ -269,6 +272,11 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         say: 'That email address does not look right — every decision is sent to it.' },
       { field: 'country', ok: () => Boolean((a.country ?? '').trim()),
         say: 'Pick your country. Brands filter by where you are.' },
+      // Optional to give, but if given it has to be reachable: a number with
+      // another country's code is either a typo or unringable, and finding
+      // that out on the day of a shoot is the expensive way.
+      { field: 'phone', ok: () => !phoneRest.trim() || Boolean(countryIso),
+        say: 'Pick your country first — the dialling code comes from it.' },
     ],
     1: [
       { field: 'bio', ok: () => (a.bio ?? '').trim().length >= 10,
@@ -425,10 +433,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 <PhoneField
                   label="Phone"
                   hint="Optional. Useful when a shoot date moves."
-                  iso={phoneIso}
+                  iso={countryIso || phoneIso}
+                  lockedTo={countryIso || undefined}
                   rest={phoneRest}
                   onIso={v => { setPhoneIso(v); set('phone', joinPhone(v, phoneRest)); }}
-                  onRest={v => { setPhoneRest(v); set('phone', joinPhone(phoneIso, v)); }}
+                  onRest={v => { setPhoneRest(v); set('phone', joinPhone(countryIso || phoneIso, v)); }}
+                  invalid={invalid === 'phone'}
                 />
               </div>
 
@@ -440,8 +450,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                     // The city list belongs to the country, so changing the
                     // country clears a city that now belongs to nowhere.
                     if (a.city) set('city', null);
-                    // And the dialling code follows, unless they set one.
-                    if (!phoneRest) setPhoneIso(dialIsoForCountry(v));
+                    // The dialling code is the country's, full stop. A number
+                    // kept from a previous country is rewritten to the new
+                    // one rather than left contradicting the field above it.
+                    const nextIso = dialIsoForCountry(v);
+                    setPhoneIso(nextIso);
+                    if (phoneRest) set('phone', joinPhone(nextIso, phoneRest));
                   }}
                   required
                   invalid={invalid === 'country'}

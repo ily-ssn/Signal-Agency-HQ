@@ -4,12 +4,16 @@ import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
 import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
+import { watchForCrashes } from './lib/crashWatch.ts';
 
 // Before render, so an error thrown during the first paint is still caught.
 // Both are no-ops when their key is absent, which is how local dev runs
 // without either service.
 initSentry();
 initAnalytics();
+// The faults a render boundary never sees: click handlers, late fetches,
+// promises nobody awaited. Most of them, in other words.
+watchForCrashes();
 
 // Apply the stored theme before the first paint. The layouts set this on
 // mount, which is too late for the pre-hydration shell — a light-theme user

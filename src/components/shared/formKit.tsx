@@ -27,7 +27,7 @@
 
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
-import { COUNTRIES, DIAL_CODES, flagUrl, citiesForCountryName, isoForCountryName } from '../../lib/geo';
+import { COUNTRIES, DIAL_CODES, dialCode, flagUrl, citiesForCountryName, isoForCountryName } from '../../lib/geo';
 
 // ── Tokens ────────────────────────────────────────────────────
 
@@ -439,7 +439,13 @@ export function Flag({ iso, width = 22 }: { iso: string; width?: number }) {
 
 // ── The three that know something about the world ─────────────
 
-const COUNTRY_OPTIONS: Option[] = COUNTRIES.map(c => ({ value: c.name, label: c.name, iso: c.code }));
+// A–Z. COUNTRIES is ordered by where Signal's creators mostly are, which is
+// useful to the code that reads it and useless to somebody scanning 96 rows
+// for Ghana. `localeCompare` rather than `<`, so Côte d'Ivoire and Türkiye
+// land where a person would look for them.
+const COUNTRY_OPTIONS: Option[] = COUNTRIES
+  .map(c => ({ value: c.name, label: c.name, iso: c.code }))
+  .sort((a, b) => a.label.localeCompare(b.label));
 
 export function CountryField(props: {
   value: string; onChange: (v: string) => void;
@@ -560,10 +566,20 @@ const DIAL_OPTIONS: Option[] = COUNTRIES
  */
 export function PhoneField({
   iso, rest, onIso, onRest, accent = F.accent, required, invalid, label = 'Phone', hint,
+  lockedTo,
 }: {
   iso: string; rest: string;
   onIso: (v: string) => void; onRest: (v: string) => void;
   accent?: string; required?: boolean; invalid?: boolean; label?: string; hint?: string;
+  /**
+   * The country this number must belong to.
+   *
+   * When set, the code is not a choice: it is the country's, shown and not
+   * editable. A creator in Zimbabwe with a +44 number is either a typo or a
+   * number nobody at Signal can ring, and both are worth refusing at the
+   * point of entry rather than discovering on the day of a shoot.
+   */
+  lockedTo?: string;
 }) {
   const id = useId();
   const [focused, setFocused] = useState(false);
@@ -571,14 +587,28 @@ export function PhoneField({
     <div className={invalid ? 'signal-shake' : undefined}>
       <Label htmlFor={id} hint={hint} required={required}>{label}</Label>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 148px) minmax(0, 1fr)', gap: S[2] }}>
-        <Picker
-          value={iso}
-          onChange={onIso}
-          options={DIAL_OPTIONS}
-          placeholder="Code"
-          accent={accent}
-          emptyText="No country by that name."
-        />
+        {lockedTo ? (
+          <div
+            aria-label={`Dialling code for ${lockedTo}`}
+            style={{
+              ...controlBase,
+              display: 'flex', alignItems: 'center', gap: S[2], padding: `0 ${S[3]}px`,
+              border: `1px solid ${F.line}`, cursor: 'default', color: F.dim,
+            }}
+          >
+            <Flag iso={lockedTo} width={20} />
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{dialCode(lockedTo)}</span>
+          </div>
+        ) : (
+          <Picker
+            value={iso}
+            onChange={onIso}
+            options={DIAL_OPTIONS}
+            placeholder="Code"
+            accent={accent}
+            emptyText="No country by that name."
+          />
+        )}
         <input
           id={id}
           value={rest}

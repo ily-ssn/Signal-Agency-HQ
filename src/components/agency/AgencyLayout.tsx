@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Bug } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -18,6 +19,7 @@ import { EASE_OUT } from '../shared/ui';
 const SupportInbox           = React.lazy(() => import('./SupportInbox'));
 const Team                   = React.lazy(() => import('./Team'));
 const Roster                 = React.lazy(() => import('./Roster'));
+const Bugs                   = React.lazy(() => import('./Bugs'));
 const Security               = React.lazy(() => import('./Security'));
 const Campaigns              = React.lazy(() => import('./Campaigns'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
@@ -41,6 +43,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   documents:     FileText,
   team:          Users,
   security:      ShieldCheck,
+  bugs:          Bug,
   email:         Mail,
 };
 
@@ -192,6 +195,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     switch (activePage) {
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
       case 'roster':        return <S fallback={F}><Roster user={user} /></S>;
+      case 'bugs':          return <S fallback={F}><Bugs user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;

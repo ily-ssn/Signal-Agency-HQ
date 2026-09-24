@@ -9,7 +9,7 @@ const CreatorApplication = React.lazy(() => import('./CreatorApplication'));
 // The real address. This screen pointed at hello@signalagency.app — a
 // domain Signal does not own, so a rejected creator asking for a review
 // was writing to nobody.
-const SIGNAL_CONTACT_EMAIL = 'shayne@withsignal.agency';
+import { SIGNAL_EMAIL as SIGNAL_CONTACT_EMAIL } from '../lib/contacts';
 
 interface Props {
   user: Profile;

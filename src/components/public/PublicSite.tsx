@@ -8,6 +8,7 @@ import { motionVariants, clipVariants, rise, riseSmall, fade, stagger, inView } 
 import EditorialImage from './EditorialImage';
 import CreatorWall from './CreatorWall';
 import { LEGAL_EMAIL } from './legalContent';
+import { EIRINE } from '../../lib/contacts';
 import { APP_ROOT, LOGIN_ROUTE } from '../../lib/routes';
 import { hasStoredSession } from '../../lib/sessionCache';
 
@@ -1281,6 +1282,17 @@ function PublicFooter() {
                   style={footerLink}
                 >
                   {CONTACT_EMAIL}
+                </a>
+              </li>
+              {/* Brands write to Eirine. One address for "we want to work
+                  with you" and another for everything else beats one inbox
+                  that has to be both. */}
+              <li>
+                <a
+                  href={`mailto:${EIRINE.email}?subject=${encodeURIComponent('Working with Signal')}`}
+                  style={footerLink}
+                >
+                  Contact sales — {EIRINE.email}
                 </a>
               </li>
             </ul>
