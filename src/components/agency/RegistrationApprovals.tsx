@@ -321,28 +321,35 @@ export default function RegistrationApprovals({ user }: Props) {
                   next to the rates, the audience and the categories they
                   refuse, where it can actually be made.
                 */}
-                {!isDecided && (
-                  <div
-                    className="flex gap-2 px-4 pb-4"
-                    style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}
+                {/*
+                  ON EVERY ROW, decided or not. It used to be hidden once a
+                  decision had been made, which meant an approved creator was
+                  a card with no button on it — and since everything you can
+                  do to somebody (reopen their application, delete it, delete
+                  the account) lives behind this button, there was no way to
+                  remove an existing creator at all. A decided row is the one
+                  you most often need to open.
+                */}
+                <div
+                  className="flex gap-2 px-4 pb-4"
+                  style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}
+                >
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setOpenId(reg.id)}
+                    disabled={!reg.user_id}
+                    className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
+                    style={{
+                      background: isDecided ? 'var(--bg-elevated)' : 'var(--accent-dim)',
+                      color: isDecided ? 'var(--text-primary)' : 'var(--accent-text)',
+                      border: `1px solid ${isDecided ? 'var(--border)' : 'var(--accent)'}`,
+                      cursor: reg.user_id ? 'pointer' : 'not-allowed',
+                      minHeight: 44,
+                    }}
                   >
-                    <motion.button
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setOpenId(reg.id)}
-                      disabled={!reg.user_id}
-                      className="flex-1 flex items-center justify-center gap-2 text-sm font-bold py-2.5 rounded-xl"
-                      style={{
-                        background: 'var(--accent-dim)',
-                        color: 'var(--accent-text)',
-                        border: '1px solid var(--accent)',
-                        cursor: reg.user_id ? 'pointer' : 'not-allowed',
-                        minHeight: 44,
-                      }}
-                    >
-                      Review application
-                    </motion.button>
-                  </div>
-                )}
+                    {isDecided ? 'Open, or remove them' : 'Review application'}
+                  </motion.button>
+                </div>
 
                 {/* Rejection notes */}
                 {reg.review_notes && (

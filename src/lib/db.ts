@@ -698,7 +698,14 @@ export async function getPendingRegistrations(): Promise<PendingRegistration[]> 
       .from('profiles')
       .select('id, full_name, email, instagram_handle, tiktok_handle, youtube_handle, approval_status, joined_at')
       .eq('role', 'creator')
-      .in('approval_status', ['pending', 'rejected'])
+      // APPROVED is in the list deliberately. It used to be pending and
+      // rejected only, on the reasoning that this page is a review queue —
+      // which meant a creator who was already on the roster and had no
+      // application row (everyone who joined before the application flow
+      // existed) appeared nowhere in the product at all. Not in the queue,
+      // not on any other page: there is no separate roster screen. So there
+      // was no way to open them, and no way to remove them.
+      .in('approval_status', ['pending', 'rejected', 'approved'])
       .order('joined_at', { ascending: false }),
   ]);
 
