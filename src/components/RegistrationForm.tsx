@@ -1,9 +1,8 @@
 /**
  * Signal — finish your account.
  *
- * The short form between signing in and applying. It asks for four things,
- * and every one of them is used: a name to call you, where you post, your
- * handle there, and roughly what you make.
+ * The short form between signing in and applying. Three things, all of them
+ * used: a name to call you, where you post, and your handle there.
  *
  * WHAT WAS WRONG WITH IT.
  *
@@ -21,10 +20,11 @@
  *    is also how you recognise them at a glance — and the accent is spent in
  *    one place: the button that finishes the form.
  *
- * 3. THIRTEEN NICHES, ALL SELECTABLE. A creator could arrive and tick
- *    everything, which tells a brand nothing and makes matching useless.
- *    Three, with the count shown, and the rest can be added in the full
- *    application.
+ * 3. IT ASKED WHAT THEY MAKE, TWICE. Thirteen niche chips here, and the same
+ *    question again on step two of the application — where there is room for
+ *    a primary category and the rest, which is what matching actually reads.
+ *    Asking before the account exists made this the longest screen in the
+ *    flow and bought nothing. It is gone; the application asks.
  *
  * Craft notes: no decorative gradients (the Instagram mark is the single
  * deliberate exception — that gradient IS the brand), no glow used as
@@ -73,6 +73,31 @@ const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48 } as const;
 const R = { card: 28, control: 16, panel: 20, pill: 999 } as const;
 
 /**
+ * The Signal mark, as shipped on the public site — not the word typed out in
+ * a sans-serif and hoped for the best. Same asset, same proportions, so the
+ * first screen inside the product agrees with the last screen outside it.
+ */
+function SignalWordmark({ size = 22 }: { size?: number }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: size * 0.38 }}>
+      <img
+        src="/brand/generated/signal-mark.webp"
+        alt=""
+        aria-hidden
+        width={512}
+        height={217}
+        style={{ width: size * 1.75, height: 'auto', display: 'block' }}
+      />
+      <span className="syne" style={{
+        fontSize: size, fontWeight: 800, letterSpacing: '-0.035em', color: C.text,
+      }}>
+        Signal
+      </span>
+    </span>
+  );
+}
+
+/**
  * The real marks, drawn inline.
  *
  * WHAT IT TAKES TO USE THE ACTUAL LOGOS: nothing installed and nothing
@@ -111,11 +136,11 @@ function TikTokMark({ size = 18, duotone = false }: { size?: number; duotone?: b
   );
 }
 
-function YouTubeMark({ size = 18 }: { size?: number }) {
+function YouTubeMark({ size = 18, hole = '#17171c' }: { size?: number; hole?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
       <rect x="1.6" y="5" width="20.8" height="14" rx="4.6" fill="currentColor" />
-      <path d="M10 8.9v6.2l5.4-3.1L10 8.9Z" fill="var(--yt-play, #17171c)" />
+      <path d="M10 8.9v6.2l5.4-3.1L10 8.9Z" fill={hole} />
     </svg>
   );
 }
@@ -123,9 +148,15 @@ function YouTubeMark({ size = 18 }: { size?: number }) {
 /**
  * The platforms, in their own colours.
  *
- * Instagram's identity is a gradient, so that is the one gradient here and it
- * is used once, on the selected chip. The unselected state carries the brand
- * on the mark alone — enough to recognise, quiet enough not to compete.
+ * Each selected chip is that platform's OWN identity, so no one of them is
+ * the showpiece and the other two an afterthought:
+ *
+ *   Instagram — its gradient, which is the brand and the only gradient here.
+ *   TikTok    — cyan into magenta, the two colours its mark is built from.
+ *   YouTube   — its red, flat, because flat red IS the brand.
+ *
+ * Unselected, the brand lives on the mark alone: enough to recognise, quiet
+ * enough not to compete with the one green button.
  */
 const PLATFORMS = [
   {
@@ -135,19 +166,17 @@ const PLATFORMS = [
     fill: 'linear-gradient(135deg, #f9ce34 0%, #ee2a7b 52%, #6228d7 100%)',
     on: '#ffffff',
   },
-  { key: 'TikTok' as const, Mark: TikTokMark, tint: '#ffffff', fill: '#000000', on: '#ffffff' },
+  {
+    key: 'TikTok' as const,
+    Mark: TikTokMark,
+    tint: '#25f4ee',
+    fill: 'linear-gradient(135deg, #25f4ee 0%, #000000 50%, #fe2c55 100%)',
+    on: '#ffffff',
+  },
   { key: 'YouTube' as const, Mark: YouTubeMark, tint: '#ff0000', fill: '#ff0000', on: '#ffffff' },
 ];
 
 type PlatformKey = typeof PLATFORMS[number]['key'];
-
-const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food',
-  'Finance', 'Tech', 'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Other',
-];
-
-/** Three is enough to match on. The rest belong in the full application. */
-const MAX_NICHES = 3;
 
 const focusRing = '0 0 0 2px #0b0b0e, 0 0 0 4px rgba(207,247,35,0.85)';
 
@@ -226,7 +255,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
   const googleAvatar = authUser.user_metadata?.avatar_url ?? '';
 
   const [fullName, setFullName] = useState(googleName);
-  const [niches, setNiches] = useState<string[]>([]);
   const [primaryPlatform, setPrimaryPlatform] = useState<PlatformKey>('Instagram');
   const [handle, setHandle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -236,14 +264,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     () => PLATFORMS.find(p => p.key === primaryPlatform)!,
     [primaryPlatform],
   );
-
-  function toggleNiche(n: string) {
-    const key = n.toLowerCase();
-    setNiches(prev =>
-      prev.includes(key) ? prev.filter(x => x !== key)
-        : prev.length >= MAX_NICHES ? prev
-        : [...prev, key]);
-  }
 
   const canSubmit = fullName.trim().length > 1 && handle.trim().replace(/^@/, '').length > 1;
 
@@ -266,8 +286,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       full_name: fullName.trim(),
       email: authUser.email ?? '',
       ...handles,
-      niche: niches[0],
-      niches,
     });
 
     if (!ok.ok) {
@@ -299,8 +317,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       username: (authUser.email ?? '').split('@')[0],
       role: 'creator',
       approval_status: 'pending',
-      niche: niches[0],
-      niches,
     });
   }
 
@@ -346,12 +362,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             form running past the bottom of the window. */}
         {wide && (
           <div style={{ minWidth: 0 }}>
-            <span className="syne" style={{
-              fontSize: 13, fontWeight: 800, letterSpacing: '0.14em',
-              textTransform: 'uppercase', color: C.accent,
-            }}>
-              Signal
-            </span>
+            <SignalWordmark size={24} />
             <h1 style={{
               fontSize: 'clamp(34px, 4vw, 46px)', fontWeight: 800, letterSpacing: '-0.03em',
               lineHeight: 1.05, margin: `${S[4]}px 0 ${S[4]}px`, maxWidth: '14ch',
@@ -359,8 +370,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               Finish your account
             </h1>
             <p style={{ fontSize: 16, color: C.dim, lineHeight: 1.65, margin: 0, maxWidth: '38ch' }}>
-              Four quick things, then the full application — which saves as you go,
-              so you can stop and come back to it.
+              Three quick things, then the full application — which saves as you
+              go, so you can stop and come back to it.
             </p>
             <p style={{ fontSize: 14, color: C.faint, lineHeight: 1.6, margin: `${S[5]}px 0 0`, maxWidth: '38ch' }}>
               Signal reads every application itself. No automated screening, and no
@@ -368,6 +379,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             </p>
           </div>
         )}
+        <div style={{ minWidth: 0 }}>
         <form
           onSubmit={handleSubmit}
           style={{
@@ -380,12 +392,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
         >
           {/* Header. One big thing per view — this is it. */}
           {!wide && <header style={{ marginBottom: S[6] }}>
-            <span className="syne" style={{
-              fontSize: 13, fontWeight: 800, letterSpacing: '0.14em',
-              textTransform: 'uppercase', color: C.accent,
-            }}>
-              Signal
-            </span>
+            <SignalWordmark size={20} />
             <h1 style={{
               fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em',
               lineHeight: 1.12, margin: `${S[3]}px 0 ${S[2]}px`,
@@ -393,7 +400,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               Finish your account
             </h1>
             <p style={{ fontSize: 14.5, color: C.dim, lineHeight: 1.6, margin: 0 }}>
-              Four quick things. The full application comes next, and it saves as
+              Three quick things. The full application comes next, and it saves as
               you go.
             </p>
           </header>}
@@ -458,7 +465,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         // shrinks rather than touching the chip's edge.
                         minWidth: 0, padding: `0 ${S[2]}px`,
                         background: selected ? fill : C.raised,
-                        border: `1px solid ${selected ? (key === 'TikTok' ? 'rgba(255,255,255,0.22)' : 'transparent') : C.line}`,
+                        border: `1px solid ${selected ? 'transparent' : C.line}`,
                         color: selected ? on : C.dim,
                         fontSize: 'clamp(11.5px, 3.1vw, 13px)', fontWeight: 600, fontFamily: 'inherit',
                         whiteSpace: 'nowrap',
@@ -466,7 +473,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                       }}
                     >
                       <span style={{ display: 'flex', color: selected ? on : tint, flexShrink: 0 }}>
-                        <Mark size={17} {...(key === 'TikTok' ? { duotone: true } : {})} />
+                        <Mark size={17} {...(key === 'TikTok' && !selected ? { duotone: true } : {})} />
                       </span>
                       {key}
                     </button>
@@ -487,53 +494,6 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               autoComplete="off"
               spellCheck={false}
             />
-
-            {/* Niches, capped. The count is shown so the limit is a fact
-                rather than a surprise when the fourth chip does nothing. */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S[2] }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>What do you make?</span>
-                <span aria-live="polite" style={{
-                  fontSize: 12, color: niches.length === MAX_NICHES ? C.accent : C.faint,
-                  fontVariantNumeric: 'tabular-nums',
-                }}>
-                  {niches.length} of {MAX_NICHES}
-                </span>
-              </div>
-              <p style={{ fontSize: 12.5, color: C.faint, margin: `${S[1]}px 0 ${S[2]}px`, lineHeight: 1.5 }}>
-                Pick up to three. You can add more in your application.
-              </p>
-              <div role="group" aria-label="What do you make"
-                style={{ display: 'flex', flexWrap: 'wrap', gap: S[2] }}>
-                {NICHES.map(n => {
-                  const on = niches.includes(n.toLowerCase());
-                  const full = !on && niches.length >= MAX_NICHES;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      aria-disabled={full}
-                      onClick={() => toggleNiche(n)}
-                      onFocus={e => (e.currentTarget.style.boxShadow = focusRing)}
-                      onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
-                      style={{
-                        height: 38, padding: `0 ${S[4]}px`, borderRadius: R.pill,
-                        fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
-                        cursor: full ? 'not-allowed' : 'pointer',
-                        border: `1px solid ${on ? C.text : C.line}`,
-                        background: on ? C.text : 'transparent',
-                        color: on ? C.page : full ? 'rgba(244,244,242,0.34)' : C.dim,
-                        transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
-                      }}
-                    >
-                      {n}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
             <AnimatePresence>
               {error && (
@@ -615,6 +575,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
           >
             <LogOut size={13} aria-hidden /> Sign out
           </button>
+        </div>
         </div>
       </motion.div>
     </div>
