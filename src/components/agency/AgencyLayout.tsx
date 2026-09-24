@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bug } from 'lucide-react';
+import { Bug, LayoutGrid } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -20,6 +20,7 @@ const SupportInbox           = React.lazy(() => import('./SupportInbox'));
 const Team                   = React.lazy(() => import('./Team'));
 const Roster                 = React.lazy(() => import('./Roster'));
 const Bugs                   = React.lazy(() => import('./Bugs'));
+const Overview               = React.lazy(() => import('./Overview'));
 const Security               = React.lazy(() => import('./Security'));
 const Campaigns              = React.lazy(() => import('./Campaigns'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
@@ -33,6 +34,7 @@ const EmailStudio            = React.lazy(() => import('./EmailStudio'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
+  overview:      LayoutGrid,
   registrations: UserCheck,
   roster:        Users,
   campaigns:     Megaphone,
@@ -105,7 +107,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [route, go] = useRoute();
   const activePage = (AGENCY_NAV.some(n => n.id === route.page)
     ? route.page
-    : 'registrations') as AgencyPage;
+    // Staff used to land on Applications, which is a queue rather than an
+    // answer to "what does today need".
+    : 'overview') as AgencyPage;
   const [notifOpen, setNotifOpen]         = useState(false);
   const [mobileNotifOpen, setMobileNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen]     = useState(false);
@@ -194,6 +198,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     const F = <PageFallback />;
     switch (activePage) {
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
+      case 'overview':      return <S fallback={F}><Overview user={user} onNavigate={navigate} /></S>;
       case 'roster':        return <S fallback={F}><Roster user={user} /></S>;
       case 'bugs':          return <S fallback={F}><Bugs user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
