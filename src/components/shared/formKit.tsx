@@ -333,7 +333,14 @@ export function Picker({
 
         {open && (
           <div role="listbox" aria-label={label} style={{
-            position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0, zIndex: 30,
+            position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 30,
+            // THE LIST IS NOT THE WIDTH OF THE BUTTON. Pinned to both edges,
+            // the dialling-code picker — 148px, because a code is short —
+            // truncated every country to "Al…", "Arg…", "Aus…", which is the
+            // one thing the list exists to tell you. It is at least as wide
+            // as its trigger and otherwise as wide as its longest row, up to
+            // what the viewport can take.
+            minWidth: '100%', width: 'max-content', maxWidth: 'min(88vw, 380px)',
             background: F.surface, border: `1px solid ${F.lineHi}`, borderRadius: R.panel,
             // A shadow, because this floats. The rest of the form uses
             // hairlines, and that is the whole distinction (R10).
