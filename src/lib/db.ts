@@ -768,7 +768,21 @@ const NOT_STAFF_REASON =
 
 // Postgres refuses at the GRANT layer before any RLS policy is consulted, so
 // this is NOT a "you aren't staff" problem and must not be reported as one.
+/** True when a failure means the signed-in auth account no longer exists. */
+export function isDeletedAccount(message: string): boolean {
+  // profiles.id references auth.users(id). The only way to violate that while
+  // holding a session is for the account behind the session to have been
+  // deleted — a token stays valid until it expires, so the browser goes on
+  // believing it is signed in as somebody who is gone.
+  return /profiles_id_fkey|foreign key constraint .*profiles/i.test(message)
+      || /user_not_found|User from sub claim in JWT does not exist/i.test(message);
+}
+
 function explainWriteFailure(message: string): string {
+  if (isDeletedAccount(message)) {
+    return 'This Signal account no longer exists — it was removed by Signal. '
+         + 'Sign out and sign up again to start a new application.';
+  }
   if (/permission denied for table/i.test(message)) {
     return 'The database has not granted this app permission to write to that table. ' +
       'Run migration 009_restore_table_grants.sql in the Supabase SQL editor.';

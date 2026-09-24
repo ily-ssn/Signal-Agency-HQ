@@ -233,6 +233,37 @@ function AuthenticatedApp() {
         }
 
         if (profile === null) {
+          // FIRST: is this account still there at all?
+          //
+          // A token stays valid until it expires, so a person whose account
+          // Signal has deleted goes on looking signed in — and lands here,
+          // because their profile went with it. They then filled in the
+          // registration form and were shown
+          //
+          //   insert or update on table "profiles" violates foreign key
+          //   constraint "profiles_id_fkey"
+          //
+          // which is the database correctly refusing a profile for a user
+          // that no longer exists, and is meaningless to the person reading
+          // it. getUser() asks the server rather than trusting the token, so
+          // a deleted account is caught before a form nobody can submit.
+          //
+          // Only a DELETED account signs out here. A network failure must
+          // not, which is why this checks the error rather than just its
+          // presence: signing people out on a blip is the "logs me in then
+          // kicks me out" loop this branch was written to end.
+          const { error: whoErr } = await supabase.auth.getUser();
+          if (!active) return;
+          if (whoErr && /user_not_found|sub claim|does not exist|403/i.test(whoErr.message)) {
+            await supabase.auth.signOut();
+            clearSessionHint();
+            setPendingAuthUser(null);
+            setUser(null);
+            setAuthError('That Signal account no longer exists. You can sign up again with the same email.');
+            setLoading(false);
+            return;
+          }
+
           // Authenticated but no completed profile row — send them to the
           // registration form to finish setup. Never sign out an
           // authenticated user here: that produced a "logs me in then
