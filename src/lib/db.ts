@@ -2718,11 +2718,44 @@ export async function saveApplication(
   //
   // user_id is only needed to CREATE the row, so it belongs on the insert
   // alone. RLS scopes the update to the caller's own row without it.
-  const { data: updated, error: updateErr } = await supabase
+  let { data: updated, error: updateErr } = await supabase
     .from('pending_registrations')
     .update(patch)
     .eq('user_id', userId)
     .select('id');
+
+  // ── A database that has not had every migration yet ──────────────────────
+  //
+  // This product's migrations are run BY HAND in a web SQL editor, so "the
+  // schema is one or two migrations behind the code" is not a hypothetical,
+  // it is a Tuesday. And the cost is brutally out of proportion: a single
+  // column outside the grant fails the whole statement, so one missing
+  // migration stops every applicant at step one.
+  //
+  // `email` is the field 030 added. If a save is refused, try once more
+  // without it. The applicant's email is already on the row from sign-up, so
+  // dropping it costs them nothing they typed — and the alternative is a form
+  // that cannot be completed at all.
+  //
+  // Reported loudly, because this is a real gap that still needs closing;
+  // it is just not the applicant's problem to be stuck on.
+  if (updateErr && /permission denied/i.test(updateErr.message) && 'email' in patch) {
+    const { email: _dropped, ...withoutEmail } = patch;
+    const retry = await supabase
+      .from('pending_registrations')
+      .update(withoutEmail)
+      .eq('user_id', userId)
+      .select('id');
+    if (!retry.error && retry.data && retry.data.length > 0) {
+      console.warn(
+        '[db] saveApplication: saved WITHOUT `email` — this database has not had migration 030. ' +
+        'Run supabase/RUN_NEXT.sql. Until then a change of email address on the application is ignored.',
+      );
+      return { ok: true };
+    }
+    updated = retry.data;
+    updateErr = retry.error;
+  }
 
   if (!updateErr && updated && updated.length > 0) return { ok: true };
 
