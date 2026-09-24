@@ -3,7 +3,7 @@ import { Bug, LayoutGrid } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
-  X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck, Megaphone,
+  X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck, Megaphone, Sparkles,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -31,6 +31,7 @@ const ContentApproval        = React.lazy(() => import('./ContentApproval'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
 const EmailStudio            = React.lazy(() => import('./EmailStudio'));
+const GrowthInbox            = React.lazy(() => import('./GrowthInbox'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -47,6 +48,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   security:      ShieldCheck,
   bugs:          Bug,
   email:         Mail,
+  'growth-inbox': Sparkles,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
@@ -202,6 +204,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'roster':        return <S fallback={F}><Roster user={user} /></S>;
       case 'bugs':          return <S fallback={F}><Bugs user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
+      case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'security':      return <S fallback={F}><Security user={user} /></S>;

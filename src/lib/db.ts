@@ -3589,6 +3589,91 @@ export async function createGrowthRequest(
   return true;
 }
 
+/** A request as staff see it: with the creator attached. */
+export interface GrowthRequestWithCreator extends GrowthRequest {
+  creator_name: string;
+  creator_username: string | null;
+  creator_avatar: string | null;
+  creator_membership: Membership | null;
+}
+
+/**
+ * Every creator's requests, for the staff workspace.
+ *
+ * Staff-only by policy, not by this function — `growth: staff all` on the
+ * table is what decides. A creator calling this gets their own rows back and
+ * nothing else, which is the right failure: no leak, no error to explain.
+ */
+export async function getAllGrowthRequests(): Promise<GrowthRequestWithCreator[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('growth_requests')
+    .select(`id, creator_id, kind, message, status, response, responded_at, created_at,
+             profiles!growth_requests_creator_id_fkey(full_name, username, avatar_url, membership)`)
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getAllGrowthRequests:', error.message); return []; }
+
+  return ((data ?? []) as Record<string, unknown>[]).map(r => {
+    const p = (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) as Record<string, unknown> | null;
+    return {
+      ...(r as unknown as GrowthRequest),
+      creator_name: String(p?.full_name ?? 'Creator'),
+      creator_username: (p?.username as string) ?? null,
+      creator_avatar: (p?.avatar_url as string) ?? null,
+      creator_membership: (p?.membership as Membership) ?? null,
+    };
+  });
+}
+
+/**
+ * Answer one, or move it along.
+ *
+ * The answer and the status move together because they are one act: a reply
+ * that leaves the request reading "With Signal" tells the creator nothing
+ * happened, and a status change with no words is a silent close.
+ */
+export async function answerGrowthRequest(
+  id: string,
+  patch: { status?: GrowthRequest['status']; response?: string },
+  staffId?: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const update: Record<string, unknown> = {};
+  if (patch.status) update.status = patch.status;
+  if (patch.response !== undefined) {
+    update.response = patch.response.trim() || null;
+    update.responded_at = new Date().toISOString();
+    if (staffId) update.responded_by = staffId;
+    // Answering without saying so leaves the creator looking at "With
+    // Signal" next to a reply. One act, one state.
+    if (!patch.status && update.response) update.status = 'answered';
+  }
+  if (Object.keys(update).length === 0) return true;
+
+  const { error } = await supabase.from('growth_requests').update(update).eq('id', id);
+  if (error) { console.error('[db] answerGrowthRequest:', error.message); return false; }
+
+  // Tell the creator. A reply nobody is told about is a reply nobody reads.
+  if (update.response) {
+    try {
+      const row = await supabase.from('growth_requests').select('creator_id').eq('id', id).maybeSingle();
+      const creatorId = (row.data as { creator_id?: string } | null)?.creator_id;
+      if (creatorId) {
+        await createNotification({
+          user_id: creatorId,
+          type: 'growth',
+          title: 'Signal answered you',
+          message: String(update.response).slice(0, 140),
+          is_read: false,
+          action_label: 'Read it',
+          action_page: 'growth',
+        });
+      }
+    } catch { /* the answer is saved either way */ }
+  }
+  return true;
+}
+
 // ── Bug reports ───────────────────────────────────────────────
 /**
  * File a report, from anywhere, signed in or not.

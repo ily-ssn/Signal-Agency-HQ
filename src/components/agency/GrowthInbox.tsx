@@ -1,0 +1,297 @@
+/**
+ * Signal — what creators have asked for.
+ *
+ * THE HALF THAT WAS MISSING. The Growth page on the creator side lets people
+ * ask Signal for content direction, a strategy call, editing help, a brand
+ * to chase, or the Support Fund. It filed those into `growth_requests` and
+ * notified staff — and there was nowhere for staff to read them, and no way
+ * to write the answer. So the thread on the creator's page could never fill
+ * in. A form that goes nowhere is worse than no form, because somebody waits
+ * on it.
+ *
+ * THE REPLY AND THE STATUS MOVE TOGETHER, in the data layer. A reply that
+ * leaves the request reading "With Signal" tells the creator nothing
+ * happened, and closing it silently is worse.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Sparkles, RefreshCw, Send, Loader2, Check, ChevronDown, ChevronRight,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import {
+  getAllGrowthRequests, answerGrowthRequest, GROWTH_KINDS, MEMBERSHIP_LABEL,
+  type GrowthRequestWithCreator, type GrowthRequest,
+} from '../../lib/db';
+import { F, S, R } from '../shared/formKit';
+
+interface Props { user: Profile }
+
+const STATUS_TONE: Record<GrowthRequest['status'], string> = {
+  open: '#f5a524',
+  in_progress: '#3987e5',
+  answered: '#3ecf8e',
+  closed: 'rgba(255,255,255,0.38)',
+};
+
+const STATUS_LABEL: Record<GrowthRequest['status'], string> = {
+  open: 'New', in_progress: 'Working on it', answered: 'Answered', closed: 'Closed',
+};
+
+function when(iso: string): string {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
+  return (
+    <span style={{
+      fontSize: 11, fontWeight: 700, letterSpacing: '0.03em', color: tone,
+      background: 'rgba(255,255,255,0.04)', border: `1px solid ${tone}44`,
+      padding: '3px 9px', borderRadius: R.pill, whiteSpace: 'nowrap',
+    }}>
+      {children}
+    </span>
+  );
+}
+
+export default function GrowthInbox({ user }: Props) {
+  const [rows, setRows] = useState<GrowthRequestWithCreator[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'open' | 'all'>('open');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setRows(await getAllGrowthRequests().catch(() => []));
+    setLoading(false);
+  }
+
+  useEffect(() => { void load(); }, []);
+
+  const shown = useMemo(
+    () => filter === 'open'
+      ? rows.filter(r => r.status === 'open' || r.status === 'in_progress')
+      : rows,
+    [rows, filter],
+  );
+
+  const newCount = rows.filter(r => r.status === 'open').length;
+
+  async function reply(id: string) {
+    if (busy || !draft.trim()) return;
+    setBusy(true);
+    setError('');
+    const ok = await answerGrowthRequest(id, { response: draft }, user.id);
+    setBusy(false);
+    if (!ok) { setError("That didn't save. Try again."); return; }
+    setDraft('');
+    setOpenId(null);
+    await load();
+  }
+
+  async function move(id: string, status: GrowthRequest['status']) {
+    setBusy(true);
+    const ok = await answerGrowthRequest(id, { status });
+    setBusy(false);
+    if (!ok) { setError("That didn't save. Try again."); return; }
+    await load();
+  }
+
+  return (
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 940, paddingBottom: 96 }}>
+      <header style={{
+        display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
+        gap: S[4], flexWrap: 'wrap', marginBottom: S[5],
+      }}>
+        <div>
+          <h1 className="syne" style={{
+            fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em',
+            color: F.text, margin: 0,
+          }}>
+            Growth requests
+          </h1>
+          <p style={{ fontSize: 14, color: F.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '58ch' }}>
+            What creators have asked Signal for. Answering here puts the reply on their
+            Growth page and tells them it is there.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: S[2], alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 2, background: F.raised, padding: 3,
+                        borderRadius: R.pill, border: `1px solid ${F.line}` }}>
+            {(['open', 'all'] as const).map(f => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                style={{
+                  border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                  fontSize: 13, fontWeight: 700, padding: '7px 15px', borderRadius: R.pill,
+                  background: filter === f ? F.accent : 'transparent',
+                  color: filter === f ? F.onAccent : F.dim,
+                }}
+              >
+                {f === 'open' ? `Open${newCount ? ` (${newCount})` : ''}` : 'Everything'}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => void load()}
+            aria-label="Refresh"
+            style={{
+              width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
+              background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <RefreshCw size={15} strokeWidth={2} aria-hidden />
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <p role="alert" style={{ fontSize: 13.5, color: '#f0685e', margin: `0 0 ${S[4]}px` }}>{error}</p>
+      )}
+
+      {loading ? (
+        <div style={{ display: 'grid', gap: S[3] }}>
+          {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 88, borderRadius: R.card }} />)}
+        </div>
+      ) : shown.length === 0 ? (
+        <div style={{
+          padding: `${S[6]}px ${S[4]}px`, textAlign: 'center',
+          border: `1px solid ${F.line}`, borderRadius: R.card, background: F.surface,
+        }}>
+          <Sparkles size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />
+          <p style={{ fontSize: 14.5, fontWeight: 600, color: F.dim, margin: `${S[2]}px 0 0` }}>
+            {rows.length === 0 ? 'Nothing asked yet' : 'Nothing open'}
+          </p>
+          <p style={{ fontSize: 13, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
+            {rows.length === 0
+              ? 'When a creator asks for content direction, editing help or the Support Fund, it lands here.'
+              : 'Everything has been answered or closed.'}
+          </p>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: S[3] }}>
+          {shown.map(r => {
+            const isOpen = openId === r.id;
+            return (
+              <motion.div
+                key={r.id}
+                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22 }}
+                style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.card }}
+              >
+                <button
+                  onClick={() => { setOpenId(isOpen ? null : r.id); setDraft(r.response ?? ''); }}
+                  style={{
+                    width: '100%', padding: S[4], background: 'none', border: 'none',
+                    cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                    display: 'flex', gap: S[3], alignItems: 'flex-start',
+                  }}
+                >
+                  <span aria-hidden style={{ color: F.faint, marginTop: 2, flexShrink: 0 }}>
+                    {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 14.5, fontWeight: 700, color: F.text }}>
+                        {r.creator_name}
+                      </span>
+                      {r.creator_membership && (
+                        <Chip tone="rgba(255,255,255,0.45)">{MEMBERSHIP_LABEL[r.creator_membership]}</Chip>
+                      )}
+                      <Chip tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Chip>
+                      <span style={{ fontSize: 12, color: F.faint }}>
+                        {GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind} · {when(r.created_at)}
+                      </span>
+                    </span>
+                    <span style={{
+                      display: 'block', fontSize: 13.5, color: F.dim, marginTop: 5, lineHeight: 1.6,
+                      ...(isOpen ? {} : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
+                    }}>
+                      {r.message}
+                    </span>
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div style={{ padding: `0 ${S[4]}px ${S[4]}px`, borderTop: `1px solid ${F.line}`, paddingTop: S[4] }}>
+                    <textarea
+                      value={draft}
+                      onChange={e => setDraft(e.target.value)}
+                      rows={4}
+                      placeholder={`Reply to ${r.creator_name.split(' ')[0]}…`}
+                      style={{
+                        width: '100%', background: F.raised, border: `1px solid ${F.line}`,
+                        borderRadius: R.card, padding: '11px 13px', color: F.text,
+                        fontSize: 14, fontFamily: 'inherit', lineHeight: 1.6,
+                        resize: 'vertical', outline: 'none', boxSizing: 'border-box',
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: S[2], marginTop: S[3], flexWrap: 'wrap' }}>
+                      <button
+                        onClick={() => void reply(r.id)}
+                        disabled={busy || !draft.trim()}
+                        style={{
+                          height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
+                          background: draft.trim() ? F.accent : F.raised,
+                          color: draft.trim() ? F.onAccent : F.faint,
+                          fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
+                          cursor: draft.trim() && !busy ? 'pointer' : 'default',
+                          display: 'inline-flex', alignItems: 'center', gap: 7,
+                        }}
+                      >
+                        {busy ? <Loader2 size={14} className="animate-spin" aria-hidden />
+                              : <Send size={14} strokeWidth={2.2} aria-hidden />}
+                        Send reply
+                      </button>
+                      {r.status !== 'in_progress' && (
+                        <button
+                          onClick={() => void move(r.id, 'in_progress')}
+                          style={{
+                            height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
+                            background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
+                            fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                          }}
+                        >
+                          Mark as working on it
+                        </button>
+                      )}
+                      {r.status !== 'closed' && (
+                        <button
+                          onClick={() => void move(r.id, 'closed')}
+                          style={{
+                            height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
+                            background: 'transparent', border: `1px solid ${F.line}`, color: F.faint,
+                            fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                          }}
+                        >
+                          <Check size={14} strokeWidth={2.2} aria-hidden /> Close
+                        </button>
+                      )}
+                    </div>
+                    {r.responded_at && (
+                      <p style={{ fontSize: 12, color: F.faint, margin: `${S[3]}px 0 0` }}>
+                        Last answered {when(r.responded_at)}.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
