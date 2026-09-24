@@ -38,6 +38,9 @@ import { ArrowRight, LogOut, User as UserIcon, Check } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '../types';
 import { createPendingProfile, createPendingRegistration } from '../lib/db';
+import {
+  F, S, R, ring, Field, FormKitStyles, PrimaryButton, SignalWordmark,
+} from './shared/formKit';
 
 interface Props {
   authUser: User;
@@ -45,57 +48,11 @@ interface Props {
   onCancel: () => void;
 }
 
-// ── Tokens ────────────────────────────────────────────────────
-// One neutral ramp, one spacing scale. Near-black rather than #000, so the
-// card can sit above the page without either of them looking like a hole.
-const C = {
-  page:     '#0b0b0e',
-  surface:  '#17171c',
-  raised:   '#101014',
-  line:     'rgba(255,255,255,0.08)',
-  lineHi:   'rgba(255,255,255,0.16)',
-  text:     '#f4f4f2',
-  dim:      'rgba(244,244,242,0.62)',
-  faint:    'rgba(244,244,242,0.38)',
-  accent:   '#cff723',
-  onAccent: '#14140a',
-  danger:   '#f0685e',
-  ok:       '#3ecf8e',
-};
-
-const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48 } as const;
-
-/**
- * Radii. Spacious and rounded is the brief, and rounding has to be a SYSTEM
- * or it reads as noise: the card is the most rounded thing, controls sit one
- * step inside it, and anything that is a tag is a full pill.
- */
-const R = { card: 28, control: 16, panel: 20, pill: 999 } as const;
-
-/**
- * The Signal mark, as shipped on the public site — not the word typed out in
- * a sans-serif and hoped for the best. Same asset, same proportions, so the
- * first screen inside the product agrees with the last screen outside it.
- */
-function SignalWordmark({ size = 22 }: { size?: number }) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: size * 0.38 }}>
-      <img
-        src="/brand/generated/signal-mark.webp"
-        alt=""
-        aria-hidden
-        width={512}
-        height={217}
-        style={{ width: size * 1.75, height: 'auto', display: 'block' }}
-      />
-      <span className="syne" style={{
-        fontSize: size, fontWeight: 800, letterSpacing: '-0.035em', color: C.text,
-      }}>
-        Signal
-      </span>
-    </span>
-  );
-}
+// The tokens, the focus ring and the controls all come from the form kit, so
+// this popup and the application that follows it cannot drift apart again.
+// `C` and `S` are kept as local names only because this file reads better
+// with them short.
+const C = F;
 
 /**
  * The real marks, drawn inline.
@@ -178,70 +135,8 @@ const PLATFORMS = [
 
 type PlatformKey = typeof PLATFORMS[number]['key'];
 
-/**
- * The focus ring, in whatever colour the form is currently wearing.
- *
- * Two shadows: the first is a gap in the page colour so the ring never
- * touches the control it is around, the second is the ring. Both are solid —
- * a ring has to read as a ring, not as a glow (which is why this is a ring
- * and not a `filter: drop-shadow`).
- */
-const ring = (colour: string) => `0 0 0 2px ${C.page}, 0 0 0 4px ${colour}`;
-
 /** Signal's own accent, for anything that belongs to no platform. */
 const focusRing = ring('rgba(207,247,35,0.85)');
-
-// ── Pieces ────────────────────────────────────────────────────
-
-function Field({
-  label, hint, icon, accent = 'rgba(207,247,35,0.85)', ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string; hint?: string; icon: React.ReactNode; accent?: string;
-}) {
-  const id = React.useId();
-  const [focused, setFocused] = useState(false);
-  return (
-    <div>
-      <label htmlFor={id} style={{
-        display: 'block', fontSize: 14, fontWeight: 600, color: C.text, marginBottom: S[1],
-      }}>
-        {label}
-      </label>
-      {hint && (
-        <p style={{ fontSize: 12.5, color: C.faint, margin: `0 0 ${S[2]}px`, lineHeight: 1.5 }}>
-          {hint}
-        </p>
-      )}
-      <div style={{ position: 'relative', isolation: 'isolate' }}>
-        <span aria-hidden style={{
-          position: 'absolute', left: S[4], top: '50%', transform: 'translateY(-50%)',
-          display: 'flex', color: focused ? C.text : C.faint,
-          transition: 'color 150ms ease', pointerEvents: 'none', zIndex: 1,
-        }}>
-          {icon}
-        </span>
-        <input
-          {...props}
-          id={id}
-          onFocus={e => { setFocused(true); props.onFocus?.(e); }}
-          onBlur={e => { setFocused(false); props.onBlur?.(e); }}
-          style={{
-            width: '100%', height: 54, boxSizing: 'border-box',
-            background: C.raised,
-            border: `1px solid ${focused ? C.lineHi : C.line}`,
-            borderRadius: R.control,
-            paddingLeft: 46, paddingRight: S[4],
-            fontSize: 15, color: C.text, fontFamily: 'inherit',
-            outline: 'none',
-            transition: 'border-color 150ms ease, box-shadow 150ms ease',
-            boxShadow: focused ? ring(accent) : 'none',
-            ...props.style,
-          }}
-        />
-      </div>
-    </div>
-  );
-}
 
 /** True when the viewport is wide enough for the two-column arrangement. */
 function useWide(): boolean {
@@ -357,6 +252,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       // when there is room to spare and resolves to zero when there is not.
       overflowY: 'auto',
     }}>
+      <FormKitStyles />
       <motion.div
         initial={reduce ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -381,8 +277,8 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               Finish your account
             </h1>
             <p style={{ fontSize: 16, color: C.dim, lineHeight: 1.65, margin: 0, maxWidth: '38ch' }}>
-              Three quick things, then the full application — which saves as you
-              go, so you can stop and come back to it.
+              Three quick things, then your application — which saves as you go,
+              so you can stop and come back to it.
             </p>
             <p style={{ fontSize: 14, color: C.faint, lineHeight: 1.6, margin: `${S[5]}px 0 0`, maxWidth: '38ch' }}>
               Signal reads every application itself. No automated screening, and no
@@ -411,8 +307,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               Finish your account
             </h1>
             <p style={{ fontSize: 14.5, color: C.dim, lineHeight: 1.6, margin: 0 }}>
-              Three quick things. The full application comes next, and it saves as
-              you go.
+              Three quick things, then your application — which saves as you go.
             </p>
           </header>}
 
@@ -553,12 +448,12 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
             }}
           >
-            {busy ? 'Sending…' : <>Submit registration <ArrowRight size={16} strokeWidth={2.2} aria-hidden /></>}
+            {busy ? 'Saving…' : <>Next steps <ArrowRight size={16} strokeWidth={2.2} aria-hidden /></>}
           </button>
 
           {!canSubmit && (
             <p style={{ fontSize: 12.5, color: C.faint, margin: `${S[2]}px 0 0`, textAlign: 'center' }}>
-              Your name and a handle, and you are done.
+              Your name and a handle, and we can carry on.
             </p>
           )}
 

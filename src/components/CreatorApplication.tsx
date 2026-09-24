@@ -29,7 +29,12 @@ import type { PendingRegistration, CreatorType } from '../types';
 import { CREATOR_TYPE_LABEL } from '../types';
 import { getMyApplication, saveApplication, type ApplicationDraft } from '../lib/db';
 import { uploadProfileImage } from '../lib/uploadImage';
-import { COUNTRIES, flagEmoji } from '../lib/countries';
+import {
+  F, S, R, Field as KitField, TextareaField, Picker, ChipGroup, Stepper,
+  CountryField, CityField, PhoneField, PrimaryButton, QuietButton,
+  FormKitStyles, RequiredLegend, dialIsoForCountry, SignalWordmark,
+} from './shared/formKit';
+import { splitPhone, joinPhone } from '../lib/geo';
 import { Button, EASE_OUT } from './shared/ui';
 
 interface Props {
@@ -64,187 +69,89 @@ const AGE_RANGES = ['13–17', '18–24', '25–34', '35–44', '45–54', '55+'
 const STEPS = ['You', 'Your work', 'Where to find you', 'How you work', 'Your audience'] as const;
 
 // ── Field primitives ──────────────────────────────────────────
-
-const FIELD: React.CSSProperties = {
-  width: '100%', minHeight: 52, boxSizing: 'border-box', padding: '0 15px',
-  background: 'var(--bg-surface)', border: '1px solid var(--border)',
-  // --r-lg, not --r-md. This is the most public-facing surface in the whole
-  // product — the first thing a creator Signal has never met touches — and it
-  // reads softer next to the pill-shaped chips it sits among.
-  borderRadius: 'var(--r-lg)',
-  // 16px minimum: anything smaller and iOS Safari zooms the viewport on
-  // focus, which throws a five-step form around under the person's thumb.
-  fontSize: 16, color: 'var(--text-primary)',
-  fontFamily: 'inherit', outline: 'none', caretColor: 'var(--accent)',
-  transition: 'border-color 150ms',
-};
-
-const AREA: React.CSSProperties = {
-  ...FIELD, minHeight: 96, padding: '13px 15px', resize: 'vertical',
-  fontSize: 16, lineHeight: 1.6,
-};
-
-function Label({ children, hint, htmlFor }: { children: React.ReactNode; hint?: string; htmlFor?: string }) {
-  return (
-    <div style={{ marginBottom: 6 }}>
-      <label
-        htmlFor={htmlFor}
-        style={{
-          display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em',
-          textTransform: 'uppercase', color: 'var(--text-faint)',
-        }}
-      >
-        {children}
-      </label>
-      {hint && (
-        <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '3px 0 0', lineHeight: 1.5 }}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
+//
+// Thin adapters over the shared form kit. The application used to own its
+// own field, textarea, select and chip group, all slightly different from
+// the ones on the registration popup a creator had seen thirty seconds
+// earlier — different heights, different radii, different idea of where a
+// label goes. These keep the local call signatures so the five steps read
+// the same, and hand the actual rendering to the kit.
 
 function Field({
-  label, hint, value, onChange, placeholder, type = 'text', id, inputMode,
+  label, hint, value, onChange, placeholder, type = 'text', id, inputMode, required, invalid,
 }: {
   label: string; hint?: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; type?: string; id: string;
-  inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'url' | 'email';
+  placeholder?: string; type?: string; id?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  required?: boolean; invalid?: boolean;
 }) {
   return (
-    <div style={{ marginBottom: 'var(--s-4)' }}>
-      <Label htmlFor={id} hint={hint}>{label}</Label>
-      <input
-        id={id} type={type} inputMode={inputMode} value={value} placeholder={placeholder}
-        onChange={e => onChange(e.target.value)} style={FIELD}
+    <div style={{ marginBottom: S[5] }}>
+      <KitField
+        label={label} hint={hint} value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder} type={type} inputMode={inputMode}
+        required={required} invalid={invalid}
+        data-field={id}
       />
     </div>
   );
 }
 
 function Area({
-  label, hint, value, onChange, placeholder, id,
+  label, hint, value, onChange, placeholder, id, required, invalid,
 }: {
   label: string; hint?: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; id: string;
+  placeholder?: string; id?: string; required?: boolean; invalid?: boolean;
 }) {
   return (
-    <div style={{ marginBottom: 'var(--s-4)' }}>
-      <Label htmlFor={id} hint={hint}>{label}</Label>
-      <textarea id={id} value={value} placeholder={placeholder}
-        onChange={e => onChange(e.target.value)} style={AREA} />
+    <div style={{ marginBottom: S[5] }}>
+      <TextareaField
+        label={label} hint={hint} value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder} required={required} invalid={invalid}
+        data-field={id}
+      />
     </div>
   );
 }
 
-/**
- * A country picker that is readable when it is OPEN.
- *
- * The native <select> is kept deliberately — it is keyboard-operable,
- * screen-reader-announced, and on a phone it opens the platform's own wheel,
- * all of which a custom listbox has to reimplement and usually gets wrong.
- * A creator filling this in on a phone gets the best control by NOT replacing
- * it.
- *
- * But the POPUP is drawn by the operating system, not by this page, and it
- * does not inherit the field's dark background — only its light text colour.
- * White popup, near-white options: the list was effectively invisible, which
- * is what Shayne hit. Chrome does respect background-color and color set on
- * <option>, so the fix is to state both explicitly rather than let half the
- * styling carry over.
- *
- * Colours are LITERAL here, not var(--…). An OS-rendered popup resolves
- * custom properties inconsistently across platforms, and a token that fails
- * to resolve lands back on the unreadable default.
- */
 function SelectField({
-  id, label, hint, value, onChange, placeholder, options,
+  label, hint, value, onChange, options, placeholder, id, required, invalid,
 }: {
-  id: string; label: string; hint?: string;
-  value: string; onChange: (v: string) => void; placeholder: string;
-  options: Array<{ value: string; label: string }>;
+  label: string; hint?: string; value: string; onChange: (v: string) => void;
+  options: { value: string; label: string }[]; placeholder?: string; id?: string;
+  required?: boolean; invalid?: boolean;
 }) {
-  const empty = value === '';
+  void id;
   return (
-    <div style={{ marginBottom: 'var(--s-4)' }}>
-      <Label htmlFor={id} hint={hint}>{label}</Label>
-      <div style={{ position: 'relative' }}>
-        <select
-          id={id}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          style={{
-            ...FIELD,
-            // Room for the chevron, which is ours now — appearance:none drops
-            // the OS arrow so there are not two.
-            paddingRight: 42,
-            appearance: 'none',
-            WebkitAppearance: 'none',
-            MozAppearance: 'none',
-            borderRadius: 'var(--r-lg)',
-            cursor: 'pointer',
-            // The placeholder should read as a prompt, not as an answer.
-            color: empty ? 'var(--text-faint)' : 'var(--text-primary)',
-          }}
-        >
-          <option value="" style={{ background: '#141414', color: '#8a8a85' }}>
-            {placeholder}
-          </option>
-          {options.map(o => (
-            <option key={o.value} value={o.value} style={{ background: '#141414', color: '#f5f5f0' }}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          size={16} strokeWidth={2} aria-hidden
-          style={{
-            position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
-            color: 'var(--text-faint)', pointerEvents: 'none',
-          }}
-        />
-      </div>
+    <div style={{ marginBottom: S[5] }}>
+      <Picker
+        label={label} hint={hint} value={value} onChange={onChange}
+        options={options} placeholder={placeholder}
+        required={required} invalid={invalid}
+      />
     </div>
   );
 }
 
 function Chips({
-  label, hint, options, selected, onToggle, single,
+  label, hint, options, selected, onToggle, single, max, required, invalid,
 }: {
   label: string; hint?: string; options: readonly string[];
-  selected: string[]; onToggle: (v: string) => void; single?: boolean;
+  selected: string[]; onToggle: (v: string) => void;
+  single?: boolean; max?: number; required?: boolean; invalid?: boolean;
 }) {
   return (
-    <div style={{ marginBottom: 'var(--s-4)' }}>
-      <Label hint={hint}>{label}</Label>
-      <div role={single ? 'radiogroup' : 'group'} aria-label={label}
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {options.map(o => {
-          const on = selected.includes(o);
-          return (
-            <button
-              key={o} type="button" role={single ? 'radio' : 'checkbox'} aria-checked={on}
-              onClick={() => onToggle(o)}
-              style={{
-                minHeight: 44, padding: '0 14px', borderRadius: 'var(--r-pill)',
-                border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
-                background: on ? 'var(--accent-dim)' : 'var(--bg-surface)',
-                color: on ? 'var(--accent-text)' : 'var(--text-secondary)',
-                fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                transition: 'border-color 150ms, background-color 150ms, color 150ms',
-              }}
-            >
-              {o}
-            </button>
-          );
-        })}
-      </div>
+    <div style={{ marginBottom: S[5] }}>
+      <ChipGroup
+        label={label} hint={hint} options={options}
+        selected={selected} onToggle={onToggle}
+        single={single} max={max} required={required} invalid={invalid}
+      />
     </div>
   );
 }
-
-// ── Helpers ───────────────────────────────────────────────────
 
 function toggle(list: string[], v: string): string[] {
   return list.includes(v) ? list.filter(x => x !== v) : [...list, v];
@@ -273,11 +180,28 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   const fileRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
 
+  /**
+   * The one field that stopped a step, so it can shake and say why.
+   *
+   * A name rather than a boolean, because "something on this step is
+   * missing" is not useful on a step with seven fields. Cleared as soon as
+   * anything is typed, so the shake happens once and does not follow the
+   * person around.
+   */
+  const [invalid, setInvalid] = useState<string | null>(null);
+
+  // The phone, split. Stored as one string because that is what anyone
+  // ringing it needs; shown as two because that is how people type it.
+  const [phoneIso, setPhoneIso] = useState('');
+  const [phoneRest, setPhoneRest] = useState('');
+
   // One state object rather than forty useStates: this is a form, and the
   // draft that gets written is exactly this shape.
   const [a, setA] = useState<ApplicationDraft>({ email });
   const set = useCallback(<K extends keyof ApplicationDraft>(k: K, v: ApplicationDraft[K]) => {
     setA(prev => ({ ...prev, [k]: v }));
+    setInvalid(null);
+    setError('');
   }, []);
 
   useEffect(() => {
@@ -286,7 +210,19 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
       if (!live) return;
       if (existing) {
         const { id, created_at, reviewed_at, reviewed_by, ...rest } = existing as PendingRegistration;
-        setA({ ...rest, email: existing.email || email });
+        setA({
+          ...rest,
+          email: existing.email || email,
+          // NOTHING GETS TYPED TWICE. Registration already asked what to call
+          // them and where they post, and wrote both onto this row — so the
+          // creator name starts as the name they just gave, and the handles
+          // are already here. An empty box beside a question they answered a
+          // minute ago reads as the product having forgotten.
+          display_name: existing.display_name || existing.full_name || '',
+        });
+        const split = splitPhone(existing.phone);
+        setPhoneIso(split.iso || dialIsoForCountry(existing.country ?? ''));
+        setPhoneRest(split.rest);
       }
       setLoading(false);
     });
@@ -318,39 +254,65 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   const canSubmit = step0Complete && emailLooksReal && hasSomewhereToLook
     && Boolean(a.terms_accepted_at) && Boolean(a.review_consent_at);
 
+  /**
+   * What each step insists on, in the order the eye reads it.
+   *
+   * A list rather than a chain of ifs, because the FIELD is the answer: the
+   * form shakes that field and says what belongs in it. "Something is
+   * missing" on a step with seven boxes is not help.
+   */
+  const REQUIRED: Record<number, { field: string; ok: () => boolean; say: string }[]> = {
+    0: [
+      { field: 'display_name', ok: () => Boolean((a.display_name ?? '').trim()),
+        say: 'What should brands call you? A first name is plenty.' },
+      { field: 'email', ok: () => emailLooksReal,
+        say: 'That email address does not look right — every decision is sent to it.' },
+      { field: 'country', ok: () => Boolean((a.country ?? '').trim()),
+        say: 'Pick your country. Brands filter by where you are.' },
+    ],
+    1: [
+      { field: 'bio', ok: () => (a.bio ?? '').trim().length >= 10,
+        say: 'A line or two about what you make — this is the first thing a brand reads.' },
+      { field: 'primary_niche', ok: () => Boolean(a.primary_niche),
+        say: 'Pick the one category you would lead with.' },
+    ],
+    2: [
+      { field: 'handles', ok: () => hasSomewhereToLook,
+        say: 'Signal needs somewhere to see your work — a handle, or a link to your portfolio.' },
+    ],
+    3: [],
+    4: [],
+  };
+
+  /** Stops on the FIRST thing missing, so one fix at a time. */
+  function firstMissing(onStep: number) {
+    return (REQUIRED[onStep] ?? []).find(r => !r.ok());
+  }
+
   async function next() {
-    if (step === 0 && !step0Complete) {
-      setError('A name and a country, and we can carry on.');
+    const missing = firstMissing(step);
+    if (missing) {
+      setInvalid(missing.field);
+      setError(missing.say);
       return;
     }
-    // The address every decision is sent to. Unchecked, the form accepted any
-    // text at all — so an application could be approved and the approval sent
-    // nowhere, with nobody aware it had not arrived.
-    if (step === 0 && !emailLooksReal) {
-      setError('That email address does not look right — we send every decision to it.');
-      return;
-    }
-    if (await persist(false)) setStep(s => Math.min(s + 1, STEPS.length - 1));
+    if (await persist(false)) { setInvalid(null); setStep(s => Math.min(s + 1, STEPS.length - 1)); }
   }
 
   async function submit() {
-    if (!canSubmit) {
-      // Name the STEP, not just the problem. On a five-step form "add a
-      // handle" is only actionable if you know which screen the handles are
-      // on, and Back is the only way there.
-      if (!step0Complete) {
-        setError('Step 1 needs your name and country before this can go in.');
+    // Every step, not just this one — somebody can reach the end with an
+    // earlier step half-done by coming back to a saved draft.
+    for (let i = 0; i < STEPS.length; i++) {
+      const missing = firstMissing(i);
+      if (missing) {
+        setStep(i);
+        setInvalid(missing.field);
+        setError(missing.say);
         return;
       }
-      if (!emailLooksReal) {
-        setError('The email address on step 1 does not look right — we send every decision to it.');
-        return;
-      }
-      if (!hasSomewhereToLook) {
-        setError('Signal needs somewhere to see your work. Go back to step 3 and add a handle, '
-               + 'or a link to your portfolio.');
-        return;
-      }
+    }
+    if (!a.terms_accepted_at || !a.review_consent_at) {
+      setInvalid('consent');
       setError('Tick both boxes just above to say you are happy for Signal to review this.');
       return;
     }
@@ -366,50 +328,48 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   }
 
   if (loading) {
-    return <div style={{ background: 'var(--bg-base)', minHeight: '100vh' }} />;
+    return <div style={{ background: F.page, minHeight: '100svh' }} />;
   }
 
   return (
-    <div style={{ background: 'var(--bg-base)', minHeight: '100vh', padding: 'var(--s-5) var(--s-4) 80px' }}>
-      <div style={{ maxWidth: 620, margin: '0 auto' }}>
+    // F.page, not --bg-base. This screen and the registration popup are
+    // thirty seconds apart in a creator's life and were two different shades
+    // of dark with two different accents.
+    <div style={{ background: F.page, minHeight: '100svh', padding: `${S[7]}px ${S[4]}px 96px` }}>
+      <FormKitStyles />
+      <div style={{ maxWidth: 640, margin: '0 auto' }}>
 
-        <header style={{ marginBottom: 'var(--s-5)' }}>
-          <p style={{
-            fontSize: 10, fontWeight: 800, letterSpacing: '0.16em', textTransform: 'uppercase',
-            color: 'var(--accent-text)', margin: 0,
-          }}>
-            Signal
-          </p>
+        <header style={{ marginBottom: S[6] }}>
+          <SignalWordmark />
           <h1 style={{
-            fontSize: 25, fontWeight: 800, letterSpacing: '-0.02em',
-            color: 'var(--text-primary)', margin: '8px 0 0', lineHeight: 1.15,
+            fontSize: 'clamp(28px, 4vw, 34px)', fontWeight: 800, letterSpacing: '-0.025em',
+            color: F.text, margin: `${S[4]}px 0 ${S[2]}px`, lineHeight: 1.1,
           }}>
             Apply to Signal
           </h1>
-          <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-secondary)', margin: '10px 0 0' }}>
+          <p style={{ fontSize: 15, lineHeight: 1.65, color: F.dim, margin: 0, maxWidth: '52ch' }}>
             We read every application ourselves. It takes about five minutes, it
             saves as you go, and applying does not commit you to anything.
           </p>
 
-          {/* Progress. Steps, not a percentage — a percentage on a form that
-              saves as you go invites people to stop at "close enough". */}
-          <div style={{ display: 'flex', gap: 6, marginTop: 'var(--s-4)' }} aria-hidden>
-            {STEPS.map((s, i) => (
-              <div key={s} style={{
-                flex: 1, height: 3, borderRadius: 2,
-                background: i <= step ? 'var(--accent)' : 'var(--border)',
-                transition: 'background-color 200ms',
-              }} />
-            ))}
+          <div style={{ marginTop: S[6], overflowX: 'auto', paddingBottom: S[2] }}>
+            <Stepper
+              steps={STEPS}
+              current={step}
+              // Only backwards. Jumping forward past a step that has not been
+              // filled in is how people arrive at the end with holes behind
+              // them.
+              onJump={i => { if (i < step) { setInvalid(null); setError(''); setStep(i); } }}
+            />
           </div>
-          <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '8px 0 0' }}>
-            Step {step + 1} of {STEPS.length} · {STEPS[step]}
-          </p>
         </header>
 
         {error && (
           <p role="alert" style={{
-            fontSize: 13.5, color: 'var(--danger)', margin: '0 0 var(--s-4)', lineHeight: 1.55,
+            fontSize: 14, color: F.danger, lineHeight: 1.55,
+            margin: `0 0 ${S[5]}px`, padding: `${S[3]}px ${S[4]}px`,
+            background: 'rgba(240,104,94,0.10)', border: '1px solid rgba(240,104,94,0.28)',
+            borderRadius: R.panel,
           }}>
             {error}
           </p>
@@ -449,40 +409,65 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
               </div>
 
               <Field id="display_name" label="Creator name" hint="What people know you as."
-                value={a.display_name ?? ''} onChange={v => set('display_name', v)} placeholder="Ada" />
+                value={a.display_name ?? ''} onChange={v => set('display_name', v)}
+                placeholder="John Doe" required invalid={invalid === 'display_name'} />
               <Field id="legal_name" label="Full legal name" hint="For contracts and payments. Optional now."
-                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="Ada Reed" />
+                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="John Adebayo Doe" />
               <Field id="email" label="Email" type="email" inputMode="email"
-                value={a.email ?? ''} onChange={v => set('email', v)} placeholder="you@example.com" />
-              <Field id="phone" label="Phone (optional)" type="tel" inputMode="tel"
-                value={a.phone ?? ''} onChange={v => set('phone', v)} placeholder="+44 …" />
+                hint="Every decision about this application is sent here."
+                value={a.email ?? ''} onChange={v => set('email', v)} placeholder="john@example.com"
+                required invalid={invalid === 'email'} />
 
-              <SelectField
-                id="country"
-                label="Country"
-                value={a.country ?? ''}
-                onChange={v => set('country', v)}
-                placeholder="Select a country"
-                options={COUNTRIES.map(c => ({
-                  value: c.name,
-                  // Flag from the ISO code — emoji, so there is no image to
-                  // load and nothing to go missing on a slow connection.
-                  label: `${flagEmoji(c.code)}  ${c.name}`,
-                }))}
-              />
-              <Field id="city" label="City or region (optional)"
-                value={a.city ?? ''} onChange={v => set('city', v)} placeholder="Durham" />
+              {/* The dialling code and the rest, not one free-text box. A
+                  number typed as "0773537511" cannot be rung from outside the
+                  country, and nobody finds out until somebody tries. */}
+              <div style={{ marginBottom: S[5] }}>
+                <PhoneField
+                  label="Phone"
+                  hint="Optional. Useful when a shoot date moves."
+                  iso={phoneIso}
+                  rest={phoneRest}
+                  onIso={v => { setPhoneIso(v); set('phone', joinPhone(v, phoneRest)); }}
+                  onRest={v => { setPhoneRest(v); set('phone', joinPhone(phoneIso, v)); }}
+                />
+              </div>
+
+              <div style={{ marginBottom: S[5] }}>
+                <CountryField
+                  value={a.country ?? ''}
+                  onChange={v => {
+                    set('country', v);
+                    // The city list belongs to the country, so changing the
+                    // country clears a city that now belongs to nowhere.
+                    if (a.city) set('city', null);
+                    // And the dialling code follows, unless they set one.
+                    if (!phoneRest) setPhoneIso(dialIsoForCountry(v));
+                  }}
+                  required
+                  invalid={invalid === 'country'}
+                />
+              </div>
+
+              <div style={{ marginBottom: S[5] }}>
+                <CityField
+                  country={a.country ?? ''}
+                  value={a.city ?? ''}
+                  onChange={v => set('city', v || null)}
+                />
+              </div>
+
             </>
           )}
 
           {step === 1 && (
             <>
-              <Area id="bio" label="Short bio"
+              <Area id="bio" label="Short bio" required invalid={invalid === 'bio'}
                 hint="Two or three lines. What you make, and who it is for."
                 value={a.bio ?? ''} onChange={v => set('bio', v)}
                 placeholder="I post strength training for people who train at home…" />
 
               <Chips label="Main category" hint="The one you would lead with." options={NICHES} single
+                required invalid={invalid === 'primary_niche'}
                 selected={a.primary_niche ? [a.primary_niche] : []}
                 onToggle={v => set('primary_niche', a.primary_niche === v ? null : v)} />
 
@@ -512,27 +497,27 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
           )}
 
           {step === 2 && (
-            <>
+            <div className={invalid === 'handles' ? 'signal-shake' : undefined}>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
                 Give us at least one place to see your work. Paste a link or a
                 handle — either is fine.
               </p>
               <Field id="ig" label="Instagram" value={a.instagram_handle ?? ''}
                 onChange={v => { set('instagram_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('instagram_url', v.trim()); }}
-                placeholder="@yourhandle" />
+                placeholder="johndoe" />
               <Field id="tt" label="TikTok" value={a.tiktok_handle ?? ''}
                 onChange={v => { set('tiktok_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('tiktok_url', v.trim()); }}
-                placeholder="@yourhandle" />
+                placeholder="johndoe" />
               <Field id="yt" label="YouTube" value={a.youtube_handle ?? ''}
                 onChange={v => { set('youtube_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('youtube_url', v.trim()); }}
-                placeholder="@yourchannel" />
+                placeholder="johndoe" />
               <Field id="portfolio" label="Portfolio or website (optional)" type="url" inputMode="url"
                 value={a.portfolio_url ?? ''} onChange={v => set('portfolio_url', v)}
-                placeholder="https://" />
+                placeholder="https://johndoe.com" />
               <Field id="mediakit" label="Media kit link (optional)" type="url" inputMode="url"
                 value={a.media_kit_url ?? ''} onChange={v => set('media_kit_url', v)}
-                placeholder="https://" />
-            </>
+                placeholder="https://johndoe.com" />
+            </div>
           )}
 
           {step === 3 && (
@@ -566,10 +551,10 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
               <Area id="previous" label="Brands you have worked with (optional)"
                 value={a.previous_brands ?? ''} onChange={v => set('previous_brands', v)}
-                placeholder="Gymshark, MyProtein…" />
+                placeholder="Gymshark, MyProtein" />
               <Area id="dream" label="Brands you would love us to approach (optional)"
                 value={a.dream_brands ?? ''} onChange={v => set('dream_brands', v)}
-                placeholder="Who would make you say yes immediately?" />
+                placeholder="Nike, Glossier, Sky Sports" />
 
               <label style={{
                 display: 'flex', alignItems: 'center', gap: 10, minHeight: 44,
@@ -612,7 +597,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
               <Field id="gender" label="Audience gender split (optional)"
                 value={a.audience_gender_split ?? ''} onChange={v => set('audience_gender_split', v)}
-                placeholder="70% women / 30% men" />
+                placeholder="70% women, 30% men" />
               <Field id="countries" label="Main audience countries (optional)"
                 hint="Comma separated."
                 value={(a.audience_countries ?? []).join(', ')}
@@ -657,50 +642,48 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
         {/* ── Navigation ── */}
         <div style={{
-          display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap',
-          marginTop: 'var(--s-5)', paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)',
+          display: 'flex', gap: S[2], flexWrap: 'wrap', alignItems: 'center',
+          marginTop: S[6], paddingTop: S[5], borderTop: `1px solid ${F.line}`,
         }}>
           {step > 0 && (
-            <Button tone="ghost" onClick={() => { setError(''); setStep(s => s - 1); }} disabled={saving}>
-              <ArrowLeft size={14} strokeWidth={2} aria-hidden /> Back
-            </Button>
+            <QuietButton onClick={() => { setError(''); setInvalid(null); setStep(s => s - 1); }} disabled={saving}>
+              <ArrowLeft size={15} strokeWidth={2} aria-hidden /> Back
+            </QuietButton>
           )}
           {step < STEPS.length - 1 ? (
-            <Button onClick={() => void next()} disabled={saving}>
-              {saving ? <Loader2 size={14} className="spin" aria-hidden /> : <ArrowRight size={14} strokeWidth={2} aria-hidden />}
-              {saving ? 'Saving…' : 'Continue'}
-            </Button>
+            <PrimaryButton onClick={() => void next()} disabled={saving}>
+              {saving ? 'Saving…' : <>Continue <ArrowRight size={15} strokeWidth={2.2} aria-hidden /></>}
+            </PrimaryButton>
           ) : (
-            <Button onClick={() => void submit()} disabled={saving}>
-              <Send size={14} strokeWidth={2} aria-hidden />
-              {saving ? 'Sending…' : 'Submit application'}
-            </Button>
+            <PrimaryButton onClick={() => void submit()} disabled={saving}>
+              {saving ? 'Sending…' : <>Submit application <Send size={15} strokeWidth={2} aria-hidden /></>}
+            </PrimaryButton>
           )}
-          <Button tone="ghost" onClick={() => void persist(false)} disabled={saving}>
-            <Check size={14} strokeWidth={2} aria-hidden /> Save and finish later
-          </Button>
+          <QuietButton onClick={() => void persist(false)} disabled={saving}>
+            <Check size={15} strokeWidth={2} aria-hidden /> Save and finish later
+          </QuietButton>
         </div>
 
         {/*
           THE SAME MESSAGE, WHERE THE PERSON IS LOOKING.
 
-          The alert at the top of the form is a thousand pixels above this
-          button by step five. Pressing Submit with something missing set that
-          message and nothing else moved, so the button read as dead — it was
-          working perfectly and reporting into empty space.
+          The alert at the top is a long way above this button by step five.
+          Pressing Continue with something missing set that message and
+          nothing else moved, so the button read as dead — it was working
+          perfectly and reporting into empty space.
 
           aria-hidden because the copy at the top already carries role="alert"
           and announcing it twice is worse than not announcing it.
         */}
         {error && (
-          <p aria-hidden style={{
-            fontSize: 13.5, color: 'var(--danger)', margin: 'var(--s-3) 0 0', lineHeight: 1.55,
-          }}>
+          <p aria-hidden style={{ fontSize: 14, color: F.danger, margin: `${S[3]}px 0 0`, lineHeight: 1.55 }}>
             {error}
           </p>
         )}
 
-        <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 'var(--s-4) 0 0', lineHeight: 1.6 }}>
+        <div style={{ marginTop: S[5] }}><RequiredLegend /></div>
+
+        <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[2]}px 0 0`, lineHeight: 1.6 }}>
           Saved automatically as you move through the steps. You can close this
           and come back.
         </p>
