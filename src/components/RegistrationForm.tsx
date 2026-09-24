@@ -178,14 +178,25 @@ const PLATFORMS = [
 
 type PlatformKey = typeof PLATFORMS[number]['key'];
 
-const focusRing = '0 0 0 2px #0b0b0e, 0 0 0 4px rgba(207,247,35,0.85)';
+/**
+ * The focus ring, in whatever colour the form is currently wearing.
+ *
+ * Two shadows: the first is a gap in the page colour so the ring never
+ * touches the control it is around, the second is the ring. Both are solid —
+ * a ring has to read as a ring, not as a glow (which is why this is a ring
+ * and not a `filter: drop-shadow`).
+ */
+const ring = (colour: string) => `0 0 0 2px ${C.page}, 0 0 0 4px ${colour}`;
+
+/** Signal's own accent, for anything that belongs to no platform. */
+const focusRing = ring('rgba(207,247,35,0.85)');
 
 // ── Pieces ────────────────────────────────────────────────────
 
 function Field({
-  label, hint, icon, ...props
+  label, hint, icon, accent = 'rgba(207,247,35,0.85)', ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string; hint?: string; icon: React.ReactNode;
+  label: string; hint?: string; icon: React.ReactNode; accent?: string;
 }) {
   const id = React.useId();
   const [focused, setFocused] = useState(false);
@@ -223,7 +234,7 @@ function Field({
             fontSize: 15, color: C.text, fontFamily: 'inherit',
             outline: 'none',
             transition: 'border-color 150ms ease, box-shadow 150ms ease',
-            boxShadow: focused ? focusRing : 'none',
+            boxShadow: focused ? ring(accent) : 'none',
             ...props.style,
           }}
         />
@@ -431,6 +442,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: S[6] }}>
             <Field
+              accent={active.tint}
               label="What should we call you?"
               icon={<UserIcon size={16} strokeWidth={1.8} aria-hidden />}
               value={fullName}
@@ -455,7 +467,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setPrimaryPlatform(key)}
-                      onFocus={e => (e.currentTarget.style.boxShadow = focusRing)}
+                      onFocus={e => (e.currentTarget.style.boxShadow = ring(tint))}
                       onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
                       style={{
                         height: 54, borderRadius: R.control, cursor: 'pointer',
@@ -473,7 +485,11 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                       }}
                     >
                       <span style={{ display: 'flex', color: selected ? on : tint, flexShrink: 0 }}>
-                        <Mark size={17} {...(key === 'TikTok' && !selected ? { duotone: true } : {})} />
+                        <Mark
+                          size={17}
+                          {...(key === 'TikTok' && !selected ? { duotone: true } : {})}
+                          {...(key === 'YouTube' && selected ? { hole: '#ff0000' } : {})}
+                        />
                       </span>
                       {key}
                     </button>
@@ -483,6 +499,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             </div>
 
             <Field
+              accent={active.tint}
               label="Your main creator handle"
               hint={`The one people find you by on ${primaryPlatform}.`}
               icon={<span style={{ display: 'flex', color: active.key === 'TikTok' ? C.text : active.tint }}>
@@ -520,13 +537,16 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
           <button
             type="submit"
             disabled={!canSubmit || busy}
-            onFocus={e => (e.currentTarget.style.boxShadow = focusRing)}
+            onFocus={e => (e.currentTarget.style.boxShadow = ring(active.tint))}
             onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
             style={{
               width: '100%', height: 56, marginTop: S[6], borderRadius: R.pill,
-              background: canSubmit ? C.accent : C.raised,
-              color: canSubmit ? C.onAccent : C.faint,
-              border: `1px solid ${canSubmit ? C.accent : C.line}`,
+              // The same brand the chosen platform chip is wearing. One
+              // colour decision travels through the form instead of a green
+              // button arguing with a pink field.
+              background: canSubmit ? active.fill : C.raised,
+              color: canSubmit ? active.on : C.faint,
+              border: `1px solid ${canSubmit ? 'transparent' : C.line}`,
               fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
               cursor: canSubmit && !busy ? 'pointer' : 'not-allowed',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: S[2],
