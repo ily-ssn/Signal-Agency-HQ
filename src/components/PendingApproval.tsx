@@ -129,7 +129,22 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         <CreatorApplication
           userId={user.id}
           email={user.email}
-          onSubmitted={() => { void onRefresh?.(); setApplication(a => (a ? { ...a, status: 'pending' } : a)); }}
+          /*
+            BOTH, and `status` is the one that matters.
+
+            `needsAction` above is computed from `status`, not from
+            `application.status`. This used to set only the latter, so after a
+            successful submit the gate still read 'draft', the form went on
+            rendering, and the applicant was left looking at the page they had
+            just sent — no confirmation, nothing moved, no way to tell it had
+            worked. It had: the application was in the staff queue the whole
+            time.
+          */
+          onSubmitted={() => {
+            setStatus('pending');
+            setApplication(a => (a ? { ...a, status: 'pending' } : a));
+            void onRefresh?.();
+          }}
         />
       </React.Suspense>
     );

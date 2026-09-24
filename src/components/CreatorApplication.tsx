@@ -335,11 +335,23 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
   async function submit() {
     if (!canSubmit) {
-      setError(!emailLooksReal
-        ? 'Check the email address on the first step — we send every decision to it.'
-        : !hasSomewhereToLook
-        ? 'Give us at least one place to see your work — a handle or a portfolio link.'
-        : 'Tick the two boxes at the bottom and we can review this.');
+      // Name the STEP, not just the problem. On a five-step form "add a
+      // handle" is only actionable if you know which screen the handles are
+      // on, and Back is the only way there.
+      if (!step0Complete) {
+        setError('Step 1 needs your name and country before this can go in.');
+        return;
+      }
+      if (!emailLooksReal) {
+        setError('The email address on step 1 does not look right — we send every decision to it.');
+        return;
+      }
+      if (!hasSomewhereToLook) {
+        setError('Signal needs somewhere to see your work. Go back to step 3 and add a handle, '
+               + 'or a link to your portfolio.');
+        return;
+      }
+      setError('Tick both boxes just above to say you are happy for Signal to review this.');
       return;
     }
     if (await persist(true)) onSubmitted();
@@ -668,6 +680,25 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
             <Check size={14} strokeWidth={2} aria-hidden /> Save and finish later
           </Button>
         </div>
+
+        {/*
+          THE SAME MESSAGE, WHERE THE PERSON IS LOOKING.
+
+          The alert at the top of the form is a thousand pixels above this
+          button by step five. Pressing Submit with something missing set that
+          message and nothing else moved, so the button read as dead — it was
+          working perfectly and reporting into empty space.
+
+          aria-hidden because the copy at the top already carries role="alert"
+          and announcing it twice is worse than not announcing it.
+        */}
+        {error && (
+          <p aria-hidden style={{
+            fontSize: 13.5, color: 'var(--danger)', margin: 'var(--s-3) 0 0', lineHeight: 1.55,
+          }}>
+            {error}
+          </p>
+        )}
 
         <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 'var(--s-4) 0 0', lineHeight: 1.6 }}>
           Saved automatically as you move through the steps. You can close this
