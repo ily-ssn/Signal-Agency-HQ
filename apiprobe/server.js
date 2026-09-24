@@ -5,7 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
-import { listPage, listAll, getRecord, updateRecord, createRecord, isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, } from './airtable.js';
+import { listPage, listAll, getRecord, updateRecord, createRecord, isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose, } from './airtable.js';
 /**
  * A rejected promise nobody caught KILLS THE PROCESS on Node 18 and later.
  *
@@ -736,8 +736,14 @@ const crmLimiter = rateLimit({
 function crmFail(res, e) {
     if (e instanceof AirtableError)
         return res.status(e.status).json({ error: e.message });
-    console.error('[crm] unexpected:', e?.message);
-    return res.status(502).json({ error: 'Signal could not reach the CRM just now. Try again.' });
+    // Something we did not anticipate. The message is logged in full and a
+    // SHORT, SAFE hint goes back — enough to tell this apart from the platform
+    // answering with an HTML error page, which reads identically otherwise.
+    const why = e?.name || 'Error';
+    console.error('[crm] unexpected:', why, e?.message, e?.stack?.slice(0, 400));
+    return res.status(502).json({
+        error: `Signal reached the CRM route but it failed (${why}). This is logged — send the screenshot.`,
+    });
 }
 /**
  * Field ids used for searching, per table.
@@ -778,6 +784,14 @@ app.get('/api/crm/:table', crmLimiter, verifyAuth, staffOnly, async (req, res) =
     const table = req.params.table;
     if (!isTableKey(table))
         return res.status(404).json({ error: 'No such CRM table.' });
+    // Said here as well as inside the client, because "could not reach the
+    // CRM" and "nobody has configured the CRM" are different problems and only
+    // one of them is fixed by trying again.
+    if (!hasAirtable) {
+        return res.status(503).json({
+            error: 'Signal Management has no Airtable token on this deployment. Add AIRTABLE_TOKEN in Vercel and redeploy — /api/health shows whether it arrived.',
+        });
+    }
     try {
         const term = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
         const parts = [];
@@ -910,6 +924,73 @@ app.get('/api/crm-search', crmLimiter, verifyAuth, staffOnly, async (req, res) =
     }
     catch (e) {
         crmFail(res, e);
+    }
+});
+/**
+ * Explain a crash, in words a manager can act on.
+ *
+ * WHY THIS IS A SERVER ROUTE and not a prompt from the browser: the input is
+ * a stack trace from somebody else's session. Sending it from the client
+ * would mean trusting the client about whose crash it is, and the AI key
+ * lives here anyway.
+ *
+ * WHAT IT IS ALLOWED TO SAY. The model is told plainly that it must not
+ * invent a cause. A confident wrong explanation of a crash is worse than no
+ * explanation — it sends somebody to rewrite the wrong file — so the prompt
+ * requires it to say when a stack is not enough to tell.
+ */
+app.post('/api/explain-crash', aiLimiter, verifyAuth, staffOnly, async (req, res) => {
+    const b = (req.body ?? {});
+    if (!b.message)
+        return res.status(400).json({ error: 'Nothing to explain.' });
+    // Trimmed hard. A stack can be tens of kilobytes of minified frames and
+    // the useful part is always the top.
+    const facts = [
+        `Error: ${String(b.message).slice(0, 600)}`,
+        b.kind ? `Kind: ${b.kind}` : '',
+        b.url ? `Page: ${String(b.url).slice(0, 200)}` : '',
+        b.role ? `Who hit it: a ${b.role}` : '',
+        b.note ? `What they were doing: ${String(b.note).slice(0, 400)}` : '',
+        b.stack ? `Stack (top frames):\n${String(b.stack).split('\n').slice(0, 14).join('\n').slice(0, 1800)}` : '',
+    ].filter(Boolean).join('\n');
+    const system = [
+        'You explain crashes in a web app called Signal, to the agency team who run it.',
+        'Signal is a React + TypeScript single-page app built with Vite, deployed on Vercel, with a Supabase database and an Express API.',
+        'Answer in exactly three short sections, with these headings and nothing else:',
+        'WHAT HAPPENED — one or two plain sentences. No jargon, no stack frames.',
+        'WHY — the most likely cause. If the stack does not actually show the cause, say so; do not guess a file or a line.',
+        'WHAT TO DO — one concrete next step for the team, or "nothing, this heals itself" when that is true.',
+        'Be brief. Six sentences in total is plenty.',
+        'Never invent a filename, a function or a line number that is not in what you were given.',
+        'If you genuinely cannot tell from the information, say that in WHY rather than filling the space.',
+        'Known pattern: "Failed to fetch dynamically imported module" almost always means the app was redeployed while a tab was open, so the old code chunk no longer exists. It is not a code fault.',
+    ].join('\n');
+    try {
+        const result = await aiComplete({
+            system,
+            messages: [{ role: 'user', content: facts }],
+            maxTokens: 400,
+        });
+        res.json({ text: result.text, provider: result.provider });
+    }
+    catch (err) {
+        console.error('[explain-crash] all providers failed:', err.message);
+        res.status(503).json({ error: 'The assistant is unavailable right now. The report itself is unaffected.' });
+    }
+});
+/**
+ * What the CRM actually said, per table. Staff only.
+ *
+ * /api/health reports whether a token EXISTS. This reports whether it WORKS,
+ * which is a different question and the one that was unanswerable.
+ */
+app.get('/api/crm-diagnose', crmLimiter, verifyAuth, staffOnly, async (_req, res) => {
+    try {
+        res.json(await diagnose());
+    }
+    catch (e) {
+        console.error('[crm-diagnose]', e?.message);
+        res.status(502).json({ error: 'The diagnosis itself failed. Check the function logs.' });
     }
 });
 app.get('/api/health', (_req, res) => res.json({

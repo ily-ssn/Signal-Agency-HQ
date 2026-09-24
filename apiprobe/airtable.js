@@ -79,7 +79,15 @@ async function request(path, init = {}, attempt = 0) {
                 ...(init.body ? { 'Content-Type': 'application/json' } : {}),
             },
             body: init.body ? JSON.stringify(init.body) : undefined,
-            signal: AbortSignal.timeout(20_000),
+            // EIGHT SECONDS, NOT TWENTY. A Vercel function is killed at 10s by
+            // default, so a 20s timeout can never fire: the platform gets there
+            // first and answers with its own 502 HTML page, which carries no JSON
+            // for the client to read. The dashboard then showed "the CRM did not
+            // answer" with no reason, for a request that was still in flight.
+            //
+            // Ours has to expire INSIDE the platform's budget, or it is not a
+            // timeout at all.
+            signal: AbortSignal.timeout(8000),
         });
     }
     catch (e) {
@@ -152,12 +160,24 @@ export async function listAll(table, opts = {}, cap = 2000) {
     const out = [];
     let offset;
     let pages = 0;
+    // A WALL-CLOCK BUDGET, not just a page count. Twenty-five pages at eight
+    // seconds each is over three minutes, and the function is killed at ten —
+    // so a table large enough to need several pages would always die as a 502
+    // rather than returning the rows it already had.
+    //
+    // Six seconds leaves room to serialise the response inside the platform's
+    // budget. Whatever has been fetched by then is returned and flagged as
+    // truncated, which is a partial answer the caller can say something honest
+    // about. A dead function is not.
+    const started = Date.now();
+    const BUDGET_MS = 6000;
     do {
         const page = await listPage(table, { ...opts, offset });
         out.push(...page.records);
         offset = page.offset;
         pages++;
-        if (out.length >= cap || pages > 25) {
+        const outOfTime = Date.now() - started > BUDGET_MS;
+        if (out.length >= cap || pages > 25 || outOfTime) {
             return { records: out.slice(0, cap), truncated: Boolean(offset) };
         }
     } while (offset);
@@ -194,6 +214,64 @@ export async function createRecord(table, fields) {
         method: 'POST',
         body: { fields, returnFieldsByFieldId: true },
     });
+}
+/**
+ * One minimal call per table, reporting what came back.
+ *
+ * WHY THIS EXISTS. "Signal could not reach the CRM" covers a dozen different
+ * causes — a token without this base in its scope, a table id that has moved,
+ * a rate limit, a field parameter Airtable rejected — and from the outside
+ * they look identical. Guessing which one it is, from a screenshot, across a
+ * deploy cycle, is not debugging.
+ *
+ * SAFE TO EXPOSE (to staff). It returns the HTTP status and Airtable's own
+ * error TYPE, never the response body — Airtable echoes request context in
+ * its errors and this module's requests carry the token in a header. The
+ * token itself is reported only as present/absent and its first four
+ * characters, which is enough to spot a value that is not a PAT at all.
+ */
+export async function diagnose() {
+    const token = process.env.AIRTABLE_TOKEN ?? '';
+    const out = [];
+    for (const [name, id] of Object.entries(TABLES)) {
+        if (!token) {
+            out.push({ table: name, id, status: 'no token', ok: false });
+            continue;
+        }
+        try {
+            const res = await fetch(`${API}/${BASE_ID}/${id}?maxRecords=1`, {
+                headers: { Authorization: `Bearer ${token}` },
+                signal: AbortSignal.timeout(8000),
+            });
+            let airtableError;
+            if (!res.ok) {
+                // The TYPE only — a short machine string like INVALID_PERMISSIONS or
+                // TABLE_NOT_FOUND. Never the message, which can quote the request.
+                try {
+                    const body = await res.json();
+                    airtableError = typeof body.error === 'string' ? body.error : body.error?.type;
+                }
+                catch { /* not JSON */ }
+            }
+            out.push({ table: name, id, status: res.status, ok: res.ok, airtableError });
+        }
+        catch (e) {
+            out.push({
+                table: name, id,
+                status: e?.name === 'TimeoutError' ? 'timeout' : 'unreachable',
+                ok: false,
+            });
+        }
+    }
+    return {
+        tokenPresent: Boolean(token),
+        // A PAT starts with `pat`. An old API key starts with `key` and was
+        // switched off by Airtable in 2024, which fails in a way nothing says.
+        tokenLooksRight: token.startsWith('pat'),
+        tokenPrefix: token ? token.slice(0, 3) : '',
+        baseId: BASE_ID,
+        tables: out,
+    };
 }
 // ── Formula helpers ──────────────────────────────────────────────────────────
 /**

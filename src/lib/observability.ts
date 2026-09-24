@@ -52,8 +52,48 @@ function scrub(value: string): string {
 
 // ── Sentry ─────────────────────────────────────────────────────
 
+/**
+ * Is this actually a DSN, or has a SECRET been pasted in by mistake?
+ *
+ * WHY THIS CHECK EXISTS. Production shipped with VITE_SENTRY_DSN set to a
+ * value beginning `sntrys_`, and the browser console said so on every page:
+ *
+ *     Invalid Sentry Dsn: sntrys_<base64 payload redacted>
+ *
+ * `sntrys_` is a Sentry ORGANISATION AUTH TOKEN. It is not a DSN. A DSN is
+ * public by design — it is meant to sit in client code and can only send
+ * events in. An org auth token is a credential for the Sentry API: it can
+ * read issues, manage projects and upload releases, and it is issued for
+ * CI, not for browsers.
+ *
+ * Because the variable carries the VITE_ prefix, Vite inlined it into the
+ * bundle every visitor downloads. Sentry rejected it, so error reporting was
+ * silently off — but the token was published all the same, and the rejection
+ * message printed it in full to anybody who opened the console.
+ *
+ * So this refuses to hand Sentry anything that is not shaped like a DSN, and
+ * says why WITHOUT repeating the value — printing it is how it ends up in a
+ * screenshot, a support ticket or a bug report.
+ */
+function looksLikeDsn(value: string): boolean {
+  // https://<publicKey>@<host>/<projectId> — nothing else is a DSN.
+  return /^https?:\/\/[^:@/\s]+@[^/\s]+\/\d+$/.test(value.trim());
+}
+
 export function initSentry(): void {
   if (!DSN) return;
+
+  if (!looksLikeDsn(DSN)) {
+    // Deliberately does not include DSN in the message.
+    console.error(
+      '[observability] VITE_SENTRY_DSN is not a DSN, so error reporting is off. '
+      + 'A DSN looks like https://<key>@<org>.ingest.sentry.io/<project>. '
+      + 'If the value starts "sntrys_" it is an organisation AUTH TOKEN, which is a '
+      + 'secret and must not be in a VITE_ variable at all — revoke it in Sentry and '
+      + 'replace it with the project DSN.',
+    );
+    return;
+  }
 
   Sentry.init({
     dsn: DSN,
