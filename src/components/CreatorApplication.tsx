@@ -310,7 +310,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     (a.youtube_handle ?? '').trim() || (a.portfolio_url ?? '').trim(),
   ), [a.instagram_handle, a.tiktok_handle, a.youtube_handle, a.portfolio_url]);
 
-  const canSubmit = step0Complete && hasSomewhereToLook
+  const emailLooksReal = useMemo(
+    () => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((a.email ?? '').trim()),
+    [a.email],
+  );
+
+  const canSubmit = step0Complete && emailLooksReal && hasSomewhereToLook
     && Boolean(a.terms_accepted_at) && Boolean(a.review_consent_at);
 
   async function next() {
@@ -318,12 +323,21 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
       setError('A name and a country, and we can carry on.');
       return;
     }
+    // The address every decision is sent to. Unchecked, the form accepted any
+    // text at all — so an application could be approved and the approval sent
+    // nowhere, with nobody aware it had not arrived.
+    if (step === 0 && !emailLooksReal) {
+      setError('That email address does not look right — we send every decision to it.');
+      return;
+    }
     if (await persist(false)) setStep(s => Math.min(s + 1, STEPS.length - 1));
   }
 
   async function submit() {
     if (!canSubmit) {
-      setError(!hasSomewhereToLook
+      setError(!emailLooksReal
+        ? 'Check the email address on the first step — we send every decision to it.'
+        : !hasSomewhereToLook
         ? 'Give us at least one place to see your work — a handle or a portfolio link.'
         : 'Tick the two boxes at the bottom and we can review this.');
       return;

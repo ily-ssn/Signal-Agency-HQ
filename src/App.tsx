@@ -28,12 +28,19 @@ const SharedReview = React.lazy(() => import('./components/public/SharedReview')
 const PublicSite     = React.lazy(() => import('./components/public/PublicSite'));
 const LegalPage      = React.lazy(() => import('./components/public/LegalPage'));
 
-// Google accounts always allowed into the agency portal, even before a
-// staff profile row exists in the DB (or if the row has the wrong role).
-const ADMIN_EMAILS = [
-  'craigh859@gmail.com',
-  'shayne@luxenovastudios.com',
-];
+// ── Who is staff ──────────────────────────────────────────────
+/**
+ * THE DATABASE DECIDES. There used to be a list of two email addresses here
+ * that were handed `role: 'admin'` in the browser whether or not the database
+ * agreed — and it did not agree, because is_agency_staff() reads `profiles`.
+ * The result was an admin portal that opened and then refused every action,
+ * reporting "your account is not Signal staff" on each one.
+ *
+ * It also shipped two personal addresses inside the public JavaScript bundle.
+ *
+ * Staff are made in the database now (supabase/add_staff.sql), which is the
+ * only place that can actually grant anything.
+ */
 
 /**
  * Did this page load come from a password-reset link?
@@ -208,8 +215,6 @@ function AuthenticatedApp() {
           setMfaRequired(false);
         }
 
-        const email = (session.user.email ?? '').toLowerCase();
-        const isAllowlisted = ADMIN_EMAILS.includes(email);
         const isStaff = profile !== null && ['owner', 'admin', 'ops', 'staff'].includes(profile.role);
 
         // Agency portal guard — check intent set before OAuth.
@@ -219,25 +224,12 @@ function AuthenticatedApp() {
         const intent = localStorage.getItem('signal_login_intent');
         if (intent === 'agency') {
           localStorage.removeItem('signal_login_intent');
-          if (!isStaff && !isAllowlisted) {
+          if (!isStaff) {
             await supabase.auth.signOut();
             setAdminAccessDenied(true);
             setLoading(false);
             return;
           }
-        }
-
-        if (isAllowlisted && !isStaff) {
-          // Allowlisted email with no staff profile row (or one stuck on
-          // the wrong role) — grant admin from auth metadata so they can
-          // get in; the DB row can be corrected from the portal later.
-          const seed = profile ?? fallbackProfile(session.user);
-          const staffProfile = { ...seed, role: 'admin' as const, access_level: 'admin', approval_status: 'approved' as const };
-          writeSessionHint(staffProfile);
-          identifyUser(staffProfile.id, { role: 'admin' });
-          setUser(staffProfile);
-          setLoading(false);
-          return;
         }
 
         if (profile === null) {

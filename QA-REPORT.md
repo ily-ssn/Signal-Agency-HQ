@@ -4,6 +4,27 @@
 
 ---
 
+## STATUS — six of eight fixed, 24 September
+
+| ID | Sev | Status | Where the fix is |
+|---|---|---|---|
+| APP-001 | High | **FIXED** | `db.ts` — `WRITABLE_APPLICATION_FIELDS`, an allowlist applied inside `saveApplication` |
+| SEC-001 | High | **FIXED** | migration **031** + `staff_campaigns` view |
+| SEC-003 | High | **FIXED** | migration **031** + `staff_campaign_creators` view |
+| SEC-002 | Medium | **FIXED** | migration **031** — `is_approved_creator()` in the read policy |
+| AUTH-001 | Medium | **FIXED** | `App.tsx` — allowlist removed; `supabase/add_staff.sql` replaces it |
+| APP-002 | Medium | **FIXED** | `CreatorApplication.tsx` — `emailLooksReal` gates step 1 and submit |
+| UI-001 | Low | open | not isolated yet; the previews render correctly |
+| UX-001 | Low | open | deliberate behaviour, worth a line of copy |
+
+**Two SQL files have to be run, in this order:**
+1. `supabase/RUN_NEXT.sql` — migrations 027–031. **Run before deploying**: the app now reads `staff_campaigns` and `open_opportunities`, which 031 creates.
+2. `supabase/add_staff.sql` — staff now come from the database only. It refuses to let you deploy into a lockout.
+
+Verified after the fixes: 20/20 authorization cases pass, both lifecycles pass, 168 unit tests, the browser walk reaches step 2 with the real grants enforced, and all 18 creator and admin surfaces render unchanged at three viewports.
+
+---
+
 ## How this was tested, and what that does and does not prove
 
 Three test beds, because no single one tells the truth about this system:

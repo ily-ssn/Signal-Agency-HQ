@@ -386,8 +386,13 @@ export async function getOpportunities(
   ]);
 
   if (feedRes.error) {
-    // Fallback for databases that haven't run migration 005/006 yet
-    const { data, error } = await supabase.from('opportunities').select('*').order('deadline');
+    // Fallback for databases that haven't run migration 005/006 yet.
+    // open_opportunities, not the table: 031 revoked the brand's budget, the
+    // brand contact and Signal's internal notes from `authenticated`, and a
+    // `select('*')` naming a column the caller cannot read fails outright —
+    // so this fallback would have become a guaranteed error rather than a
+    // fallback. The view carries the safe columns and keeps RLS.
+    const { data, error } = await supabase.from('open_opportunities').select('*').order('deadline');
     if (error) { console.error('[db] getOpportunities:', error.message); return []; }
     return (data ?? []) as Opportunity[];
   }
@@ -1489,8 +1494,9 @@ export async function getCampaignCandidates(opportunityId: string): Promise<Camp
       .from('opportunity_interests')
       .select('creator_id, status, decline_reason, profiles!inner(id, full_name, username, avatar_url, niche, signal_stage, instagram_followers, tiktok_followers, youtube_subscribers)')
       .eq('opportunity_id', opportunityId),
+    // The staff lineup, so the manager keeps their own notes on each deal.
     supabase
-      .from('campaign_creators')
+      .from('staff_campaign_creators')
       .select('*')
       .eq('opportunity_id', opportunityId),
   ]);
@@ -1760,7 +1766,12 @@ export async function setSignalStage(
 /** Campaigns, newest first, for the staff list. */
 export async function getCampaigns(stage?: CampaignStage): Promise<Opportunity[]> {
   if (!isSupabaseConfigured) return [];
-  let q = supabase.from('opportunities').select('*').order('created_at', { ascending: false });
+  // staff_campaigns, not the table. This is the manager's view and it needs
+  // the budget and the internal note — the two things 031 took away from
+  // `authenticated`, which staff share with every creator. The view is
+  // SECURITY DEFINER and checks is_agency_staff() itself, exactly as
+  // staff_applications does for the approvals queue.
+  let q = supabase.from('staff_campaigns').select('*').order('created_at', { ascending: false });
   if (stage) q = q.eq('stage', stage);
   const { data, error } = await q;
   if (error) { console.error('[db] getCampaigns:', error.message); return []; }
@@ -1796,7 +1807,16 @@ export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCam
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('campaign_creators')
-    .select(`*, opportunities!inner(
+    // Named columns rather than `*`: 031 revoked internal_notes — Signal's
+    // private notes on the deal, which a creator could read — and a `*` that
+    // names a column the caller cannot read fails the whole query.
+    .select(`id, opportunity_id, creator_id, state, shortlisted_at, selected_at,
+      match_rationale, fee_pence, currency, commission_pct, paid_direct_by_brand,
+      deliverables_json, content_deadline, live_date, live_url,
+      metric_views, metric_reach, metric_impressions, metric_engagements,
+      metric_clicks, metrics_source, metrics_captured_at,
+      payment_state, payment_state_at, created_at, updated_at,
+      opportunities!inner(
       title, brand_name, stage, deadline,
       usage_organic, usage_paid_media, usage_whitelisting,
       usage_duration, usage_territory,
@@ -2592,6 +2612,49 @@ export type ApplicationDraft = Partial<Omit<PendingRegistration,
   'review_notes' | 'info_requested' | 'info_requested_at'>>;
 
 /**
+ * The columns an applicant is actually GRANTED on pending_registrations.
+ *
+ * AN ALLOWLIST, NOT A DENYLIST, and that distinction is the whole bug it
+ * fixes. Postgres refuses an UPDATE that NAMES any column outside the grant,
+ * whatever the value — so one stray column makes the entire save fail, and
+ * the applicant is stuck. The form used to strip four fields from the row it
+ * had loaded and send everything else, which meant five ungrantable columns
+ * (user_id, review_notes, info_requested, info_requested_at,
+ * agreement_signed_at) rode along on every save after the first. Every
+ * returning applicant was refused, and the error was reported to them as
+ * "this application has already been decided" — on an untouched draft.
+ *
+ * A denylist has to be updated every time the table gains a column. An
+ * allowlist fails the other way: a new field is ignored until it is added
+ * here, which is visible in testing rather than fatal in production.
+ *
+ * This list mirrors the GRANT in 023 + 030. `applicationGrantMatches` below
+ * is the test that keeps the two honest.
+ */
+export const WRITABLE_APPLICATION_FIELDS = [
+  'audience_age_range', 'audience_countries', 'audience_gender_split',
+  'available_for_paid', 'avatar_url', 'average_views', 'bio', 'city',
+  'content_formats', 'country', 'creator_type', 'display_name', 'dream_brands',
+  'email', 'excluded_categories', 'full_name', 'instagram_followers',
+  'instagram_handle', 'instagram_url', 'languages', 'legal_name',
+  'media_kit_url', 'niches', 'other_social_urls', 'phone', 'portfolio_url',
+  'preferred_brand_categories', 'preferred_campaign_types', 'preferred_currency',
+  'previous_brands', 'primary_niche', 'primary_platform', 'rate_card',
+  'review_consent_at', 'status', 'submitted_at', 'terms_accepted_at',
+  'tiktok_followers', 'tiktok_handle', 'tiktok_url', 'timezone',
+  'youtube_handle', 'youtube_subscribers', 'youtube_url',
+] as const;
+
+const WRITABLE = new Set<string>(WRITABLE_APPLICATION_FIELDS);
+
+/** Drop anything the database will not accept, rather than being refused. */
+function onlyWritable(draft: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(draft)) if (WRITABLE.has(k)) out[k] = v;
+  return out;
+}
+
+/**
  * The applicant's own view of their application.
  *
  * Reads the `my_application` VIEW, not the table. A policy can restrict rows
@@ -2619,7 +2682,10 @@ export async function saveApplication(
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured) return { ok: true };
 
-  const patch: Record<string, unknown> = { ...draft };
+  // Filtered HERE rather than at the call site, so no caller can reintroduce
+  // a forbidden column — which is exactly how this broke: the form handed
+  // over the row it had loaded, ungrantable columns and all.
+  const patch: Record<string, unknown> = onlyWritable(draft as Record<string, unknown>);
   if (submit) {
     patch.status = 'pending';
     patch.submitted_at = new Date().toISOString();
@@ -2666,10 +2732,23 @@ export async function saveApplication(
     // can no longer edit it. Correct, but it produces a form that renders and
     // cannot save, which has to be said plainly and with a way out.
     if (/row-level security|permission denied|violates/i.test(error.message)) {
+      // ASK THE DATABASE rather than assuming. This message used to be shown
+      // for every refusal, so a stuck DRAFT was reported as "already decided"
+      // — which is not true, sends the applicant to a page that cannot help,
+      // and hid the real bug (a patch naming columns they cannot write) for
+      // as long as it existed.
+      const status = await getMyApplicationStatus();
+      if (status === 'approved' || status === 'rejected') {
+        return {
+          ok: false,
+          error: 'This application has already been decided, so it can no longer be edited. '
+               + 'Reopen it from your application status page to start a fresh one.',
+        };
+      }
       return {
         ok: false,
-        error: 'This application has already been decided, so it can no longer be edited. '
-             + 'Reopen it from your application status page to start a fresh one.',
+        error: 'Signal could not save that. Nothing you typed has been lost — try once more, '
+             + 'and if it happens again tell us at hello@withsignal.agency and we will sort it out.',
       };
     }
     return { ok: false, error: error.message };
