@@ -24,12 +24,21 @@ DO $$
 DECLARE
   r        RECORD;
   v_id     UUID;
+  v_handle TEXT;
   missing  TEXT[] := '{}';
 BEGIN
   FOR r IN
     SELECT * FROM (VALUES
       -- email                            role      display name
       ('craigh859@gmail.com',             'owner',  'Craig'),
+      -- BOTH of Shayne's addresses are listed on purpose. The app prints
+      -- shayne@withsignal.agency everywhere a creator or brand is told who to
+      -- contact, but this file was written with the luxenovastudios.com one,
+      -- and only the address his auth account was actually created under will
+      -- get the staff row. Listing both means whichever it is works, and the
+      -- other is simply reported at the end as having no auth account yet —
+      -- rather than Shayne quietly having no way into the portal.
+      ('shayne@withsignal.agency',        'owner',  'Shayne'),
       ('shayne@luxenovastudios.com',      'owner',  'Shayne'),
       ('keishachibata2@gmail.com',        'owner',  'Keisha Chibata'),
       -- Google sign-in works for any of these the moment the row exists:
@@ -47,8 +56,18 @@ BEGIN
       CONTINUE;
     END IF;
 
+    -- 033 put a UNIQUE index on lower(username), and two of the addresses
+    -- below share a local part ("shayne"). Without this the second insert
+    -- fails on a constraint and the whole script rolls back, taking the
+    -- staff rows that had already been written with it.
+    v_handle := split_part(r.email, '@', 1);
+    IF EXISTS (SELECT 1 FROM profiles p
+                WHERE lower(p.username) = lower(v_handle) AND p.id <> v_id) THEN
+      v_handle := v_handle || '-' || substr(v_id::text, 1, 4);
+    END IF;
+
     INSERT INTO profiles (id, username, full_name, email, role, approval_status)
-    VALUES (v_id, split_part(r.email, '@', 1), r.full_name, r.email,
+    VALUES (v_id, v_handle, r.full_name, r.email,
             r.role::user_role, 'approved')
     ON CONFLICT (id) DO UPDATE SET
       role            = EXCLUDED.role,

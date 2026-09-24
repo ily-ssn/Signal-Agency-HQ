@@ -6,7 +6,21 @@ import { supabase } from '../supabaseClient';
 export interface BrainResponse {
   text: string;
   moduleUsed: string;
+  /**
+   * True when /api/ai could not be reached and this is the built-in guidance
+   * rather than live analysis.
+   *
+   * It used to be indistinguishable. A creator asking for an earnings
+   * forecast got a pre-written answer with no sign it was not a reading of
+   * their numbers — and the rule for this product is that a thing which is
+   * not working says so rather than pretending.
+   */
+  offline?: boolean;
 }
+
+/** Shown wherever an offline answer is rendered, so nobody mistakes it. */
+export const OFFLINE_NOTE =
+  'Signal\u2019s assistant is unreachable right now, so this is general guidance rather than a reading of your own numbers.';
 
 function makeAbortSignal(ms: number): AbortSignal {
   if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
@@ -53,7 +67,7 @@ export async function generateWithBrain(
     }
   } catch {}
 
-  return { text: getDemoResponse(module.id, query, ctx), moduleUsed: module.name };
+  return { text: getDemoResponse(module.id, query, ctx), moduleUsed: module.name, offline: true };
 }
 
 // ── Streaming ─────────────────────────────────────────────────────
@@ -113,8 +127,10 @@ export async function generateWithBrainStream(
     if (accumulated) { onDone(module.name); return; }
   } catch {}
 
-  // Fallback to demo response
-  onChunk(getDemoResponse(module.id, query, ctx));
+  // The assistant is unreachable. The built-in guidance is still worth
+  // showing — it is computed from this creator's own following and
+  // engagement — but it is labelled, not passed off as live analysis.
+  onChunk(`${OFFLINE_NOTE}\n\n${getDemoResponse(module.id, query, ctx)}`);
   onDone(module.name);
 }
 

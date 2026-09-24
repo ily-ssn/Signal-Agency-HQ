@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   DollarSign, TrendingUp, Clock, BarChart2, Filter, Sparkles,
 } from 'lucide-react';
-import { generateWithBrain } from '../../lib/brain';
+import { generateWithBrain, OFFLINE_NOTE } from '../../lib/brain';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
@@ -225,7 +225,9 @@ export default function MyEarnings({ user }: Props) {
         `Creator earnings summary: Total earned £${earned.toLocaleString()}, pending £${pending.toLocaleString()}, pipeline £${pipeline.toLocaleString()}, avg deal £${avg.toLocaleString()}, ${closed} closed deals, ${total} total deals. Niche: ${user.niche ?? 'lifestyle'}. Forecast earnings for the next 3 months and give 2 specific actions to increase deal value.`,
         user
       );
-      setForecastText(res.text);
+      // A forecast of somebody's money must not be a pre-written paragraph
+      // wearing the same clothes as live analysis.
+      setForecastText(res.offline ? `${OFFLINE_NOTE}\n\n${res.text}` : res.text);
     } catch {
       setForecastText('Unable to load forecast right now.');
     } finally {

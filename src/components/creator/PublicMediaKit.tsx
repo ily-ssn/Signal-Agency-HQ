@@ -4,6 +4,8 @@ import {
   Instagram, Music2, Youtube, MapPin, Mail, ExternalLink,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
+import { SIGNAL_EMAIL } from '../../lib/contacts';
+import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
 
 interface PublicProfile {
@@ -23,6 +25,8 @@ interface PublicProfile {
       remain the fallback, so a creator who has uploaded nothing still gets a
       page that looks deliberate. */
   banner_url?: string | null;
+  /** What the creator set in their own editor (034). Null until they publish. */
+  media_kit?: MediaKitSettings | null;
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -258,6 +262,7 @@ export default function PublicMediaKit() {
             engagement_rate: Number(r.engagement_rate ?? 0),
             avatar_url: (r.avatar_url as string) ?? null,
             banner_url: (r.banner_url as string) ?? null,
+            media_kit: (r.media_kit as MediaKitSettings) ?? null,
           });
         } else {
           setNotFound(true);
@@ -303,7 +308,7 @@ export default function PublicMediaKit() {
           <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)' }}>
             Signal.
           </span>
-          <span style={{ fontSize: 12, color: 'rgba(241,245,249,0.4)' }}>signal-agency.com</span>
+          <span style={{ fontSize: 12, color: 'rgba(241,245,249,0.4)' }}>withsignal.agency</span>
         </div>
         <div style={{ paddingTop: 40 }}>
           <LoadingSkeleton />
@@ -326,10 +331,10 @@ export default function PublicMediaKit() {
           No media kit found for @{username}
         </p>
         <a
-          href="https://signal-agency.com"
+          href="https://withsignal.agency"
           style={{ marginTop: 8, fontSize: 13, color: 'var(--accent-text)', textDecoration: 'none' }}
         >
-          signal-agency.com
+          withsignal.agency
         </a>
       </div>
     );
@@ -337,13 +342,36 @@ export default function PublicMediaKit() {
 
   if (!profile) return null;
 
-  const rates = calcRates(
+  /**
+   * The creator's own rates when they have published some, derived ones
+   * otherwise.
+   *
+   * The derived figures were all this page had, so a creator could set £2,500
+   * a Reel in the editor and the page a brand opened still quoted whatever
+   * their follower count implied. Their number wins over ours.
+   *
+   * A single rate becomes a range around itself rather than a bare figure,
+   * because the card is a range and one number in a row of spans reads as a
+   * rendering fault.
+   */
+  const derived = calcRates(
     Math.max(profile.instagram_followers ?? 0, profile.tiktok_followers ?? 0),
     profile.engagement_rate ?? 0,
   );
+  const own = profile.media_kit?.rates;
+  const band = (v: number | undefined, fallback: [number, number]): [number, number] =>
+    v && v > 0 ? [Math.round(v * 0.85 / 50) * 50, Math.round(v * 1.25 / 50) * 50] : fallback;
+  const rates: RateCard = {
+    igReel:        band(own?.reel,    derived.igReel),
+    ttVideo:       band(own?.base,    derived.ttVideo),
+    igStory:       band(own?.story,   derived.igStory),
+    ytIntegration: band(own?.youtube, derived.ytIntegration),
+  };
 
   const initials = nameInitials(profile.full_name ?? 'C');
-  const mailtoUrl = `mailto:collabs@signal-agency.com?subject=Collab with ${encodeURIComponent(profile.full_name ?? '')}`;
+  // collabs@signal-agency.com was a domain Signal does not own, on the button
+  // a brand presses to start a conversation. Every enquiry went nowhere.
+  const mailtoUrl = `mailto:${SIGNAL_EMAIL}?subject=${encodeURIComponent(`Collab with ${profile.full_name ?? ''}`)}`;
 
   return (
     <div style={pageStyle}>
@@ -353,12 +381,12 @@ export default function PublicMediaKit() {
           Signal.
         </span>
         <a
-          href="https://signal-agency.com"
+          href="https://withsignal.agency"
           target="_blank"
           rel="noreferrer"
           style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'rgba(241,245,249,0.4)', textDecoration: 'none' }}
         >
-          signal-agency.com
+          withsignal.agency
           <ExternalLink size={11} strokeWidth={1.8} />
         </a>
       </div>
@@ -625,7 +653,7 @@ export default function PublicMediaKit() {
         <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(241,245,249,0.3)' }}>
           <span>Powered by </span>
           <a
-            href="https://signal-agency.com"
+            href="https://withsignal.agency"
             target="_blank"
             rel="noreferrer"
             style={{ color: 'var(--accent-text)', textDecoration: 'none', fontWeight: 700 }}

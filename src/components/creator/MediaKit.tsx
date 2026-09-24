@@ -10,9 +10,10 @@ import type { Profile, Deal } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
-import { getCreatorPayouts } from '../../lib/db';
+import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile } from '../../lib/db';
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
+import { SIGNAL_EMAIL } from '../../lib/contacts';
 
 interface Props {
   user: Profile;
@@ -476,14 +477,50 @@ export default function MediaKit({ user }: Props) {
   // is already there would be theatre.
   const [loadingDeals, setLoadingDeals] = useState(true);
 
+  /**
+   * Whether a saved kit has already chosen which brands to show.
+   *
+   * The two loads below race, and "every brand visible" is only the right
+   * default for a creator who has never published. Without this flag,
+   * whichever request finished last decided — so a creator who had hidden a
+   * brand would sometimes find it back on their kit, and sometimes not.
+   */
+  const brandsChosen = React.useRef(false);
+
   useEffect(() => {
     getCreatorPayouts(user.id)
       .then(d => {
         setMyDeals(d);
-        setVisibleBrandIds(new Set(d.map(deal => deal.id)));
+        if (!brandsChosen.current) setVisibleBrandIds(new Set(d.map(deal => deal.id)));
       })
       .catch(() => null)
       .finally(() => setLoadingDeals(false));
+  }, [user.id]);
+
+  /**
+   * Open the editor on what was last published, not on the defaults.
+   *
+   * Without this the save is only half a feature: the rates would land in the
+   * database and the editor would still show the tier defaults next time,
+   * which reads exactly like the save having failed.
+   *
+   * Brand visibility is applied only when something was saved, so it does not
+   * race the deal load above — that sets every brand visible by default.
+   */
+  useEffect(() => {
+    let live = true;
+    getMediaKit(user.id).then(kit => {
+      if (!live || !kit) return;
+      if (kit.rates?.base    != null) setBaseRate(kit.rates.base);
+      if (kit.rates?.story   != null) setStoryRate(kit.rates.story);
+      if (kit.rates?.reel    != null) setReelRate(kit.rates.reel);
+      if (kit.rates?.youtube != null) setYtRate(kit.rates.youtube);
+      if (kit.show?.instagram != null) setShowInstagram(kit.show.instagram);
+      if (kit.show?.tiktok    != null) setShowTikTok(kit.show.tiktok);
+      if (kit.show?.youtube   != null) setShowYouTube(kit.show.youtube);
+      if (kit.brandIds) { brandsChosen.current = true; setVisibleBrandIds(new Set(kit.brandIds)); }
+    });
+    return () => { live = false; };
   }, [user.id]);
 
   // Brand visibility — updated when deals load
@@ -497,20 +534,29 @@ export default function MediaKit({ user }: Props) {
   // Publish
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished]   = useState(false);
+  const [publishError, setPublishError] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
   }, []);
 
-  function handleCopyLink() {
+  /**
+   * Copy, and say what actually happened.
+   *
+   * This used to `.catch(() => {})` the clipboard write and then show "Link
+   * copied!" regardless — so on the browsers that refuse the clipboard
+   * outside a gesture, or over plain http, the creator pasted nothing into a
+   * message to a brand and had been told it worked.
+   */
+  async function handleCopyLink() {
     const shareUrl = `${window.location.origin}/kit/${user.username}`;
     try {
-      navigator.clipboard.writeText(shareUrl).catch(() => {});
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Link copied. Share it with brands.');
     } catch {
-      // clipboard not available — still show toast
+      showToast(`Couldn't copy — your link is ${shareUrl}`);
     }
-    showToast('Link copied! Share with brands.');
   }
 
   /**
@@ -553,14 +599,50 @@ export default function MediaKit({ user }: Props) {
     });
   }
 
-  function handlePublish() {
-    if (publishing || published) return;
+  /**
+   * Publish, for real.
+   *
+   * THIS USED TO BE nine hundred milliseconds and a tick:
+   *
+   *     setTimeout(() => { setPublishing(false); setPublished(true); }, 900);
+   *
+   * Nothing was written. Every rate a creator set was gone on reload, and the
+   * public kit at /kit/<handle> never saw any of it — that page derived rates
+   * from follower counts and had no idea the creator had set their own.
+   *
+   * Two writes, because the two halves live in different places: the bio,
+   * location and niche are profile columns the rest of the app reads, and the
+   * rates and visibility are the kit's own document. Both have to land for
+   * this to be able to say it published.
+   */
+  async function handlePublish() {
+    if (publishing) return;
     setPublishing(true);
-    setTimeout(() => {
-      setPublishing(false);
-      setPublished(true);
-      setTimeout(() => setPublished(false), 1800);
-    }, 900);
+    setPublishError('');
+
+    const [profileOk, kitOk] = await Promise.all([
+      updateProfile(user.id, {
+        bio: bio.trim() || null,
+        location: location.trim() || null,
+        niche: niche.trim() || null,
+      }),
+      saveMediaKit(user.id, {
+        rates: { base: baseRate, story: storyRate, reel: reelRate, youtube: ytRate },
+        show: { instagram: showInstagram, tiktok: showTikTok, youtube: showYouTube },
+        brandIds: [...visibleBrandIds],
+      }),
+    ]);
+
+    setPublishing(false);
+
+    if (!profileOk || !kitOk) {
+      // Their own rule: never the raw error, always somewhere to go.
+      setPublishError(`Signal couldn't publish that. Try again, or contact ${SIGNAL_EMAIL}.`);
+      return;
+    }
+
+    setPublished(true);
+    setTimeout(() => setPublished(false), 2200);
   }
 
   function toggleBrand(id: string) {
@@ -1080,6 +1162,18 @@ export default function MediaKit({ user }: Props) {
               )}
             </AnimatePresence>
           </motion.button>
+
+          {/* A save that did not happen has to say so, in the one place the
+              creator is looking when they press the button. */}
+          {publishError && (
+            <p
+              role="alert"
+              className="mt-3 text-xs text-center"
+              style={{ color: 'var(--danger, #d55181)' }}
+            >
+              {publishError}
+            </p>
+          )}
 
           <div className="h-4" />
         </motion.div>

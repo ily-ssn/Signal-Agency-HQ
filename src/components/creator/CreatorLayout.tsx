@@ -20,7 +20,6 @@ const MyEarnings             = React.lazy(() => import('./MyEarnings'));
 const MediaKit               = React.lazy(() => import('./MediaKit'));
 const NotificationCentre     = React.lazy(() => import('../shared/NotificationCentre'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
-const ContentBriefViewer     = React.lazy(() => import('./ContentBriefViewer'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
 const Support                = React.lazy(() => import('./Support'));

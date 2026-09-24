@@ -56,6 +56,57 @@ export async function updateProfile(
   return true;
 }
 
+// ── The media kit a creator edits ────────────────────────────────────────────
+/**
+ * What the creator set on their own kit.
+ *
+ * Every field is optional: a kit saved before a field existed must keep
+ * working, and the page falls back to figures derived from their following
+ * wherever a rate is absent.
+ */
+export interface MediaKitSettings {
+  rates?: { base?: number; story?: number; reel?: number; youtube?: number };
+  show?: { instagram?: boolean; tiktok?: boolean; youtube?: boolean };
+  /** Past campaigns the creator wants listed. Ids, resolved when rendering. */
+  brandIds?: string[];
+  updated_at?: string;
+}
+
+/**
+ * Save it.
+ *
+ * THIS IS WHAT "PUBLISH CHANGES" DID BEFORE:
+ *
+ *     setTimeout(() => { setPublishing(false); setPublished(true); }, 900);
+ *
+ * Nine hundred milliseconds and a tick. Nothing was written, so every rate a
+ * creator set was gone on reload and the public kit never saw any of it.
+ *
+ * Returns false rather than throwing: the caller shows the creator that it
+ * did not save, which is the entire point of the change.
+ */
+export async function saveMediaKit(userId: string, kit: MediaKitSettings): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { error } = await supabase
+    .from('profiles')
+    .update({ media_kit: { ...kit, updated_at: new Date().toISOString() } })
+    .eq('id', userId);
+  if (error) { console.error('[db] saveMediaKit:', error.message); return false; }
+  return true;
+}
+
+/** Read it back, for the editor to open on what was last saved. */
+export async function getMediaKit(userId: string): Promise<MediaKitSettings | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('media_kit')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) { console.error('[db] getMediaKit:', error.message); return null; }
+  return (data?.media_kit as MediaKitSettings) ?? null;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Deals
 // ─────────────────────────────────────────────────────────────────────────────
