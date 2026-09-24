@@ -11,7 +11,7 @@ import {
   AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
-import { getPendingRegistrations, getNotifications, subscribeToNotifications } from '../../lib/db';
+import { getPendingRegistrations, getNotifications, subscribeToNotifications, getBugReports } from '../../lib/db';
 import { useRoute } from '../../lib/router';
 import BottomSheet from '../shared/BottomSheet';
 
@@ -135,6 +135,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState<import('../../types').AppNotification[]>([]);
   const [pendingCount, setPendingCount]   = useState(0);
+  /**
+   * Unread crashes and errors.
+   *
+   * Bugs & Errors sits at the bottom of a long sidebar, so without a count
+   * the only way to learn something has broken is to go and look — which
+   * nobody does when nothing is wrong, which is exactly when it breaks.
+   */
+  const [openBugCount, setOpenBugCount]   = useState(0);
   const [darkMode, setDarkMode]           = useState(() => {
     return localStorage.getItem('signal_theme') !== 'light';
   });
@@ -184,6 +192,11 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     getPendingRegistrations().then(regs => {
       setPendingCount(regs.filter(r => r.status === 'pending').length);
     });
+    // Only what nobody has looked at yet: a resolved crash is history, and a
+    // badge that never clears is a badge people stop reading.
+    getBugReports()
+      .then(rows => setOpenBugCount(rows.filter(r => r.status === 'new').length))
+      .catch(() => undefined);
   }, []);
 
   function markAllRead() {
@@ -317,6 +330,19 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       >
                         <Icon size={15} strokeWidth={1.8} />
                         <span className="flex-1">{item.label}</span>
+                        {item.id === 'bugs' && openBugCount > 0 && (
+                          <motion.span
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            style={{
+                              background: 'var(--danger, #f0685e)', color: '#fff',
+                              borderRadius: 999, fontSize: 9, fontWeight: 800,
+                              padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
+                            }}
+                          >
+                            {openBugCount}
+                          </motion.span>
+                        )}
                         {item.id === 'registrations' && pendingCount > 0 && (
                           <motion.span
                             initial={{ scale: 0 }}

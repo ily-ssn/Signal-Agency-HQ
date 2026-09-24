@@ -1,0 +1,220 @@
+/**
+ * Signal — the Airtable client. SERVER SIDE ONLY.
+ *
+ * WHY THIS FILE EXISTS AT ALL. Airtable's Personal Access Token is a bearer
+ * credential for the whole base: anyone holding it can read every creator's
+ * email and rate, and rewrite the CRM. It must never reach a browser. This
+ * project is Vite, which inlines only `VITE_`-prefixed variables into the
+ * bundle, so `AIRTABLE_TOKEN` is server-only by construction — but that is a
+ * property worth stating rather than relying on quietly, which is why the
+ * name is checked below.
+ *
+ * SO THE SHAPE IS: browser → Signal's authenticated API → Airtable. Never
+ * browser → Airtable. Every route that uses this sits behind verifyAuth and
+ * staffOnly in server.ts.
+ *
+ * WHAT THIS IS NOT. It is not a sync engine. Airtable is the source of
+ * truth; Signal reads it on demand and writes back. There are no webhooks
+ * and no mirrored copy to drift out of date.
+ */
+const API = 'https://api.airtable.com/v0';
+/** The base is fixed: Signal Agency Operations CRM. */
+export const BASE_ID = process.env.AIRTABLE_BASE_ID || 'appTuHGZ1IVuAOZy6';
+/**
+ * The tables, by id rather than name.
+ *
+ * Ids because a table renamed in the Airtable UI keeps its id, and a rename
+ * is exactly the sort of thing that happens on a Tuesday without anybody
+ * telling the engineer.
+ */
+export const TABLES = {
+    creators: 'tblL4jdvqWC1YvtX0',
+    brands: 'tblave8Mp8FUB7a8t',
+    deals: 'tblXtuNgDFdMYfRT0',
+    campaigns: 'tbl7LPsMuenaam9Ae',
+    finance: 'tblJsnwqQXf2uBXII',
+    applications: 'tblUuJlnEsNvDJZsC',
+    candidates: 'tblpiBztOcNmUgWy6',
+};
+export function isTableKey(v) {
+    return typeof v === 'string' && Object.prototype.hasOwnProperty.call(TABLES, v);
+}
+export const hasAirtable = Boolean(process.env.AIRTABLE_TOKEN);
+/** Raised for anything the caller should see a sentence about. */
+export class AirtableError extends Error {
+    status;
+    constructor(message, status = 502) {
+        super(message);
+        this.status = status;
+        this.name = 'AirtableError';
+    }
+}
+/**
+ * One request, with the two failure modes Airtable actually has.
+ *
+ * RATE LIMITING is 5 requests/second/base and comes back as 429. Airtable
+ * asks for a 30 second wait; that is far too long to hold a dashboard
+ * request open, so this backs off briefly and retries a few times, then
+ * says so plainly rather than hanging.
+ *
+ * THE ERROR BODY IS NOT PASSED THROUGH. Airtable echoes request context in
+ * its errors, and this module's requests carry the token in a header — so
+ * the safe thing is to report the status and a sentence of our own, never
+ * whatever came back.
+ */
+async function request(path, init = {}, attempt = 0) {
+    const token = process.env.AIRTABLE_TOKEN;
+    if (!token) {
+        throw new AirtableError('This server has no AIRTABLE_TOKEN, so Signal Management cannot reach the CRM. '
+            + 'Add it to the deployment environment and redeploy — /api/health reports whether it is set.', 503);
+    }
+    const qs = init.query && [...init.query.keys()].length ? `?${init.query}` : '';
+    const url = `${API}/${BASE_ID}/${path}${qs}`;
+    let res;
+    try {
+        res = await fetch(url, {
+            method: init.method ?? 'GET',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+            },
+            body: init.body ? JSON.stringify(init.body) : undefined,
+            signal: AbortSignal.timeout(20_000),
+        });
+    }
+    catch (e) {
+        const why = e?.name === 'TimeoutError' ? 'timed out' : 'could not be reached';
+        throw new AirtableError(`The CRM ${why}. Try again in a moment.`);
+    }
+    if (res.status === 429) {
+        if (attempt < 3) {
+            // 250ms, 750ms, 2.25s — inside the base's 5/second budget and well
+            // under any sensible request timeout.
+            await new Promise(r => setTimeout(r, 250 * 3 ** attempt));
+            return request(path, init, attempt + 1);
+        }
+        throw new AirtableError('The CRM is rate limiting us. Wait a few seconds and refresh.', 429);
+    }
+    if (!res.ok) {
+        // Logged server-side for diagnosis; never returned to the browser.
+        const detail = await res.text().catch(() => '');
+        console.error('[airtable]', res.status, path, detail.slice(0, 300));
+        if (res.status === 401 || res.status === 403) {
+            throw new AirtableError('Signal is not authorised to read the CRM. The Airtable token needs checking.', 502);
+        }
+        if (res.status === 404) {
+            throw new AirtableError('That CRM table or record no longer exists.', 404);
+        }
+        if (res.status === 422) {
+            throw new AirtableError('The CRM refused that change — a field or value did not match its schema.', 422);
+        }
+        throw new AirtableError('The CRM returned an error. Try again in a moment.', 502);
+    }
+    return res.json();
+}
+/**
+ * ONE page of records, with Airtable's own cursor.
+ *
+ * Exposed as well as `listAll` because a CRM of a few thousand creators
+ * should not be pulled in full to draw the first twenty rows.
+ */
+export async function listPage(table, opts = {}) {
+    const q = new URLSearchParams();
+    if (opts.filterByFormula)
+        q.set('filterByFormula', opts.filterByFormula);
+    if (opts.view)
+        q.set('view', opts.view);
+    if (opts.offset)
+        q.set('offset', opts.offset);
+    q.set('pageSize', String(Math.min(Math.max(opts.pageSize ?? 100, 1), 100)));
+    // Return field NAMES keyed by id would be ideal, but Airtable returns names
+    // by default and ids only with returnFieldsByFieldId. Ids are stable across
+    // renames, which is the whole reason the mappings use them.
+    q.set('returnFieldsByFieldId', 'true');
+    for (const s of opts.sort ?? []) {
+        const i = (opts.sort ?? []).indexOf(s);
+        q.append(`sort[${i}][field]`, s.field);
+        q.append(`sort[${i}][direction]`, s.direction ?? 'asc');
+    }
+    for (const f of opts.fields ?? [])
+        q.append('fields[]', f);
+    const json = await request(TABLES[table], { query: q });
+    return { records: json.records ?? [], offset: json.offset };
+}
+/**
+ * Every record, following the cursor.
+ *
+ * CAPPED ON PURPOSE. An unbounded walk of a table somebody has been pasting
+ * into for a year is how a dashboard request turns into forty Airtable calls
+ * and a rate limit. The cap is generous and the caller is told when it bit.
+ */
+export async function listAll(table, opts = {}, cap = 2000) {
+    const out = [];
+    let offset;
+    let pages = 0;
+    do {
+        const page = await listPage(table, { ...opts, offset });
+        out.push(...page.records);
+        offset = page.offset;
+        pages++;
+        if (out.length >= cap || pages > 25) {
+            return { records: out.slice(0, cap), truncated: Boolean(offset) };
+        }
+    } while (offset);
+    return { records: out, truncated: false };
+}
+export async function getRecord(table, id) {
+    if (!/^rec[A-Za-z0-9]{14,}$/.test(id))
+        throw new AirtableError('That is not a CRM record id.', 400);
+    const q = new URLSearchParams({ returnFieldsByFieldId: 'true' });
+    return await request(`${TABLES[table]}/${id}`, { query: q });
+}
+/**
+ * Change a record.
+ *
+ * PATCH, not PUT: PUT clears every field the caller did not send, so a
+ * detail page that posted only the three fields somebody edited would wipe
+ * the rest of the CRM row. `typecast` is deliberately OFF — it invents
+ * select options from typos, and a status of "Intersted" silently joining
+ * the list is a data-quality problem nobody would notice for months.
+ */
+export async function updateRecord(table, id, fields) {
+    if (!/^rec[A-Za-z0-9]{14,}$/.test(id))
+        throw new AirtableError('That is not a CRM record id.', 400);
+    if (!fields || Object.keys(fields).length === 0) {
+        throw new AirtableError('Nothing to change.', 400);
+    }
+    return await request(`${TABLES[table]}/${id}`, {
+        method: 'PATCH',
+        body: { fields, returnFieldsByFieldId: true },
+    });
+}
+export async function createRecord(table, fields) {
+    return await request(TABLES[table], {
+        method: 'POST',
+        body: { fields, returnFieldsByFieldId: true },
+    });
+}
+// ── Formula helpers ──────────────────────────────────────────────────────────
+/**
+ * Quote a value for an Airtable formula.
+ *
+ * Airtable formulas are a string language, so a search for  O'Brien  ends the
+ * literal early and the rest is parsed as syntax. Escaped here, once, rather
+ * than at each call site.
+ */
+export function q(value) {
+    return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+/** Case-insensitive contains, across several fields. */
+export function searchFormula(fieldIds, term) {
+    const needle = q(term.toLowerCase());
+    const parts = fieldIds.map(f => `FIND(${needle}, LOWER({${f}} & ""))`);
+    return `OR(${parts.join(',')})`;
+}
+export function andFormula(parts) {
+    const real = parts.filter(Boolean);
+    if (real.length === 0)
+        return undefined;
+    return real.length === 1 ? real[0] : `AND(${real.join(',')})`;
+}

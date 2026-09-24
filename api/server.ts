@@ -828,8 +828,15 @@ const crmLimiter = rateLimit({
 /** Turn any thrown thing into a sentence and the right status. */
 function crmFail(res: express.Response, e: unknown) {
   if (e instanceof AirtableError) return res.status(e.status).json({ error: e.message });
-  console.error('[crm] unexpected:', (e as Error)?.message);
-  return res.status(502).json({ error: 'Signal could not reach the CRM just now. Try again.' });
+
+  // Something we did not anticipate. The message is logged in full and a
+  // SHORT, SAFE hint goes back — enough to tell this apart from the platform
+  // answering with an HTML error page, which reads identically otherwise.
+  const why = (e as Error)?.name || 'Error';
+  console.error('[crm] unexpected:', why, (e as Error)?.message, (e as Error)?.stack?.slice(0, 400));
+  return res.status(502).json({
+    error: `Signal reached the CRM route but it failed (${why}). This is logged — send the screenshot.`,
+  });
 }
 
 /**
@@ -872,6 +879,15 @@ function safeFieldId(v: unknown): string | null {
 app.get('/api/crm/:table', crmLimiter, verifyAuth, staffOnly, async (req, res) => {
   const table = req.params.table;
   if (!isTableKey(table)) return res.status(404).json({ error: 'No such CRM table.' });
+
+  // Said here as well as inside the client, because "could not reach the
+  // CRM" and "nobody has configured the CRM" are different problems and only
+  // one of them is fixed by trying again.
+  if (!hasAirtable) {
+    return res.status(503).json({
+      error: 'Signal Management has no Airtable token on this deployment. Add AIRTABLE_TOKEN in Vercel and redeploy — /api/health shows whether it arrived.',
+    });
+  }
 
   try {
     const term = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';

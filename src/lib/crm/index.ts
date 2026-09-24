@@ -56,12 +56,22 @@ async function crm<T>(path: string, init?: RequestInit): Promise<T | { error: st
     try { json = raw ? JSON.parse(raw) : {}; } catch { /* not JSON — handled below */ }
 
     if (!res.ok) {
+      // The server's own sentence, when it managed to send one.
       if (typeof json.error === 'string') return { error: json.error };
+
       if (res.status === 404) {
         return { error: 'This version of Signal does not have that yet — the site needs redeploying.' };
       }
       if (res.status === 403) return { error: 'Only Signal staff can see the CRM.' };
-      return { error: 'Signal could not reach the CRM just now. Try again.' };
+
+      // NO JSON BODY AT ALL. That is the platform answering, not the API —
+      // the function crashed, timed out, or was never deployed. This used to
+      // say the same sentence as the server's own catch-all, so the two
+      // could not be told apart from a screenshot, and diagnosing it meant
+      // guessing. The status code is the one fact that separates them.
+      return {
+        error: `The CRM did not answer (${res.status}). The API may need redeploying — open /api/health to check.`,
+      };
     }
     return json as T;
   } catch {
