@@ -553,3 +553,85 @@ export function Grid({ children, min = 240, gap = S[4] }: {
     </div>
   );
 }
+
+// ── Page head ─────────────────────────────────────────────────
+
+/**
+ * The top of a dashboard page.
+ *
+ * Extracted because the creator side now has nine of these and they were
+ * drifting — different clamp sizes, different gaps, a subtitle sometimes
+ * above and sometimes below. A page that looks like a different product from
+ * the one before it costs more than the duplication saved.
+ *
+ * `lede` is a sentence, not a label: every one of these screens opens by
+ * saying what it is for, in the same voice as Home.
+ */
+export function PageHead({ eyebrow, title, lede, action }: {
+  eyebrow?: string;
+  title: string;
+  lede?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <motion.header variants={rise} style={{
+      display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
+      gap: S[4], flexWrap: 'wrap',
+    }}>
+      <div style={{ minWidth: 0 }}>
+        {eyebrow && (
+          <p style={{
+            fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+            color: D.accent, margin: 0,
+          }}>
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="syne" style={{
+          fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
+          color: D.text, margin: `${eyebrow ? S[2] : 0}px 0 0`, lineHeight: 1.1,
+        }}>
+          {title}
+        </h1>
+        {lede && (
+          <p style={{
+            fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`,
+            lineHeight: 1.6, maxWidth: '54ch',
+          }}>
+            {lede}
+          </p>
+        )}
+      </div>
+      {action}
+    </motion.header>
+  );
+}
+
+/** The loading state every one of these pages shows. */
+export function PageSkeleton({ tiles = 4 }: { tiles?: number }) {
+  return (
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 96 }}>
+      <div style={{ display: 'grid', gap: S[4] }}>
+        <div className="skeleton" style={{ height: 96, borderRadius: R.card }} />
+        <Grid min={220}>
+          {Array.from({ length: tiles }, (_, i) =>
+            <div key={i} className="skeleton" style={{ height: 150, borderRadius: R.card }} />)}
+        </Grid>
+        <div className="skeleton" style={{ height: 280, borderRadius: R.card }} />
+      </div>
+    </div>
+  );
+}
+
+/** The shell every dashboard page sits in, so the gaps cannot drift. */
+export function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.div
+      className="page-pad mobile-nav-pad mx-auto"
+      variants={stagger} initial="hidden" animate="show"
+      style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
+    >
+      {children}
+    </motion.div>
+  );
+}

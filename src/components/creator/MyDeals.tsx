@@ -106,6 +106,77 @@ function Rights({ c }: { c: CreatorCampaignView }) {
   );
 }
 
+// ── The agreement ──────────────────────────────────────────────
+/**
+ * The paperwork for THIS campaign.
+ *
+ * Not a top-level Contracts page. An agreement with no campaign around it is
+ * a document a creator cannot act on — the question is never "show me my
+ * contracts", it is "am I clear to start on this one". So it sits here, next
+ * to the rights and the fee it governs.
+ *
+ * `not_sent` is shown as plainly as `signed`. A creator who has had nothing
+ * to sign needs to know that is the state, not wonder whether they missed an
+ * email.
+ */
+function Agreement({ c }: { c: CreatorCampaignView }) {
+  const state = c.agreement_state ?? 'not_sent';
+  if (state === 'not_required' && !c.payment_terms) return null;
+
+  const copy: Record<string, { label: string; tone: string; body: string }> = {
+    not_sent: {
+      label: 'Not sent yet', tone: 'var(--text-faint)',
+      body: 'Signal has not sent you anything to sign for this campaign yet. You will get an email when there is.',
+    },
+    sent: {
+      label: 'Waiting on you', tone: 'var(--warning)',
+      body: 'There is an agreement to read and sign before you start work.',
+    },
+    signed: {
+      label: 'Signed', tone: 'var(--success)',
+      body: c.agreement_signed_at
+        ? `Signed on ${new Date(c.agreement_signed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. You are clear to start.`
+        : 'You are clear to start.',
+    },
+    not_required: {
+      label: 'Not needed', tone: 'var(--text-faint)',
+      body: 'This campaign runs under your existing Signal agreement.',
+    },
+  };
+  const info = copy[state] ?? copy.not_sent;
+
+  return (
+    <div style={{ marginTop: 'var(--s-4)' }}>
+      <h3 style={LABEL}>Agreement</h3>
+      <div style={{
+        padding: 'var(--s-3)', borderRadius: 'var(--r-md)',
+        background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+      }}>
+        <Pill tone={info.tone}>{info.label}</Pill>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, margin: '9px 0 0' }}>
+          {info.body}
+        </p>
+        {c.payment_terms && (
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, margin: '9px 0 0' }}>
+            <span style={{ color: 'var(--text-faint)' }}>Payment terms: </span>{c.payment_terms}
+          </p>
+        )}
+        {c.agreement_url && (
+          <a
+            href={c.agreement_url} target="_blank" rel="noreferrer"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 'var(--s-3)',
+              fontSize: 13, fontWeight: 700, color: 'var(--accent-text)', textDecoration: 'none',
+            }}
+          >
+            {state === 'signed' ? 'Read your agreement' : 'Open and sign'} &rarr;
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Submission history ─────────────────────────────────────────
 
 function Submissions({ items }: { items: ContentApproval[] }) {
@@ -264,6 +335,7 @@ function CampaignDetail({
         )}
 
         <Rights c={c} />
+        <Agreement c={c} />
         <Submissions items={c.submissions} />
       </Card>
 

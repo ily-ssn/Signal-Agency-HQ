@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
-  ChevronUp, ChevronDown,
+  ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
@@ -22,6 +22,10 @@ const NotificationCentre     = React.lazy(() => import('../shared/NotificationCe
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
 const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificationSetup'));
 const CreatorSettings        = React.lazy(() => import('./CreatorSettings'));
+const Content                = React.lazy(() => import('./Content'));
+const Performance            = React.lazy(() => import('./Performance'));
+const CreatorProfile         = React.lazy(() => import('./CreatorProfile'));
+const Growth                 = React.lazy(() => import('./Growth'));
 const Support                = React.lazy(() => import('./Support'));
 const CreatorOnboarding      = React.lazy(() => import('./CreatorOnboarding'));
 
@@ -38,18 +42,25 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   notifications: BellRing,
   opportunities: Zap,
   deals:         Briefcase,
+  content:       FileVideo,
   earnings:      Wallet,
+  performance:   BarChart3,
   'media-kit':   ImageIcon,
+  profile:       UserRound,
+  growth:        Sparkles,
   support:       LifeBuoy,
   settings:      Settings,
 };
 
 
-const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'earnings', 'media-kit'];
+// Five, not twelve. A phone tab bar past five items is a row of unreadable
+// glyphs; the rest are one tap away behind More.
+const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'content', 'earnings'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: 'Home', notifications: 'Alerts', opportunities: 'Opps',
-  deals: 'Campaigns', earnings: 'Money', 'media-kit': 'Kit',
-  support: 'Support', settings: 'Settings',
+  deals: 'Campaigns', content: 'Content', earnings: 'Money',
+  performance: 'Stats', 'media-kit': 'Kit', profile: 'Profile',
+  growth: 'Growth', support: 'Support', settings: 'Settings',
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -215,8 +226,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
       case 'deals':         return <MyDeals user={user} onNavigate={navigate} openId={route.id} />;
       case 'opportunities': return <Opportunities user={user} onNavigate={navigate} openId={route.id} />;
+      case 'content':       return <S fallback={F}><Content user={user} onNavigate={navigate} /></S>;
       case 'earnings':      return <S fallback={F}><MyEarnings user={user} /></S>;
+      case 'performance':   return <S fallback={F}><Performance user={user} onNavigate={navigate} /></S>;
       case 'media-kit':     return <S fallback={F}><MediaKit user={user} /></S>;
+      case 'profile':       return <S fallback={F}><CreatorProfile user={user} onNavigate={navigate} /></S>;
+      case 'growth':        return <S fallback={F}><Growth user={user} onNavigate={navigate} /></S>;
       case 'notifications': return (
         <S fallback={F}>
           <NotificationCentre

@@ -1893,6 +1893,11 @@ export interface CreatorCampaignView extends CampaignCreator {
   exclusivity_duration?: string | null;
   /** The creator's own submissions on this campaign, newest first. */
   submissions: ContentApproval[];
+  /** The paperwork for THIS campaign (036), not the Signal agreement. */
+  agreement_state?: 'not_sent' | 'sent' | 'signed' | 'not_required' | null;
+  agreement_url?: string | null;
+  agreement_signed_at?: string | null;
+  payment_terms?: string | null;
 }
 
 export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCampaignView[]> {
@@ -1908,6 +1913,7 @@ export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCam
       metric_views, metric_reach, metric_impressions, metric_engagements,
       metric_clicks, metrics_source, metrics_captured_at,
       payment_state, payment_state_at, created_at, updated_at,
+      agreement_state, agreement_url, agreement_signed_at, payment_terms,
       opportunities!inner(
       title, brand_name, stage, deadline,
       usage_organic, usage_paid_media, usage_whitelisting,
@@ -3262,6 +3268,325 @@ export async function claimUsername(handle: string): Promise<{ ok: boolean; hand
     return { ok: false, reason: error.message.replace(/^.*?:\s*/, '') };
   }
   return { ok: true, handle: data as string };
+}
+
+// ── The creator's own working data ────────────────────────────
+/**
+ * Membership, in the creator's terms.
+ *
+ * `signal_stage` already exists and is NOT this: that is the internal
+ * pipeline (research_pool → core), which is what the agency thinks. This is
+ * what the creator is, and what they are entitled to ask for.
+ */
+export type Membership = 'network' | 'active' | 'managed';
+
+export const MEMBERSHIP_LABEL: Record<Membership, string> = {
+  network: 'Creator Network',
+  active:  'Active Creator',
+  managed: 'Managed Creator',
+};
+
+export const MEMBERSHIP_BLURB: Record<Membership, string> = {
+  network: 'You are on the books. Opportunities that match you come to you first.',
+  active:  'You are working campaigns with Signal. Rates, rights and payments run through here.',
+  managed: 'You have a manager at Signal. Strategy, editing support and brand targeting are yours to ask for.',
+};
+
+/**
+ * Everything the Profile page edits.
+ *
+ * Deliberately NOT the whole Profile row: the page must not be able to write
+ * role, approval_status, membership, health_score or anything else the
+ * agency owns. This list IS the permission boundary, the same pattern as
+ * WRITABLE_APPLICATION_FIELDS.
+ */
+export const WRITABLE_PROFILE_FIELDS = [
+  'full_name', 'bio', 'location', 'city', 'country', 'timezone', 'phone',
+  'niche', 'niches', 'languages', 'content_formats', 'creator_type',
+  'instagram_handle', 'tiktok_handle', 'youtube_handle', 'twitter_handle',
+  'threads_handle', 'linkedin_handle', 'website_url', 'portfolio_url',
+  'instagram_followers', 'tiktok_followers', 'youtube_subscribers',
+  'engagement_rate', 'average_views',
+  'audience_age_range', 'audience_gender_split', 'audience_countries',
+  'rate_card', 'min_rate_pence', 'preferred_currency',
+  'preferred_campaign_types', 'preferred_brand_categories',
+  'excluded_categories', 'restricted_categories',
+  'previous_brands', 'worked_with_brands', 'dream_brands',
+  'creator_goal', 'available_for_paid',
+] as const;
+
+export type WritableProfileField = typeof WRITABLE_PROFILE_FIELDS[number];
+
+/**
+ * Save the creator's own profile.
+ *
+ * Anything not on the allowlist is dropped rather than sent. A PATCH that
+ * merely NAMES a column the caller cannot write is refused whole by
+ * Postgres — the value is irrelevant — so one stray field would fail the
+ * entire save with an error that points at the wrong thing. 030 was this
+ * exact bug on the application form.
+ */
+export async function saveCreatorProfile(
+  userId: string,
+  updates: Partial<Record<WritableProfileField, unknown>>,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const allowed = new Set<string>(WRITABLE_PROFILE_FIELDS);
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(updates)) if (allowed.has(k)) clean[k] = v;
+  if (Object.keys(clean).length === 0) return true;
+
+  const { error } = await supabase.from('profiles').update(clean).eq('id', userId);
+  if (error) { console.error('[db] saveCreatorProfile:', error.message); return false; }
+  return true;
+}
+
+// ── Deliverables, across every campaign ───────────────────────
+/**
+ * One piece of work a creator owes somebody.
+ *
+ * Deliverables live in `campaign_creators.deliverables_json` — per campaign,
+ * which is right for the campaign page and wrong for the question a creator
+ * actually asks, which is "what do I owe, and when". This flattens them.
+ */
+export interface DeliverableItem {
+  campaignCreatorId: string;
+  campaignTitle: string;
+  brand: string;
+  /** What it is: "IG Reel", "TikTok video". Free text from the brief. */
+  label: string;
+  quantity: number;
+  dueDate: string | null;
+  liveDate: string | null;
+  liveUrl: string | null;
+  /** Where it has got to, derived from the submissions on this campaign. */
+  state: 'not_started' | 'in_review' | 'changes_requested' | 'approved' | 'live';
+  /** The newest submission's note, when there is one to act on. */
+  note: string | null;
+  usage: { organic?: boolean | null; paid?: boolean | null; whitelisting?: boolean | null;
+           duration?: string | null; territory?: string | null };
+}
+
+/** What a deliverables_json entry looks like once parsed. */
+interface RawDeliverable { label?: string; type?: string; name?: string; quantity?: number; qty?: number; due?: string; due_date?: string }
+
+export function flattenDeliverables(campaigns: CreatorCampaignView[]): DeliverableItem[] {
+  const items: DeliverableItem[] = [];
+
+  for (const c of campaigns) {
+    // Shortlisted is not work: the brand has not chosen them yet, and a
+    // deadline on something that may never happen is noise.
+    if (c.state === 'shortlisted' || c.state === 'declined_by_brand' || c.state === 'withdrawn') continue;
+
+    const newest = c.submissions[0];
+    const anyApproved = c.submissions.some(s => s.status === 'approved');
+    const needsWork = c.submissions.some(s => s.status === 'revision_requested');
+
+    const state: DeliverableItem['state'] =
+      c.live_url ? 'live'
+      : needsWork ? 'changes_requested'
+      : anyApproved ? 'approved'
+      : c.submissions.length > 0 ? 'in_review'
+      : 'not_started';
+
+    const raw = Array.isArray(c.deliverables_json)
+      ? (c.deliverables_json as unknown as RawDeliverable[])
+      : [];
+
+    // A campaign with no itemised brief is still work owed. One row standing
+    // for the whole campaign is more honest than leaving it off the list.
+    const parsed: RawDeliverable[] = raw.length > 0 ? raw : [{ label: 'Content', quantity: 1 }];
+
+    for (const d of parsed) {
+      items.push({
+        campaignCreatorId: c.id,
+        campaignTitle: c.campaign_title,
+        brand: c.campaign_brand,
+        label: String(d.label ?? d.type ?? d.name ?? 'Content'),
+        quantity: Number(d.quantity ?? d.qty ?? 1) || 1,
+        dueDate: (d.due ?? d.due_date ?? c.content_deadline ?? c.campaign_deadline) ?? null,
+        liveDate: c.live_date ?? null,
+        liveUrl: c.live_url ?? null,
+        state,
+        note: needsWork ? (newest?.feedback ?? null) : null,
+        usage: {
+          organic: c.usage_organic, paid: c.usage_paid_media,
+          whitelisting: c.usage_whitelisting,
+          duration: c.usage_duration, territory: c.usage_territory,
+        },
+      });
+    }
+  }
+
+  // Soonest first, and anything undated last — a missing date must not sort
+  // to the top and read as urgent.
+  return items.sort((a, b) => {
+    if (!a.dueDate && !b.dueDate) return 0;
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return a.dueDate.localeCompare(b.dueDate);
+  });
+}
+
+// ── Performance ───────────────────────────────────────────────
+export interface CreatorPerformance {
+  campaignsCompleted: number;
+  campaignsTotal: number;
+  views: number;
+  engagements: number;
+  clicks: number;
+  /** Engagements ÷ views, as a percentage. Null when there is nothing to divide. */
+  engagementRate: number | null;
+  earnedPence: number;
+  /** Money by month, oldest first, for the chart. */
+  byMonth: { month: string; pence: number }[];
+  /** Views by platform, from the campaign's own deliverables. */
+  byPlatform: { platform: string; views: number }[];
+  best: { title: string; brand: string; views: number; url: string | null } | null;
+  /** Delivered ÷ selected. Signal's own view of reliability. */
+  completionRate: number | null;
+  /** How many campaigns carry no figures at all. */
+  missingMetrics: number;
+}
+
+/**
+ * Roll up what a creator has actually done.
+ *
+ * Every figure here was typed in by somebody — 016 was explicit that there
+ * is no API integration behind these columns and a number without provenance
+ * is worse than no number. So `missingMetrics` is returned alongside, and
+ * the page says how much of the picture is missing rather than presenting a
+ * partial total as the whole.
+ */
+export function rollUpPerformance(campaigns: CreatorCampaignView[]): CreatorPerformance {
+  const live = campaigns.filter(c =>
+    ['in_production', 'delivered', 'live', 'complete'].includes(String(c.state)));
+
+  let views = 0, engagements = 0, clicks = 0, earned = 0, missing = 0;
+  const months = new Map<string, number>();
+  const platforms = new Map<string, number>();
+  let best: CreatorPerformance['best'] = null;
+
+  for (const c of live) {
+    const v = Number(c.metric_views ?? 0);
+    const e = Number(c.metric_engagements ?? 0);
+    views += v;
+    engagements += e;
+    clicks += Number(c.metric_clicks ?? 0);
+    if (!c.metric_views && !c.metric_engagements) missing++;
+
+    if (c.payment_state === 'paid') {
+      const pence = Number(c.fee_pence ?? 0);
+      earned += pence;
+      const when = c.payment_state_at ?? c.live_date ?? c.created_at;
+      if (when) {
+        const m = String(when).slice(0, 7);
+        months.set(m, (months.get(m) ?? 0) + pence);
+      }
+    }
+
+    // Platform comes from the deliverable labels, which is where the brief
+    // put it. "IG Reel" and "Instagram Story" both mean Instagram.
+    const raw = Array.isArray(c.deliverables_json) ? c.deliverables_json as unknown as RawDeliverable[] : [];
+    const labels = raw.map(d => String(d.label ?? d.type ?? '')).join(' ').toLowerCase();
+    const platform =
+      /tiktok|tik tok/.test(labels) ? 'TikTok'
+      : /youtube|yt\b/.test(labels) ? 'YouTube'
+      : /instagram|\big\b|reel|story/.test(labels) ? 'Instagram'
+      : 'Other';
+    platforms.set(platform, (platforms.get(platform) ?? 0) + v);
+
+    if (v > 0 && (!best || v > best.views)) {
+      best = { title: c.campaign_title, brand: c.campaign_brand, views: v, url: c.live_url ?? null };
+    }
+  }
+
+  const selected = campaigns.filter(c =>
+    ['selected', 'in_production', 'delivered', 'live', 'complete'].includes(String(c.state))).length;
+  const completed = campaigns.filter(c => String(c.state) === 'complete').length;
+
+  return {
+    campaignsCompleted: completed,
+    campaignsTotal: campaigns.length,
+    views, engagements, clicks,
+    engagementRate: views > 0 ? (engagements / views) * 100 : null,
+    earnedPence: earned,
+    byMonth: [...months.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([month, pence]) => ({ month, pence })),
+    byPlatform: [...platforms.entries()].filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1]).map(([platform, v]) => ({ platform, views: v })),
+    best,
+    completionRate: selected > 0 ? (completed / selected) * 100 : null,
+    missingMetrics: missing,
+  };
+}
+
+// ── Growth requests ───────────────────────────────────────────
+export interface GrowthRequest {
+  id: string;
+  creator_id: string;
+  kind: 'editing' | 'media_kit_review' | 'strategy' | 'content_ideas' | 'brand_target' | 'support_fund' | 'other';
+  message: string;
+  status: 'open' | 'in_progress' | 'answered' | 'closed';
+  response: string | null;
+  responded_at: string | null;
+  created_at: string;
+}
+
+export const GROWTH_KINDS: { id: GrowthRequest['kind']; label: string; blurb: string }[] = [
+  { id: 'content_ideas',    label: 'Content ideas',     blurb: 'What to make next, for your niche.' },
+  { id: 'strategy',         label: 'Strategy',          blurb: 'Where to take the account over the next few months.' },
+  { id: 'media_kit_review', label: 'Media kit review',  blurb: 'Someone at Signal reads your kit and says what to change.' },
+  { id: 'editing',          label: 'Editing support',   blurb: 'Help cutting a piece of content.' },
+  { id: 'brand_target',     label: 'A brand you want',  blurb: 'Tell us who to go after for you.' },
+  { id: 'support_fund',     label: 'Creator Support Fund', blurb: 'Apply for help with a cost — kit, travel, production.' },
+  { id: 'other',            label: 'Something else',    blurb: '' },
+];
+
+export async function getGrowthRequests(creatorId: string): Promise<GrowthRequest[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('growth_requests')
+    .select('id, creator_id, kind, message, status, response, responded_at, created_at')
+    .eq('creator_id', creatorId)
+    .order('created_at', { ascending: false });
+  if (error) { console.error('[db] getGrowthRequests:', error.message); return []; }
+  return (data ?? []) as GrowthRequest[];
+}
+
+/**
+ * Ask Signal for something.
+ *
+ * `creator_id` is set from the signed-in id and the policy checks it again
+ * server-side, so this cannot be used to file in somebody else's name even
+ * if the argument were wrong.
+ */
+export async function createGrowthRequest(
+  creatorId: string, kind: GrowthRequest['kind'], message: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  if (!message.trim()) return false;
+  const { error } = await supabase
+    .from('growth_requests')
+    .insert({ creator_id: creatorId, kind, message: message.trim() });
+  if (error) { console.error('[db] createGrowthRequest:', error.message); return false; }
+
+  // Staff need to know somebody asked, or the programme is a form that goes
+  // nowhere. Best-effort: a failed notification must not fail the request.
+  try {
+    const staff = await supabase.from('profiles').select('id').in('role', ['owner', 'admin']);
+    for (const s of (staff.data ?? []) as { id: string }[]) {
+      await createNotification({
+        user_id: s.id,
+        type: 'growth',
+        title: 'Growth request',
+        message: `${GROWTH_KINDS.find(k => k.id === kind)?.label ?? kind}: ${message.trim().slice(0, 120)}`,
+        is_read: false,
+      });
+    }
+  } catch { /* the request is filed either way */ }
+
+  return true;
 }
 
 // ── Bug reports ───────────────────────────────────────────────

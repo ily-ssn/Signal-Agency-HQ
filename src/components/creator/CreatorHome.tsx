@@ -22,11 +22,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowRight, Sparkles, Wallet, Inbox, CheckCircle2, Clock, Compass,
+  ArrowRight, Sparkles, Wallet, Inbox, CheckCircle2, Clock, Compass, FileVideo,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
-import { getCreatorHome, subscribeToNotifications, type CreatorHomeData } from '../../lib/db';
+import {
+  getCreatorHome, subscribeToNotifications, getCreatorCampaigns, flattenDeliverables,
+  type CreatorHomeData, type DeliverableItem,
+} from '../../lib/db';
 import {
   deriveNextAction, deriveUpcoming, deriveMoney, pendingActionCount,
   ACTIVE_DEAL_STAGES, type PriorityInput,
@@ -55,6 +58,20 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
  * here. Dividing by 100 would have printed it as £15, which is the kind of
  * wrong that looks plausible.
  */
+/** "2h", "3d" — how long ago, short enough for a pill. */
+function sinceLabel(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms)) return '';
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d`;
+  return `${Math.floor(days / 7)}w`;
+}
+
 function money(amount: number | null | undefined, currency = 'GBP'): string {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency', currency, maximumFractionDigits: 0,
@@ -97,6 +114,27 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
     () => (data?.deals ?? []).filter(d => ACTIVE_DEAL_STAGES.has(d.stage)),
     [data],
   );
+  /**
+   * What the creator owes, pulled from their campaigns rather than their
+   * deals. `getCreatorHome` returns the old `deals` shape, which has no
+   * deliverables on it — so this is a second, small fetch rather than a
+   * figure derived from the wrong table.
+   */
+  const [owed, setOwed] = useState<DeliverableItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    getCreatorCampaigns(user.id)
+      .then(cs => { if (live) setOwed(flattenDeliverables(cs).filter(d => d.state !== 'live')); })
+      .catch(() => null);
+    return () => { live = false; };
+  }, [user.id]);
+
+  /** The last few things that happened, whatever they were. */
+  const recent = useMemo(
+    () => (data?.notifications ?? []).slice(0, 4),
+    [data],
+  );
+
   const open = useMemo(
     () => (data?.opportunities ?? []).filter(o => !o.has_expressed_interest && (o.status ?? 'published') === 'published'),
     [data],
@@ -330,8 +368,71 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </Card>
       </div>
 
+      {/* ── What you owe, and what just happened ── */}
+      <div style={{ display: 'grid', gap: S[4], gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
+        <Card>
+          <SectionTitle action="Content" onAction={() => go('content')}>What you owe</SectionTitle>
+          {owed.length === 0 ? (
+            <Empty
+              icon={<FileVideo size={26} strokeWidth={1.4} />}
+              title="Nothing outstanding"
+              body="Work you owe a brand appears here the moment a campaign starts, with its deadline."
+            />
+          ) : (
+            <div>
+              {owed.slice(0, 4).map((d, i) => {
+                const days = d.dueDate
+                  ? Math.ceil((new Date(d.dueDate).getTime() - Date.now()) / 86400_000)
+                  : null;
+                const late = days !== null && days < 0;
+                const soon = days !== null && days >= 0 && days <= 3;
+                return (
+                  <Row
+                    key={`${d.campaignCreatorId}-${i}`}
+                    title={d.quantity > 1 ? `${d.quantity} × ${d.label}` : d.label}
+                    sub={`${d.brand || d.campaignTitle}${d.state === 'changes_requested' ? ' · changes asked for' : ''}`}
+                    right={
+                      <Pill tone={late ? 'late' : soon ? 'waiting' : 'quiet'}>
+                        {days === null ? 'No date'
+                          : late ? `${Math.abs(days)}d over`
+                          : days === 0 ? 'Today'
+                          : `${days}d`}
+                      </Pill>
+                    }
+                    onClick={() => go('content')}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <SectionTitle action="All" onAction={() => go('notifications')}>Recently</SectionTitle>
+          {recent.length === 0 ? (
+            <Empty
+              icon={<Compass size={26} strokeWidth={1.4} />}
+              title="Nothing yet"
+              body="Approvals, payments and new opportunities show up here as they happen."
+            />
+          ) : (
+            <div>
+              {recent.map(n => (
+                <Row
+                  key={n.id}
+                  title={n.title}
+                  sub={n.message}
+                  right={<Pill tone="quiet">{sinceLabel(n.created_at)}</Pill>}
+                  onClick={() => go((n.action_page as CreatorPage) ?? 'notifications')}
+                />
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
       {/* ── Finish the profile, only while it is unfinished ── */}
-      <ProfileNudge user={user} onOpen={() => go('settings')} />
+      <ProfileNudge user={user} onOpen={() => go('profile')} />
     </motion.div>
   );
 }

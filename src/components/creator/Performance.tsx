@@ -1,0 +1,290 @@
+/**
+ * Signal — Performance: what the work actually did.
+ *
+ * THE HONESTY PROBLEM THIS PAGE HAS TO SOLVE. Every figure behind it was
+ * typed in by a human being. Migration 016 was explicit about that: there is
+ * no API integration behind metric_views, and "a number with no provenance
+ * is worse than no number".
+ *
+ * So this page never presents a partial total as the whole. When four
+ * campaigns ran and one has figures, it says so, in words, above the number.
+ * A creator taking a screenshot of their reach to send to a brand needs to
+ * know which it is — and a dashboard that quietly under-reports is worse
+ * than one that admits the gap, because the creator cannot tell.
+ *
+ * Likewise an engagement rate of null renders as "—", never as 0%. Nobody
+ * has an engagement rate of zero. They have no data.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { BarChart3, Info, ExternalLink } from 'lucide-react';
+import type { Profile } from '../../types';
+import type { CreatorPage } from '../../lib/permissions';
+import {
+  getCreatorCampaigns, rollUpPerformance,
+  type CreatorCampaignView, type CreatorPerformance,
+} from '../../lib/db';
+import {
+  D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Empty,
+  Page, PageHead, PageSkeleton, rise,
+} from '../shared/dashKit';
+
+interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
+
+function compact(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
+  return String(n);
+}
+
+function money(pence: number, currency = 'GBP'): string {
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency', currency, maximumFractionDigits: 0,
+  }).format(pence / 100);
+}
+
+/**
+ * Money by month, as bars.
+ *
+ * Drawn here rather than with WeekBars because the x axis is months and the
+ * count varies — a component hard-wired to seven days would have to be bent
+ * into a shape it was not built for.
+ */
+function MonthBars({ data, currency }: { data: { month: string; pence: number }[]; currency: string }) {
+  const max = Math.max(...data.map(d => d.pence), 1);
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap: S[2], height: 150 }}>
+      {data.map(d => {
+        // Headroom, so the tallest bar is not flush with the ceiling and the
+        // shortest is still visibly a bar rather than a line.
+        const h = 0.16 + (d.pence / max) * 0.72;
+        const label = new Date(`${d.month}-01T00:00:00Z`)
+          .toLocaleDateString('en-GB', { month: 'short' });
+        return (
+          <div key={d.month} style={{
+            flex: 1, maxWidth: 56, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', gap: S[2], height: '100%', justifyContent: 'flex-end',
+          }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: D.dim,
+                           fontVariantNumeric: 'tabular-nums' }}>
+              {money(d.pence, currency)}
+            </span>
+            <div
+              title={`${label}: ${money(d.pence, currency)}`}
+              style={{
+                width: '100%', height: `${h * 100}%`,
+                background: SERIES[0],
+                borderRadius: `${R.pill}px ${R.pill}px 3px 3px`,
+                minHeight: 6,
+              }}
+            />
+            <span style={{ fontSize: 11, color: D.faint }}>{label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** How much of the picture is missing, said plainly. */
+function Provenance({ p }: { p: CreatorPerformance }) {
+  if (p.missingMetrics === 0) return null;
+  return (
+    <motion.div variants={rise}>
+      <Card tone="inset">
+        <div style={{ display: 'flex', gap: S[3], alignItems: 'flex-start' }}>
+          <Info size={16} strokeWidth={2} aria-hidden style={{ color: D.warn, flexShrink: 0, marginTop: 2 }} />
+          <p style={{ fontSize: 13.5, color: D.dim, margin: 0, lineHeight: 1.6 }}>
+            {p.missingMetrics} of your {p.campaignsTotal === 1 ? 'campaign' : 'campaigns'}{' '}
+            {p.missingMetrics === 1 ? 'has' : 'have'} no figures recorded yet, so the totals
+            below are lower than what you actually did. Signal enters these by hand after a
+            campaign goes live — ask your manager if something looks missing.
+          </p>
+        </div>
+      </Card>
+    </motion.div>
+  );
+}
+
+export default function Performance({ user, onNavigate }: Props) {
+  const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let live = true;
+    getCreatorCampaigns(user.id)
+      .then(c => { if (live) setCampaigns(c); })
+      .catch(() => null)
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [user.id]);
+
+  const p = useMemo(() => rollUpPerformance(campaigns), [campaigns]);
+  const currency = campaigns[0]?.currency ?? 'GBP';
+  const hasAnything = p.campaignsTotal > 0;
+
+  if (loading) return <PageSkeleton />;
+
+  if (!hasAnything) {
+    return (
+      <Page>
+        <PageHead
+          eyebrow="Performance"
+          title="Nothing to measure yet"
+          lede="Once you have run a campaign with Signal, what it did shows up here — reach, engagement and what you earned, month by month."
+        />
+        <motion.div variants={rise}>
+          <Card>
+            <Empty
+              icon={<BarChart3 size={22} strokeWidth={1.6} />}
+              title="No campaigns behind you"
+              body="Express interest in an opportunity and this page fills itself in as the work goes live."
+            />
+          </Card>
+        </motion.div>
+      </Page>
+    );
+  }
+
+  return (
+    <Page>
+      <PageHead
+        eyebrow="Performance"
+        title={p.views > 0 ? `${compact(p.views)} views from your work` : 'Your work so far'}
+        lede="What your campaigns did, and what they paid. Every figure here was recorded by Signal after the content went live."
+      />
+
+      <Provenance p={p} />
+
+      <Grid min={150}>
+        <Stat label="Total views" value={p.views} tone="hero" />
+        <Stat label="Engagements" value={p.engagements} />
+        <Stat label="Campaigns completed" value={p.campaignsCompleted}
+              hint={`of ${p.campaignsTotal} total`} onOpen={() => onNavigate?.('deals')} />
+        <Stat label="Earned" value={Math.round(p.earnedPence / 100)} format="money"
+              onOpen={() => onNavigate?.('earnings')} />
+      </Grid>
+
+      <Grid min={300}>
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle action="Money" onAction={() => onNavigate?.('earnings')}>
+              What you were paid
+            </SectionTitle>
+            {p.byMonth.length === 0 ? (
+              <Empty title="No payments yet"
+                     body="Money shows here once a campaign has actually been paid — not when it is invoiced." />
+            ) : (
+              <MonthBars data={p.byMonth} currency={currency} />
+            )}
+          </Card>
+        </motion.div>
+
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle>Where the reach came from</SectionTitle>
+            {p.byPlatform.length === 0 ? (
+              <Empty title="No figures yet"
+                     body="Reach is recorded per campaign once the content is live." />
+            ) : (
+              <div style={{ display: 'grid', gap: S[3] }}>
+                {p.byPlatform.map((row, i) => {
+                  const share = p.views > 0 ? (row.views / p.views) * 100 : 0;
+                  return (
+                    <div key={row.platform}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between',
+                                    alignItems: 'baseline', marginBottom: 6 }}>
+                        <span style={{ fontSize: 13.5, fontWeight: 600, color: D.text }}>{row.platform}</span>
+                        <span style={{ fontSize: 13, color: D.faint, fontVariantNumeric: 'tabular-nums' }}>
+                          {compact(row.views)} · {share.toFixed(0)}%
+                        </span>
+                      </div>
+                      <div style={{ height: 8, borderRadius: R.pill, background: D.inset, overflow: 'hidden' }}>
+                        <div style={{
+                          width: `${Math.max(share, 2)}%`, height: '100%',
+                          background: SERIES[i % SERIES.length], borderRadius: R.pill,
+                        }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </motion.div>
+      </Grid>
+
+      <Grid min={300}>
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle>Your best piece of work</SectionTitle>
+            {!p.best ? (
+              <Empty title="Not enough to compare"
+                     body="Once two campaigns have figures against them, the stronger one shows here." />
+            ) : (
+              <>
+                <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
+                            textTransform: 'uppercase', color: D.faint, margin: 0 }}>
+                  {p.best.brand}
+                </p>
+                <h3 className="syne" style={{ fontSize: 22, fontWeight: 800, color: D.text,
+                                              margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em' }}>
+                  {p.best.title}
+                </h3>
+                <p style={{ fontSize: 14, color: D.dim, margin: `${S[2]}px 0 0` }}>
+                  {compact(p.best.views)} views
+                </p>
+                {p.best.url && (
+                  <a href={p.best.url} target="_blank" rel="noreferrer" style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: S[3],
+                    fontSize: 13, fontWeight: 600, color: D.accent, textDecoration: 'none',
+                  }}>
+                    <ExternalLink size={13} strokeWidth={2} aria-hidden /> Open it
+                  </a>
+                )}
+              </>
+            )}
+          </Card>
+        </motion.div>
+
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle>How you are doing</SectionTitle>
+            <div style={{ display: 'grid', gap: S[3] }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13.5, color: D.dim }}>Engagement rate</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: D.text,
+                               fontVariantNumeric: 'tabular-nums' }}>
+                  {/* Never 0%. Nobody has an engagement rate of zero. */}
+                  {p.engagementRate === null ? '—' : `${p.engagementRate.toFixed(1)}%`}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13.5, color: D.dim }}>Clicks recorded</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: D.text,
+                               fontVariantNumeric: 'tabular-nums' }}>
+                  {p.clicks > 0 ? compact(p.clicks) : '—'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13.5, color: D.dim }}>Campaigns finished</span>
+                {p.completionRate === null ? (
+                  <span style={{ fontSize: 15, fontWeight: 700, color: D.text }}>—</span>
+                ) : (
+                  <Pill tone={p.completionRate >= 80 ? 'live' : p.completionRate >= 50 ? 'waiting' : 'late'}>
+                    {p.completionRate.toFixed(0)}%
+                  </Pill>
+                )}
+              </div>
+            </div>
+            <p style={{ fontSize: 12.5, color: D.faint, margin: `${S[4]}px 0 0`, lineHeight: 1.6 }}>
+              Finished counts campaigns you saw through against the ones you were actually
+              given — not against every shortlist you appeared on.
+            </p>
+          </Card>
+        </motion.div>
+      </Grid>
+    </Page>
+  );
+}

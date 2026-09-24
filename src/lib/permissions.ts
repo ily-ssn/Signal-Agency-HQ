@@ -38,8 +38,9 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
  * place the work is visible to them.
  */
 export type CreatorPage =
-  | 'home' | 'opportunities' | 'deals' | 'earnings'
-  | 'media-kit' | 'notifications' | 'support' | 'settings';
+  | 'home' | 'opportunities' | 'deals' | 'content' | 'earnings'
+  | 'performance' | 'media-kit' | 'profile' | 'growth'
+  | 'notifications' | 'support' | 'settings';
 
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
   { id: 'overview',      label: 'Dashboard',       section: 'Overview'  },
@@ -56,13 +57,33 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'security',      label: 'Security'                            },
 ];
 
+/**
+ * The creator's working day, in the order they live it.
+ *
+ * WORK is the loop: something comes in, you accept it, you make the thing,
+ * you get paid. CONTENT sits between Campaigns and Money because that is
+ * where the actual labour is, and it used to be buried one level down inside
+ * a campaign — so "what do I owe this week" meant opening four campaigns.
+ *
+ * WHAT IS DELIBERATELY NOT TOP-LEVEL. Contracts live inside a campaign,
+ * because an agreement with no campaign around it is a document nobody can
+ * act on. The calendar is Home and Campaigns. Rate guidance is Money and
+ * Profile. The assistant is embedded where the numbers are rather than being
+ * a room you visit. Academy and resources are Growth. Each of those was a
+ * sidebar entry in an earlier sketch and each one cost more in navigation
+ * than it returned.
+ */
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [
   { id: 'home',          label: 'Home',          section: 'Overview' },
-  { id: 'notifications', label: 'Notifications'                      },
   { id: 'opportunities', label: 'Opportunities', section: 'Work'     },
   { id: 'deals',         label: 'Campaigns'                          },
+  { id: 'content',       label: 'Content'                            },
   { id: 'earnings',      label: 'Money'                              },
-  { id: 'media-kit',     label: 'Media Kit',     section: 'Profile'  },
+  { id: 'performance',   label: 'Performance'                        },
+  { id: 'media-kit',     label: 'Media Kit',     section: 'You'      },
+  { id: 'profile',       label: 'Profile'                            },
+  { id: 'growth',        label: 'Growth'                             },
+  { id: 'notifications', label: 'Notifications', section: 'Account'  },
   { id: 'support',       label: 'Support'                            },
   { id: 'settings',      label: 'Settings'                           },
 ];
@@ -70,7 +91,8 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
 // Nav items always visible in the creator sidebar; the rest sit behind "More".
 // Shared with AppShellSkeleton so the pre-paint matches the live sidebar.
 export const CREATOR_PRIMARY_NAV_IDS: CreatorPage[] = [
-  'home', 'notifications', 'opportunities', 'deals', 'earnings', 'media-kit', 'support',
+  'home', 'opportunities', 'deals', 'content', 'earnings',
+  'performance', 'media-kit', 'profile', 'growth',
 ];
 
 export function getRoleLabel(role: UserRole): string {
