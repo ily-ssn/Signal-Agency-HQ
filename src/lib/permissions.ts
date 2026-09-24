@@ -23,7 +23,13 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
  * they have no Airtable login.
  */
 export type AgencyPage =
-  | 'overview' | 'registrations' | 'roster' | 'campaigns' | 'approval' | 'comms' | 'invoices' | 'payouts' | 'email' | 'documents' | 'team' | 'security' | 'bugs' | 'growth-inbox';
+  | 'overview' | 'registrations' | 'roster' | 'campaigns' | 'approval' | 'comms'
+  | 'invoices' | 'payouts' | 'email' | 'documents' | 'team' | 'security' | 'bugs'
+  | 'growth-inbox'
+  // Signal Management — the Airtable CRM
+  | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
+  | 'crm-deals' | 'crm-finance' | 'crm-applications'
+  | 'followups' | 'calendar';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -42,20 +48,48 @@ export type CreatorPage =
   | 'performance' | 'media-kit' | 'profile' | 'growth'
   | 'notifications' | 'support' | 'settings';
 
+/**
+ * Signal Management, grouped the way the team actually works.
+ *
+ * CREATOR MANAGEMENT and PARTNERSHIPS are the two halves of the agency:
+ * people Signal represents, and the companies who pay them. OPERATIONS is
+ * the daily work that cuts across both — what is due, what is owed, what is
+ * on the calendar. SYSTEM is everything you touch once a month.
+ *
+ * The CRM pages read Airtable, which is the operational source of truth.
+ * The Signal-native pages (Applications, Content Approval, Invoices,
+ * Payouts) read Supabase, which owns accounts, approvals and money. Both
+ * appear in the same sidebar because a manager does not care which system a
+ * screen is backed by.
+ */
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
-  { id: 'overview',      label: 'Dashboard',       section: 'Overview'  },
-  { id: 'campaigns',     label: 'Campaigns',       section: 'Campaigns' },
-  { id: 'registrations', label: 'Applications',    section: 'Creators' },
-  { id: 'roster',        label: 'Roster'                                },
-  { id: 'approval',      label: 'Content Approval'                     },
-  { id: 'growth-inbox',  label: 'Growth Requests'                      },
-  { id: 'comms',         label: 'Messages'                             },
-  { id: 'email',         label: 'Email',           section: 'Studio'   },
-  { id: 'invoices',      label: 'Invoices'                            },
-  { id: 'payouts',       label: 'Payouts'                             },
-  { id: 'documents',     label: 'Documents'                           },
-  { id: 'team',          label: 'Team',            section: 'Access'   },
-  { id: 'security',      label: 'Security'                            },
+  { id: 'overview',        label: 'Overview',         section: 'Overview' },
+
+  { id: 'crm-creators',    label: 'Creators',         section: 'Creator Management' },
+  { id: 'registrations',   label: 'Applications'      },
+  { id: 'crm-candidates',  label: 'Campaign Candidates' },
+  { id: 'roster',          label: 'Signal Roster'     },
+
+  { id: 'crm-brands',      label: 'Brands',           section: 'Partnerships' },
+  { id: 'crm-campaigns',   label: 'Campaigns'         },
+  { id: 'crm-deals',       label: 'Deals'             },
+
+  { id: 'followups',       label: 'Follow-ups',       section: 'Operations' },
+  { id: 'approval',        label: 'Content Approval'  },
+  { id: 'crm-finance',     label: 'Finance'           },
+  { id: 'calendar',        label: 'Calendar'          },
+  { id: 'growth-inbox',    label: 'Growth Requests'   },
+  { id: 'comms',           label: 'Messages'          },
+
+  { id: 'campaigns',       label: 'Campaign Workspace', section: 'Studio' },
+  { id: 'email',           label: 'Email'             },
+  { id: 'invoices',        label: 'Invoices'          },
+  { id: 'payouts',         label: 'Payouts'           },
+  { id: 'documents',       label: 'Documents'         },
+
+  { id: 'team',            label: 'Team',             section: 'System' },
+  { id: 'security',        label: 'Security'          },
+  { id: 'bugs',            label: 'Bugs & Errors'     },
 ];
 
 /**

@@ -12,21 +12,34 @@ import {
   UserPlus,
   Download,
   Presentation,
+  Building2,
   X,
 } from 'lucide-react';
+import { globalSearch, str, CREATOR_FIELDS, BRAND_FIELDS } from '../../lib/crm';
 
 interface Props {
   onClose: () => void;
-  onNavigate: (page: string) => void;
+  onNavigate: (page: string, id?: string | null) => void;
   pages: Array<{ id: string; label: string }>;
+  /**
+   * Search the CRM as well as the page list.
+   *
+   * Staff only — a creator's palette must never reach the CRM, and the
+   * server refuses it regardless, but there is no reason to ask.
+   */
+  searchCrm?: boolean;
 }
 
 interface ResultItem {
   id: string;
   label: string;
   icon: React.ElementType;
-  section: 'pages' | 'actions';
+  section: 'pages' | 'actions' | 'crm';
   action?: () => void;
+  /** For a CRM hit: which page opens it, and which record. */
+  page?: string;
+  recordId?: string;
+  sub?: string;
 }
 
 interface Toast {
@@ -60,7 +73,7 @@ const QUICK_ACTIONS = [
   { id: 'generate-pitch', label: 'Generate Pitch', icon: Presentation },
 ];
 
-export default function CommandPalette({ onClose, onNavigate, pages }: Props) {
+export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }: Props) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -89,7 +102,51 @@ export default function CommandPalette({ onClose, onNavigate, pages }: Props) {
     section: 'actions' as const,
   }));
 
-  const allResults: ResultItem[] = [...filteredPages, ...filteredActions];
+  /**
+   * CRM hits, debounced.
+   *
+   * 280ms and a two-character floor: Airtable allows five requests a second
+   * per base, and firing on every keystroke spends that budget on prefixes
+   * nobody searched for. A stale response is dropped rather than rendered —
+   * typing "gym" then "gymshark" must not end up showing the results for
+   * "gym" because they came back second.
+   */
+  const [crmHits, setCrmHits] = useState<ResultItem[]>([]);
+
+  useEffect(() => {
+    if (!searchCrm || query.trim().length < 2) { setCrmHits([]); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      void globalSearch(query.trim()).then(groups => {
+        if (!live) return;
+        const items: ResultItem[] = [];
+        for (const g of groups) {
+          for (const rec of g.records) {
+            const isCreator = g.table === 'creators';
+            const label = isCreator
+              ? (str(rec, CREATOR_FIELDS.name) || str(rec, CREATOR_FIELDS.handle))
+              : str(rec, BRAND_FIELDS.company);
+            if (!label) continue;
+            items.push({
+              id: `crm-${rec.id}`,
+              label,
+              sub: isCreator
+                ? [str(rec, CREATOR_FIELDS.niche), str(rec, CREATOR_FIELDS.status)].filter(Boolean).join(' · ')
+                : [str(rec, BRAND_FIELDS.industry), str(rec, BRAND_FIELDS.status)].filter(Boolean).join(' · '),
+              icon: isCreator ? Users : Building2,
+              section: 'crm' as const,
+              page: isCreator ? 'crm-creators' : 'crm-brands',
+              recordId: rec.id,
+            });
+          }
+        }
+        setCrmHits(items);
+      });
+    }, 280);
+    return () => { live = false; clearTimeout(t); };
+  }, [query, searchCrm]);
+
+  const allResults: ResultItem[] = [...filteredPages, ...crmHits, ...filteredActions];
 
   const addToast = useCallback((message: string) => {
     const id = ++toastCounterRef.current;
@@ -101,7 +158,10 @@ export default function CommandPalette({ onClose, onNavigate, pages }: Props) {
 
   const handleSelect = useCallback(
     (item: ResultItem) => {
-      if (item.section === 'pages') {
+      if (item.section === 'crm' && item.page) {
+        onNavigate(item.page, item.recordId);
+        onClose();
+      } else if (item.section === 'pages') {
         onNavigate(item.id);
         onClose();
       } else {
@@ -265,11 +325,20 @@ export default function CommandPalette({ onClose, onNavigate, pages }: Props) {
                     onSelect={handleSelect}
                   />
                 )}
+                {crmHits.length > 0 && (
+                  <Section
+                    label="In the CRM"
+                    items={crmHits}
+                    globalOffset={filteredPages.length}
+                    selectedIndex={selectedIndex}
+                    onSelect={handleSelect}
+                  />
+                )}
                 {filteredActions.length > 0 && (
                   <Section
                     label="Quick Actions"
                     items={filteredActions}
-                    globalOffset={filteredPages.length}
+                    globalOffset={filteredPages.length + crmHits.length}
                     selectedIndex={selectedIndex}
                     onSelect={handleSelect}
                   />

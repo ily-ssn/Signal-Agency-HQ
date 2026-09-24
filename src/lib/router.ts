@@ -48,6 +48,15 @@ const SLUGS: Record<AppPage, string> = {
   bugs:            'bugs',
   approval:        'approvals',
   'growth-inbox':  'growth-requests',
+  'crm-creators':     'creators',
+  'crm-brands':       'brands',
+  'crm-candidates':   'candidates',
+  'crm-campaigns':    'crm-campaigns',
+  'crm-deals':        'deals',
+  'crm-finance':      'finance',
+  'crm-applications': 'crm-applications',
+  followups:          'follow-ups',
+  calendar:           'calendar',
   comms:           'messages',
   invoices:        'invoices',
   payouts:         'payouts',
@@ -91,7 +100,20 @@ const BY_SLUG: Record<string, AppPage> = Object.fromEntries(
 ) as Record<string, AppPage>;
 
 /** Pages that address a single record, as /<slug>/<id>. */
-const DETAIL_PAGES: AppPage[] = ['opportunities', 'deals', 'campaigns'];
+const DETAIL_PAGES: AppPage[] = [
+  'opportunities', 'deals', 'campaigns',
+  // Signal Management. These address an AIRTABLE record, whose id is not a
+  // UUID — see CRM_DETAIL_PAGES below.
+  'crm-creators', 'crm-brands',
+];
+
+/** The detail pages whose record id comes from Airtable rather than Supabase. */
+const CRM_DETAIL_PAGES: AppPage[] = ['crm-creators', 'crm-brands'];
+
+// Airtable record ids look like recXXXXXXXXXXXXXX. Checked as strictly as the
+// UUID below, because an id that fails validation is silently dropped and the
+// detail page then opens on nothing — which reads as a broken link.
+const AIRTABLE_ID_RE = /^rec[A-Za-z0-9]{14,}$/;
 
 // A real UUID, not merely "hex-ish". Record ids are Supabase UUIDs, and the
 // deep-link reader this replaces enforced exactly this — loosening it would
@@ -133,7 +155,10 @@ export function parseAppPath(pathname = window.location.pathname): AppRoute {
   const [slug = '', id = ''] = rest.replace(/^\/+|\/+$/g, '').split('/');
   const page = BY_SLUG[slug];
   if (!page) return { page: 'home', id: null };
-  const valid = id && DETAIL_PAGES.includes(page) && UUID_RE.test(id);
+  const valid = Boolean(
+    id && DETAIL_PAGES.includes(page)
+      && (CRM_DETAIL_PAGES.includes(page) ? AIRTABLE_ID_RE.test(id) : UUID_RE.test(id)),
+  );
   return { page, id: valid ? id : null };
 }
 

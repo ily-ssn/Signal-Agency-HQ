@@ -30,6 +30,10 @@ import {
   D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Row, Empty,
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
+// The CRM half. Loaded lazily and isolated on purpose: it reads Airtable,
+// which can be slow, rate limited or unconfigured, and none of that should
+// be able to empty the Supabase-backed dashboard around it.
+const CrmPulse = React.lazy(() => import('./crm/CrmPulse'));
 
 interface Props {
   user: Profile;
@@ -304,6 +308,13 @@ export default function Overview({ user, onNavigate }: Props) {
           )}
         </Card>
       </div>
+
+      {/* ── The CRM ── */}
+      <React.Suspense fallback={
+        <div className="skeleton" style={{ height: 180, borderRadius: R.card }} />
+      }>
+        <CrmPulse onNavigate={onNavigate} />
+      </React.Suspense>
     </motion.div>
   );
 }

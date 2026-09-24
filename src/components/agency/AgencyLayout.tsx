@@ -4,6 +4,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
   X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck, Megaphone, Sparkles,
+  Building2, Handshake, ListChecks, CalendarDays,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
@@ -32,6 +33,11 @@ const PushNotificationSetup  = React.lazy(() => import('../shared/PushNotificati
 const RegistrationApprovals  = React.lazy(() => import('./RegistrationApprovals'));
 const EmailStudio            = React.lazy(() => import('./EmailStudio'));
 const GrowthInbox            = React.lazy(() => import('./GrowthInbox'));
+const CrmCreators            = React.lazy(() => import('./crm/Creators'));
+const CrmBrands              = React.lazy(() => import('./crm/Brands'));
+const CrmGeneric             = React.lazy(() => import('./crm/GenericTable'));
+const FollowUps              = React.lazy(() => import('./crm/FollowUps'));
+const CrmCalendar            = React.lazy(() => import('./crm/Calendar'));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -49,6 +55,16 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   bugs:          Bug,
   email:         Mail,
   'growth-inbox': Sparkles,
+  // Signal Management — the Airtable CRM
+  'crm-creators':     Users,
+  'crm-brands':       Building2,
+  'crm-candidates':   UserCheck,
+  'crm-campaigns':    Megaphone,
+  'crm-deals':        Handshake,
+  'crm-finance':      DollarSign,
+  'crm-applications': FileText,
+  followups:          ListChecks,
+  calendar:           CalendarDays,
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
@@ -186,8 +202,8 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     if (!sections.includes(sec)) sections.push(sec);
   }
 
-  function navigate(page: AgencyPage) {
-    go(page);
+  function navigate(page: AgencyPage, id?: string | null) {
+    go(page, id);
     setNotifOpen(false);
     setNavSheetOpen(false);
   }
@@ -205,6 +221,15 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'bugs':          return <S fallback={F}><Bugs user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
+      case 'crm-creators':  return <S fallback={F}><CrmCreators onNavigate={navigate} openId={route.id} /></S>;
+      case 'crm-brands':    return <S fallback={F}><CrmBrands onNavigate={navigate} openId={route.id} /></S>;
+      case 'followups':     return <S fallback={F}><FollowUps onNavigate={navigate} /></S>;
+      case 'calendar':      return <S fallback={F}><CrmCalendar onNavigate={navigate} /></S>;
+      case 'crm-candidates':   return <S fallback={F}><CrmGeneric table="candidates" /></S>;
+      case 'crm-campaigns':    return <S fallback={F}><CrmGeneric table="campaigns" /></S>;
+      case 'crm-deals':        return <S fallback={F}><CrmGeneric table="deals" /></S>;
+      case 'crm-finance':      return <S fallback={F}><CrmGeneric table="finance" /></S>;
+      case 'crm-applications': return <S fallback={F}><CrmGeneric table="applications" /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'security':      return <S fallback={F}><Security user={user} /></S>;
@@ -251,7 +276,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5"
             style={{ color: 'var(--text-faint)' }}
           >
-            Agency HQ
+            Management
           </div>
         </div>
 
@@ -659,8 +684,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
         <React.Suspense fallback={null}>
           <CommandPalette
             onClose={() => setPaletteOpen(false)}
-            onNavigate={(page: string) => { navigate(page as AgencyPage); setPaletteOpen(false); }}
+            onNavigate={(page: string, id?: string | null) => {
+              navigate(page as AgencyPage, id);
+              setPaletteOpen(false);
+            }}
             pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.label }))}
+            // Staff only. The server refuses a creator regardless, but there
+            // is no reason to make the request.
+            searchCrm
           />
         </React.Suspense>
       )}

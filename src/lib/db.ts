@@ -3674,6 +3674,69 @@ export async function answerGrowthRequest(
   return true;
 }
 
+// ── The Signal account behind a CRM record ────────────────────
+export interface LinkedAccount {
+  id: string;
+  username: string | null;
+  full_name: string | null;
+  approval_status: string | null;
+  membership: Membership | null;
+}
+
+/**
+ * Find the Signal account for an Airtable creator, if there is one.
+ *
+ * MOST CRM RECORDS HAVE NO ACCOUNT — they are leads, and will be until they
+ * sign. So "not found" is the ordinary answer, not an error.
+ *
+ * Matched on the explicit link first (037), then on email. The link is
+ * deliberate and survives somebody changing their email; the email match is
+ * the fallback that makes the link worth having in the first place, since it
+ * is how the two records are recognised as the same person before anybody
+ * has connected them.
+ *
+ * The media kit URL must come from the Signal USERNAME, never from the
+ * Airtable handle. They are different things: the handle is what they are
+ * called on Instagram, the username is what /kit/<name> resolves. Guessing
+ * one from the other produces a link that 404s for the brand it was sent to.
+ */
+export async function findSignalAccount(
+  opts: { airtableId?: string | null; email?: string | null },
+): Promise<LinkedAccount | null> {
+  if (!isSupabaseConfigured) return null;
+
+  const cols = 'id, username, full_name, approval_status, membership';
+
+  if (opts.airtableId) {
+    const { data } = await supabase
+      .from('profiles').select(cols)
+      .eq('airtable_creator_record_id', opts.airtableId)
+      .maybeSingle();
+    if (data) return data as LinkedAccount;
+  }
+
+  if (opts.email) {
+    const { data } = await supabase
+      .from('profiles').select(cols)
+      .ilike('email', opts.email.trim())
+      .eq('role', 'creator')
+      .maybeSingle();
+    if (data) return data as LinkedAccount;
+  }
+
+  return null;
+}
+
+/** Point a Signal account at its CRM record. Staff only, enforced in 037. */
+export async function linkAirtableCreator(profileId: string, recordId: string | null): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { error } = await supabase.rpc('link_airtable_creator', {
+    p_profile: profileId, p_record: recordId,
+  });
+  if (error) { console.error('[db] linkAirtableCreator:', error.message); return false; }
+  return true;
+}
+
 // ── Bug reports ───────────────────────────────────────────────
 /**
  * File a report, from anywhere, signed in or not.
