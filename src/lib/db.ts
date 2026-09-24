@@ -18,6 +18,7 @@ import type {
 import type { OpportunityInterest } from './opportunities';
 import { track, feeBand } from './observability';
 import { SIGNAL_EMAIL } from './emailTemplate';
+import { suggestHandle, slugifyHandle } from './handle';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -951,7 +952,32 @@ export async function createPendingProfile(authUserId: string, reg: {
   niches?: string[];
 }): Promise<ReviewResult> {
   if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
-  const username = reg.email.split('@')[0].replace(/[^a-z0-9]/gi, '').toLowerCase() + Math.floor(Math.random() * 9000 + 1000);
+  /**
+   * The handle, which is also the media kit's public address.
+   *
+   * This used to be the email's local part plus four random digits. The
+   * digits dodged collisions and made every creator's public link
+   * unguessable — /kit/luxenovastudios said "Creator not found" for an
+   * account that plainly existed, and nothing ever showed them the real one.
+   *
+   * Taken from the social handle they just gave, because that is the name
+   * they are already known by and the one they will read out to a brand.
+   * Collisions are checked against the handles already taken and resolved
+   * readably (`-2`), not with noise.
+   */
+  const { data: nearby } = await supabase
+    .from('profiles')
+    .select('username')
+    .ilike('username', `${slugifyHandle(reg.instagram_handle || reg.tiktok_handle || reg.youtube_handle || reg.full_name || reg.email.split('@')[0])}%`);
+
+  const username = suggestHandle(
+    {
+      socialHandle: reg.instagram_handle || reg.tiktok_handle || reg.youtube_handle,
+      fullName: reg.full_name,
+      email: reg.email,
+    },
+    ((nearby ?? []) as { username: string }[]).map(r => r.username),
+  );
 
   // What the person actually filled in. NOT role, NOT approval_status.
   //
@@ -3156,6 +3182,35 @@ export async function getRoster(): Promise<RosterEntry[]> {
       total_campaigns: total.get(String(p.id)) ?? 0,
     };
   });
+}
+
+// ── Handles ───────────────────────────────────────────────────
+/**
+ * Is this handle free? Asked before the person presses save, using the same
+ * rules the write enforces — rather than two implementations that disagree
+ * at the worst moment.
+ */
+export async function isHandleAvailable(handle: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
+  const { data, error } = await supabase.rpc('handle_available', { p_handle: handle });
+  if (error) { console.error('[db] isHandleAvailable:', error.message); return false; }
+  return Boolean(data);
+}
+
+/**
+ * Take a handle. Checked and written in ONE statement server-side, because
+ * checking here and writing there is a race: two people registering in the
+ * same second both see "free".
+ */
+export async function claimUsername(handle: string): Promise<{ ok: boolean; handle?: string; reason?: string }> {
+  if (!isSupabaseConfigured) return { ok: true, handle };
+  const { data, error } = await supabase.rpc('claim_username', { p_handle: handle });
+  if (error) {
+    console.error('[db] claimUsername:', error.message);
+    // These come from RAISE EXCEPTION and are written for the person.
+    return { ok: false, reason: error.message.replace(/^.*?:\s*/, '') };
+  }
+  return { ok: true, handle: data as string };
 }
 
 // ── Bug reports ───────────────────────────────────────────────

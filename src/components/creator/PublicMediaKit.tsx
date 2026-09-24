@@ -372,13 +372,19 @@ export default function PublicMediaKit() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           style={{
-            // The creator's banner when they have one; flat acid otherwise.
-            // A dark scrim sits over an uploaded image so the name stays
-            // readable whatever they chose — a photo that swallows the
-            // creator's own name is worse than no photo.
+            // The creator's banner when they have one, behind a dark scrim so
+            // the name stays readable whatever photo they chose.
+            //
+            // THE FALLBACK USED TO BE FLAT LIME, and every piece of text in
+            // this header — the name, the handle, the location — is coloured
+            // for a dark background. So a creator who had not uploaded a
+            // banner got near-white on #cff723, about 1.7:1, on the one page
+            // a brand actually opens. It is now dark with the lime as a glow,
+            // which is what those text colours were written for, and the kit
+            // reads the same whether or not there is a banner.
             background: profile.banner_url
               ? `linear-gradient(rgba(10,10,10,0.55), rgba(10,10,10,0.75)), url(${JSON.stringify(profile.banner_url)}) center/cover`
-              : 'var(--accent)',
+              : 'radial-gradient(120% 95% at 50% -25%, rgba(207,247,35,0.30), rgba(207,247,35,0) 62%), #0d0e0b',
             borderRadius: '0 0 28px 28px',
             padding: '36px 28px 28px',
             marginBottom: 32,
