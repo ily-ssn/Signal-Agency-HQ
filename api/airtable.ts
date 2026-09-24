@@ -250,6 +250,68 @@ export async function createRecord(
   }) as AirtableRecord;
 }
 
+/**
+ * One minimal call per table, reporting what came back.
+ *
+ * WHY THIS EXISTS. "Signal could not reach the CRM" covers a dozen different
+ * causes — a token without this base in its scope, a table id that has moved,
+ * a rate limit, a field parameter Airtable rejected — and from the outside
+ * they look identical. Guessing which one it is, from a screenshot, across a
+ * deploy cycle, is not debugging.
+ *
+ * SAFE TO EXPOSE (to staff). It returns the HTTP status and Airtable's own
+ * error TYPE, never the response body — Airtable echoes request context in
+ * its errors and this module's requests carry the token in a header. The
+ * token itself is reported only as present/absent and its first four
+ * characters, which is enough to spot a value that is not a PAT at all.
+ */
+export async function diagnose(): Promise<{
+  tokenPresent: boolean;
+  tokenLooksRight: boolean;
+  tokenPrefix: string;
+  baseId: string;
+  tables: { table: string; id: string; status: number | string; ok: boolean; airtableError?: string }[];
+}> {
+  const token = process.env.AIRTABLE_TOKEN ?? '';
+  const out: { table: string; id: string; status: number | string; ok: boolean; airtableError?: string }[] = [];
+
+  for (const [name, id] of Object.entries(TABLES)) {
+    if (!token) { out.push({ table: name, id, status: 'no token', ok: false }); continue; }
+    try {
+      const res = await fetch(`${API}/${BASE_ID}/${id}?maxRecords=1`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      let airtableError: string | undefined;
+      if (!res.ok) {
+        // The TYPE only — a short machine string like INVALID_PERMISSIONS or
+        // TABLE_NOT_FOUND. Never the message, which can quote the request.
+        try {
+          const body = await res.json() as { error?: { type?: string } | string };
+          airtableError = typeof body.error === 'string' ? body.error : body.error?.type;
+        } catch { /* not JSON */ }
+      }
+      out.push({ table: name, id, status: res.status, ok: res.ok, airtableError });
+    } catch (e) {
+      out.push({
+        table: name, id,
+        status: (e as Error)?.name === 'TimeoutError' ? 'timeout' : 'unreachable',
+        ok: false,
+      });
+    }
+  }
+
+  return {
+    tokenPresent: Boolean(token),
+    // A PAT starts with `pat`. An old API key starts with `key` and was
+    // switched off by Airtable in 2024, which fails in a way nothing says.
+    tokenLooksRight: token.startsWith('pat'),
+    tokenPrefix: token ? token.slice(0, 3) : '',
+    baseId: BASE_ID,
+    tables: out,
+  };
+}
+
 // ── Formula helpers ──────────────────────────────────────────────────────────
 /**
  * Quote a value for an Airtable formula.

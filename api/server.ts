@@ -7,7 +7,7 @@ import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
-  isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q,
+  isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose,
   type TableKey, type AirtableRecord,
 } from './airtable.js';
 
@@ -1008,6 +1008,21 @@ app.get('/api/crm-search', crmLimiter, verifyAuth, staffOnly, async (req, res) =
         .catch(() => ({ table: t, records: [] as AirtableRecord[] }))));
     res.json({ results: pages });
   } catch (e) { crmFail(res, e); }
+});
+
+/**
+ * What the CRM actually said, per table. Staff only.
+ *
+ * /api/health reports whether a token EXISTS. This reports whether it WORKS,
+ * which is a different question and the one that was unanswerable.
+ */
+app.get('/api/crm-diagnose', crmLimiter, verifyAuth, staffOnly, async (_req, res) => {
+  try {
+    res.json(await diagnose());
+  } catch (e) {
+    console.error('[crm-diagnose]', (e as Error)?.message);
+    res.status(502).json({ error: 'The diagnosis itself failed. Check the function logs.' });
+  }
 });
 
 app.get('/api/health', (_req, res) => res.json({
