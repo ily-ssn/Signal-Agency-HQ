@@ -18,15 +18,39 @@ const state = {
   ungranted: new Set<string>(),
   updates: [] as string[][],
   rowExists: true,
+  /** Mirrors the real table: these columns are NOT NULL. */
+  notNull: ['full_name', 'email'],
+  inserts: [] as Record<string, unknown>[],
 };
 
 vi.mock('./supabaseClient', () => {
   const build = () => {
     let patch: Record<string, unknown> = {};
+    let isInsert = false;
+    const run = () => {
+      const named = Object.keys(patch);
+      state.updates.push(named.slice().sort());
+      if (isInsert) state.inserts.push({ ...patch });
+      const bad = named.filter(k => state.ungranted.has(k));
+      const missing = state.notNull.find(c => !patch[c]);
+      if (bad.length) {
+        return { data: null, error: { message: 'permission denied for table pending_registrations' } };
+      }
+      if (isInsert && missing) {
+        // What the real table says, word for word.
+        return { data: null, error: { message: `null value in column "${missing}" of relation "pending_registrations" violates not-null constraint` } };
+      }
+      return { data: state.rowExists || isInsert ? [{ id: 'reg-1' }] : [], error: null };
+    };
     const q = {
       update(p: Record<string, unknown>) { patch = p; return q; },
-      insert(p: Record<string, unknown>) { patch = p; return q; },
+      insert(p: Record<string, unknown>) { patch = p; isInsert = true; return q; },
       eq() { return q; },
+      // The real builder is a thenable: `await supabase.from(x).insert(y)`
+      // resolves without any .select(). Without this the fake silently
+      // "succeeded" on every insert, which is its own little version of the
+      // bug being tested.
+      then(resolve: (v: unknown) => unknown) { return resolve(run()); },
       select() {
         // A write if a patch was staged, otherwise a read (getMyApplicationStatus).
         if (Object.keys(patch).length === 0) {
@@ -36,12 +60,7 @@ vi.mock('./supabaseClient', () => {
           };
           return read;
         }
-        const named = Object.keys(patch);
-        state.updates.push(named.slice().sort());
-        const bad = named.filter(k => state.ungranted.has(k));
-        const result = bad.length
-          ? { data: null, error: { message: 'permission denied for table pending_registrations' } }
-          : { data: state.rowExists ? [{ id: 'reg-1' }] : [], error: null };
+        const result = run();
         return {
           limit: () => Promise.resolve(result),
           then: (r: (v: unknown) => unknown) => r(result),
@@ -61,7 +80,9 @@ const { saveApplication } = await import('./db');
 beforeEach(() => {
   state.ungranted = new Set();
   state.updates = [];
+  state.inserts = [];
   state.rowExists = true;
+  state.notNull = ['full_name', 'email'];
 });
 
 describe('saving an application', () => {
@@ -104,6 +125,40 @@ describe('saving an application', () => {
     const res = await saveApplication('user-1', { display_name: 'Nia', email: 'nia@example.com' }, false);
     expect(res.ok).toBe(false);
     expect(res.error).toBeTruthy();
+  });
+
+  it('creates the row for an applicant who has none — the email-signup case', async () => {
+    // No row yet: the UPDATE matches nothing and the INSERT has to stand on
+    // its own. pending_registrations.full_name is NOT NULL and the form never
+    // collects a field by that name, so this used to fail for EVERY creator
+    // who signed up with an email address instead of Google.
+    state.rowExists = false;
+    const res = await saveApplication('user-1', {
+      display_name: 'shayne', legal_name: 'shayne lewis',
+      email: 'luxenovastudios@gmail.com', country: 'GB', city: 'London',
+    }, false);
+    expect(res.ok).toBe(true);
+    expect(state.inserts).toHaveLength(1);
+    expect(state.inserts[0].full_name).toBe('shayne lewis');
+    expect(state.inserts[0].user_id).toBe('user-1');
+  });
+
+  it('falls back through the names it does have', async () => {
+    state.rowExists = false;
+    await saveApplication('user-1', { display_name: 'shayne', email: 'lux@gmail.com' }, false);
+    expect(state.inserts[0].full_name).toBe('shayne');
+
+    state.inserts = [];
+    await saveApplication('user-1', { email: 'lux@gmail.com' }, false);
+    expect(state.inserts[0].full_name).toBe('lux');
+  });
+
+  it('names the missing field rather than saying nothing useful', async () => {
+    state.rowExists = false;
+    state.notNull = ['country'];
+    const res = await saveApplication('user-1', { display_name: 'shayne', email: 'a@b.com' }, false);
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/country/i);
   });
 
   it('marks a submitted application as pending, with a timestamp', async () => {

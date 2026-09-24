@@ -2759,9 +2759,30 @@ export async function saveApplication(
 
   if (!updateErr && updated && updated.length > 0) return { ok: true };
 
+  // CREATING the row is not the same as updating one, and this is where the
+  // difference bit.
+  //
+  // `full_name` and `email` are NOT NULL on pending_registrations. The form
+  // asks for a CREATOR NAME (display_name) and a FULL LEGAL NAME (legal_name)
+  // and never sets full_name at all — so an applicant who already had a row
+  // (the sign-up trigger creates one with full_name filled in) saved fine,
+  // and an applicant with NO row could not get past step one, ever. Which is
+  // every creator who signs up with email rather than Google.
+  //
+  // It is derived rather than demanded: their legal name if they gave one,
+  // otherwise the name they go by, otherwise the local part of their address.
+  // Asking for a third name on a form that already has two would be the wrong
+  // answer to a database constraint.
+  const insertRow: Record<string, unknown> = { ...patch, user_id: userId };
+  if (!insertRow.full_name) {
+    insertRow.full_name =
+      (draft.legal_name || draft.display_name || String(draft.email ?? '').split('@')[0] || 'Creator');
+  }
+  if (!insertRow.email && draft.email) insertRow.email = draft.email;
+
   const error = updateErr ?? (await supabase
     .from('pending_registrations')
-    .insert({ ...patch, user_id: userId })).error;
+    .insert(insertRow)).error;
 
   if (error) {
     // The columns, not just the message. Postgres says "permission denied for
@@ -2771,6 +2792,21 @@ export async function saveApplication(
     console.error('[db] saveApplication refused:', error.message,
       '\n  columns sent:', Object.keys(patch).sort().join(', '),
       '\n  if this says "permission denied", the database has not had migration 030/031 yet.');
+    // A missing required field is the applicant's to fix, and naming it is
+    // the difference between a form they can finish and one they cannot.
+    // This was hidden inside the catch-all below for as long as it existed,
+    // because "violates not-null constraint" matches /violates/.
+    const notNull = error.message.match(/null value in column "([a-z_]+)"/i);
+    if (notNull) {
+      const FIELD_NAMES: Record<string, string> = {
+        full_name: 'your name', email: 'your email address',
+        display_name: 'the name you go by', country: 'your country',
+      };
+      return {
+        ok: false,
+        error: `Signal needs ${FIELD_NAMES[notNull[1]] ?? notNull[1].replace(/_/g, ' ')} before this can be saved.`,
+      };
+    }
     // A duplicate email is the one failure an applicant can act on.
     if (/unique_email_registration|duplicate key/i.test(error.message)) {
       return { ok: false, error: 'There is already an application with that email address.' };
