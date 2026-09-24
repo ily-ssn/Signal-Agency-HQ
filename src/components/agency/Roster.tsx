@@ -1,0 +1,439 @@
+/**
+ * Signal — the roster.
+ *
+ * Everyone Signal has, and what is true about them TODAY.
+ *
+ * NOT THE APPLICATIONS PAGE. That one is a queue: people waiting for a
+ * decision, and it empties as decisions are made. This is the opposite — it
+ * only fills, and it answers the questions a manager actually has in front of
+ * a brand: who covers fitness, who is free, who is already on three
+ * campaigns, what does she charge, who will she not work with.
+ *
+ * IT READS PROFILES, NOT APPLICATIONS. An application is a snapshot of what
+ * somebody typed the day they applied. The profile is what is true now, and
+ * every edit a creator makes in their own settings lands there — so this page
+ * follows them rather than freezing them at the moment they signed up. The
+ * application is still joined on for the handful of things only it holds:
+ * rates, the categories somebody refuses, brands they have worked with.
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
+  Mail, X, Ban, Sparkles,
+} from 'lucide-react';
+import type { Profile } from '../../types';
+import { getRoster, type RosterEntry } from '../../lib/db';
+import { F, S, R, Flag, Picker } from '../shared/formKit';
+import { isoForCountryName } from '../../lib/geo';
+
+interface Props { user: Profile }
+
+const FILTERS = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'live', label: 'On a campaign now' },
+  { value: 'free', label: 'Free to book' },
+  { value: 'pending', label: 'Waiting on a decision' },
+] as const;
+
+function compact(n: number | null | undefined): string {
+  if (!n) return '—';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace('.0', '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace('.0', '')}K`;
+  return String(n);
+}
+
+function reach(c: RosterEntry): number {
+  return (c.instagram_followers ?? 0) + (c.tiktok_followers ?? 0) + (c.youtube_subscribers ?? 0);
+}
+
+export default function Roster({ user }: Props) {
+  void user;
+  const [rows, setRows] = useState<RosterEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<string>('all');
+  const [niche, setNiche] = useState('');
+  const [open, setOpen] = useState<RosterEntry | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setRows(await getRoster());
+    setLoading(false);
+  }
+  useEffect(() => { void load(); }, []);
+
+  const niches = useMemo(() => {
+    const all = new Set<string>();
+    for (const r of rows) {
+      if (r.niche) all.add(r.niche);
+      for (const n of r.niches ?? []) all.add(n);
+    }
+    return [...all].sort();
+  }, [rows]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter(r => {
+      if (filter === 'live' && r.live_campaigns === 0) return false;
+      if (filter === 'free' && r.live_campaigns > 0) return false;
+      if (filter === 'pending' && r.approval_status === 'approved') return false;
+      if (niche) {
+        const has = r.niche === niche || (r.niches ?? []).includes(niche);
+        if (!has) return false;
+      }
+      if (!q) return true;
+      return [r.full_name, r.email, r.username, r.location, r.city, r.niche,
+              r.instagram_handle, r.tiktok_handle, r.youtube_handle]
+        .some(v => String(v ?? '').toLowerCase().includes(q));
+    });
+  }, [rows, query, filter, niche]);
+
+  const totals = useMemo(() => ({
+    people: rows.length,
+    live: rows.filter(r => r.live_campaigns > 0).length,
+    reach: rows.reduce((n, r) => n + reach(r), 0),
+  }), [rows]);
+
+  return (
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 96 }}>
+      <motion.div
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+        style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[4], marginBottom: S[5] }}
+      >
+        <div>
+          <h1 className="syne" style={{ fontSize: 22, fontWeight: 800, color: F.text, margin: 0, letterSpacing: '-0.02em' }}>
+            Roster
+          </h1>
+          <p style={{ fontSize: 13.5, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
+            Everyone Signal has, as they are today. Edits a creator makes in their
+            own settings show up here.
+          </p>
+        </div>
+        <button
+          onClick={() => void load()}
+          disabled={loading}
+          aria-label="Reload the roster"
+          style={{
+            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
+            padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
+          }}
+        >
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} style={{ color: F.faint }} aria-hidden />
+        </button>
+      </motion.div>
+
+      {/* What the roster is, in three numbers. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: S[3], marginBottom: S[5] }}>
+        {[
+          { label: 'Creators', value: String(totals.people) },
+          { label: 'On a campaign', value: String(totals.live) },
+          { label: 'Combined reach', value: compact(totals.reach) },
+        ].map(s => (
+          <div key={s.label} style={{
+            background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, padding: S[4],
+          }}>
+            <div className="syne" style={{ fontSize: 24, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
+              {s.value}
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: F.faint, marginTop: 2 }}>
+              {s.label}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Find somebody */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S[3], marginBottom: S[5] }}>
+        <div style={{ position: 'relative' }}>
+          <Search size={16} aria-hidden style={{
+            position: 'absolute', left: S[4], top: '50%', transform: 'translateY(-50%)', color: F.faint,
+          }} />
+          <input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search a name, a handle, a city"
+            aria-label="Search the roster"
+            style={{
+              width: '100%', height: 50, boxSizing: 'border-box',
+              background: F.raised, border: `1px solid ${F.line}`, borderRadius: R.control,
+              padding: `0 ${S[4]}px 0 44px`, fontSize: 15, color: F.text,
+              fontFamily: 'inherit', outline: 'none',
+            }}
+          />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: S[3] }}>
+          <Picker
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map(f => ({ value: f.value, label: f.label }))}
+            searchable={false}
+          />
+          <Picker
+            value={niche}
+            onChange={setNiche}
+            options={[{ value: '', label: 'Any category' }, ...niches.map(n => ({ value: n, label: n }))]}
+            placeholder="Any category"
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: S[3] }}>
+          {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 88, borderRadius: R.panel }} />)}
+        </div>
+      ) : shown.length === 0 ? (
+        <div style={{
+          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[3],
+          padding: `${S[8]}px ${S[4]}px`, textAlign: 'center',
+        }}>
+          <Users size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />
+          <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
+            {rows.length === 0
+              ? 'Nobody on the roster yet. Approve an application and they appear here.'
+              : 'Nobody matches that.'}
+          </p>
+          {rows.length > 0 && (
+            <button
+              onClick={() => { setQuery(''); setFilter('all'); setNiche(''); }}
+              style={{
+                background: 'none', border: 'none', color: F.accent, cursor: 'pointer',
+                fontFamily: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3,
+              }}
+            >
+              Clear the filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: S[3] }}>
+          {shown.map((c, i) => (
+            <motion.button
+              key={c.id}
+              type="button"
+              onClick={() => setOpen(c)}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, delay: Math.min(i * 0.03, 0.3) }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: S[4], textAlign: 'left',
+                background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel,
+                padding: S[4], cursor: 'pointer', fontFamily: 'inherit', width: '100%',
+                transition: 'border-color 150ms ease, background-color 150ms ease',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = F.lineHi)}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = F.line)}
+            >
+              <Avatar entry={c} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: F.text }}>{c.full_name}</span>
+                  {c.approval_status !== 'approved' && (
+                    <span style={{
+                      fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
+                      color: '#f5a524', background: 'rgba(245,165,36,0.12)',
+                      border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
+                    }}>
+                      {c.approval_status === 'rejected' ? 'Declined' : 'Pending'}
+                    </span>
+                  )}
+                  {c.live_campaigns > 0 && (
+                    <span style={{
+                      fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
+                      color: F.ok, background: 'rgba(62,207,142,0.10)',
+                      border: '1px solid rgba(62,207,142,0.22)', padding: '2px 7px', borderRadius: R.pill,
+                    }}>
+                      On {c.live_campaigns}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: S[3], marginTop: 3, flexWrap: 'wrap' }}>
+                  {c.niche && <span style={{ fontSize: 12.5, color: F.dim }}>{c.niche}</span>}
+                  {(c.city || c.location) && (
+                    <span style={{ fontSize: 12.5, color: F.faint, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      {isoForCountryName(c.location) && <Flag iso={isoForCountryName(c.location)} width={16} />}
+                      {[c.city, c.location].filter(Boolean).join(', ')}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div className="syne" style={{ fontSize: 16, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
+                  {compact(reach(c))}
+                </div>
+                <div style={{ fontSize: 10.5, color: F.faint, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                  reach
+                </div>
+              </div>
+            </motion.button>
+          ))}
+        </div>
+      )}
+
+      {open && <Detail entry={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function Avatar({ entry }: { entry: RosterEntry }) {
+  const initials = (entry.full_name || '?').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div aria-hidden style={{
+      width: 46, height: 46, borderRadius: R.pill, flexShrink: 0, overflow: 'hidden',
+      background: F.raised, border: `1px solid ${F.line}`,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: 14, fontWeight: 800, color: F.dim,
+    }}>
+      {entry.avatar_url
+        ? <img src={entry.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        : initials}
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', gap: S[4], padding: `10px 0`, borderBottom: `1px solid ${F.line}` }}>
+      <span style={{
+        flex: '0 0 138px', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+        textTransform: 'uppercase', color: F.faint, paddingTop: 2,
+      }}>
+        {label}
+      </span>
+      <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: F.text, lineHeight: 1.6 }}>{children}</div>
+    </div>
+  );
+}
+
+function Val({ v }: { v?: string | number | null }) {
+  const empty = v === null || v === undefined || String(v).trim() === '';
+  return empty ? <span style={{ color: F.faint }}>Not given</span> : <>{String(v)}</>;
+}
+
+/** Everything about one creator, without leaving the roster. */
+function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onClose]);
+
+  const socials = [
+    { Icon: Instagram, handle: c.instagram_handle, n: c.instagram_followers, url: (h: string) => `https://instagram.com/${h}` },
+    { Icon: Music2, handle: c.tiktok_handle, n: c.tiktok_followers, url: (h: string) => `https://tiktok.com/@${h}` },
+    { Icon: Youtube, handle: c.youtube_handle, n: c.youtube_subscribers, url: (h: string) => `https://youtube.com/@${h}` },
+  ].filter(s => s.handle);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${c.full_name} on the roster`}
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.62)',
+        display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: S[4],
+      }}
+    >
+      <motion.div
+        onClick={e => e.stopPropagation()}
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        style={{
+          width: '100%', maxWidth: 620, maxHeight: '86svh', overflowY: 'auto',
+          background: F.surface, border: `1px solid ${F.lineHi}`,
+          borderRadius: R.card, padding: S[5], margin: 'auto',
+          boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: S[4], marginBottom: S[5] }}>
+          <Avatar entry={c} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 800, color: F.text, margin: 0, letterSpacing: '-0.02em' }}>
+              {c.full_name}
+            </h2>
+            <p style={{ fontSize: 13.5, color: F.faint, margin: '3px 0 0' }}>@{c.username}</p>
+          </div>
+          <button onClick={onClose} aria-label="Close"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: F.faint, padding: 4, display: 'flex' }}>
+            <X size={19} aria-hidden />
+          </button>
+        </div>
+
+        {c.bio && (
+          <p style={{ fontSize: 14.5, color: F.dim, lineHeight: 1.65, margin: `0 0 ${S[5]}px` }}>{c.bio}</p>
+        )}
+
+        {socials.length > 0 && (
+          <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap', marginBottom: S[5] }}>
+            {socials.map(({ Icon, handle, n, url }) => (
+              <a
+                key={handle}
+                href={url(String(handle).replace(/^@/, ''))}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: S[2],
+                  background: F.raised, border: `1px solid ${F.line}`, borderRadius: R.pill,
+                  padding: `8px ${S[4]}px`, fontSize: 13.5, color: F.text, textDecoration: 'none',
+                }}
+              >
+                <Icon size={15} strokeWidth={2} aria-hidden style={{ color: F.faint }} />
+                @{String(handle).replace(/^@/, '')}
+                <span style={{ color: F.faint, fontVariantNumeric: 'tabular-nums' }}>{compact(n)}</span>
+              </a>
+            ))}
+          </div>
+        )}
+
+        <Row label="Email"><a href={`mailto:${c.email}`} style={{ color: F.accent }}>{c.email}</a></Row>
+        <Row label="Phone">
+          {c.phone ? <a href={`tel:${c.phone}`} style={{ color: F.accent }}>{c.phone}</a> : <Val v={null} />}
+        </Row>
+        <Row label="Based">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: S[2] }}>
+            {isoForCountryName(c.location) && <Flag iso={isoForCountryName(c.location)} width={18} />}
+            <Val v={[c.city, c.location].filter(Boolean).join(', ') || null} />
+          </span>
+        </Row>
+        <Row label="Categories">
+          <Val v={[c.niche, ...(c.niches ?? []).filter(n => n !== c.niche)].filter(Boolean).join(', ') || null} />
+        </Row>
+        <Row label="Rates"><Val v={c.rate_card} /></Row>
+        <Row label="Will not promote">
+          {c.excluded_categories?.length
+            ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Ban size={14} aria-hidden style={{ color: F.faint }} />
+                {c.excluded_categories.join(', ')}
+              </span>
+            : <span style={{ color: F.faint }}>Nothing excluded</span>}
+        </Row>
+        <Row label="Worked with"><Val v={c.previous_brands} /></Row>
+        <Row label="Would love">
+          {c.dream_brands
+            ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={14} aria-hidden style={{ color: F.faint }} />{c.dream_brands}
+              </span>
+            : <Val v={null} />}
+        </Row>
+        <Row label="Campaigns">
+          {c.total_campaigns === 0
+            ? <span style={{ color: F.faint }}>None yet</span>
+            : `${c.live_campaigns} live · ${c.total_campaigns} in total`}
+        </Row>
+        <Row label="Available">
+          {c.available_for_paid === null || c.available_for_paid === undefined
+            ? <span style={{ color: F.faint }}>Not said</span>
+            : c.available_for_paid ? 'Yes, taking paid work' : 'Not right now'}
+        </Row>
+
+        <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[5]}px 0 0`, lineHeight: 1.6 }}>
+          This is their profile as it stands now — if they change it in their own
+          settings, it changes here.
+        </p>
+      </motion.div>
+    </div>
+  );
+}

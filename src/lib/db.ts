@@ -3056,6 +3056,108 @@ export async function removeCreatorAccount(userId: string): Promise<ReviewResult
   return staffApi('/api/creators/remove', { userId });
 }
 
+/**
+ * The roster: every creator Signal has, as they are TODAY.
+ *
+ * Reads `profiles`, not `pending_registrations`, and that is the whole point.
+ * An application is a snapshot of what somebody typed on the day they
+ * applied; the profile is what is true now. Approving copies one into the
+ * other (026), and every edit a creator makes in their own settings lands on
+ * the profile — so a roster built from applications would show a phone number
+ * from three months ago and a bio they have since rewritten.
+ *
+ * The application is still joined on, for the things only it holds: rates,
+ * the categories somebody refuses, who they have worked with. Those are not
+ * profile columns and a manager needs them in front of the person.
+ */
+export interface RosterEntry {
+  id: string;
+  full_name: string;
+  username: string;
+  email: string;
+  avatar_url?: string | null;
+  approval_status?: string | null;
+  niche?: string | null;
+  niches?: string[] | null;
+  bio?: string | null;
+  location?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  instagram_handle?: string | null;
+  tiktok_handle?: string | null;
+  youtube_handle?: string | null;
+  instagram_followers?: number | null;
+  tiktok_followers?: number | null;
+  youtube_subscribers?: number | null;
+  joined_at?: string | null;
+  /** From the application, which holds what the profile has no column for. */
+  rate_card?: string | null;
+  creator_type?: string | null;
+  excluded_categories?: string[] | null;
+  previous_brands?: string | null;
+  dream_brands?: string | null;
+  available_for_paid?: boolean | null;
+  applied_at?: string | null;
+  /** Campaign counts, so the roster answers "who is actually working". */
+  live_campaigns: number;
+  total_campaigns: number;
+}
+
+export async function getRoster(): Promise<RosterEntry[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const [profRes, appRes, workRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at')
+      .eq('role', 'creator')
+      .order('full_name'),
+    // staff_applications, not the table: 025 removed internal_notes from the
+    // table's SELECT grant, and a column the caller cannot read makes
+    // select('*') fail for everyone, staff included.
+    supabase
+      .from('staff_applications')
+      .select('user_id, phone, city, rate_card, creator_type, excluded_categories, previous_brands, dream_brands, available_for_paid, submitted_at'),
+    supabase
+      .from('staff_campaign_creators')
+      .select('creator_id, state'),
+  ]);
+
+  if (profRes.error) { console.error('[db] getRoster:', profRes.error.message); return []; }
+
+  const apps = new Map<string, Record<string, unknown>>();
+  for (const a of (appRes.data ?? []) as Record<string, unknown>[]) {
+    if (a.user_id) apps.set(String(a.user_id), a);
+  }
+
+  const live = new Map<string, number>();
+  const total = new Map<string, number>();
+  for (const w of (workRes.data ?? []) as { creator_id: string; state: string }[]) {
+    total.set(w.creator_id, (total.get(w.creator_id) ?? 0) + 1);
+    if (['selected', 'in_production', 'delivered', 'live'].includes(w.state)) {
+      live.set(w.creator_id, (live.get(w.creator_id) ?? 0) + 1);
+    }
+  }
+
+  return ((profRes.data ?? []) as Record<string, unknown>[]).map(p => {
+    const a = apps.get(String(p.id)) ?? {};
+    return {
+      ...(p as unknown as RosterEntry),
+      phone: (a.phone as string) ?? null,
+      city: (a.city as string) ?? null,
+      rate_card: (a.rate_card as string) ?? null,
+      creator_type: (a.creator_type as string) ?? null,
+      excluded_categories: (a.excluded_categories as string[]) ?? null,
+      previous_brands: (a.previous_brands as string) ?? null,
+      dream_brands: (a.dream_brands as string) ?? null,
+      available_for_paid: (a.available_for_paid as boolean) ?? null,
+      applied_at: (a.submitted_at as string) ?? null,
+      live_campaigns: live.get(String(p.id)) ?? 0,
+      total_campaigns: total.get(String(p.id)) ?? 0,
+    };
+  });
+}
+
 /** Staff: add a note without making a decision. */
 export async function addApplicationNote(
   registrationId: string,

@@ -17,6 +17,7 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
 const SupportInbox           = React.lazy(() => import('./SupportInbox'));
 const Team                   = React.lazy(() => import('./Team'));
+const Roster                 = React.lazy(() => import('./Roster'));
 const Security               = React.lazy(() => import('./Security'));
 const Campaigns              = React.lazy(() => import('./Campaigns'));
 const CommandPalette         = React.lazy(() => import('../shared/CommandPalette'));
@@ -31,6 +32,7 @@ const EmailStudio            = React.lazy(() => import('./EmailStudio'));
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   registrations: UserCheck,
+  roster:        Users,
   campaigns:     Megaphone,
   approval:      FileText,
   comms:         MessageCircle,
@@ -189,6 +191,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     const F = <PageFallback />;
     switch (activePage) {
       case 'registrations': return <S fallback={F}><RegistrationApprovals user={user} /></S>;
+      case 'roster':        return <S fallback={F}><Roster user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;

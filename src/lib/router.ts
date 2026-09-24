@@ -39,6 +39,7 @@ const SLUGS: Record<AppPage, string> = {
   support:         'support',
   // Staff
   registrations:   'applications',
+  roster:          'roster',
   approval:        'approvals',
   comms:           'messages',
   invoices:        'invoices',
