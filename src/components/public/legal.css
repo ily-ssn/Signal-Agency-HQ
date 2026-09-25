@@ -173,6 +173,31 @@
   text-underline-offset: 3px;
 }
 
+/* The one control on a legal page: reopens the analytics choice. Ink on
+   paper, the site's inverted solid button — lime never goes on paper. */
+.signal-legal .legal-consent-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pub-on-paper);
+  color: var(--pub-paper);
+  font-family: 'Syne', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.signal-legal .legal-consent-btn:hover { background: #040404; }
+
+.signal-legal .legal-consent-btn:focus-visible {
+  outline: 2px solid var(--pub-on-paper);
+  outline-offset: 3px;
+}
+
 /* ── Table ───────────────────────────────────────────────────────────── */
 /* Wrapped so a narrow screen scrolls the table, not the page. */
 

@@ -22,6 +22,7 @@
 
 import * as Sentry from '@sentry/react';
 import posthog from 'posthog-js';
+import { analyticsConsented, onConsentChange } from './consent';
 
 const DSN           = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 const POSTHOG_KEY   = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
@@ -36,23 +37,33 @@ const PROD = import.meta.env.PROD;
 export const sentryEnabled   = Boolean(DSN);
 
 /**
- * PRODUCT ANALYTICS IS OFF, whatever VITE_POSTHOG_KEY holds.
+ * PRODUCT ANALYTICS RUNS ONLY WITH CONSENT.
  *
- * WHY. The Privacy and Cookie Policies say Signal runs no analytics and sets
- * no analytics cookies. With the key set in production, PostHog was running
- * anyway: it stored an identifier in a cookie AND localStorage
- * ('localStorage+cookie') and tied events to the signed-in account's id,
- * role and stage. That is non-essential storage, which under PECR needs
- * consent before it is set, and the published policy denied it happened.
+ * PostHog stores an identifier in a cookie and localStorage and ties events
+ * to the signed-in account — non-essential storage, which under PECR may
+ * only be set after the visitor agrees. It once ran whenever the key was
+ * set, while the policies said there was no analytics at all.
  *
- * Whether Signal uses analytics at all, and under what consent, is the
- * owner's decision, not the code's. Until it is made, the implementation
- * matches the policy. Turning it back on needs ALL of: a consent banner that
- * runs before initAnalytics(), the policies updated to name PostHog, and
- * this constant changed — in one release.
+ * Now: nothing starts until the visitor presses Accept on the consent
+ * banner (src/lib/consent.ts). Decline, or a later withdrawal, stops it and
+ * removes what it stored. The key being set is necessary, not sufficient.
  */
-const ANALYTICS_APPROVED = false;
-export const analyticsEnabled = ANALYTICS_APPROVED && Boolean(POSTHOG_KEY);
+let analyticsRunning = false;
+
+/** Is there anything to consent to? The banner stays away when there is not. */
+export const analyticsConfigured = Boolean(POSTHOG_KEY);
+
+/** Is PostHog running right now? True only after consent AND a key. */
+export function analyticsActive(): boolean {
+  return analyticsRunning;
+}
+
+/**
+ * The last identity asked for, kept so a visitor who accepts AFTER signing
+ * in is identified then, rather than on their next visit. Held in memory
+ * only; nothing is sent until consent.
+ */
+let pendingIdentity: { id: string; props?: { role?: string; signal_stage?: string } } | null = null;
 
 /**
  * Remove what earlier releases stored, so a returning visitor's browser
@@ -249,9 +260,18 @@ export interface EventProps {
   source?: string;
 }
 
+/**
+ * Start analytics if the visitor has agreed, and follow later changes of
+ * mind. Called once at startup.
+ */
 export function initAnalytics(): void {
-  if (!analyticsEnabled || !POSTHOG_KEY) { clearAnalyticsStorage(); return; }
+  if (analyticsConsented()) startAnalytics();
+  else clearAnalyticsStorage();
+  onConsentChange(rec => { if (rec.analytics) startAnalytics(); else stopAnalytics(); });
+}
 
+function startAnalytics(): void {
+  if (analyticsRunning || !POSTHOG_KEY) return;
   posthog.init(POSTHOG_KEY, {
     api_host: POSTHOG_HOST,
     // Every event is sent explicitly from a call site that has thought about
@@ -270,6 +290,27 @@ export function initAnalytics(): void {
     // PostHog's own console noise is not useful in production.
     loaded: (ph) => { if (!PROD) ph.debug(false); },
   });
+  // A withdrawal earlier in this visit left PostHog opted out and not
+  // persisting; this is a fresh yes.
+  posthog.set_config({ disable_persistence: false });
+  posthog.opt_in_capturing();
+  analyticsRunning = true;
+  if (pendingIdentity) posthog.identify(pendingIdentity.id, pendingIdentity.props);
+}
+
+/** Withdrawal: stop sending, forget the identity, remove what was stored. */
+function stopAnalytics(): void {
+  if (analyticsRunning) {
+    posthog.opt_out_capturing();
+    posthog.reset();
+    // opt_out and reset both WRITE PostHog's storage (a new anonymous id, an
+    // opt-out flag), so clearing first would be undone. Stop it persisting,
+    // then clear — and once more after anything it queued has run.
+    posthog.set_config({ disable_persistence: true });
+    analyticsRunning = false;
+    setTimeout(clearAnalyticsStorage, 0);
+  }
+  clearAnalyticsStorage();
 }
 
 /**
@@ -280,23 +321,25 @@ export function initAnalytics(): void {
  * email, handles and location are all deliberately absent.
  */
 export function identifyUser(userId: string, props?: { role?: string; signal_stage?: string }): void {
-  if (!analyticsEnabled) return;
+  pendingIdentity = { id: userId, props };
+  if (!analyticsRunning) return;
   posthog.identify(userId, props);
 }
 
 export function resetAnalytics(): void {
-  if (!analyticsEnabled) return;
+  pendingIdentity = null;
+  if (!analyticsRunning) return;
   posthog.reset();
 }
 
 export function track(event: SignalEvent, props?: EventProps): void {
-  if (!analyticsEnabled) return;
+  if (!analyticsRunning) return;
   posthog.capture(event, props);
 }
 
 /** Page views, sent by the router rather than captured automatically. */
 export function trackPageView(page: string): void {
-  if (!analyticsEnabled) return;
+  if (!analyticsRunning) return;
   posthog.capture('$pageview', { page });
 }
 

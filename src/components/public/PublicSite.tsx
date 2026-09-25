@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { openConsentSettings } from '../../lib/consent';
 import type { CSSProperties, ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, Menu, X } from 'lucide-react';
@@ -1333,6 +1334,26 @@ function PublicFooter() {
                 {link.label}
               </a>
             ))}
+            {/* Changing the analytics choice must be as easy as making it. */}
+            <button
+              type="button"
+              onClick={openConsentSettings}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: 0,
+                border: 'none',
+                background: 'none',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--pub-on-ink-mute)',
+              }}
+            >
+              Cookie settings
+            </button>
           </nav>
         </div>
       </div>

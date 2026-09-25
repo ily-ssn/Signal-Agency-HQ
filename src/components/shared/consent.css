@@ -1,0 +1,150 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Signal — consent banner
+
+   Rendered above both the public site and the app, so it carries its own
+   tokens (the public site's ink, lime and type) instead of inheriting
+   either surface's. Values mirror public.css; see there for the contrast
+   measurements behind them.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.sg-consent {
+  --c-ink: #0a0a0a;
+  --c-line: rgba(255, 255, 255, 0.14);
+  --c-on-ink: #f7f7f5;
+  --c-mute: rgba(247, 247, 245, 0.72);
+  --c-signal: #cff723;
+
+  position: fixed;
+  z-index: 900;
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px;
+  isolation: isolate;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--c-line);
+  border-radius: 18px;
+  background: var(--c-ink);
+  color: var(--c-on-ink);
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+  animation: sg-consent-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Bottom RIGHT: on the homepage the headline and on the portal the sign-in
+   form both sit on the left, and the card must never cover the thing a
+   person came to do. The right side is imagery on both. */
+@media (min-width: 640px) {
+  .sg-consent {
+    inset: auto 24px 24px auto;
+    width: 380px;
+    padding: 24px;
+  }
+}
+
+/* Phones: the same card, tighter — less of the page behind it covered. */
+@media (max-width: 639px) {
+  .sg-consent { padding: 16px 16px 14px; border-radius: 16px; }
+  .sg-consent__kicker { display: none; }
+  .sg-consent__title { font-size: 16px; margin-bottom: 6px; }
+  .sg-consent__body { font-size: 13px; }
+  .sg-consent__actions { margin-top: 14px; }
+}
+
+@keyframes sg-consent-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-consent { animation: none; }
+}
+
+@media print {
+  .sg-consent { display: none; }
+}
+
+.sg-consent__kicker {
+  margin: 0 0 10px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--c-mute);
+}
+
+.sg-consent__title {
+  margin: 0 0 8px;
+  font-family: 'Syne', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.sg-consent__title:focus { outline: none; }
+
+.sg-consent__body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--c-mute);
+}
+
+.sg-consent__body a {
+  white-space: nowrap;
+  color: var(--c-on-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(247, 247, 245, 0.4);
+}
+
+.sg-consent__body a:hover { text-decoration-color: var(--c-on-ink); }
+
+.sg-consent__state {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--c-mute);
+}
+
+.sg-consent__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* Equal size, both filled: declining must be as easy and as visible as
+   accepting. The lime marks the brand, not a preferred answer. */
+.sg-consent__btn {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: 'Syne', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.sg-consent__btn:active { transform: translateY(1px); }
+
+.sg-consent__btn:focus-visible {
+  outline: 2px solid var(--c-signal);
+  outline-offset: 3px;
+}
+
+.sg-consent__btn--decline {
+  background: var(--c-on-ink);
+  color: var(--c-ink);
+}
+
+.sg-consent__btn--decline:hover { background: #fdfdfb; }
+
+.sg-consent__btn--accept {
+  background: var(--c-signal);
+  color: var(--c-ink);
+}
+
+.sg-consent__btn--accept:hover { background: #daff3d; }

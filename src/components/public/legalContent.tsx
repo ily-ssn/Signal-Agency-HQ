@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { openConsentSettings } from '../../lib/consent';
 
 /**
  * Signal — legal document content.
@@ -19,10 +20,12 @@ import type { ReactNode } from 'react';
  *     Cloudflare Turnstile (src/components/shared/Turnstile.tsx), Sentry
  *     (src/lib/observability.ts, only with a valid DSN) and Airtable
  *     (api/airtable.ts, staff CRM).
- *   - PostHog is bundled but OFF (ANALYTICS_APPROVED in observability.ts),
- *     and clears any storage an earlier release set. It must not be turned
- *     on without a consent banner and an update to these documents. No tag
- *     manager, advertising pixel or session replay is used.
+ *   - PostHog (src/lib/observability.ts) starts ONLY after Accept on the
+ *     consent banner (src/lib/consent.ts, ConsentBanner.tsx); Decline or a
+ *     later withdrawal stops it and removes its storage. Events are the
+ *     closed SignalEvent list plus page views; identify sends the account
+ *     uuid, role and stage only. Autocapture and session recording are off.
+ *     No tag manager or advertising pixel is used.
  *
  * If the implementation changes, these documents must change with it.
  */
@@ -195,10 +198,26 @@ export const PRIVACY: LegalDocument = {
             would not want processed by those providers.
           </p>
 
+          <h3>Product analytics — only if you agree</h3>
+          <p>
+            When you first visit, we ask whether you are happy for us to measure how Signal
+            is used. Only if you choose <strong>Accept</strong> do we record which pages
+            you view and which steps you complete (for example submitting an application,
+            expressing interest in an opportunity, or content being approved), together
+            with a random identifier stored in your browser. If you are signed in, we also
+            record your Signal account identifier, whether you are a creator or staff, and
+            your stage with Signal. We do not record your name, email address, what you
+            type, or fee amounts (at most a fee range), and we do not record your
+            session. This is processed by our analytics provider, PostHog. If you choose{' '}
+            <strong>Decline</strong>, none of this happens and everything works the same.
+            You can change your choice at any time from <strong>Cookie settings</strong> at
+            the foot of the website.
+          </p>
+
           <h3>What we do not collect</h3>
           <p>
-            Signal does not run advertising pixels, analytics tags, tag managers or
-            session-replay tools on this website. When something breaks, a technical
+            Signal does not run advertising pixels, tag managers or session-replay tools on
+            this website, and runs analytics only with your agreement. When something breaks, a technical
             error report (what failed and where, with email addresses and tokens removed)
             may be sent to our error-monitoring provider. Signal configures it not to
             attach your IP address, cookies or what you typed. We do not build advertising profiles,
@@ -270,6 +289,10 @@ export const PRIVACY: LegalDocument = {
               <strong>Sentry</strong> — error monitoring, as described above.
             </li>
             <li>
+              <strong>PostHog</strong> — product analytics, only if you accept it, as
+              described above.
+            </li>
+            <li>
               <strong>Airtable</strong> — Signal staff keep creator and brand
               relationship records (contact details, deals and follow-ups) there. It is
               reached only by staff, through our server.
@@ -294,8 +317,10 @@ export const PRIVACY: LegalDocument = {
           <Note>
             Several of these providers may process or store data outside the UK. Supabase
             and Vercel depend on the region each project is configured in; OpenRouter,
-            Google, Anthropic, Tavily, Resend, Sentry, Cloudflare and Airtable each have
-            their own processing locations. Google&rsquo;s terms for the Gemini API differ
+            Google, Anthropic, Tavily, Resend, Sentry, PostHog, Cloudflare and Airtable
+            each have their own processing locations. Signal&rsquo;s analytics is set up to
+            send to PostHog&rsquo;s EU cloud unless configured otherwise; the live setting
+            should be confirmed. Google&rsquo;s terms for the Gemini API differ
             between its free and paid tiers, including whether submitted content may be
             used to improve Google&rsquo;s products; which tier Signal uses should be
             confirmed. The actual regions, whether each provider has a data processing
@@ -466,7 +491,7 @@ export const COOKIES: LegalDocument = {
   slug: 'cookies',
   title: 'Cookie Policy',
   standfirst:
-    'Signal uses no advertising or analytics tracking. Here is exactly what is stored in your browser and why.',
+    'Signal uses no advertising tracking, and measures usage only if you agree. Here is exactly what is stored in your browser and why.',
   sections: [
     {
       id: 'summary',
@@ -474,17 +499,20 @@ export const COOKIES: LegalDocument = {
       body: (
         <>
           <p>
-            Signal does not set advertising cookies, analytics cookies or tracking pixels,
-            and does not use a tag manager or session-replay tool. There is nothing on this
-            site that profiles you or follows you to other websites.
+            Signal does not set advertising cookies or tracking pixels, and does not use a
+            tag manager or session-replay tool. Nothing on this site follows you to other
+            websites.
           </p>
           <p>
-            What we do use is a small amount of browser storage that is{' '}
+            We use a small amount of browser storage that is{' '}
             <strong>strictly necessary</strong> to keep you signed in, plus a few{' '}
-            <strong>functional</strong> entries that remember preferences so the interface
-            behaves sensibly. Because none of it is used for advertising or analytics, we
-            do not show a consent banner — a banner asking permission for storage that is
-            required to sign you in would be misleading.
+            <strong>functional</strong> entries that remember preferences. These are not
+            optional, because the site cannot work without them.
+          </p>
+          <p>
+            <strong>Analytics</strong> is the only optional category. It is off until you
+            choose <strong>Accept</strong> on the banner shown on your first visit, and you
+            can change your mind at any time from <strong>Cookie settings</strong>.
           </p>
         </>
       ),
@@ -495,10 +523,10 @@ export const COOKIES: LegalDocument = {
       body: (
         <>
           <p>
-            All of the following are stored using your browser&rsquo;s{' '}
-            <strong>local storage</strong>, not cookies. They stay on your device until
-            you sign out or clear your browser data, and they are not transmitted to
-            advertising networks.
+            The strictly necessary and functional entries are stored using your
+            browser&rsquo;s <strong>local storage</strong>, not cookies. They stay on your
+            device until you sign out or clear your browser data, and they are not
+            transmitted to advertising networks.
           </p>
           <div className="legal-table-wrap">
             <table>
@@ -518,6 +546,14 @@ export const COOKIES: LegalDocument = {
                   <td>
                     Your signed-in session, issued by our authentication provider. Without
                     it you would be signed out on every page load.
+                  </td>
+                  <td>Strictly necessary</td>
+                </tr>
+                <tr>
+                  <td><code>signal_consent</code></td>
+                  <td>
+                    Remembers whether you accepted or declined analytics, so you are not
+                    asked on every page.
                   </td>
                   <td>Strictly necessary</td>
                 </tr>
@@ -578,6 +614,33 @@ export const COOKIES: LegalDocument = {
               </tbody>
             </table>
           </div>
+
+          <h3>Only if you accept analytics</h3>
+          <div className="legal-table-wrap">
+            <table>
+              <caption className="sr-only">
+                Analytics storage, set only after you accept analytics
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Purpose</th>
+                  <th scope="col">Category</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>ph_&lt;project&gt;_posthog</code> (cookie and local storage)</td>
+                  <td>
+                    A random identifier and session marker set by PostHog, our analytics
+                    provider, so visits can be counted without knowing who you are. Kept
+                    for up to a year, and removed straight away if you decline later.
+                  </td>
+                  <td>Analytics</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p>
             Entries ending in <code>…</code> are stored once per account, with your account
             identifier appended to the name.
@@ -618,6 +681,10 @@ export const COOKIES: LegalDocument = {
               you typed, and it sets no cookie. As with any web request, Sentry&rsquo;s
               servers see the connection&rsquo;s IP address.
             </li>
+            <li>
+              <strong>PostHog</strong> receives analytics events and sets the storage listed
+              above — only after you choose Accept.
+            </li>
           </ul>
           <Note>
             Serving the fonts from Signal&rsquo;s own domain instead of Google Fonts would
@@ -640,8 +707,13 @@ export const COOKIES: LegalDocument = {
             in.
           </p>
           <p>
-            If we ever introduce analytics or any non-essential tracking, we will ask for
-            your consent before it loads, and update this page first.
+            You can change your analytics choice at any time. Declining removes the
+            analytics storage listed above straight away.
+          </p>
+          <p>
+            <button type="button" className="legal-consent-btn" onClick={openConsentSettings}>
+              Change cookie settings
+            </button>
           </p>
         </>
       ),
