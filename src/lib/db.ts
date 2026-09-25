@@ -2747,7 +2747,7 @@ export type ApplicationDraft = Partial<Omit<PendingRegistration,
  * is the test that keeps the two honest.
  */
 export const WRITABLE_APPLICATION_FIELDS = [
-  'audience_age_range', 'audience_countries', 'audience_gender_split',
+  'adult_confirmed_at', 'audience_age_range', 'audience_countries', 'audience_gender_split',
   'available_for_paid', 'avatar_url', 'average_views', 'bio', 'city',
   'content_formats', 'country', 'creator_type', 'display_name', 'dream_brands',
   'email', 'excluded_categories', 'full_name', 'instagram_followers',
@@ -2857,6 +2857,27 @@ export async function saveApplication(
     updateErr = retry.error;
   }
 
+  // Same shape of problem for 040's adult_confirmed_at: code live before the
+  // migration would otherwise stop EVERY submission. Retried without it —
+  // the form has already insisted on the tick, and the database starts
+  // enforcing it the moment 040 is run.
+  if (updateErr && /adult_confirmed_at/i.test(updateErr.message) && 'adult_confirmed_at' in patch) {
+    const { adult_confirmed_at: _dropped, ...withoutAdult } = patch;
+    // Also off the insert below, for an applicant with no row yet.
+    delete patch.adult_confirmed_at;
+    console.warn('[db] saveApplication: this database has not had migration 040. Run supabase/RUN_NEXT.sql.');
+    const retry = await supabase
+      .from('pending_registrations')
+      .update(withoutAdult)
+      .eq('user_id', userId)
+      .select('id');
+    updated = retry.data;
+    updateErr = retry.error;
+  }
+  if (updateErr && /confirm_adult/i.test(updateErr.message)) {
+    return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
+  }
+
   if (!updateErr && updated && updated.length > 0) return { ok: true };
 
   // CREATING the row is not the same as updating one, and this is where the
@@ -2892,6 +2913,9 @@ export async function saveApplication(
     console.error('[db] saveApplication refused:', error.message,
       '\n  columns sent:', Object.keys(patch).sort().join(', '),
       '\n  if this says "permission denied", the database has not had migration 030/031 yet.');
+    if (/confirm_adult/i.test(error.message)) {
+      return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
+    }
     // A missing required field is the applicant's to fix, and naming it is
     // the difference between a form they can finish and one they cannot.
     // This was hidden inside the catch-all below for as long as it existed,

@@ -448,7 +448,7 @@ export const PRIVACY: LegalDocument = {
           <p>
             Signal is for people aged <strong>18 or over</strong>. We do not knowingly
             create accounts for anyone under 18. If you believe someone under 18 has an
-            account, contact {mail} and we will look into it.
+            account, contact {mail} and we will close it and delete their information.
           </p>
         </>
       ),

@@ -142,6 +142,8 @@ export interface PendingRegistration {
   audience_gender_split?: string | null;
   // Consent — timestamps, not booleans
   terms_accepted_at?: string | null;
+  /** When the applicant confirmed they are 18 or over (migration 040). */
+  adult_confirmed_at?: string | null;
   review_consent_at?: string | null;
   agreement_signed_at?: string | null;
   // Review

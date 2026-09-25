@@ -255,7 +255,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   );
 
   const canSubmit = step0Complete && emailLooksReal && hasSomewhereToLook
-    && Boolean(a.terms_accepted_at) && Boolean(a.review_consent_at);
+    && Boolean(a.terms_accepted_at) && Boolean(a.review_consent_at) && Boolean(a.adult_confirmed_at);
 
   /**
    * What each step insists on, in the order the eye reads it.
@@ -318,6 +318,11 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         setError(missing.say);
         return;
       }
+    }
+    if (!a.adult_confirmed_at) {
+      setInvalid('consent');
+      setError('Signal is for people aged 18 or over. Tick the box just above to confirm you are.');
+      return;
     }
     if (!a.terms_accepted_at || !a.review_consent_at) {
       setInvalid('consent');
@@ -624,6 +629,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
               }}>
                 {/* Recorded as timestamps, not booleans: when somebody agreed
                     matters as much as that they did. */}
+                <label style={{ display: 'flex', gap: 10, fontSize: 13.5, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.55 }}>
+                  <input type="checkbox" checked={Boolean(a.adult_confirmed_at)}
+                    onChange={e => set('adult_confirmed_at', e.target.checked ? new Date().toISOString() : null)}
+                    style={{ width: 18, height: 18, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
+                  <span>I confirm I am 18 or over.</span>
+                </label>
                 <label style={{ display: 'flex', gap: 10, fontSize: 13.5, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.55 }}>
                   <input type="checkbox" checked={Boolean(a.review_consent_at)}
                     onChange={e => set('review_consent_at', e.target.checked ? new Date().toISOString() : null)}
