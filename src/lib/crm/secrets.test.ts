@@ -22,7 +22,15 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const clientFiles = walk('src').filter(f => !f.endsWith('secrets.test.ts'));
+/**
+ * Test files are excluded, not just this one.
+ *
+ * A guard has to NAME the thing it forbids — publicEnv.test.ts explains why
+ * a VITE_-prefixed Airtable token would be catastrophic, and cannot do that
+ * without writing it down. Excluding only THIS file meant the two guards
+ * caught each other, which is noise rather than safety.
+ */
+const clientFiles = walk('src').filter(f => !/\.test\.tsx?$/.test(f));
 
 describe('the Airtable credential stays on the server', () => {
   it('is never READ by client code', () => {
