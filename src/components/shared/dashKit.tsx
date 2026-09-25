@@ -527,7 +527,7 @@ export function Row({
 
 // ── Empty ─────────────────────────────────────────────────────
 
-export function Empty({ title, body, icon }: { title: string; body: string; icon?: React.ReactNode }) {
+export function Empty({ title, body, icon, action }: { title: string; body: string; icon?: React.ReactNode; action?: { label: string; onClick: () => void } }) {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[2],
@@ -536,6 +536,12 @@ export function Empty({ title, body, icon }: { title: string; body: string; icon
       {icon && <span aria-hidden style={{ color: D.faint, marginBottom: 2 }}>{icon}</span>}
       <p style={{ fontSize: 14.5, fontWeight: 600, color: D.dim, margin: 0 }}>{title}</p>
       <p style={{ fontSize: 13, color: D.faint, margin: 0, lineHeight: 1.6, maxWidth: '34ch' }}>{body}</p>
+      {action && (
+        <button type="button" onClick={action.onClick} style={{
+          marginTop: S[2], minHeight: 36, padding: `0 ${S[4]}px`, borderRadius: 999, border: `1px solid ${D.line}`,
+          background: 'transparent', color: D.text, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
+        }}>{action.label}</button>
+      )}
     </div>
   );
 }

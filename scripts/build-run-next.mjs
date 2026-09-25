@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 45;
+const TO = 46;
 
 const SUMMARY = {
   '027': 'a declined creator can apply again',

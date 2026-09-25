@@ -1360,6 +1360,55 @@ app.get('/api/crm-schema', crmLimiter, verifyAuth, staffOnly, async (_req, res) 
   }
 });
 
+/**
+ * Integration health for the staff Overview: is each outside service
+ * configured, and is it actually answering? Booleans, counts and times only —
+ * never a key, an address or a provider's error text. Cached for a minute so
+ * every open dashboard does not poll Airtable.
+ */
+type Check = { ok: boolean | null; note: string };
+let healthCache: { at: number; body: Record<string, Check> } | null = null;
+app.get('/api/admin/health', verifyAuth, staffOnly, async (_req, res) => {
+  if (healthCache && Date.now() - healthCache.at < 60_000) return res.json(healthCache.body);
+  const body: Record<string, Check> = {};
+
+  if (!hasAirtable) body.airtable = { ok: false, note: 'Not connected: AIRTABLE_TOKEN is not set' };
+  else {
+    const t0 = Date.now();
+    try {
+      await listPage('creators', { pageSize: 1 });
+      body.airtable = { ok: true, note: `Answering (${Date.now() - t0} ms)` };
+    } catch (e) {
+      const status = e instanceof AirtableError ? e.status : 0;
+      body.airtable = { ok: false, note: status === 429 ? 'Rate limited — try again in a minute' : status ? `Refusing requests (${status})` : 'Not reachable' };
+    }
+  }
+
+  if (!HAS_SERVICE_ROLE) body.email = { ok: false, note: 'Cannot read the email queue: no service role key' };
+  else if (!process.env.RESEND_API_KEY) body.email = { ok: false, note: 'Not sending: RESEND_API_KEY is not set' };
+  else {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const stuckBefore = new Date(Date.now() - 30 * 60_000).toISOString();
+    const [dead, stuck, sent] = await Promise.all([
+      supabase.from('email_outbox').select('id', { count: 'exact', head: true }).in('status', ['dead', 'failed']).gte('created_at', since),
+      supabase.from('email_outbox').select('id', { count: 'exact', head: true }).eq('status', 'queued').lt('next_attempt_at', stuckBefore),
+      supabase.from('email_outbox').select('sent_at').eq('status', 'sent').order('sent_at', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (dead.error || stuck.error) body.email = { ok: null, note: 'Could not read the email queue' };
+    else if ((stuck.count ?? 0) > 0) body.email = { ok: false, note: `${stuck.count} waiting over 30 minutes — dispatch may not be running` };
+    else if ((dead.count ?? 0) > 0) body.email = { ok: false, note: `${dead.count} not delivered in the last day` };
+    else body.email = { ok: true, note: sent.data?.sent_at ? `Last sent ${new Date(sent.data.sent_at as string).toISOString()}` : 'Nothing sent yet' };
+  }
+
+  body.crons = process.env.CRON_SECRET
+    ? { ok: true, note: 'Daily email sweep and Monday digest are scheduled' }
+    : { ok: false, note: 'CRON_SECRET is not set, so scheduled jobs are refused' };
+  body.ai = { ok: Boolean(process.env.ANTHROPIC_API_KEY), note: process.env.ANTHROPIC_API_KEY ? 'Configured' : 'No AI provider key set' };
+
+  healthCache = { at: Date.now(), body };
+  res.json(body);
+});
+
 app.get('/api/health', (_req, res) => res.json({
   status: 'ok',
   service: 'Signal Agency API',

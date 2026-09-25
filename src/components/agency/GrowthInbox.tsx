@@ -25,6 +25,11 @@ import {
   type GrowthRequestWithCreator, type GrowthRequest,
 } from '../../lib/db';
 import { F, S, R } from '../shared/formKit';
+import { useStoredState } from '../../lib/useStoredState';
+import { BulkBar, bulkButton, SavedReplyPicker } from './adminKit';
+import { queuesChanged } from '../../lib/admin';
+import { toast } from '../shared/Toaster';
+import { usePresenceRecord } from './presence';
 
 interface Props { user: Profile }
 
@@ -63,11 +68,13 @@ function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
 export default function GrowthInbox({ user }: Props) {
   const [rows, setRows] = useState<GrowthRequestWithCreator[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'open' | 'all'>('open');
+  const [filter, setFilter] = useStoredState<'open' | 'all'>('growth.filter', 'open', ['open', 'all']);
   const [openId, setOpenId] = useState<string | null>(null);
+  usePresenceRecord(openId);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   async function load() {
     setLoading(true);
@@ -95,6 +102,7 @@ export default function GrowthInbox({ user }: Props) {
     if (!ok) { setError("That didn't save. Try again."); return; }
     setDraft('');
     setOpenId(null);
+    queuesChanged();
     await load();
   }
 
@@ -103,8 +111,22 @@ export default function GrowthInbox({ user }: Props) {
     const ok = await answerGrowthRequest(id, { status });
     setBusy(false);
     if (!ok) { setError("That didn't save. Try again."); return; }
+    queuesChanged();
     await load();
   }
+
+  async function moveMany(status: GrowthRequest['status']) {
+    const ids = [...picked];
+    setBusy(true);
+    const oks = await Promise.all(ids.map(id => answerGrowthRequest(id, { status })));
+    setBusy(false);
+    const failed = oks.filter(ok => !ok).length;
+    setPicked(new Set(ids.filter((_, i) => !oks[i])));
+    toast(failed ? `${ids.length - failed} updated, ${failed} did not save` : `${ids.length} updated`, failed ? 'error' : 'ok');
+    queuesChanged();
+    await load();
+  }
+  const toggle = (id: string) => setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 940, paddingBottom: 96 }}>
@@ -178,6 +200,9 @@ export default function GrowthInbox({ user }: Props) {
               ? 'When a creator asks for content direction, editing help or the Support Fund, it lands here.'
               : 'Everything has been answered or closed.'}
           </p>
+          {rows.length > 0 && filter === 'open' && (
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: S[3] }}>See answered and closed requests</button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: S[3] }}>
@@ -188,12 +213,15 @@ export default function GrowthInbox({ user }: Props) {
                 key={r.id}
                 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22 }}
-                style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.card }}
+                style={{ position: 'relative', background: F.surface, border: `1px solid ${picked.has(r.id) ? F.accent : F.line}`, borderRadius: R.card }}
               >
+                <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)}
+                  aria-label={`Select ${r.creator_name}'s request`}
+                  style={{ position: 'absolute', top: S[4], right: S[4], width: 16, height: 16, cursor: 'pointer', zIndex: 1 }} />
                 <button
                   onClick={() => { setOpenId(isOpen ? null : r.id); setDraft(r.response ?? ''); }}
                   style={{
-                    width: '100%', padding: S[4], background: 'none', border: 'none',
+                    width: '100%', padding: S[4], paddingRight: S[4] + 28, background: 'none', border: 'none',
                     cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
                     display: 'flex', gap: S[3], alignItems: 'flex-start',
                   }}
@@ -237,6 +265,9 @@ export default function GrowthInbox({ user }: Props) {
                         resize: 'vertical', outline: 'none', boxSizing: 'border-box',
                       }}
                     />
+                    <div style={{ marginTop: S[2] }}>
+                      <SavedReplyPicker current={draft} name={r.creator_name} onInsert={setDraft} />
+                    </div>
                     <div style={{ display: 'flex', gap: S[2], marginTop: S[3], flexWrap: 'wrap' }}>
                       <button
                         onClick={() => void reply(r.id)}
@@ -292,6 +323,10 @@ export default function GrowthInbox({ user }: Props) {
           })}
         </div>
       )}
+      <BulkBar count={picked.size} onClear={() => setPicked(new Set())}>
+        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('in_progress')}>Mark as working on it</button>
+        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('closed')}>Close</button>
+      </BulkBar>
     </div>
   );
 }

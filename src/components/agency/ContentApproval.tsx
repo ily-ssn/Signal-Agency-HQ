@@ -20,6 +20,11 @@ import type { Profile } from '../../types';
 import { getFeedbackHistory, getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
+import { useStoredState } from '../../lib/useStoredState';
+import { SavedReplyPicker } from './adminKit';
+import { AlsoHere, usePresenceRecord } from './presence';
+import { queuesChanged } from '../../lib/admin';
+import { navigate } from '../../lib/router';
 
 interface Props { user: Profile }
 
@@ -52,8 +57,9 @@ export default function ContentApproval({ user }: Props) {
   const reduce = useReducedMotion();
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scope, setScope] = useState<'pending' | 'all'>('pending');
+  const [scope, setScope] = useStoredState<'pending' | 'all'>('content.scope', 'pending', ['pending', 'all']);
   const [openId, setOpenId] = useState<string | null>(null);
+  usePresenceRecord(openId);
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -124,6 +130,7 @@ export default function ContentApproval({ user }: Props) {
     if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
     setFeedback('');
     closePanel();
+    queuesChanged();
     await load();
   }
 
@@ -174,6 +181,9 @@ export default function ContentApproval({ user }: Props) {
               ? 'When a creator submits work against a brief, it appears here for review.'
               : 'Creators submit from the campaign their brief belongs to.'
           }
+          action={scope === 'pending'
+            ? <Button tone="secondary" onClick={() => setScope('all')}>See past submissions</Button>
+            : <Button tone="secondary" onClick={() => navigate('campaigns')}>Open campaigns</Button>}
         />
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
@@ -377,6 +387,10 @@ export default function ContentApproval({ user }: Props) {
                           outline: 'none', fontFamily: 'inherit',
                         }}
                       />
+                      <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <SavedReplyPicker current={feedback} name={it.creator_name} onInsert={setFeedback} />
+                        <AlsoHere page="approval" record={it.id} what="this piece" />
+                      </div>
                       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                         <Button onClick={() => void decide(it.id, 'approved')} disabled={busy}>
                           <CheckCircle2 size={15} strokeWidth={2.2} aria-hidden />

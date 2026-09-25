@@ -18,7 +18,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  UserCheck, Megaphone, Users, Wallet, ArrowRight, Inbox, CheckCircle2, Bug,
+  Users, ArrowRight, Inbox, CheckCircle2, Bug,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { AgencyPage } from '../../lib/permissions';
@@ -31,6 +31,9 @@ import {
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
 import { lazyRetry } from '../../lib/lazyWithRetry';
+import { getQueueCounts, needsToday, getIntegrationHealth, type QueueCounts, type HealthCheck } from '../../lib/admin';
+import { writeStored } from '../../lib/useStoredState';
+import { isAnalyticsConfigured, isErrorReportingConfigured } from '../../lib/observability';
 // The CRM half. Loaded lazily and isolated on purpose: it reads Airtable,
 // which can be slow, rate limited or unconfigured, and none of that should
 // be able to empty the Supabase-backed dashboard around it.
@@ -61,16 +64,20 @@ export default function Overview({ user, onNavigate }: Props) {
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [payouts, setPayouts] = useState<Awaited<ReturnType<typeof getPayouts>>>([]);
   const [bugs, setBugs] = useState<BugReport[]>([]);
+  const [queues, setQueues] = useState<QueueCounts>({});
+  const [health, setHealth] = useState<Record<string, HealthCheck> | null | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
     void Promise.all([
-      getPendingRegistrations(), getCampaigns(), getRoster(), getPayouts(), getBugReports(),
-    ]).then(([a, c, r, p, b]) => {
+      getPendingRegistrations(), getCampaigns(), getRoster(), getPayouts(), getBugReports(), getQueueCounts(),
+    ]).then(([a, c, r, p, b, q]) => {
       if (!live) return;
-      setApps(a); setCampaigns(c); setRoster(r); setPayouts(p); setBugs(b);
+      setApps(a); setCampaigns(c); setRoster(r); setPayouts(p); setBugs(b); setQueues(q);
       setLoading(false);
     });
+    // Separately: it calls outside services and must never hold the page up.
+    void getIntegrationHealth().then(h => { if (live) setHealth(h); });
     return () => { live = false; };
   }, []);
 
@@ -83,30 +90,17 @@ export default function Overview({ user, onNavigate }: Props) {
   );
 
   /**
-   * The one thing. Ordered by what costs Signal most to leave undone: a
-   * creator waiting on a decision goes cold, and a crash is still happening.
+   * Needs you today: every queue with something in it, overdue first. The
+   * first item is the headline; the rest are listed underneath it.
    */
-  const first = useMemo(() => {
-    if (openBugs.length) {
-      return {
-        text: openBugs.length === 1 ? 'Something broke for a creator' : `${openBugs.length} faults need looking at`,
-        cta: 'Read the reports', page: 'bugs' as AgencyPage, tone: 'late' as const,
-      };
-    }
-    if (waiting.length) {
-      return {
-        text: waiting.length === 1 ? 'One creator is waiting on you' : `${waiting.length} creators are waiting on you`,
-        cta: 'Read the applications', page: 'registrations' as AgencyPage, tone: 'waiting' as const,
-      };
-    }
-    if (owed.length) {
-      return {
-        text: owed.length === 1 ? 'One payout is still owed' : `${owed.length} payouts are still owed`,
-        cta: 'Open payouts', page: 'payouts' as AgencyPage, tone: 'waiting' as const,
-      };
-    }
-    return null;
-  }, [openBugs.length, waiting.length, owed.length]);
+  const today = useMemo(() => needsToday(queues), [queues]);
+  const CTA: Record<string, string> = {
+    bugs: 'Read the reports', registrations: 'Read the applications', comms: 'Open messages', approval: 'Review content',
+    roster: 'Check screenshots', 'growth-inbox': 'Answer requests', payouts: 'Open payouts', email: 'See what failed',
+  };
+  const first = today[0]
+    ? { text: today[0].text, cta: CTA[today[0].page] ?? 'Open', page: today[0].page as AgencyPage }
+    : null;
 
   const week = useMemo(() => {
     const counts = new Array(7).fill(0);
@@ -183,6 +177,30 @@ export default function Overview({ user, onNavigate }: Props) {
         )}
       </motion.header>
 
+      {/* ── Needs you today ── */}
+      {today.length > 1 && (
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle>Needs you today</SectionTitle>
+            <div>
+              {today.map(t => (
+                <Row
+                  key={t.key}
+                  title={t.text}
+                  sub={t.days > 0 ? `Oldest has waited ${t.days === 1 ? 'a day' : `${t.days} days`}` : t.key === 'stale_figures' ? 'Ask them to refresh their figures' : 'Came in today'}
+                  right={<Pill tone={t.tone}>{t.tone === 'late' ? 'Overdue' : 'Waiting'}</Pill>}
+                  onClick={() => {
+                    // Land on the roster already showing who is out of date.
+                    if (t.key === 'stale_figures') writeStored('roster.filter', 'stale');
+                    onNavigate?.(t.page as AgencyPage);
+                  }}
+                />
+              ))}
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
       {/* ── The four counts ── */}
       {/* 150, not 212: at 212 a phone gets one tile per row and four screens
           of scrolling before any content. Two-up is what the references do
@@ -229,6 +247,7 @@ export default function Overview({ user, onNavigate }: Props) {
               icon={<Inbox size={26} strokeWidth={1.4} />}
               title="Nothing yet"
               body="Applications appear here the moment somebody submits one."
+              action={{ label: 'Open the public creators page', onClick: () => window.open('/creators', '_blank', 'noopener') }}
             />
           ) : (
             <WeekBars
@@ -246,6 +265,7 @@ export default function Overview({ user, onNavigate }: Props) {
               icon={<Users size={26} strokeWidth={1.4} />}
               title="No roster yet"
               body="Approve an application and the creator appears here."
+              action={{ label: 'Read applications', onClick: go('registrations') }}
             />
           ) : (
             <Ring
@@ -310,6 +330,9 @@ export default function Overview({ user, onNavigate }: Props) {
         </Card>
       </div>
 
+      {/* ── Integrations ── */}
+      <HealthStrip health={health} />
+
       {/* ── The CRM ── */}
       <React.Suspense fallback={
         <div className="skeleton" style={{ height: 180, borderRadius: R.card }} />
@@ -317,5 +340,55 @@ export default function Overview({ user, onNavigate }: Props) {
         <CrmPulse onNavigate={onNavigate} />
       </React.Suspense>
     </motion.div>
+  );
+}
+
+const HEALTH_LABELS: Record<string, string> = {
+  airtable: 'Airtable CRM', email: 'Email', crons: 'Scheduled jobs', ai: 'AI drafting', sentry: 'Error reporting', analytics: 'Analytics',
+};
+
+/**
+ * One line per outside service: green when it is answering, red when it is
+ * configured but failing or not configured at all. The note says which, in
+ * words, so nobody has to open the hosting dashboard to find out.
+ */
+function HealthStrip({ health }: { health: Record<string, HealthCheck> | null | undefined }) {
+  const checks: Record<string, HealthCheck> = {
+    ...(health ?? {}),
+    sentry: isErrorReportingConfigured
+      ? { ok: true, note: 'Crashes are reported' } : { ok: false, note: 'VITE_SENTRY_DSN is not set' },
+    analytics: isAnalyticsConfigured
+      ? { ok: true, note: 'Collecting, with consent' } : { ok: null, note: 'Not configured (optional)' },
+  };
+  return (
+    <motion.section variants={rise} aria-label="Integration health">
+      <Card>
+        <SectionTitle>Integrations</SectionTitle>
+        {health === null && (
+          <p style={{ margin: `0 0 ${S[3]}px`, fontSize: 13, color: D.dim }}>
+            The Signal server did not answer the health check, so the services behind it are unknown right now.
+          </p>
+        )}
+        <div style={{ display: 'grid', gap: S[2], gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
+          {Object.entries(HEALTH_LABELS).map(([k, label]) => {
+            const c = checks[k];
+            const colour = !c ? D.faint : c.ok === true ? 'var(--success, #3fb950)' : c.ok === false ? 'var(--danger, #f0685e)' : D.faint;
+            const note = !c ? (health === undefined ? 'Checking…' : 'Unknown')
+              : c.note.startsWith('Last sent ') ? `Last sent ${new Date(c.note.slice(10)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : c.note;
+            return (
+              <div key={k} style={{ display: 'flex', gap: S[2], alignItems: 'flex-start', padding: `${S[2]}px ${S[3]}px`, borderRadius: R.control, border: `1px solid ${D.line}` }}>
+                <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 99, background: colour, flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: D.text }}>{label}</div>
+                  <div style={{ fontSize: 12.5, color: D.dim, lineHeight: 1.45 }}>
+                    <span className="sr-only">{c?.ok === true ? 'Working. ' : c?.ok === false ? 'Problem. ' : ''}</span>{note}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </motion.section>
   );
 }

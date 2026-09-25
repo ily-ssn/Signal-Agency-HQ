@@ -17,6 +17,7 @@ import {
 } from '../../../lib/crm';
 import CrmTable, { Chip, DueCell, Muted, type Column } from './CrmTable';
 import BrandDetail from './BrandDetail';
+import { useStoredState } from '../../../lib/useStoredState';
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void; openId?: string | null }
 
@@ -52,10 +53,10 @@ export default function Brands({ onNavigate, openId }: Props) {
   const [error, setError] = React.useState<string>();
   const [search, setSearch] = React.useState('');
   const [debounced, setDebounced] = React.useState('');
-  const [view, setView] = React.useState('all');
-  const [filters, setFilters] = React.useState<Record<string, string | undefined>>({});
+  const [view, setView] = useStoredState('crm.brands.view', 'all');
+  const [filters, setFilters] = useStoredState<Record<string, string | undefined>>('crm.brands.filters', {});
   const [sortField, setSortField] = React.useState<string | undefined>(B.nextActionDate);
-  const [sortDir, setSortDir] = React.useState<'asc' | 'desc'>('asc');
+  const [sortDir, setSortDir] = useStoredState<'asc' | 'desc'>('crm.brands.dir', 'asc', ['asc', 'desc']);
   const [offsets, setOffsets] = React.useState<(string | null)[]>([null]);
   const [pageIndex, setPageIndex] = React.useState(0);
   const [nextOffset, setNextOffset] = React.useState<string | null>(null);

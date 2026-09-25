@@ -52,6 +52,9 @@ let analyticsRunning = false;
 
 /** Is there anything to consent to? The banner stays away when there is not. */
 export const analyticsConfigured = Boolean(POSTHOG_KEY);
+/** For the staff health strip: whether each service is switched on in this build. */
+export const isAnalyticsConfigured = analyticsConfigured;
+export const isErrorReportingConfigured = Boolean(DSN && looksLikeDsn(DSN));
 
 /** Is PostHog running right now? True only after consent AND a key. */
 export function analyticsActive(): boolean {

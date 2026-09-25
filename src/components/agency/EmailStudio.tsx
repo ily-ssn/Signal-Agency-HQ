@@ -26,6 +26,7 @@ import {
   EMAIL_TEMPLATES, getEmailTemplate, type EmailVars,
 } from '../../lib/emailTemplate';
 import { Card } from '../shared/ui';
+import { EmailDelivery } from './adminKit';
 
 interface Props {
   user: Profile;
@@ -162,6 +163,9 @@ export default function EmailStudio({ user }: Props) {
           fixed, so anything Signal sends looks like Signal.
         </p>
       </header>
+
+      {/* What Signal sent on its own, and what did not arrive. */}
+      <EmailDelivery />
 
       <div className="email-studio">
         {/* ── Editor ─────────────────────────────────────────── */}

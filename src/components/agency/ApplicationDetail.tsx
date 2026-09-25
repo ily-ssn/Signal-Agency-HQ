@@ -34,6 +34,10 @@ import {
   staffResetApplication, staffDeleteApplication, removeCreatorAccount,
 } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
+import { SavedReplyPicker, TypeToConfirm, confirmMatches, LastChanged, CreatorTimeline } from './adminKit';
+import { AlsoHere, usePresenceRecord } from './presence';
+import { withUndo } from '../shared/Toaster';
+import { queuesChanged } from '../../lib/admin';
 
 interface Props {
   application: PendingRegistration;
@@ -135,6 +139,10 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [typed, setTyped] = useState('');
+  const who = a.display_name || a.full_name || a.email;
+  const realId = a.id.startsWith('profile-') ? null : a.id;
+  usePresenceRecord(a.id);
 
   const decided = a.status === 'approved' || a.status === 'rejected';
 
@@ -158,7 +166,8 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     const res = await fn(id);
     setBusy(false);
     if (!res.ok) { setError(res.reason ?? 'That did not save.'); return; }
-    setPending(null); setMessage(''); setNote('');
+    setPending(null); setMessage(''); setNote(''); setTyped('');
+    queuesChanged();
     onChanged();
   }, [a.id, a.user_id, onChanged]);
 
@@ -175,6 +184,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     setBusy(false);
     if (!res.ok) { setError(res.reason ?? 'That account was not deleted.'); return; }
     setPending(null);
+    queuesChanged();
     onChanged();
     onBack();
   }, [a.user_id, onChanged, onBack]);
@@ -200,6 +210,8 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         }}>
           {APPLICATION_STATUS_LABEL[a.status]}
         </span>
+        <LastChanged entityType="application" entityId={realId} refreshKey={a.status} />
+        <AlsoHere page="registrations" record={a.id} what="this application" />
       </div>
 
       {/* ── Who ── */}
@@ -383,6 +395,12 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         </div>
       </Section>
 
+      {a.user_id && (
+        <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
+          <CreatorTimeline creatorId={a.user_id} limit={15} />
+        </Card>
+      )}
+
       {a.info_requested && (
         <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)', borderColor: 'var(--warning)' }}>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
@@ -437,7 +455,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 <Button onClick={() => void run(id => approveApplication(id, note.trim() || undefined))} disabled={busy}>
                   {busy ? 'Approving…' : 'Approve and activate'}
                 </Button>
-                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+                <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
               </div>
             </>
           )}
@@ -451,6 +469,9 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               <textarea value={message} onChange={e => setMessage(e.target.value)}
                 placeholder="Could you add a rate card, and the link to your TikTok?"
                 aria-label="What information is needed" style={AREA} />
+              <div style={{ marginTop: 'var(--s-2)' }}>
+                <SavedReplyPicker current={message} name={who} onInsert={setMessage} />
+              </div>
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                 <Button
                   onClick={() => void run(id => reviewApplication(id, 'needs_more_info', message.trim(), note.trim() || undefined))}
@@ -459,7 +480,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                   <MessageSquareWarning size={14} strokeWidth={2} aria-hidden />
                   {busy ? 'Sending…' : 'Send the request'}
                 </Button>
-                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+                <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
               </div>
             </>
           )}
@@ -473,14 +494,22 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               </p>
               <textarea value={message} onChange={e => setMessage(e.target.value)}
                 placeholder="Optional. Shown to the creator." aria-label="Reason for declining" style={AREA} />
+              <div style={{ marginTop: 'var(--s-2)' }}>
+                <SavedReplyPicker current={message} name={who} onInsert={setMessage} />
+              </div>
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                 <Button
-                  onClick={() => void run(id => reviewApplication(id, 'rejected', message.trim() || undefined, note.trim() || undefined))}
+                  onClick={() => {
+                    // Five seconds to take it back before the creator is emailed.
+                    const reason = message.trim() || undefined; const internal = note.trim() || undefined;
+                    setPending(null);
+                    withUndo(`Declining ${who}…`, () => run(id => reviewApplication(id, 'rejected', reason, internal)));
+                  }}
                   disabled={busy}
                 >
                   {busy ? 'Saving…' : 'Decline this application'}
                 </Button>
-                <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+                <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
               </div>
             </>
           )}
@@ -533,7 +562,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               >
                 {busy ? 'Resetting…' : 'Reopen their application'}
               </Button>
-              <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
             </div>
           </>
         )}
@@ -547,14 +576,15 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               <strong style={{ color: 'var(--text-primary)' }}> This cannot be undone.</strong>
               {' '}If you only want them to start again, reopen it instead.
             </p>
+            <TypeToConfirm phrase={who} value={typed} onChange={setTyped} />
             <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
               <Button
                 onClick={() => void run(() => staffDeleteApplication(a.user_id ?? ''))}
-                disabled={busy || !a.user_id}
+                disabled={busy || !a.user_id || !confirmMatches(typed, who)}
               >
                 {busy ? 'Deleting…' : 'Yes, delete the application'}
               </Button>
-              <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
             </div>
           </>
         )}
@@ -569,11 +599,12 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               {' '}A creator who is on any campaign will be refused, because deleting
               them would orphan their fees, payouts and content.
             </p>
+            <TypeToConfirm phrase={who} value={typed} onChange={setTyped} />
             <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
-              <Button onClick={() => void purge()} disabled={busy || !a.user_id}>
+              <Button onClick={() => void purge()} disabled={busy || !a.user_id || !confirmMatches(typed, who)}>
                 {busy ? 'Deleting…' : 'Yes, delete the account'}
               </Button>
-              <Button tone="ghost" onClick={() => setPending(null)} disabled={busy}>Cancel</Button>
+              <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
             </div>
           </>
         )}

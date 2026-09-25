@@ -18,6 +18,7 @@ import { ShieldCheck, Trash2, Users } from 'lucide-react';
 import type { Profile } from '../../types';
 import { getTeam, removeTeamMember, type TeamMember } from '../../lib/db';
 import { Page, PageHeader, Card, Skeleton, EmptyState, Button } from '../shared/ui';
+import { confirmMatches } from './adminKit';
 
 interface Props { user: Profile }
 
@@ -48,6 +49,7 @@ export default function Team({ user }: Props) {
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -157,20 +159,21 @@ export default function Team({ user }: Props) {
                     confirmId === m.id ? (
                       // Confirm in place. A destructive action that happens on
                       // the first click is how the wrong person gets removed.
-                      <span style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                          Remove access?
-                        </span>
+                      <span style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <input value={typed} onChange={e => setTyped(e.target.value)} autoFocus autoComplete="off"
+                          placeholder={`Type ${m.full_name || m.email} to confirm`}
+                          aria-label={`Type ${m.full_name || m.email} to confirm removing their access`}
+                          style={{ minHeight: 34, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12.5, fontFamily: 'inherit', width: 220 }} />
                         <Button
                           tone="secondary"
-                          onClick={() => setConfirmId(null)}
+                          onClick={() => { setConfirmId(null); setTyped(''); }}
                           style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5 }}
                         >
                           Cancel
                         </Button>
                         <Button
                           onClick={() => void remove(m.id)}
-                          disabled={busyId === m.id}
+                          disabled={busyId === m.id || !confirmMatches(typed, m.full_name || m.email)}
                           style={{
                             minHeight: 34, padding: '0 12px', fontSize: 12.5,
                             background: 'var(--danger)', color: '#fff',
@@ -182,7 +185,7 @@ export default function Team({ user }: Props) {
                     ) : (
                       <Button
                         tone="ghost"
-                        onClick={() => setConfirmId(m.id)}
+                        onClick={() => { setConfirmId(m.id); setTyped(''); }}
                         aria-label={`Remove ${m.full_name || m.email} from the team`}
                         style={{ minHeight: 34, padding: '0 10px' }}
                       >

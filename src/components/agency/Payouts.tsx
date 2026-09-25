@@ -25,6 +25,8 @@ import {
 } from '../../lib/db';
 import { formatPence } from '../../lib/commission';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip } from '../shared/ui';
+import { queuesChanged } from '../../lib/admin';
+import { navigate } from '../../lib/router';
 
 interface Props { user: Profile }
 
@@ -74,6 +76,7 @@ export default function Payouts({ user }: Props) {
     const res = await setPayoutStatus(row.id, status, refs[row.id]?.trim() || undefined);
     setBusy(null);
     if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    queuesChanged();
     await load();
   }
 
@@ -97,6 +100,7 @@ export default function Payouts({ user }: Props) {
           icon={Wallet}
           title="Nothing to pay yet"
           body="A payout is created from a campaign once the fee is set and the work is done. Set fees on the campaign page."
+          action={<Button tone="secondary" onClick={() => navigate('campaigns')}>Open campaigns</Button>}
         />
       ) : (
         <>

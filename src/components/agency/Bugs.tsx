@@ -24,6 +24,10 @@ import {
 import type { Profile } from '../../types';
 import { getBugReports, setBugStatus, explainCrash, type BugReport } from '../../lib/db';
 import { F, S, R, Picker } from '../shared/formKit';
+import { useStoredState } from '../../lib/useStoredState';
+import { BulkBar, bulkButton } from './adminKit';
+import { queuesChanged } from '../../lib/admin';
+import { toast } from '../shared/Toaster';
 
 interface Props { user: Profile }
 
@@ -137,9 +141,10 @@ function Explain({ report }: { report: BugReport }) {
 export default function Bugs({ user }: Props) {
   const [rows, setRows] = useState<BugReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('open');
+  const [filter, setFilter] = useStoredState('bugs.filter', 'open');
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   async function load() {
     setLoading(true);
@@ -165,7 +170,23 @@ export default function Bugs({ user }: Props) {
     const res = await setBugStatus(id, status);
     setBusy(null);
     if (res.ok) setRows(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
+    queuesChanged();
   }
+
+  /** The same status on every selected report, one request each, reporting what failed. */
+  async function markMany(status: BugReport['status']) {
+    const ids = [...picked];
+    setBusy('bulk');
+    const results = await Promise.all(ids.map(id => setBugStatus(id, status).then(r => ({ id, ok: r.ok }))));
+    const done = new Set(results.filter(r => r.ok).map(r => r.id));
+    setRows(prev => prev.map(r => (done.has(r.id) ? { ...r, status } : r)));
+    setPicked(new Set(ids.filter(id => !done.has(id))));
+    setBusy(null);
+    queuesChanged();
+    const failed = ids.length - done.size;
+    toast(failed ? `${done.size} updated, ${failed} did not save — try those again` : `${done.size} updated`, failed ? 'error' : 'ok');
+  }
+  const toggle = (id: string) => setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1000, paddingBottom: 96 }}>
@@ -232,15 +253,27 @@ export default function Bugs({ user }: Props) {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[3], padding: `${S[8]}px ${S[4]}px`, textAlign: 'center' }}>
           <Bug size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />
           <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
-            {rows.length === 0 ? 'Nothing has broken. Long may it last.' : 'Nothing in that state.'}
+            {rows.length === 0 ? 'Nothing has broken. Long may it last.' : filter === 'open' ? 'Every report has been dealt with.' : 'Nothing in that state.'}
           </p>
+          {rows.length > 0 && filter !== 'all' && (
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, color: F.accent }}>Show all {rows.length} reports</button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: S[3] }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: F.faint, cursor: 'pointer', alignSelf: 'flex-start' }}>
+            <input type="checkbox"
+              checked={shown.length > 0 && shown.every(r => picked.has(r.id))}
+              onChange={e => setPicked(e.target.checked ? new Set(shown.map(r => r.id)) : new Set())} />
+            Select all {shown.length}
+          </label>
           {shown.map(r => {
             const open = openId === r.id;
             return (
-              <div key={r.id} style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, overflow: 'hidden' }}>
+              <div key={r.id} style={{ position: 'relative', background: F.surface, border: `1px solid ${picked.has(r.id) ? F.accent : F.line}`, borderRadius: R.panel, overflow: 'hidden' }}>
+                <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)}
+                  aria-label={`Select: ${r.message.slice(0, 60)}`}
+                  style={{ position: 'absolute', top: S[4], right: S[4], width: 16, height: 16, cursor: 'pointer', zIndex: 1 }} />
                 <button
                   onClick={() => {
                     setOpenId(open ? null : r.id);
@@ -249,7 +282,7 @@ export default function Bugs({ user }: Props) {
                   aria-expanded={open}
                   style={{
                     width: '100%', display: 'flex', alignItems: 'flex-start', gap: S[3],
-                    padding: S[4], background: 'none', border: 'none', cursor: 'pointer',
+                    padding: S[4], paddingRight: S[4] + 28, background: 'none', border: 'none', cursor: 'pointer',
                     textAlign: 'left', fontFamily: 'inherit',
                   }}
                 >
@@ -373,6 +406,11 @@ export default function Bugs({ user }: Props) {
         Signed in as {user.full_name}. Every report also arrives in your
         notifications.
       </p>
+      <BulkBar count={picked.size} onClear={() => setPicked(new Set())}>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('resolved')}>Mark resolved</button>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('wont_fix')}>Not worth fixing</button>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('seen')}>Mark seen</button>
+      </BulkBar>
     </div>
   );
 }

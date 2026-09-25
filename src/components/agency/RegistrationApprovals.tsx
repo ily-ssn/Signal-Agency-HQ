@@ -6,6 +6,9 @@ import { getPendingRegistrations, approveRegistration, rejectRegistration } from
 import ApplicationDetail from './ApplicationDetail';
 import { waitingLabel } from '../../lib/relTime';
 import AddCreator from './AddCreator';
+import { useStoredState } from '../../lib/useStoredState';
+import { queuesChanged } from '../../lib/admin';
+import { bulkButton } from './adminKit';
 
 interface Props {
   user: Profile;
@@ -36,7 +39,7 @@ type FilterTab = 'pending' | 'approved' | 'rejected' | 'all';
 export default function RegistrationApprovals({ user }: Props) {
   const [registrations, setRegistrations] = useState<PendingRegistration[]>([]);
   const [loading, setLoading]             = useState(true);
-  const [filter, setFilter]               = useState<FilterTab>('pending');
+  const [filter, setFilter]               = useStoredState<FilterTab>('applications.filter', 'pending', ['pending', 'approved', 'rejected', 'all']);
   const [actioning, setActioning]         = useState<string | null>(null);
   const [rejectId, setRejectId]           = useState<string | null>(null);
   const [rejectNotes, setRejectNotes]     = useState('');
@@ -65,6 +68,7 @@ export default function RegistrationApprovals({ user }: Props) {
     const result = await approveRegistration(reg.id, reg.user_id, user.id);
     if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'approved' } : r));
+      queuesChanged();
     } else {
       setActionError(`Couldn't approve ${reg.full_name || reg.email}. ${result.reason}`);
     }
@@ -81,6 +85,7 @@ export default function RegistrationApprovals({ user }: Props) {
     const result = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
     if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'rejected', review_notes: rejectNotes } : r));
+      queuesChanged();
     } else {
       setActionError(`Couldn't reject ${reg.full_name || reg.email}. ${result.reason}`);
     }
@@ -246,9 +251,19 @@ export default function RegistrationApprovals({ user }: Props) {
           className="flex flex-col items-center justify-center py-16 gap-3"
         >
           <Users size={36} strokeWidth={1.2} style={{ color: 'var(--text-faint)' }} />
-          <div style={{ fontSize: 14, color: 'var(--text-faint)' }}>
-            No {filter === 'all' ? '' : filter} registrations
+          <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
+            {registrations.length === 0 ? 'No applications yet'
+              : filter === 'pending' ? 'Every application has been decided'
+              : `No ${filter === 'all' ? '' : filter} applications`}
           </div>
+          <div style={{ fontSize: 13, color: 'var(--text-faint)', maxWidth: '44ch', textAlign: 'center', lineHeight: 1.6 }}>
+            {registrations.length === 0
+              ? 'Creators apply at the Creators page. Share it, or add someone directly from the roster.'
+              : 'New applications land here and in your notifications the moment they are submitted.'}
+          </div>
+          {registrations.length > 0 && filter !== 'all' && (
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: 4 }}>Show all {registrations.length}</button>
+          )}
         </motion.div>
       ) : (
         <div className="flex flex-col gap-3">

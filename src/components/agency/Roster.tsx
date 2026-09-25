@@ -29,6 +29,10 @@ import { F, S, R, Flag, Picker } from '../shared/formKit';
 import { isoForCountryName } from '../../lib/geo';
 import { getOpenEvidenceCounts } from '../../lib/metrics';
 import CreatorVerification from './CreatorVerification';
+import { useStoredState } from '../../lib/useStoredState';
+import { getFigureAges, staleFor } from '../../lib/admin';
+import { CreatorTimeline } from './adminKit';
+import { usePresenceRecord, AlsoHere } from './presence';
 
 interface Props { user: Profile }
 
@@ -37,6 +41,7 @@ const FILTERS = [
   { value: 'live', label: 'On a campaign now' },
   { value: 'free', label: 'Free to book' },
   { value: 'pending', label: 'Waiting on a decision' },
+  { value: 'stale', label: 'Figures out of date' },
 ] as const;
 
 function compact(n: number | null | undefined): string {
@@ -55,18 +60,22 @@ export default function Roster({ user }: Props) {
   const [rows, setRows] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<string>('all');
-  const [niche, setNiche] = useState('');
+  const [filter, setFilter] = useStoredState<string>('roster.filter', 'all');
+  const [niche, setNiche] = useStoredState('roster.niche', '');
   const [open, setOpen] = useState<RosterEntry | null>(null);
+  usePresenceRecord(open?.id);
   // Evidence waiting for review, per creator — the roster is where staff
   // notice it, without a separate queue page.
   const [toReview, setToReview] = useState<Record<string, number>>({});
+  // Newest figure per creator: a kit quoting last season's numbers is flagged.
+  const [ages, setAges] = useState<Record<string, string>>({});
 
   async function load() {
     setLoading(true);
-    const [r, ev] = await Promise.all([getRoster(), getOpenEvidenceCounts()]);
+    const [r, ev, ag] = await Promise.all([getRoster(), getOpenEvidenceCounts(), getFigureAges()]);
     setRows(r);
     setToReview(ev);
+    setAges(ag);
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
@@ -86,6 +95,7 @@ export default function Roster({ user }: Props) {
       if (filter === 'live' && r.live_campaigns === 0) return false;
       if (filter === 'free' && r.live_campaigns > 0) return false;
       if (filter === 'pending' && r.approval_status === 'approved') return false;
+      if (filter === 'stale' && staleFor(ages[r.id]) === null) return false;
       if (niche) {
         const has = r.niche === niche || (r.niches ?? []).includes(niche);
         if (!has) return false;
@@ -95,7 +105,7 @@ export default function Roster({ user }: Props) {
               r.instagram_handle, r.tiktok_handle, r.youtube_handle]
         .some(v => String(v ?? '').toLowerCase().includes(q));
     });
-  }, [rows, query, filter, niche]);
+  }, [rows, query, filter, niche, ages]);
 
   const totals = useMemo(() => ({
     people: rows.length,
@@ -243,6 +253,14 @@ export default function Roster({ user }: Props) {
                       border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
                       {toReview[c.id]} to review
+                    </span>
+                  )}
+                  {staleFor(ages[c.id]) !== null && (
+                    <span title={`Newest figure is ${staleFor(ages[c.id])} days old`} style={{
+                      fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
+                      color: F.faint, border: `1px solid ${F.line}`, padding: '2px 7px', borderRadius: R.pill,
+                    }}>
+                      Figures {Math.round((staleFor(ages[c.id]) ?? 0) / 30)} months old
                     </span>
                   )}
                   {c.approval_status !== 'approved' && (
@@ -445,7 +463,12 @@ function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void
             : c.available_for_paid ? 'Yes, taking paid work' : 'Not right now'}
         </Row>
 
+        <div style={{ margin: `${S[3]}px 0` }}><AlsoHere page="roster" record={c.id} what="this creator" /></div>
         <CreatorVerification creatorId={c.id} />
+
+        <div style={{ marginTop: S[5] }}>
+          <CreatorTimeline creatorId={c.id} limit={20} />
+        </div>
 
         <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[5]}px 0 0`, lineHeight: 1.6 }}>
           This is their profile as it stands now — if they change it in their own

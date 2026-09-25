@@ -26,6 +26,8 @@ import {
 import type { Deal } from '../../types';
 import { flagForLocation } from '../../lib/countries';
 import { Page, PageHeader, Card, Skeleton, EmptyState, EASE_OUT } from '../shared/ui';
+import { SavedReplyPicker } from './adminKit';
+import { AlsoHere, usePresenceRecord } from './presence';
 
 interface Props { user: Profile }
 
@@ -49,6 +51,7 @@ export default function SupportInbox({ user }: Props) {
   const [threads, setThreads] = useState<SupportThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
+  usePresenceRecord(openId);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -232,6 +235,7 @@ export default function SupportInbox({ user }: Props) {
               <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 {open?.creator_name ?? 'Conversation'}
               </p>
+              {openId && <div style={{ marginTop: 6 }}><AlsoHere page="comms" record={openId} what="this conversation" /></div>}
               {/* What staff need to answer without leaving the message.
                   READ ONLY, deliberately: this is enough to help, and it is
                   not acting as the creator. Editing someone's account on
@@ -293,6 +297,11 @@ export default function SupportInbox({ user }: Props) {
               </div>
             </div>
 
+            {openId && (
+              <div style={{ padding: 'var(--s-2) var(--s-3) 0', borderTop: '1px solid var(--border)' }}>
+                <SavedReplyPicker current={draft} name={open?.creator_name} onInsert={setDraft} />
+              </div>
+            )}
             <form onSubmit={send} style={{
               display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end',
               padding: 'var(--s-3)', borderTop: '1px solid var(--border)',

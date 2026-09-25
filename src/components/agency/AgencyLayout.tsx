@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bug, LayoutGrid } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -11,7 +11,11 @@ import {
   AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
-import { getPendingRegistrations, getNotifications, subscribeToNotifications, markNotificationsRead, getBugReports } from '../../lib/db';
+import { getNotifications, subscribeToNotifications, markNotificationsRead } from '../../lib/db';
+import { getQueueCounts, needsToday, type QueueCounts, type QueueKey } from '../../lib/admin';
+import { PresenceProvider, usePresenceHeartbeat, initials } from './presence';
+import ShortcutHelp, { useShortcuts } from './Shortcuts';
+import FeedbackDialog from '../shared/FeedbackDialog';
 import { useRoute, isAppPage } from '../../lib/router';
 import { toast } from '../shared/Toaster';
 import { groupNotifications } from '../../lib/groupNotifications';
@@ -116,6 +120,27 @@ function notifAccent(type: string): string {
   }
 }
 
+// ── Queue badge ───────────────────────────────────────────────
+/** A count on a nav item. Red once the oldest item is overdue, amber before. */
+function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
+  if (!badge || badge.n <= 0) return null;
+  return (
+    <motion.span
+      initial={{ scale: 0 }}
+      animate={{ scale: 1 }}
+      aria-label={`${badge.n} waiting${badge.late ? ', overdue' : ''}`}
+      title={badge.late ? 'Something here has waited too long' : undefined}
+      style={{
+        background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#fff',
+        borderRadius: 999, fontSize: 9, fontWeight: 800,
+        padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
+      }}
+    >
+      {badge.n > 99 ? '99+' : badge.n}
+    </motion.span>
+  );
+}
+
 // ── Spring config ─────────────────────────────────────────────
 const TAB_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38 };
 
@@ -137,15 +162,16 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   const [paletteOpen, setPaletteOpen]     = useState(false);
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState<import('../../types').AppNotification[]>([]);
-  const [pendingCount, setPendingCount]   = useState(0);
   /**
-   * Unread crashes and errors.
-   *
-   * Bugs & Errors sits at the bottom of a long sidebar, so without a count
-   * the only way to learn something has broken is to go and look — which
-   * nobody does when nothing is wrong, which is exactly when it breaks.
+   * Every queue's count, for the sidebar. One call rather than a list fetch
+   * per page, refreshed every minute while the tab is visible, when a
+   * notification arrives, and the moment a page reports a decision — so a
+   * badge never says "3" about work somebody already did.
    */
-  const [openBugCount, setOpenBugCount]   = useState(0);
+  const [queues, setQueues]               = useState<QueueCounts>({});
+  const [helpOpen, setHelpOpen]           = useState(false);
+  const [feedbackOpen, setFeedbackOpen]   = useState(false);
+  const others = usePresenceHeartbeat(activePage, route.id ?? null);
   const [darkMode, setDarkMode]           = useState(() => {
     return localStorage.getItem('signal_theme') !== 'light';
   });
@@ -161,6 +187,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     getNotifications(user.id, 50).then(n => { if (!cancelled) setNotifications(n); });
     const unsub = subscribeToNotifications(user.id, n => {
       setNotifications(prev => [n, ...prev]);
+      void getQueueCounts().then(setQueues);
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
       toast(n.title, 'info', isAppPage(n.action_page) ? { label: 'View', run: () => openNotificationRef.current?.(n) } : undefined);
@@ -193,17 +220,40 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // Load pending registrations count for notification dot
   useEffect(() => {
-    getPendingRegistrations().then(regs => {
-      setPendingCount(regs.filter(r => r.status === 'pending').length);
-    });
-    // Only what nobody has looked at yet: a resolved crash is history, and a
-    // badge that never clears is a badge people stop reading.
-    getBugReports()
-      .then(rows => setOpenBugCount(rows.filter(r => r.status === 'new').length))
-      .catch(() => undefined);
+    let live = true;
+    const load = () => {
+      if (document.visibilityState !== 'visible') return;
+      void getQueueCounts().then(q => { if (live) setQueues(q); });
+    };
+    load();
+    const t = setInterval(load, 60_000);
+    window.addEventListener('signal:queues', load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      live = false; clearInterval(t);
+      window.removeEventListener('signal:queues', load);
+      document.removeEventListener('visibilitychange', load);
+    };
   }, []);
+  // Re-count when staff move between pages: they have usually just done something.
+  useEffect(() => { void getQueueCounts().then(setQueues); }, [activePage]);
+
+  /** Badge per nav item: the count, and whether the oldest is overdue. */
+  const badges = React.useMemo(() => {
+    const m: Partial<Record<string, { n: number; late: boolean }>> = {};
+    for (const t of needsToday(queues)) {
+      if (t.key === 'stale_figures') continue;
+      m[t.key as QueueKey] = { n: queues[t.key]?.n ?? 0, late: t.tone === 'late' };
+    }
+    return m;
+  }, [queues]);
+
+  useShortcuts({
+    go: page => navigate(page as AgencyPage),
+    search: () => setPaletteOpen(true),
+    help: () => setHelpOpen(true),
+  });
 
   function markAllRead() {
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
@@ -384,32 +434,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       >
                         <Icon size={15} strokeWidth={1.8} />
                         <span className="flex-1">{item.label}</span>
-                        {item.id === 'bugs' && openBugCount > 0 && (
-                          <motion.span
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            style={{
-                              background: 'var(--danger, #f0685e)', color: '#fff',
-                              borderRadius: 999, fontSize: 9, fontWeight: 800,
-                              padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
-                            }}
-                          >
-                            {openBugCount}
-                          </motion.span>
-                        )}
-                        {item.id === 'registrations' && pendingCount > 0 && (
-                          <motion.span
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            style={{
-                              background: 'var(--warning)', color: '#fff',
-                              borderRadius: 999, fontSize: 9, fontWeight: 800,
-                              padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
-                            }}
-                          >
-                            {pendingCount}
-                          </motion.span>
-                        )}
+                        <NavBadge badge={badges[item.id]} />
                       </button>
                     );
                   })}
@@ -446,6 +471,27 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               </div>
             </div>
           </div>
+          <button
+            onClick={() => setFeedbackOpen(true)}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            style={{ color: 'var(--text-faint)' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+          >
+            <MessageSquarePlus size={14} strokeWidth={1.8} />
+            Send feedback
+          </button>
+          <button
+            onClick={() => setHelpOpen(true)}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            style={{ color: 'var(--text-faint)' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+          >
+            <Keyboard size={14} strokeWidth={1.8} />
+            <span className="flex-1 text-left">Shortcuts</span>
+            <span className="text-[10px] px-1.5 rounded" style={{ border: '1px solid var(--border)' }}>?</span>
+          </button>
           <button
             onClick={onLogout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
@@ -718,6 +764,20 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               </AnimatePresence>
             </div>
 
+            {/* Who else is in */}
+            {others.length > 0 && (
+              <div className="flex items-center" aria-label={`Also online: ${others.map(o => o.full_name).join(', ')}`} role="group">
+                {others.slice(0, 4).map((o, i) => (
+                  <div key={o.user_id}
+                    title={`${o.full_name} — on ${AGENCY_NAV.find(n => n.id === o.page)?.label ?? o.page}`}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold"
+                    style={{ marginLeft: i ? -8 : 0, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '2px solid var(--success, #3fb950)' }}>
+                    {initials(o.full_name)}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Theme toggle */}
             <button
               onClick={() => setDarkMode(d => !d)}
@@ -759,7 +819,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
             >
-              <ErrorBoundary>{renderPage()}</ErrorBoundary>
+              <PresenceProvider value={others}><ErrorBoundary>{renderPage()}</ErrorBoundary></PresenceProvider>
             </motion.div>
           </AnimatePresence>
         </main>
@@ -781,6 +841,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           />
         </React.Suspense>
       )}
+
+      <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* ── Mobile bottom tab bar ────────────────────────────── */}
       <nav className="tab-bar md:hidden">
@@ -995,12 +1058,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         >
                           {item.label}
                         </span>
-                        {isActive && (
-                          <div
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ background: 'var(--accent)' }}
-                          />
-                        )}
+                        <NavBadge badge={badges[item.id]} />
                       </button>
                     );
                   })}
@@ -1018,6 +1076,16 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))',
           }}
         >
+          <button
+            onClick={() => { setNavSheetOpen(false); setFeedbackOpen(true); }}
+            className="ios-row pressable w-full"
+            style={{ borderRadius: 12 }}
+          >
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-elevated)' }}>
+              <MessageSquarePlus size={16} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+            </div>
+            <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Send feedback</span>
+          </button>
           <button
             onClick={() => { setNavSheetOpen(false); onLogout(); }}
             className="ios-row pressable w-full"
