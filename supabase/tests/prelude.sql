@@ -23,4 +23,19 @@ CREATE TABLE IF NOT EXISTS storage.objects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id TEXT, name TEXT,
   owner UUID, created_at TIMESTAMPTZ DEFAULT NOW()
 );
+-- What real Supabase Storage has and the migrations rely on: bucket limits,
+-- RLS on objects, grants to the API roles, and storage.foldername().
+ALTER TABLE storage.buckets ADD COLUMN IF NOT EXISTS file_size_limit BIGINT;
+ALTER TABLE storage.buckets ADD COLUMN IF NOT EXISTS allowed_mime_types TEXT[];
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+GRANT ALL ON storage.objects TO anon, authenticated, service_role;
+GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
+CREATE OR REPLACE FUNCTION storage.foldername(name TEXT) RETURNS TEXT[]
+  LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE _parts TEXT[];
+BEGIN
+  SELECT string_to_array(name, '/') INTO _parts;
+  RETURN _parts[1:array_length(_parts, 1) - 1];
+END $$;
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

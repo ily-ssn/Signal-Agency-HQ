@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 38;
+const TO = 39;
 
 const SUMMARY = {
   '027': 'a declined creator can apply again',
@@ -31,6 +31,7 @@ const SUMMARY = {
   '036': 'membership, the agreement per campaign, and growth requests',
   '037': 'the link between a Signal account and its Airtable CRM record',
   '038': 'SECURITY: close anonymous and cross-creator access through views',
+  '039': 'SECURITY: avatars bucket — own-folder writes, 4 MB, images only',
 };
 
 const files = readdirSync(DIR)
