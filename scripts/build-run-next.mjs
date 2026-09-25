@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 42;
+const TO = 43;
 
 const SUMMARY = {
   '027': 'a declined creator can apply again',
@@ -35,6 +35,7 @@ const SUMMARY = {
   '040': 'applicants confirm they are 18 or over',
   '041': 'creator analytics: per-figure verification, private evidence, staff review',
   '042': 'events notify the right people, once; structured audience values checked',
+  '043': 'transactional email through an outbox: queued once by events, sent by the server',
 };
 
 const files = readdirSync(DIR)

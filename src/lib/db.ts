@@ -698,27 +698,9 @@ export async function inviteCreatorToOpportunity(
     return { ok: false, reason: 'You do not have permission to invite creators to this opportunity.' };
   }
 
-  // Look up the opportunity for the notification copy. RLS applies, so this
-  // only succeeds for a caller who may already read it.
-  const { data: opp } = await supabase
-    .from('opportunities')
-    .select('title, brand_name')
-    .eq('id', opportunityId)
-    .maybeSingle();
-
-  await createNotification({
-    user_id: creatorId,
-    type: 'deal',
-    subtype: 'opportunity_invite',
-    title: opp?.brand_name ? `${opp.brand_name} invited you` : 'You have a new invitation',
-    message: opp?.title ? `You've been invited to ${opp.title}.` : 'A brand has invited you to a campaign.',
-    is_read: false,
-    priority: 'high',
-    action_label: 'View opportunity',
-    action_page: 'opportunities',
-    // Consumed by the notification deep link to open this exact opportunity
-    metadata: { opportunity_id: opportunityId },
-  });
+  // The creator's notification and email are raised by the database with
+  // the invitation itself (042/043): once, with a link to this opportunity.
+  kickEmail();
 
   await writeAudit({
     actor_id: actor.id,
@@ -862,46 +844,23 @@ function explainWriteFailure(message: string): string {
 }
 
 /**
- * Send one of Signal's own emails.
+ * Nudge the email dispatcher.
  *
- * NEVER THROWS AND NEVER BLOCKS. The caller has already made the change the
- * email describes — an approval that succeeded must not be reported as failed
- * because Resend was slow. A send failure is logged and swallowed.
- *
- * This is NOT how Supabase Auth mail is sent. Password resets and
- * confirmations come from Supabase's own SMTP settings.
+ * Emails are QUEUED by the database on the event itself (migration 043) —
+ * this only asks the server to send what is waiting now rather than at the
+ * next scheduled run. It carries no template, recipient or text, so there is
+ * nothing for a caller to steer. Never throws, never blocks: the change the
+ * email describes has already been made.
  */
-/** Mirrors EMAIL_RULES in api/server.ts — the server owns the wording. */
-export type EmailTemplate = 'creator_approved' | 'info_requested' | 'application_declined';
-
-/**
- * Which record the email is about. Deliberately NOT an address: the server
- * looks the recipient up itself and checks the record's state matches the
- * email, so no caller can point a Signal email at an inbox of its choosing.
- */
-export type EmailSubject = { registrationId: string } | { userId: string };
-
-export async function sendSignalEmail(
-  template: EmailTemplate,
-  about: EmailSubject,
-  message?: string,
-): Promise<void> {
+export function kickEmail(): void {
   if (!isSupabaseConfigured) return;
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return;
-    const res = await fetch('/api/email/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ template, ...about, message }),
-    });
-    if (!res.ok) console.error('[db] sendSignalEmail:', template, res.status);
-  } catch (e) {
-    console.error('[db] sendSignalEmail failed:', e);
-  }
+  void (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      await fetch('/api/email/dispatch', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
+    } catch { /* the scheduled run will send it */ }
+  })();
 }
 
 export async function approveRegistration(
@@ -941,11 +900,8 @@ export async function approveRegistration(
     if (regError) console.error('[db] approveRegistration reg record:', regError.message);
   }
 
-  // Tell them. The in-app notification is raised by a database trigger, but a
-  // creator who has been waiting is not sitting in the dashboard refreshing —
-  // an approval they never hear about is an approval that did not happen.
-  // Deliberately not awaited into the result: the approval is already done.
-  void sendSignalEmail('creator_approved', { userId });
+  // The approval email is queued by the database with the approval (043).
+  kickEmail();
 
   return { ok: true };
 }
@@ -1559,6 +1515,7 @@ export async function reviewContent(
   }
   // The creator is notified by a trigger (migration 014) rather than from
   // here, so a review always notifies — including one made outside this UI.
+  kickEmail();
   return { ok: true };
 }
 
@@ -1853,6 +1810,7 @@ export async function setPaymentState(
   const res = await setDealPaymentState(campaignCreatorId, state);
   if (!res.ok) { console.error('[db] setPaymentState:', res.error); return res; }
   track('payment_state_changed', { campaign_id: campaignCreatorId, payment_state: state });
+  kickEmail();
   return { ok: true };
 }
 
@@ -2367,6 +2325,7 @@ export async function setDealState(
     p_staff: staffId ?? null,
   });
   if (error) { console.error('[db] setDealState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  kickEmail();
   return { ok: true };
 }
 
@@ -2380,6 +2339,7 @@ export async function setDealPaymentState(
     p_state: state,
   });
   if (error) { console.error('[db] setDealPaymentState:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  kickEmail();
   return { ok: true };
 }
 
@@ -2878,7 +2838,7 @@ export async function saveApplication(
     return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
   }
 
-  if (!updateErr && updated && updated.length > 0) return { ok: true };
+  if (!updateErr && updated && updated.length > 0) { if (submit) kickEmail(); return { ok: true }; }
 
   // CREATING the row is not the same as updating one, and this is where the
   // difference bit.
@@ -2974,18 +2934,6 @@ export async function saveApplication(
 }
 
 /**
- * Email the person an application belongs to.
- *
- * Names the application, not an address — the server resolves the recipient
- * and refuses if the application's state does not match the email. Never
- * throws and never blocks the decision it follows: the database write has
- * already happened by the time this runs.
- */
-function notifyApplicant(registrationId: string, template: EmailTemplate, message?: string): void {
-  void sendSignalEmail(template, { registrationId }, message);
-}
-
-/**
  * Turn a synthetic queue entry into a real application row.
  *
  * getPendingRegistrations synthesises `profile-<uuid>` placeholders for
@@ -3025,7 +2973,7 @@ export async function approveApplication(
   //
   // Not awaited into the result: the approval is already committed, and a
   // mail failure must not read as a failed approval.
-  notifyApplicant(registrationId, 'creator_approved');
+  kickEmail(); // the approval email is queued by the database (043)
   return { ok: true };
 }
 
@@ -3047,11 +2995,8 @@ export async function reviewApplication(
 
   // Only the two decisions the applicant needs to act on or hear about.
   // `under_review` is an internal step and emailing it would be noise.
-  if (decision === 'needs_more_info') {
-    notifyApplicant(registrationId, 'info_requested', message);
-  } else if (decision === 'rejected') {
-    notifyApplicant(registrationId, 'application_declined', message);
-  }
+  // The email for either decision is queued by the database (043).
+  if (decision !== 'under_review') kickEmail();
   return { ok: true };
 }
 
@@ -3683,24 +3628,7 @@ export async function answerGrowthRequest(
   const { error } = await supabase.from('growth_requests').update(update).eq('id', id);
   if (error) { console.error('[db] answerGrowthRequest:', error.message); return false; }
 
-  // Tell the creator. A reply nobody is told about is a reply nobody reads.
-  if (update.response) {
-    try {
-      const row = await supabase.from('growth_requests').select('creator_id').eq('id', id).maybeSingle();
-      const creatorId = (row.data as { creator_id?: string } | null)?.creator_id;
-      if (creatorId) {
-        await createNotification({
-          user_id: creatorId,
-          type: 'growth',
-          title: 'Signal answered you',
-          message: String(update.response).slice(0, 140),
-          is_read: false,
-          action_label: 'Read it',
-          action_page: 'growth',
-        });
-      }
-    } catch { /* the answer is saved either way */ }
-  }
+  // The creator's notification is raised by the database (042), once.
   return true;
 }
 

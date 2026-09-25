@@ -14,6 +14,7 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { COUNTRIES } from './countries';
+import { kickEmail } from './db';
 
 export type Platform = 'instagram' | 'tiktok' | 'youtube' | 'all';
 export type MetricKey =
@@ -306,6 +307,7 @@ export async function reviewMetric(metricId: string, action: 'verify' | 'needs_u
 export async function reviewEvidence(evidenceId: string, action: 'accept' | 'reject' | 'request_info', note?: string): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabase.rpc('review_evidence', { p_evidence: evidenceId, p_action: action, p_note: note ?? null });
   if (error) { console.error('[metrics] evidence review:', error.message); return { ok: false, error: error.message }; }
+  kickEmail(); // the creator's email is queued with the decision (043)
   return { ok: true };
 }
 

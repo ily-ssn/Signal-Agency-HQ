@@ -105,6 +105,9 @@ export async function sendEmail(opts: {
   text?: string;
   from?: string;
   replyTo?: string;
+  /** Resend refuses a second send with the same key — a retry after a crash
+   *  between sending and recording cannot deliver twice. */
+  idempotencyKey?: string;
 }): Promise<SendResult> {
   if (!resend) {
     console.error('[resend] RESEND_API_KEY is not set — email not sent');
@@ -119,7 +122,7 @@ export async function sendEmail(opts: {
       html: opts.html,
       text: opts.text,
       replyTo: opts.replyTo ?? REPLY_TO,
-    });
+    }, opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined);
 
     if (error) {
       // The message is Resend's, and it can name the recipient — logged, but

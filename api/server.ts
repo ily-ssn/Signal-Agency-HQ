@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
 import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
+import { TEMPLATES as EMAIL_TEMPLATES, esc } from './emails.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 import {
@@ -840,179 +841,67 @@ ${row('Project', project)}${row('Help with', needs.join(', '))}${row('Budget', b
   return res.json({ ok: true });
 });
 
-// ── Transactional email ───────────────────────────────────────────────────────
+// ── Transactional email: the outbox dispatcher ─────────────────────────────────
 /**
- * Send one of Signal's OWN emails.
+ * Emails are queued by the DATABASE, on the event itself (migration 043):
+ * application received/approved/more needed/declined, campaign invite and
+ * confirmation, revision requested, content approved, analytics result,
+ * payment paid. Each row has a unique key, so an event queues once.
  *
- * Staff only, a template allowlist, and a recipient the SERVER looks up —
- * see EMAIL_RULES below for why each of those is there. The server owns the
- * wording and the address; the caller only names the decision.
+ * This endpoint only SENDS what is queued. It takes nothing from the caller
+ * — no template, no recipient, no text — so letting any signed-in account
+ * nudge it is safe: the worst it can do is deliver Signal's own queued mail
+ * a little sooner. The browser calls it after actions that queue mail; a
+ * Vercel cron calls it with CRON_SECRET as the safety net.
  *
- * Password resets are NOT here. Supabase Auth sends those from its own SMTP.
+ * Exactly once: claim_emails takes rows with SKIP LOCKED (two dispatchers
+ * never share a row), and Resend is given the row's dedupe key as its
+ * idempotency key, so a crash between sending and recording cannot resend.
+ * Failures are retried with back-off and give up after five attempts.
+ *
+ * (Replaces /api/email/send, which the browser called with a template after
+ * a staff click — nothing was sent for decisions made any other way.)
  */
-const EMAIL_TEMPLATES = {
-  creator_approved: (v: Record<string, string>) => ({
-    subject: 'You\'re in — welcome to Signal',
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>Your application has been reviewed and <strong>you're approved</strong>. Your Signal account is live.</p>
-<p><a href="https://withsignal.agency/dashboard" style="display:inline-block;padding:12px 20px;background:#cff723;color:#0a0a0a;font-weight:700;text-decoration:none;border-radius:10px;">Open your dashboard &rarr;</a></p>
-<p>Worth doing first: finish your profile. The niches, formats and audience you add are exactly what we read when matching creators to a brief, so a fuller profile means more relevant work.</p>
-<p>We do not post opportunities you have to compete for. When a brief fits you, we come to you.</p>
-<p>Reply to this email if you have any questions — it reaches a person.</p>
-<p>— Signal</p>`,
-  }),
-  /**
-   * Added after tracing what actually emails a creator in the beta flow: the
-   * new manager review panel (the only way to approve now) called
-   * approve_application, which sent nothing. Only the LEGACY approveRegistration
-   * path emailed, and it is no longer reachable from the UI.
-   *
-   * "More information needed" was worse than silent approval: a manager asks a
-   * question the creator only discovers by logging back in unprompted.
-   */
-  info_requested: (v: Record<string, string>) => ({
-    subject: 'One more thing on your Signal application',
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>We've looked at your application and there's a bit more we need before we can decide:</p>
-<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #cff723;background:#f7f7f5;">${esc(v.request ?? '')}</blockquote>
-<p>Your application is open again, and everything you already filled in is still there — you only need to add the missing part and submit it again.</p>
-<p><a href="https://withsignal.agency/apply" style="display:inline-block;padding:12px 20px;background:#cff723;color:#0a0a0a;font-weight:700;text-decoration:none;border-radius:10px;">Finish your application &rarr;</a></p>
-<p>Reply to this email if anything is unclear — it reaches a person.</p>
-<p>— Signal</p>`,
-  }),
-  application_declined: (v: Record<string, string>) => ({
-    subject: 'About your Signal application',
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>Thanks for applying to Signal. We're not able to take this one forward.</p>
-${v.reason ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #d0d0cc;background:#f7f7f5;">${esc(v.reason)}</blockquote>` : ''}
-<p>This is about fit right now, not about the quality of your work, and it is not permanent — you're welcome to apply again as your channels grow or your focus shifts.</p>
-<p>— Signal</p>`,
-  }),
-} as const;
-
-type TemplateKey = keyof typeof EMAIL_TEMPLATES;
-
-/** Values land inside HTML, so they are escaped. */
-function esc(v: string): string {
-  return String(v).replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+async function dispatchEmails(limit = 20): Promise<{ sent: number; failed: number }> {
+  const { data, error } = await supabase.rpc('claim_emails', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  let sent = 0; let failed = 0;
+  for (const row of (data ?? []) as Array<{ id: string; template: string; to_email: string; vars: Record<string, unknown>; dedupe_key: string }>) {
+    const build = EMAIL_TEMPLATES[row.template];
+    if (!build) {
+      await supabase.rpc('mark_email', { p_id: row.id, p_ok: false, p_provider_id: null, p_error: `unknown template ${row.template}` });
+      failed++; continue;
+    }
+    const b = build(row.vars ?? {});
+    const r = await sendEmail({
+      to: row.to_email, subject: b.subject, html: b.html, text: b.text,
+      from: FROM.notifications, replyTo: REPLY_TO, idempotencyKey: row.dedupe_key.slice(0, 256),
+    });
+    await supabase.rpc('mark_email', { p_id: row.id, p_ok: r.ok, p_provider_id: r.ok ? (r.id ?? null) : null, p_error: r.ok ? null : (r.error ?? 'send failed') });
+    if (r.ok) sent++; else failed++;
+  }
+  return { sent, failed };
 }
 
-/**
- * WHICH APPLICATION STATE EACH EMAIL DESCRIBES.
- *
- * THE VULNERABILITY THIS REPLACES. The route used to take `to` and `vars`
- * from the caller behind verifyAuth alone. Every signed-in account — a
- * pending applicant, a rejected one — could have Signal send "You're
- * approved" to any address, or an "info requested" email carrying text they
- * wrote, from withsignal.agency. Escaping stopped HTML injection; it did not
- * stop a genuine Signal email saying whatever the caller liked to whoever
- * they chose.
- *
- * Every legitimate caller is a staff decision on an application (approve,
- * ask for more, decline). So now:
- *   · staff only;
- *   · the caller names the APPLICATION (or, for the legacy approval path,
- *     the account), never an address — the recipient and their name are read
- *     here with the service role;
- *   · the email must match the record's actual state, so an "approved" email
- *     cannot go to someone who is not approved;
- *   · the one free-text field is a staff message, length-capped and escaped;
- *   · a per-account limit caps what even a compromised staff session can do.
- *
- * The campaign templates (shortlisted, selected, content_approved,
- * revision_requested) had no caller anywhere and were removed rather than
- * left reachable with a caller-supplied recipient.
- */
-const EMAIL_RULES: Record<TemplateKey, { status: string; message?: 'request' | 'reason' }> = {
-  creator_approved:     { status: 'approved' },
-  info_requested:       { status: 'needs_more_info', message: 'request' },
-  application_declined: { status: 'rejected',        message: 'reason' },
-};
-const EMAIL_MESSAGE_MAX = 2000;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const dispatchLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: 'draft-8', legacyHeaders: false });
 
-/** Keyed by the signed-in account, not the IP: staff share office networks. */
-const emailLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: 60,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  keyGenerator: req => (req as AuthRequest).verifiedUser?.id ?? 'unknown',
-  message: { ok: false, error: 'Too many emails from this account this hour.' },
-});
+/** Vercel cron sends `Authorization: Bearer $CRON_SECRET`. */
+function isCron(req: express.Request): boolean {
+  const secret = process.env.CRON_SECRET;
+  return !!secret && req.headers.authorization === `Bearer ${secret}`;
+}
 
-app.post('/api/email/send', generalLimiter, verifyAuth, needsServiceRole, staffOnly, emailLimiter, async (req, res) => {
-  const { template, registrationId, userId, message } = req.body ?? {};
-
-  if (typeof template !== 'string' || !Object.prototype.hasOwnProperty.call(EMAIL_RULES, template)) {
-    return res.status(400).json({ ok: false, error: 'Unknown email template.' });
-  }
-  const rule = EMAIL_RULES[template as TemplateKey];
-
-  if (message !== undefined && message !== null && typeof message !== 'string') {
-    return res.status(400).json({ ok: false, error: 'The message must be text.' });
-  }
-  const text = typeof message === 'string' ? message.trim() : '';
-  if (text.length > EMAIL_MESSAGE_MAX) {
-    return res.status(400).json({ ok: false, error: `Keep the message under ${EMAIL_MESSAGE_MAX} characters.` });
-  }
-
-  // Resolve the recipient from the record — the caller never supplies it.
-  let email: string | null = null;
-  let name = '';
-  let status: string | null = null;
+app.all('/api/email/dispatch', dispatchLimiter, async (req, res, next) => {
+  if (isCron(req)) return next();
+  return verifyAuth(req, res, next);
+}, needsServiceRole, async (_req, res) => {
   try {
-    if (typeof registrationId === 'string' && UUID_RE.test(registrationId)) {
-      const { data, error } = await supabase
-        .from('pending_registrations')
-        .select('email, display_name, full_name, status')
-        .eq('id', registrationId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      email = data?.email ?? null;
-      name = data?.display_name || data?.full_name || '';
-      status = data?.status ?? null;
-    } else if (typeof userId === 'string' && UUID_RE.test(userId) && template === 'creator_approved') {
-      // The legacy approval screen works on accounts with no application row.
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('email, full_name, approval_status')
-        .eq('id', userId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      email = data?.email ?? null;
-      name = data?.full_name || '';
-      status = data?.approval_status ?? null;
-    } else {
-      return res.status(400).json({ ok: false, error: 'Which application is this about?' });
-    }
+    const r = await dispatchEmails();
+    return res.json({ ok: true, ...r });
   } catch (e) {
-    console.error('[email/send] lookup failed:', (e as Error).message);
-    return res.status(502).json({ ok: false, error: 'Could not look up that application just now.' });
+    console.error('[email/dispatch]', (e as Error).message);
+    return res.status(502).json({ ok: false });
   }
-
-  if (!email) return res.status(404).json({ ok: false, error: 'No application with an email address was found.' });
-  if (status !== rule.status) {
-    return res.status(409).json({ ok: false, error: 'That email does not match the application\'s current decision.' });
-  }
-
-  const vars: Record<string, string> = { name: name.split(' ')[0] || 'there' };
-  if (rule.message) vars[rule.message] = text;
-  const built = EMAIL_TEMPLATES[template as TemplateKey](vars);
-
-  const result = await sendEmail({
-    to: email,
-    subject: built.subject,
-    html: built.html,
-    from: FROM.notifications,
-    replyTo: REPLY_TO,
-  });
-
-  // A failed send is reported, not thrown: the decision it describes has
-  // already happened and must not be rolled back by a mail problem. The
-  // address is not echoed back.
-  return res.status(result.ok ? 200 : 502).json({ ok: result.ok, ...(result.ok ? {} : { error: result.error }) });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
