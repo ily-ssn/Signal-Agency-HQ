@@ -716,11 +716,9 @@ app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
 /**
  * Send one of Signal's OWN emails.
  *
- * Behind verifyAuth AND a template allowlist. An authenticated endpoint that
- * takes arbitrary `to`, `subject` and `html` is an open relay for anyone with
- * a creator account — they would be able to send anything, to anyone, from
- * withsignal.agency. The caller picks a template and supplies data; the
- * server owns the wording.
+ * Staff only, a template allowlist, and a recipient the SERVER looks up —
+ * see EMAIL_RULES below for why each of those is there. The server owns the
+ * wording and the address; the caller only names the decision.
  *
  * Password resets are NOT here. Supabase Auth sends those from its own SMTP.
  */
@@ -762,32 +760,6 @@ ${v.reason ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px
 <p>This is about fit right now, not about the quality of your work, and it is not permanent — you're welcome to apply again as your channels grow or your focus shifts.</p>
 <p>— Signal</p>`,
   }),
-  shortlisted: (v: Record<string, string>) => ({
-    subject: `You've been put forward for ${v.campaign ?? 'a campaign'}`,
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>We've put you forward for <strong>${esc(v.campaign ?? 'a campaign')}</strong>. Nothing is confirmed yet — we'll let you know as soon as the brand comes back.</p>
-<p>You can see the details in your Signal dashboard.</p>
-<p>— Signal</p>`,
-  }),
-  selected: (v: Record<string, string>) => ({
-    subject: `You're confirmed on ${v.campaign ?? 'a campaign'}`,
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>Good news — you're confirmed on <strong>${esc(v.campaign ?? 'a campaign')}</strong>.</p>
-<p>The brief, deliverables, deadlines and usage rights are all in your Signal dashboard. Reply to this email if anything is unclear.</p>
-<p>— Signal</p>`,
-  }),
-  content_approved: (v: Record<string, string>) => ({
-    subject: `Your content for ${v.campaign ?? 'a campaign'} is approved`,
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>Your submission for <strong>${esc(v.campaign ?? 'a campaign')}</strong> has been approved. You're clear to publish.</p>
-<p>— Signal</p>`,
-  }),
-  revision_requested: (v: Record<string, string>) => ({
-    subject: `A change was asked for on ${v.campaign ?? 'a campaign'}`,
-    html: `<p>Hi ${esc(v.name ?? 'there')},</p>
-<p>There's a change requested on your submission for <strong>${esc(v.campaign ?? 'a campaign')}</strong>. The full feedback is in your Signal dashboard.</p>
-<p>— Signal</p>`,
-  }),
 } as const;
 
 type TemplateKey = keyof typeof EMAIL_TEMPLATES;
@@ -798,33 +770,122 @@ function esc(v: string): string {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 }
 
-app.post('/api/email/send', generalLimiter, verifyAuth, async (req, res) => {
-  const { template, to, vars } = req.body ?? {};
+/**
+ * WHICH APPLICATION STATE EACH EMAIL DESCRIBES.
+ *
+ * THE VULNERABILITY THIS REPLACES. The route used to take `to` and `vars`
+ * from the caller behind verifyAuth alone. Every signed-in account — a
+ * pending applicant, a rejected one — could have Signal send "You're
+ * approved" to any address, or an "info requested" email carrying text they
+ * wrote, from withsignal.agency. Escaping stopped HTML injection; it did not
+ * stop a genuine Signal email saying whatever the caller liked to whoever
+ * they chose.
+ *
+ * Every legitimate caller is a staff decision on an application (approve,
+ * ask for more, decline). So now:
+ *   · staff only;
+ *   · the caller names the APPLICATION (or, for the legacy approval path,
+ *     the account), never an address — the recipient and their name are read
+ *     here with the service role;
+ *   · the email must match the record's actual state, so an "approved" email
+ *     cannot go to someone who is not approved;
+ *   · the one free-text field is a staff message, length-capped and escaped;
+ *   · a per-account limit caps what even a compromised staff session can do.
+ *
+ * The campaign templates (shortlisted, selected, content_approved,
+ * revision_requested) had no caller anywhere and were removed rather than
+ * left reachable with a caller-supplied recipient.
+ */
+const EMAIL_RULES: Record<TemplateKey, { status: string; message?: 'request' | 'reason' }> = {
+  creator_approved:     { status: 'approved' },
+  info_requested:       { status: 'needs_more_info', message: 'request' },
+  application_declined: { status: 'rejected',        message: 'reason' },
+};
+const EMAIL_MESSAGE_MAX = 2000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  if (typeof template !== 'string' || !(template in EMAIL_TEMPLATES)) {
+/** Keyed by the signed-in account, not the IP: staff share office networks. */
+const emailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: req => (req as AuthRequest).verifiedUser?.id ?? 'unknown',
+  message: { ok: false, error: 'Too many emails from this account this hour.' },
+});
+
+app.post('/api/email/send', generalLimiter, verifyAuth, needsServiceRole, staffOnly, emailLimiter, async (req, res) => {
+  const { template, registrationId, userId, message } = req.body ?? {};
+
+  if (typeof template !== 'string' || !Object.prototype.hasOwnProperty.call(EMAIL_RULES, template)) {
     return res.status(400).json({ ok: false, error: 'Unknown email template.' });
   }
-  if (typeof to !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
-    return res.status(400).json({ ok: false, error: 'A valid recipient is required.' });
+  const rule = EMAIL_RULES[template as TemplateKey];
+
+  if (message !== undefined && message !== null && typeof message !== 'string') {
+    return res.status(400).json({ ok: false, error: 'The message must be text.' });
+  }
+  const text = typeof message === 'string' ? message.trim() : '';
+  if (text.length > EMAIL_MESSAGE_MAX) {
+    return res.status(400).json({ ok: false, error: `Keep the message under ${EMAIL_MESSAGE_MAX} characters.` });
   }
 
-  const built = EMAIL_TEMPLATES[template as TemplateKey](
-    (vars && typeof vars === 'object' ? vars : {}) as Record<string, string>,
-  );
+  // Resolve the recipient from the record — the caller never supplies it.
+  let email: string | null = null;
+  let name = '';
+  let status: string | null = null;
+  try {
+    if (typeof registrationId === 'string' && UUID_RE.test(registrationId)) {
+      const { data, error } = await supabase
+        .from('pending_registrations')
+        .select('email, display_name, full_name, status')
+        .eq('id', registrationId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      email = data?.email ?? null;
+      name = data?.display_name || data?.full_name || '';
+      status = data?.status ?? null;
+    } else if (typeof userId === 'string' && UUID_RE.test(userId) && template === 'creator_approved') {
+      // The legacy approval screen works on accounts with no application row.
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('email, full_name, approval_status')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      email = data?.email ?? null;
+      name = data?.full_name || '';
+      status = data?.approval_status ?? null;
+    } else {
+      return res.status(400).json({ ok: false, error: 'Which application is this about?' });
+    }
+  } catch (e) {
+    console.error('[email/send] lookup failed:', (e as Error).message);
+    return res.status(502).json({ ok: false, error: 'Could not look up that application just now.' });
+  }
+
+  if (!email) return res.status(404).json({ ok: false, error: 'No application with an email address was found.' });
+  if (status !== rule.status) {
+    return res.status(409).json({ ok: false, error: 'That email does not match the application\'s current decision.' });
+  }
+
+  const vars: Record<string, string> = { name: name.split(' ')[0] || 'there' };
+  if (rule.message) vars[rule.message] = text;
+  const built = EMAIL_TEMPLATES[template as TemplateKey](vars);
 
   const result = await sendEmail({
-    to,
+    to: email,
     subject: built.subject,
     html: built.html,
     from: FROM.notifications,
     replyTo: REPLY_TO,
   });
 
-  // A failed send is reported, not thrown: the campaign change it describes
-  // has already happened and must not be rolled back by a mail problem.
-  return res.status(result.ok ? 200 : 502).json(result);
+  // A failed send is reported, not thrown: the decision it describes has
+  // already happened and must not be rolled back by a mail problem. The
+  // address is not echoed back.
+  return res.status(result.ok ? 200 : 502).json({ ok: result.ok, ...(result.ok ? {} : { error: result.error }) });
 });
-
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  Signal Management — the Airtable CRM, through Signal's own API

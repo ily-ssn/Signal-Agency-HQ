@@ -853,17 +853,22 @@ function explainWriteFailure(message: string): string {
  * This is NOT how Supabase Auth mail is sent. Password resets and
  * confirmations come from Supabase's own SMTP settings.
  */
-/** Mirrors EMAIL_TEMPLATES in api/server.ts — the server owns the wording. */
-export type EmailTemplate =
-  | 'creator_approved' | 'info_requested' | 'application_declined'
-  | 'shortlisted' | 'selected' | 'content_approved' | 'revision_requested';
+/** Mirrors EMAIL_RULES in api/server.ts — the server owns the wording. */
+export type EmailTemplate = 'creator_approved' | 'info_requested' | 'application_declined';
+
+/**
+ * Which record the email is about. Deliberately NOT an address: the server
+ * looks the recipient up itself and checks the record's state matches the
+ * email, so no caller can point a Signal email at an inbox of its choosing.
+ */
+export type EmailSubject = { registrationId: string } | { userId: string };
 
 export async function sendSignalEmail(
   template: EmailTemplate,
-  to: string,
-  vars: Record<string, string>,
+  about: EmailSubject,
+  message?: string,
 ): Promise<void> {
-  if (!isSupabaseConfigured || !to) return;
+  if (!isSupabaseConfigured) return;
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return;
@@ -873,7 +878,7 @@ export async function sendSignalEmail(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({ template, to, vars }),
+      body: JSON.stringify({ template, ...about, message }),
     });
     if (!res.ok) console.error('[db] sendSignalEmail:', template, res.status);
   } catch (e) {
@@ -922,13 +927,7 @@ export async function approveRegistration(
   // creator who has been waiting is not sitting in the dashboard refreshing —
   // an approval they never hear about is an approval that did not happen.
   // Deliberately not awaited into the result: the approval is already done.
-  const { data: who } = await supabase
-    .from('profiles').select('email, full_name').eq('id', userId).single();
-  if (who?.email) {
-    void sendSignalEmail('creator_approved', who.email, {
-      name: (who.full_name ?? '').split(' ')[0] || 'there',
-    });
-  }
+  void sendSignalEmail('creator_approved', { userId });
 
   return { ok: true };
 }
@@ -2935,28 +2934,13 @@ export async function saveApplication(
 /**
  * Email the person an application belongs to.
  *
- * Looks the address up from the application rather than taking it from the
- * caller, so a decision can never be mailed to somebody else's inbox. Never
+ * Names the application, not an address — the server resolves the recipient
+ * and refuses if the application's state does not match the email. Never
  * throws and never blocks the decision it follows: the database write has
  * already happened by the time this runs.
  */
-async function notifyApplicant(
-  registrationId: string,
-  template: EmailTemplate,
-  vars: Record<string, string>,
-): Promise<void> {
-  try {
-    const { data } = await supabase
-      .from('staff_applications')
-      .select('email, display_name, full_name')
-      .eq('id', registrationId)
-      .maybeSingle();
-    if (!data?.email) return;
-    const name = (data.display_name || data.full_name || '').split(' ')[0] || 'there';
-    void sendSignalEmail(template, data.email, { name, ...vars });
-  } catch (e) {
-    console.error('[db] notifyApplicant failed:', e);
-  }
+function notifyApplicant(registrationId: string, template: EmailTemplate, message?: string): void {
+  void sendSignalEmail(template, { registrationId }, message);
 }
 
 /**
@@ -2999,7 +2983,7 @@ export async function approveApplication(
   //
   // Not awaited into the result: the approval is already committed, and a
   // mail failure must not read as a failed approval.
-  void notifyApplicant(registrationId, 'creator_approved', {});
+  notifyApplicant(registrationId, 'creator_approved');
   return { ok: true };
 }
 
@@ -3022,9 +3006,9 @@ export async function reviewApplication(
   // Only the two decisions the applicant needs to act on or hear about.
   // `under_review` is an internal step and emailing it would be noise.
   if (decision === 'needs_more_info') {
-    void notifyApplicant(registrationId, 'info_requested', { request: message ?? '' });
+    notifyApplicant(registrationId, 'info_requested', message);
   } else if (decision === 'rejected') {
-    void notifyApplicant(registrationId, 'application_declined', { reason: message ?? '' });
+    notifyApplicant(registrationId, 'application_declined', message);
   }
   return { ok: true };
 }
