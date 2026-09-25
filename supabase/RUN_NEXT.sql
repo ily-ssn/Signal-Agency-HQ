@@ -24,7 +24,7 @@
 --  036  membership, the agreement per campaign, and growth requests
 --  037  the link between a Signal account and its Airtable CRM record
 --  038  SECURITY: close anonymous and cross-creator access through views
---  039  SECURITY: avatars bucket — own-folder writes, 4 MB, images only
+--  039  SECURITY: avatars bucket — own-folder access, 4 MB, images only
 --
 --  031 to 036 MUST be run before deploying the matching build: the app
 --  reads staff_campaigns, open_opportunities, bug_reports,
@@ -1535,12 +1535,14 @@ ON CONFLICT (id) DO UPDATE
 
 -- ── 2. Own-folder writes ────────────────────────────────────────────────────
 DROP POLICY IF EXISTS "avatars: read"            ON storage.objects;
+DROP POLICY IF EXISTS "avatars: own folder select" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder insert" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder update" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder delete" ON storage.objects;
 
-CREATE POLICY "avatars: read" ON storage.objects
-  FOR SELECT USING (bucket_id = 'avatars');
+CREATE POLICY "avatars: own folder select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
 
 CREATE POLICY "avatars: own folder insert" ON storage.objects
   FOR INSERT TO authenticated
@@ -1578,5 +1580,5 @@ BEGIN
     RAISE EXCEPTION 'avatars bucket limits did not take.';
   END IF;
 
-  RAISE NOTICE 'avatars: public read, own-folder writes only, 4 MB, JPG/PNG/WebP/GIF';
+  RAISE NOTICE 'avatars: public URLs, own-folder list/writes only, 4 MB, JPG/PNG/WebP/GIF';
 END $$;

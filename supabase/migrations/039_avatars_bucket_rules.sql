@@ -18,10 +18,13 @@
 --  arbitrary SVG and large files on Signal's public bucket.
 --
 --  THE FIX. The same three rules, enforced by Storage itself:
---    1. Bucket limits: 4 MB, the four image types. Public read stays — a
---       media kit is shown to brands by design.
---    2. Writes (insert, update, delete) only inside the caller's own
---       <auth.uid()>/ folder.
+--    1. Bucket limits: 4 MB, the four image types. The bucket stays public:
+--       a media kit is shown to brands, and public URLs are served without
+--       any SELECT policy.
+--    2. Every API operation — listing, insert, update, delete — only inside
+--       the caller's own <auth.uid()>/ folder. There is deliberately NO
+--       read-all policy: it would let anyone list every creator's files.
+--       (Upsert needs SELECT on the caller's own object, which this gives.)
 --    3. Any OTHER write policy mentioning this bucket — the unreviewed
 --       dashboard ones — is NOT silently dropped. The script refuses, names
 --       it, and applies nothing, so a person decides. OR'd policies mean one
@@ -42,12 +45,14 @@ ON CONFLICT (id) DO UPDATE
 
 -- ── 2. Own-folder writes ────────────────────────────────────────────────────
 DROP POLICY IF EXISTS "avatars: read"            ON storage.objects;
+DROP POLICY IF EXISTS "avatars: own folder select" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder insert" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder update" ON storage.objects;
 DROP POLICY IF EXISTS "avatars: own folder delete" ON storage.objects;
 
-CREATE POLICY "avatars: read" ON storage.objects
-  FOR SELECT USING (bucket_id = 'avatars');
+CREATE POLICY "avatars: own folder select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
 
 CREATE POLICY "avatars: own folder insert" ON storage.objects
   FOR INSERT TO authenticated
@@ -85,5 +90,5 @@ BEGIN
     RAISE EXCEPTION 'avatars bucket limits did not take.';
   END IF;
 
-  RAISE NOTICE 'avatars: public read, own-folder writes only, 4 MB, JPG/PNG/WebP/GIF';
+  RAISE NOTICE 'avatars: public URLs, own-folder list/writes only, 4 MB, JPG/PNG/WebP/GIF';
 END $$;
