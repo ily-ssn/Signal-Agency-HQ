@@ -758,6 +758,88 @@ app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
   return res.json({ ok: true });
 });
 
+// ── Brand briefs (public /brands form) ───────────────────────────────────────
+/**
+ * A brand telling Signal what it needs. Public — brands have no accounts —
+ * so it is built to be safe to leave open:
+ *
+ *   · the RECIPIENT is fixed server-side (BRAND_BRIEF_TO, default Eirine,
+ *     who owns brand conversations). The caller's address only ever goes in
+ *     Reply-To, so this cannot be used to send mail to anyone else;
+ *   · every field is validated, length-capped and HTML-escaped;
+ *   · 5 briefs an hour per IP, plus a honeypot field bots fill in and
+ *     people never see — answered "ok" so the bot learns nothing.
+ *
+ * Nothing is stored: it is an email, the same as the brand writing in.
+ */
+const briefLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many briefs from this connection. Email us instead.' },
+});
+
+const BRIEF_NEEDS = ['Finding creators', 'A full campaign', 'Rates & negotiation',
+  'Briefs & contracts', 'Running a partnership', 'Not sure yet'] as const;
+const BRIEF_BUDGETS = ['Under £2k', '£2k–£5k', '£5k–£15k', '£15k–£50k', '£50k+', 'Prefer not to say'] as const;
+const BRIEF_TIMELINES = ['As soon as possible', 'Within a month', '1–3 months', '3+ months', 'Just exploring'] as const;
+
+app.post('/api/brand-brief', briefLimiter, async (req, res) => {
+  const b = req.body ?? {};
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max + 1) : '');
+
+  // Honeypot: a real person never sees this field.
+  if (str(b.company_url_confirm, 200)) return res.json({ ok: true });
+
+  const name = str(b.name, 120);
+  const email = str(b.email, 200);
+  const company = str(b.company, 160);
+  const website = str(b.website, 300);
+  const project = str(b.project, 200);
+  const message = str(b.message, 4000);
+  const budget = BRIEF_BUDGETS.includes(b.budget) ? String(b.budget) : '';
+  const timeline = BRIEF_TIMELINES.includes(b.timeline) ? String(b.timeline) : '';
+  const needs = Array.isArray(b.needs)
+    ? [...new Set(b.needs.filter((n: unknown): n is string => BRIEF_NEEDS.includes(n as never)))]
+    : [];
+
+  const errors: Record<string, string> = {};
+  if (!name) errors.name = 'Your name, please.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = 'A work email we can reply to.';
+  if (!company) errors.company = 'Which company is this for?';
+  if (message.length < 20) errors.message = 'A few lines on what you need — at least a sentence.';
+  if (name.length > 120 || company.length > 160 || project.length > 200 || website.length > 300
+      || email.length > 200 || message.length > 4000) {
+    errors.form = 'Something there is too long. Trim it and try again.';
+  }
+  if (Object.keys(errors).length) return res.status(400).json({ ok: false, errors });
+
+  const row = (label: string, value: string) => value
+    ? `<tr><td style="padding:6px 16px 6px 0;color:#666;vertical-align:top;white-space:nowrap">${label}</td><td style="padding:6px 0">${esc(value)}</td></tr>`
+    : '';
+  const html = `<p style="margin:0 0 16px"><strong>New brand brief</strong> from the /brands page. Reply to this email to answer ${esc(name)} directly.</p>
+<table style="border-collapse:collapse;font-size:14px">
+${row('Name', name)}${row('Company', company)}${row('Email', email)}${row('Website', website)}
+${row('Project', project)}${row('Help with', needs.join(', '))}${row('Budget', budget)}${row('Timeline', timeline)}
+</table>
+<p style="margin:20px 0 6px;color:#666">Brief</p>
+<blockquote style="margin:0;padding:12px 16px;border-left:3px solid #cff723;background:#f7f7f5;white-space:pre-wrap">${esc(message)}</blockquote>`;
+
+  const to = (process.env.BRAND_BRIEF_TO || 'eirine@withsignal.agency')
+    .split(',').map(s => s.trim()).filter(Boolean);
+  const result = await sendEmail({
+    to,
+    // Newlines stripped: a subject is one header line.
+    subject: `Brand brief — ${company.replace(/[\r\n]+/g, ' ')}`,
+    html,
+    from: FROM.notifications,
+    replyTo: email,
+  });
+  if (!result.ok) return res.status(502).json({ ok: false, error: 'unsent' });
+  return res.json({ ok: true });
+});
+
 // ── Transactional email ───────────────────────────────────────────────────────
 /**
  * Send one of Signal's OWN emails.

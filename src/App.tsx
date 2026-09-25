@@ -27,6 +27,8 @@ const PublicMediaKit = React.lazy(lazyRetry(() => import('./components/creator/P
 const SharedLineup = React.lazy(lazyRetry(() => import('./components/public/SharedLineup')));
 const SharedReview = React.lazy(lazyRetry(() => import('./components/public/SharedReview')));
 const PublicSite     = React.lazy(lazyRetry(() => import('./components/public/PublicSite')));
+const BrandsPage     = React.lazy(lazyRetry(() => import('./components/public/BrandsPage')));
+const CreatorsPage   = React.lazy(lazyRetry(() => import('./components/public/CreatorsPage')));
 const LegalPage      = React.lazy(lazyRetry(() => import('./components/public/LegalPage')));
 
 // ── Who is staff ──────────────────────────────────────────────
@@ -715,6 +717,18 @@ export default function App() {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
         <LegalPage slug={legalSlug} />
+      </React.Suspense>
+    );
+  }
+
+  // The two audience pages. Public for everyone, like the legal pages, and
+  // checked before any session logic so a signed-in visitor can read them.
+  const audience = path.replace(/\/+$/, '');
+  if (audience === '/brands' || audience === '/creators') {
+    const Page = audience === '/brands' ? BrandsPage : CreatorsPage;
+    return (
+      <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
+        <Page />
       </React.Suspense>
     );
   }
