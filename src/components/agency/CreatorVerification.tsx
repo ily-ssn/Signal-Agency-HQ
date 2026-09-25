@@ -1,0 +1,290 @@
+/**
+ * Signal Management — a creator's analytics, and the evidence behind them.
+ *
+ * Lives inside the roster's creator panel: one place, no extra page. The
+ * work is (1) look at what was sent, (2) confirm or correct the figures it
+ * shows, (3) verify — or say what is wrong. Everything else (who checked,
+ * when, with what) is recorded by the database, not typed by staff.
+ *
+ * Evidence files are PRIVATE. They are shown here through signed URLs that
+ * expire after five minutes; nothing on this screen creates a public link.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { FileText, Loader2, ShieldCheck, ExternalLink } from 'lucide-react';
+import { supabase } from '../../lib/supabaseClient';
+import { F, S, R } from '../shared/formKit';
+import { MetricState } from '../shared/MetricState';
+import {
+  PLATFORMS, platformDef, metricDef, formatValue, formatDay, toInput, fromInput, isStale,
+  getCreatorMetrics, evidenceUrl, reviewMetric, reviewEvidence,
+  type CreatorMetric, type CreatorEvidence,
+} from '../../lib/metrics';
+
+const btn = (primary = false): React.CSSProperties => ({
+  minHeight: 36, padding: '0 14px', borderRadius: R.pill, cursor: 'pointer', fontFamily: 'inherit',
+  fontSize: 13, fontWeight: 700, border: primary ? 'none' : `1px solid ${F.line}`,
+  background: primary ? F.accent : 'transparent', color: primary ? F.onAccent : F.text,
+  display: 'inline-flex', alignItems: 'center', gap: 6,
+});
+const box: React.CSSProperties = {
+  background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14, padding: '8px 10px',
+  color: F.text, fontSize: 13.5, fontFamily: 'inherit', outline: 'none', width: '100%', boxSizing: 'border-box',
+};
+
+export default function CreatorVerification({ creatorId }: { creatorId: string }) {
+  const [metrics, setMetrics] = useState<CreatorMetric[]>([]);
+  const [evidence, setEvidence] = useState<CreatorEvidence[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  const load = useCallback(async () => {
+    try {
+      const r = await getCreatorMetrics(creatorId);
+      setMetrics(r.metrics); setEvidence(r.evidence); setState('ready');
+      const ids = [...new Set([...r.metrics.map(m => m.verified_by), ...r.evidence.map(e => e.reviewed_by)].filter(Boolean))] as string[];
+      if (ids.length) {
+        const { data } = await supabase.from('profiles').select('id, full_name').in('id', ids);
+        setNames(Object.fromEntries((data ?? []).map(p => [p.id, p.full_name])));
+      }
+    } catch { setState('error'); }
+  }, [creatorId]);
+  useEffect(() => { void load(); }, [load]);
+
+  const open = evidence.filter(e => e.status === 'submitted');
+  const past = evidence.filter(e => e.status !== 'submitted');
+  const counts = useMemo(() => ({
+    verified: metrics.filter(m => m.status === 'verified').length,
+    stale: metrics.filter(m => isStale(m)).length,
+    needs: metrics.filter(m => m.status === 'needs_update').length,
+    unverified: metrics.filter(m => m.status === 'unverified' || m.status === 'pending').length,
+    last: metrics.map(m => m.verified_at).filter(Boolean).sort().at(-1) ?? null,
+  }), [metrics]);
+
+  return (
+    <section aria-labelledby="verify-title" style={{ marginTop: S[5], paddingTop: S[5], borderTop: `1px solid ${F.line}` }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S[3], flexWrap: 'wrap', marginBottom: S[3] }}>
+        <h3 id="verify-title" style={{ fontSize: 15, fontWeight: 800, color: F.text, margin: 0 }}>Analytics &amp; verification</h3>
+        {state === 'ready' && (
+          <span style={{ fontSize: 12.5, color: F.faint }}>
+            {counts.verified} verified · {counts.unverified} unchecked · {counts.needs} need updating
+            {counts.last && <> · last checked {formatDay(counts.last)}</>}
+            {counts.stale > 0 && <span style={{ color: '#f5a524' }}> · {counts.stale} due a refresh</span>}
+          </span>
+        )}
+      </div>
+
+      {state === 'loading' && <p style={{ fontSize: 13, color: F.faint }}>Loading…</p>}
+      {state === 'error' && (
+        <p role="alert" style={{ fontSize: 13, color: '#f0685e' }}>
+          Could not load analytics. <button onClick={() => { setState('loading'); void load(); }} style={{ ...btn(), minHeight: 28 }}>Try again</button>
+        </p>
+      )}
+
+      {state === 'ready' && (
+        <div style={{ display: 'grid', gap: S[4] }}>
+          {open.length > 0 && (
+            <div style={{ display: 'grid', gap: S[3] }}>
+              <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#f5a524', margin: 0 }}>
+                Waiting for review · {open.length}
+              </p>
+              {open.map(e => (
+                <EvidenceReview key={e.id} ev={e} metrics={metrics.filter(m => m.platform === e.platform && e.metric_keys.includes(m.metric))} onDone={load} />
+              ))}
+            </div>
+          )}
+
+          {metrics.length === 0 ? (
+            <p style={{ fontSize: 13.5, color: F.faint, margin: 0 }}>No figures yet. The creator adds them under Profile → Your analytics.</p>
+          ) : (
+            PLATFORMS.filter(p => metrics.some(m => m.platform === p.id)).map(p => (
+              <div key={p.id}>
+                <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>{p.label}</p>
+                {p.metrics.map(d => {
+                  const m = metrics.find(x => x.platform === p.id && x.metric === d.key);
+                  if (!m) return null;
+                  return <FigureRow key={m.id} m={m} name={m.verified_by ? names[m.verified_by] : undefined} onDone={load} />;
+                })}
+              </div>
+            ))
+          )}
+
+          {past.length > 0 && (
+            <details>
+              <summary style={{ fontSize: 13, color: F.dim, cursor: 'pointer' }}>Earlier evidence ({past.length})</summary>
+              <ul style={{ listStyle: 'none', margin: `${S[2]}px 0 0`, padding: 0, display: 'grid', gap: 6 }}>
+                {past.map(e => (
+                  <li key={e.id} style={{ fontSize: 12.5, color: F.dim, display: 'flex', gap: S[2], flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span>{platformDef(e.platform).label} · {formatDay(e.created_at)}</span>
+                    <span style={{ color: e.status === 'accepted' ? '#3ecf8e' : '#f0685e', fontWeight: 700 }}>
+                      {e.status === 'accepted' ? 'Accepted' : e.status === 'rejected' ? 'Rejected' : 'More requested'}
+                    </span>
+                    {e.reviewed_by && names[e.reviewed_by] && <span style={{ color: F.faint }}>by {names[e.reviewed_by]}</span>}
+                    {e.review_note && <span style={{ color: F.faint }}>“{e.review_note}”</span>}
+                    <OpenFile path={e.file_path} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function OpenFile({ path, label = 'Open file' }: { path: string; label?: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button disabled={busy} onClick={async () => {
+      setBusy(true);
+      const url = await evidenceUrl(path);
+      setBusy(false);
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    }} style={{ background: 'none', border: 'none', padding: 0, color: F.accent, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+      {label} <ExternalLink size={12} aria-hidden />
+    </button>
+  );
+}
+
+function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorEvidence; metrics: CreatorMetric[]; onDone: () => Promise<void> }) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<null | 'reject' | 'request_info'>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const isImage = ev.mime_type?.startsWith('image/') && ev.mime_type !== 'image/heic';
+
+  useEffect(() => { if (isImage) void evidenceUrl(ev.file_path).then(setPreview); }, [ev.file_path, isImage]);
+
+  async function verifyAll() {
+    setBusy(true); setError('');
+    for (const m of metrics) {
+      const def = metricDef(m.platform, m.metric);
+      const raw = values[m.id];
+      const v = def && raw !== undefined ? fromInput(def, raw) : { value_num: null, value_text: null };
+      const r = await reviewMetric(m.id, 'verify', { ...v, evidenceId: ev.id });
+      if (!r.ok) { setBusy(false); setError(r.error ?? 'Could not verify.'); return; }
+    }
+    const r = await reviewEvidence(ev.id, 'accept');
+    setBusy(false);
+    if (!r.ok) { setError(r.error ?? 'Could not accept.'); return; }
+    await onDone();
+  }
+
+  async function decline() {
+    if (!mode) return;
+    if (!note.trim()) { setError('Tell the creator why, so they can fix it.'); return; }
+    setBusy(true); setError('');
+    const r = await reviewEvidence(ev.id, mode, note.trim());
+    setBusy(false);
+    if (!r.ok) { setError(r.error ?? 'Could not save.'); return; }
+    await onDone();
+  }
+
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+      style={{ border: `1px solid rgba(245,165,36,0.3)`, borderRadius: 18, padding: S[4], display: 'grid', gap: S[3], background: F.raised }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr)', gap: S[4] }}>
+        <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${F.line}`, background: F.surface, aspectRatio: '9 / 16', display: 'grid', placeItems: 'center' }}>
+          {isImage && preview
+            ? <a href={preview} target="_blank" rel="noopener noreferrer" aria-label="Open the screenshot full size">
+                <img src={preview} alt={`${platformDef(ev.platform).label} analytics screenshot`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </a>
+            : <div style={{ textAlign: 'center', padding: S[2] }}><FileText size={22} aria-hidden style={{ color: F.faint }} /><div style={{ marginTop: 6 }}><OpenFile path={ev.file_path} /></div></div>}
+        </div>
+        <div style={{ display: 'grid', gap: S[2], alignContent: 'start', minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 13.5, color: F.text, fontWeight: 700 }}>
+            {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }}>· sent {formatDay(ev.created_at)}</span>
+          </p>
+          {ev.note && <p style={{ margin: 0, fontSize: 12.5, color: F.dim }}>“{ev.note}”</p>}
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>Confirm each figure matches the screenshot — correct it if not.</p>
+          {metrics.map(m => {
+            const def = metricDef(m.platform, m.metric);
+            if (!def) return null;
+            return (
+              <label key={m.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.1fr)', gap: S[2], alignItems: 'center', fontSize: 13, color: F.dim }}>
+                {def.label}
+                <input style={box} value={values[m.id] ?? toInput(def, m)} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {mode && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden' }}>
+            <textarea style={{ ...box, minHeight: 70 }} autoFocus value={note} onChange={e => setNote(e.target.value)}
+              placeholder={mode === 'reject' ? 'Why this can’t be used — the creator sees this.' : 'What else is needed — the creator sees this.'} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {error && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: '#f0685e' }}>{error}</p>}
+
+      <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap' }}>
+        {mode ? (
+          <>
+            <button style={btn(true)} disabled={busy} onClick={decline}>
+              {busy && <Loader2 size={13} className="animate-spin" aria-hidden />}
+              {mode === 'reject' ? 'Reject evidence' : 'Send request'}
+            </button>
+            <button style={btn()} onClick={() => { setMode(null); setNote(''); setError(''); }}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <button style={btn(true)} disabled={busy || !metrics.length} onClick={verifyAll}>
+              {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <ShieldCheck size={14} aria-hidden />}
+              Verify {metrics.length === 1 ? 'figure' : `${metrics.length} figures`}
+            </button>
+            <button style={btn()} onClick={() => setMode('request_info')}>Request more</button>
+            <button style={btn()} onClick={() => setMode('reject')}>Reject</button>
+          </>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function FigureRow({ m, name, onDone }: { key?: React.Key; m: CreatorMetric; name?: string; onDone: () => Promise<void> }) {
+  const def = metricDef(m.platform, m.metric);
+  const [flagging, setFlagging] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!def) return null;
+  async function flag() {
+    if (!note.trim()) return;
+    setBusy(true);
+    await reviewMetric(m.id, 'needs_update', { note: note.trim() });
+    setBusy(false); setFlagging(false); setNote('');
+    await onDone();
+  }
+  return (
+    <div style={{ padding: '8px 0', borderBottom: `1px solid ${F.line}`, display: 'grid', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: S[3], alignItems: 'center' }}>
+        <span style={{ fontSize: 13, color: F.dim, minWidth: 0 }}>
+          {def.label} <b style={{ color: F.text, fontWeight: 700, marginLeft: 6 }}>{formatValue(def, m) || '—'}</b>
+        </span>
+        <span title={m.status === 'verified' && name ? `Verified by ${name}` : undefined}><MetricState m={m} compact /></span>
+      </div>
+      {m.status === 'verified' && (name || m.verified_evidence_id) && (
+        <span style={{ fontSize: 11.5, color: F.faint }}>
+          {name ? `by ${name}` : ''}{m.verified_evidence_id ? ' · from submitted evidence' : ' · checked without evidence'}
+        </span>
+      )}
+      {m.status === 'needs_update' && m.review_note && <span style={{ fontSize: 12, color: '#f0685e' }}>{m.review_note}</span>}
+      {flagging ? (
+        <div style={{ display: 'flex', gap: S[2] }}>
+          <input style={box} autoFocus value={note} onChange={e => setNote(e.target.value)} placeholder="What needs updating?" />
+          <button style={btn(true)} disabled={busy || !note.trim()} onClick={flag}>Send</button>
+          <button style={btn()} onClick={() => setFlagging(false)}>Cancel</button>
+        </div>
+      ) : m.status !== 'needs_update' && (
+        <button onClick={() => setFlagging(true)} style={{ justifySelf: 'start', background: 'none', border: 'none', padding: 0, color: F.faint, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>
+          Ask for an update
+        </button>
+      )}
+    </div>
+  );
+}

@@ -35,6 +35,7 @@ import { SIGNAL_EMAIL } from '../../lib/contacts';
 import {
   D, S, R, Card, Grid, Pill, SectionTitle, Page, PageHead, rise,
 } from '../shared/dashKit';
+import AnalyticsPanel from './AnalyticsPanel';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -237,14 +238,6 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
       youtube_handle: draft.youtube_handle.trim().replace(/^@+/, '') || null,
       website_url: draft.website_url.trim() || null,
       portfolio_url: draft.portfolio_url.trim() || null,
-      instagram_followers: toInt(draft.instagram_followers),
-      tiktok_followers: toInt(draft.tiktok_followers),
-      youtube_subscribers: toInt(draft.youtube_subscribers),
-      average_views: toInt(draft.average_views),
-      engagement_rate: draft.engagement_rate ? Number(draft.engagement_rate.replace(/[^\d.]/g, '')) : null,
-      audience_age_range: draft.audience_age_range.trim() || null,
-      audience_gender_split: draft.audience_gender_split.trim() || null,
-      audience_countries: draft.audience_countries.length ? draft.audience_countries : null,
       rate_card: draft.rate_card.trim() || null,
       // Pounds in the field, pence in the column. Storing what was typed
       // would be a hundredfold error on somebody's floor price.
@@ -363,26 +356,9 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
                  hint="A reel, a Drive folder, anything that shows the work." />
         </Section>
 
-        <Section title="Your audience" lede="Keep these current — they are what a brand is buying.">
-          <Field label="Instagram followers" value={draft.instagram_followers}
-                 onChange={v => set('instagram_followers', v)} placeholder="24,800" />
-          <Field label="TikTok followers" value={draft.tiktok_followers}
-                 onChange={v => set('tiktok_followers', v)} placeholder="51,200" />
-          <Field label="YouTube subscribers" value={draft.youtube_subscribers}
-                 onChange={v => set('youtube_subscribers', v)} placeholder="8,900" />
-          <Field label="Average views" value={draft.average_views}
-                 onChange={v => set('average_views', v)} placeholder="18,000"
-                 hint="Per post, roughly. Brands trust this more than follower count." />
-          <Field label="Engagement rate %" value={draft.engagement_rate}
-                 onChange={v => set('engagement_rate', v)} placeholder="4.8" />
-          <Field label="Age range" value={draft.audience_age_range}
-                 onChange={v => set('audience_age_range', v)} placeholder="18–34" />
-          <Field label="Gender split" value={draft.audience_gender_split}
-                 onChange={v => set('audience_gender_split', v)} placeholder="72% women" />
-          <ListField label="Top countries" value={draft.audience_countries}
-                     onChange={v => set('audience_countries', v)}
-                     placeholder="United Kingdom, Nigeria, United States" />
-        </Section>
+        {/* Figures live in "Your analytics" now: per platform, with whether
+            Signal has checked each one (migration 041). */}
+        <AnalyticsPanel user={user} />
 
         <Section title="What you charge"
                  lede="Your floor stays private. The rate card is what goes on the kit.">

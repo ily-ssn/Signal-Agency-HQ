@@ -7,6 +7,101 @@ import { supabase } from '../../lib/supabaseClient';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
+import { ShieldCheck } from 'lucide-react';
+import {
+  getKitMetrics, getKitDetails, platformDef, metricDef, formatValue, PLATFORMS,
+  type KitMetric,
+} from '../../lib/metrics';
+
+// ── Audience & performance ────────────────────────────────────
+/**
+ * The figures a brand evaluates a creator on, per platform, each with one
+ * quiet line saying where it came from. "Verified by Signal" means Signal
+ * checked it against the creator's own analytics; the evidence itself is
+ * never on this page. Nothing here is estimated: a platform with no figures
+ * simply does not appear.
+ */
+const card: React.CSSProperties = {
+  borderRadius: 18, padding: '20px 22px', background: 'rgba(255,255,255,0.04)',
+  border: '1px solid rgba(255,255,255,0.07)',
+};
+const kicker: React.CSSProperties = {
+  fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)',
+};
+
+function Provenance({ m }: { m: KitMetric }) {
+  if (m.state === 'verified') {
+    const when = m.verified_on ? new Date(m.verified_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--accent-text)' }}>
+        <ShieldCheck size={11} strokeWidth={2.2} aria-hidden />Verified by Signal{when && <span style={{ color: 'rgba(241,245,249,0.4)', fontWeight: 500 }}>· {when}</span>}
+      </span>
+    );
+  }
+  return (
+    <span style={{ fontSize: 11, color: 'rgba(241,245,249,0.38)' }}>
+      {m.state === 'public' ? 'Public profile' : 'Creator-provided'}
+    </span>
+  );
+}
+
+function KitPlatforms({ metrics, handles }: { metrics: KitMetric[]; handles: Record<string, string> }) {
+  const groups = PLATFORMS.filter(p => metrics.some(m => m.platform === p.id));
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {groups.map((p, gi) => {
+        const rows = p.metrics
+          .map(d => ({ d, m: metrics.find(x => x.platform === p.id && x.metric === d.key) }))
+          .filter((r): r is { d: typeof r.d; m: KitMetric } => !!r.m && (r.m.value_num != null || !!r.m.value_text));
+        const numbers = rows.filter(r => r.d.kind !== 'text');
+        const audience = rows.filter(r => r.d.kind === 'text');
+        return (
+          <motion.section key={p.id} aria-label={`${p.label} figures`}
+            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 + gi * 0.06 }}
+            style={card}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              {p.id !== 'all' && <PlatformLogo platform={p.id} size={15} />}
+              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{p.label}</span>
+              {handles[p.id] && <span style={{ fontSize: 12.5, color: 'rgba(241,245,249,0.45)' }}>@{handles[p.id]}</span>}
+            </div>
+            {numbers.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: '16px 12px' }}>
+                {numbers.map(({ d, m }) => (
+                  <div key={d.key} style={{ display: 'grid', gap: 4, alignContent: 'start' }}>
+                    <span style={{ ...kicker, fontSize: 9.5, letterSpacing: '0.14em' }}>{d.label}</span>
+                    <span style={{ fontSize: 22, fontWeight: 900, fontFamily: 'Syne, sans-serif', color: 'var(--text-primary)', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
+                      {formatValue(d, m)}
+                    </span>
+                    <Provenance m={m} />
+                  </div>
+                ))}
+              </div>
+            )}
+            {audience.length > 0 && (
+              <dl style={{ margin: numbers.length ? '16px 0 0' : 0, paddingTop: numbers.length ? 14 : 0, borderTop: numbers.length ? '1px solid rgba(255,255,255,0.07)' : 'none', display: 'grid', gap: 10 }}>
+                {audience.map(({ d, m }) => (
+                  <div key={d.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 0.5fr) minmax(0, 1fr)', gap: 12, alignItems: 'baseline' }}>
+                    <dt style={{ fontSize: 12, color: 'rgba(241,245,249,0.45)' }}>{({ audience_gender: 'Gender', audience_age: 'Age', audience_countries: 'Top countries' } as Record<string, string>)[d.key] ?? d.label}</dt>
+                    <dd style={{ margin: 0, display: 'grid', gap: 2 }}>
+                      <span style={{ fontSize: 13.5, color: 'rgba(241,245,249,0.85)' }}>{m.value_text}</span>
+                      <Provenance m={m} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </motion.section>
+        );
+      })}
+      <p style={{ margin: '2px 4px 0', fontSize: 11.5, lineHeight: 1.6, color: 'rgba(241,245,249,0.38)', display: 'flex', gap: 6, alignItems: 'baseline' }}>
+        <ShieldCheck size={11} aria-hidden style={{ flexShrink: 0, color: 'var(--accent-text)', alignSelf: 'center' }} />
+        <span>Verified figures were checked by
+        Signal against the creator&rsquo;s own platform analytics, on the date shown. Other figures were provided by the
+        creator or taken from their public profile.</span>
+      </p>
+    </div>
+  );
+}
 
 interface PublicProfile {
   full_name: string;
@@ -220,6 +315,8 @@ export default function PublicMediaKit() {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [kitMetrics, setKitMetrics] = useState<KitMetric[]>([]);
+  const [details, setDetails] = useState<Awaited<ReturnType<typeof getKitDetails>>>(null);
 
   useEffect(() => {
     async function load() {
@@ -264,6 +361,12 @@ export default function PublicMediaKit() {
             banner_url: (r.banner_url as string) ?? null,
             media_kit: (r.media_kit as MediaKitSettings) ?? null,
           });
+          // Figures with their provenance, and the supporting details. Both
+          // are approved-creator-only functions (041); neither can return
+          // evidence. A failure here leaves the classic stats row in place.
+          const [m, d] = await Promise.all([getKitMetrics(username), getKitDetails(username)]);
+          setKitMetrics(m);
+          setDetails(d);
         } else {
           setNotFound(true);
         }
@@ -499,11 +602,28 @@ export default function PublicMediaKit() {
                 color="#ff0050"
               />
             )}
+            {details?.youtube_handle && (
+              <PlatformBadge
+                icon={<PlatformLogo platform="youtube" size={14} />}
+                handle={details.youtube_handle}
+                color="#ff0000"
+              />
+            )}
           </div>
         </motion.div>
 
-        {/* Stats row */}
-        <motion.div
+        {kitMetrics.length > 0 && (
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ ...kicker, margin: '0 4px 10px' }}>Audience &amp; performance</div>
+            <KitPlatforms
+              metrics={kitMetrics}
+              handles={{ instagram: profile.instagram_handle, tiktok: profile.tiktok_handle, youtube: details?.youtube_handle ?? '' }}
+            />
+          </div>
+        )}
+
+        {/* Stats row — the classic view, for a creator with no per-platform figures yet */}
+        {kitMetrics.length === 0 && <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.1 }}
@@ -541,7 +661,7 @@ export default function PublicMediaKit() {
               color="#ff0000"
             />
           )}
-        </motion.div>
+        </motion.div>}
 
         {/* About */}
         {profile.bio && (
@@ -584,6 +704,34 @@ export default function PublicMediaKit() {
               Content Niches
             </div>
             <NichePills niche={profile.niche} />
+          </motion.div>
+        )}
+
+        {(details?.content_formats?.length || details?.languages?.length || details?.previous_brands) && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.22 }}
+            style={{ ...card, marginBottom: 20, display: 'grid', gap: 16 }}
+          >
+            {details?.content_formats?.length ? (
+              <div>
+                <div style={{ ...kicker, marginBottom: 10 }}>What they make</div>
+                <NichePills niche={details.content_formats.join(', ')} />
+              </div>
+            ) : null}
+            {details?.previous_brands ? (
+              <div>
+                <div style={{ ...kicker, marginBottom: 8 }}>Brands worked with</div>
+                <p style={{ fontSize: 14, lineHeight: 1.6, color: 'rgba(241,245,249,0.75)', margin: 0 }}>{details.previous_brands}</p>
+              </div>
+            ) : null}
+            {details?.languages?.length ? (
+              <div>
+                <div style={{ ...kicker, marginBottom: 8 }}>Languages</div>
+                <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.75)', margin: 0 }}>{details.languages.join(', ')}</p>
+              </div>
+            ) : null}
           </motion.div>
         )}
 

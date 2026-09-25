@@ -27,6 +27,8 @@ import type { Profile } from '../../types';
 import { getRoster, type RosterEntry } from '../../lib/db';
 import { F, S, R, Flag, Picker } from '../shared/formKit';
 import { isoForCountryName } from '../../lib/geo';
+import { getOpenEvidenceCounts } from '../../lib/metrics';
+import CreatorVerification from './CreatorVerification';
 
 interface Props { user: Profile }
 
@@ -56,10 +58,15 @@ export default function Roster({ user }: Props) {
   const [filter, setFilter] = useState<string>('all');
   const [niche, setNiche] = useState('');
   const [open, setOpen] = useState<RosterEntry | null>(null);
+  // Evidence waiting for review, per creator — the roster is where staff
+  // notice it, without a separate queue page.
+  const [toReview, setToReview] = useState<Record<string, number>>({});
 
   async function load() {
     setLoading(true);
-    setRows(await getRoster());
+    const [r, ev] = await Promise.all([getRoster(), getOpenEvidenceCounts()]);
+    setRows(r);
+    setToReview(ev);
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
@@ -229,6 +236,15 @@ export default function Roster({ user }: Props) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 15, fontWeight: 700, color: F.text }}>{c.full_name}</span>
+                  {toReview[c.id] > 0 && (
+                    <span style={{
+                      fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
+                      color: '#f5a524', background: 'rgba(245,165,36,0.12)',
+                      border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
+                    }}>
+                      {toReview[c.id]} to review
+                    </span>
+                  )}
                   {c.approval_status !== 'approved' && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
@@ -428,6 +444,8 @@ function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void
             ? <span style={{ color: F.faint }}>Not said</span>
             : c.available_for_paid ? 'Yes, taking paid work' : 'Not right now'}
         </Row>
+
+        <CreatorVerification creatorId={c.id} />
 
         <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[5]}px 0 0`, lineHeight: 1.6 }}>
           This is their profile as it stands now — if they change it in their own
