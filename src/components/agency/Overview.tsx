@@ -33,6 +33,7 @@ import {
 import { lazyRetry } from '../../lib/lazyWithRetry';
 import { getQueueCounts, needsToday, getIntegrationHealth, type QueueCounts, type HealthCheck } from '../../lib/admin';
 import { writeStored } from '../../lib/useStoredState';
+import { AirtableSyncPanel } from './adminKit';
 import { isAnalyticsConfigured, isErrorReportingConfigured } from '../../lib/observability';
 // The CRM half. Loaded lazily and isolated on purpose: it reads Airtable,
 // which can be slow, rate limited or unconfigured, and none of that should
@@ -187,7 +188,10 @@ export default function Overview({ user, onNavigate }: Props) {
                 <Row
                   key={t.key}
                   title={t.text}
-                  sub={t.days > 0 ? `Oldest has waited ${t.days === 1 ? 'a day' : `${t.days} days`}` : t.key === 'stale_figures' ? 'Ask them to refresh their figures' : 'Came in today'}
+                  sub={t.key === 'stale_figures' ? 'Ask them to refresh their figures'
+                    : t.key === 'payouts' ? (queues.payouts?.undated ? 'Record each due date on the Payouts page, from the agreement' : queues.payouts?.next_due ? `Next due ${new Date(queues.payouts.next_due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Waiting to be sent')
+                    : t.key === 'airtable' ? 'Retry below, under Integrations'
+                    : t.days > 0 ? `Oldest has waited ${t.days === 1 ? '1 working day' : `${t.days} working days`}` : 'Came in today'}
                   right={<Pill tone={t.tone}>{t.tone === 'late' ? 'Overdue' : 'Waiting'}</Pill>}
                   onClick={() => {
                     // Land on the roster already showing who is out of date.
@@ -332,6 +336,7 @@ export default function Overview({ user, onNavigate }: Props) {
 
       {/* ── Integrations ── */}
       <HealthStrip health={health} />
+      <motion.div variants={rise}><AirtableSyncPanel /></motion.div>
 
       {/* ── The CRM ── */}
       <React.Suspense fallback={

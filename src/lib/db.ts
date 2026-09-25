@@ -2254,6 +2254,8 @@ export interface Payout {
   reference: string | null;
   note: string | null;
   sent_at: string | null;
+  /** When the creator is due to be paid, from their agreement (047). Null = not recorded. */
+  due_on?: string | null;
   created_at: string;
 }
 
@@ -2357,6 +2359,14 @@ export async function recordPayout(campaignCreatorId: string, note?: string): Pr
     p_note: note ?? null,
   });
   if (error) { console.error('[db] recordPayout:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Record when a payout is due. Overdue is judged against this date only. */
+export async function setPayoutDue(payoutId: string, due: string | null): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { error } = await supabase.rpc('set_payout_due', { p_payout: payoutId, p_due: due });
+  if (error) { console.error('[db] setPayoutDue:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
   return { ok: true };
 }
 

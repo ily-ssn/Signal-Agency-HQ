@@ -109,9 +109,15 @@ CREATE TRIGGER audit_evidence AFTER UPDATE ON creator_evidence
 DROP TRIGGER IF EXISTS audit_growth ON growth_requests;
 CREATE TRIGGER audit_growth AFTER UPDATE ON growth_requests
   FOR EACH ROW EXECUTE FUNCTION audit_staff_change('growth_request', 'creator_id', 'status', 'response');
-DROP TRIGGER IF EXISTS audit_payout ON creator_payouts;
-CREATE TRIGGER audit_payout AFTER UPDATE ON creator_payouts
-  FOR EACH ROW EXECUTE FUNCTION audit_staff_change('payout', 'creator_id', 'status');
+-- Guarded: the live database may not have 022's money tables yet
+-- (APPLY_022_MONEY.sql). 047 re-creates this once they exist.
+DO $$ BEGIN
+  IF to_regclass('public.creator_payouts') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS audit_payout ON creator_payouts;
+    CREATE TRIGGER audit_payout AFTER UPDATE ON creator_payouts
+      FOR EACH ROW EXECUTE FUNCTION audit_staff_change('payout', 'creator_id', 'status', 'due_on');
+  END IF;
+END $$;
 DROP TRIGGER IF EXISTS audit_campaign_creator ON campaign_creators;
 CREATE TRIGGER audit_campaign_creator AFTER UPDATE ON campaign_creators
   FOR EACH ROW EXECUTE FUNCTION audit_staff_change('campaign_creator', 'creator_id', 'state', 'payment_state', 'agreement_state');

@@ -14,6 +14,10 @@ describe('relTime', () => {
   });
   it('turns a queue item amber after two days', () => {
     expect(waitingLabel(ago(3600), now)).toEqual({ text: 'Waiting since today', late: false });
-    expect(waitingLabel(ago(3 * 86_400), now)).toEqual({ text: 'Waiting 3 days', late: true });
+    // Monday 12:00 → 3 working days since the previous Wednesday 12:00: late.
+    const mon = new Date('2026-09-28T12:00:00Z').getTime();
+    expect(waitingLabel('2026-09-23T12:00:00Z', mon)).toEqual({ text: 'Waiting 3 working days', late: true });
+    // Friday 12:00 → Monday 12:00 is one working day, not three.
+    expect(waitingLabel('2026-09-25T12:00:00Z', mon)).toEqual({ text: 'Waiting 1 working day', late: false });
   });
 });

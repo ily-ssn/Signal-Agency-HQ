@@ -21,7 +21,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BanknoteArrowUp, Check, RotateCcw, Wallet } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
-  getPayouts, setPayoutStatus, type PayoutStatus, type PayoutWithCreator,
+  getPayouts, setPayoutStatus, setPayoutDue, type PayoutStatus, type PayoutWithCreator,
 } from '../../lib/db';
 import { formatPence } from '../../lib/commission';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip } from '../shared/ui';
@@ -45,6 +45,12 @@ const STATUS_TONE: Record<PayoutStatus, string> = {
   failed: 'var(--danger)',
   cancelled: 'var(--text-faint)',
 };
+
+/** Overdue only against a recorded due date — never by how long ago it was created. */
+function isOverdue(r: PayoutWithCreator): boolean {
+  if (!r.due_on || r.status === 'sent' || r.status === 'cancelled') return false;
+  return r.due_on < new Date().toISOString().slice(0, 10);
+}
 
 export default function Payouts({ user }: Props) {
   const [rows, setRows] = useState<PayoutWithCreator[]>([]);
@@ -78,6 +84,15 @@ export default function Payouts({ user }: Props) {
     if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
     queuesChanged();
     await load();
+  }
+
+  async function setDue(row: PayoutWithCreator, due: string | null) {
+    setBusy(row.id); setError('');
+    const res = await setPayoutDue(row.id, due);
+    setBusy(null);
+    if (!res.ok) { setError(res.error ?? 'That date did not save.'); return; }
+    setRows(prev => prev.map(p => (p.id === row.id ? { ...p, due_on: due } : p)));
+    queuesChanged();
   }
 
   if (loading) return <PageSkeleton rows={3} />;
@@ -132,6 +147,14 @@ export default function Payouts({ user }: Props) {
                       }}>
                         {STATUS_LABEL[r.status]}
                       </span>
+                      {isOverdue(r) && (
+                        <span style={{
+                          fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
+                          padding: '2px 7px', borderRadius: 'var(--r-pill)', border: '1px solid var(--danger)', color: 'var(--danger)',
+                        }}>
+                          Past due date
+                        </span>
+                      )}
                     </div>
                     {r.campaign_title && (
                       <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
@@ -167,6 +190,25 @@ export default function Payouts({ user }: Props) {
                     display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'center',
                     marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)',
                   }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      Due
+                      <input
+                        type="date"
+                        value={r.due_on ?? ''}
+                        onChange={e => void setDue(r, e.target.value || null)}
+                        disabled={busy === r.id}
+                        aria-label={`Date ${r.creator_name} is due to be paid`}
+                        title="From their agreement. A payout is only overdue once this date passes."
+                        style={{
+                          minHeight: 44, boxSizing: 'border-box', padding: '0 10px',
+                          background: 'var(--bg-surface)', border: `1px solid ${isOverdue(r) ? 'var(--danger)' : 'var(--border)'}`,
+                          borderRadius: 'var(--r-md)', fontSize: 14, color: 'var(--text-primary)', fontFamily: 'inherit',
+                        }}
+                      />
+                    </label>
+                    {!r.due_on && (
+                      <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>No due date recorded</span>
+                    )}
                     <input
                       value={refs[r.id] ?? ''}
                       onChange={e => setRefs(m => ({ ...m, [r.id]: e.target.value }))}

@@ -13,7 +13,8 @@ import { BookmarkPlus, MessageSquareText, Trash2, RotateCw, History, Mail } from
 import {
   getSavedReplies, saveReply, deleteReply, fillReply, getLastChange, getCreatorTimeline, describeTimeline,
   getEmailDelivery, resendEmail, templateName, queuesChanged,
-  type SavedReply, type LastChange, type TimelineEntry, type EmailRow,
+  getAirtableSync, retryAirtableSync, describeSync,
+  type SavedReply, type LastChange, type TimelineEntry, type EmailRow, type AirtableSyncRow,
 } from '../../lib/admin';
 import { relTime } from '../../lib/relTime';
 import { toast } from '../shared/Toaster';
@@ -247,6 +248,72 @@ export function EmailDelivery() {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+// ── Airtable write-back ──────────────────────────────────────────────────────
+/**
+ * Signal decisions written back to the linked Airtable Creator record. Shown
+ * only when something needs a person: updates that failed five times.
+ * "Recent" shows everything, including what was skipped and why.
+ */
+export function AirtableSyncPanel() {
+  const [filter, setFilter] = useState<'problems' | 'all'>('problems');
+  const [rows, setRows] = useState<AirtableSyncRow[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = () => { void getAirtableSync(filter).then(setRows); };
+  useEffect(load, [filter]);
+  if (filter === 'problems' && rows && rows.length === 0) {
+    return (
+      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)' }}>
+        Airtable write-back: nothing failed.{' '}
+        <button type="button" onClick={() => setFilter('all')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5 }}>See recent updates</button>
+      </p>
+    );
+  }
+  async function retry(r: AirtableSyncRow) {
+    setBusy(r.id);
+    try { await retryAirtableSync(r.id); toast(`Queued again for ${r.creator_name ?? 'the creator'}`); queuesChanged(); load(); }
+    catch (e) { toast((e as Error).message, 'error'); }
+    setBusy(null);
+  }
+  const label: Record<AirtableSyncRow['status'], string> = { queued: 'Queued', sending: 'Writing', done: 'Written', skipped: 'Not needed', failed: 'Retrying', dead: 'Failed' };
+  return (
+    <section aria-label="Airtable write-back" style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 'var(--s-5)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 'var(--s-3)' }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Airtable write-back</h2>
+        <div role="tablist" style={{ display: 'inline-flex', gap: 4 }}>
+          {(['problems', 'all'] as const).map(f => (
+            <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
+              style={{ ...chip, background: filter === f ? 'var(--accent-dim)' : chip.background, color: filter === f ? 'var(--text-primary)' : chip.color }}>
+              {f === 'problems' ? 'Problems' : 'Recent'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {rows === null && <div className="skeleton" style={{ height: 48, borderRadius: 12 }} />}
+      {rows?.length === 0 && <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>Nothing written back yet. Only creators linked to an Airtable record are synced.</p>}
+      {rows?.map((r, i) => (
+        <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? '1px solid var(--border)' : 'none', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+              {r.creator_name ?? 'A creator'} <span style={{ fontWeight: 500, color: 'var(--text-faint)' }}>· {describeSync(r)}</span>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+              {r.reason} · {relTime(r.done_at ?? r.created_at)}{r.last_error ? ` · ${r.last_error}` : r.result ? ` · ${r.result}` : ''}
+            </div>
+          </div>
+          <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: r.status === 'dead' ? 'var(--danger)' : r.status === 'failed' ? 'var(--warning)' : r.status === 'done' ? 'var(--success)' : 'var(--text-faint)' }}>
+            {label[r.status]}
+          </span>
+          {(r.status === 'dead' || r.status === 'failed') && (
+            <button type="button" style={chip} onClick={() => void retry(r)} disabled={busy === r.id}>
+              <RotateCw size={13} aria-hidden /> {busy === r.id ? 'Queuing…' : 'Retry'}
+            </button>
+          )}
+        </div>
+      ))}
     </section>
   );
 }

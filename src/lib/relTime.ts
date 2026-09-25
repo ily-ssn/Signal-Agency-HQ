@@ -30,8 +30,48 @@ export function waitingDays(iso: string | null | undefined, now = Date.now()): n
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000));
 }
 
-/** "Waiting 3 days", amber from 2 days. */
-export function waitingLabel(iso: string | null | undefined, now = Date.now()): { text: string; late: boolean } {
-  const d = waitingDays(iso, now);
-  return { text: d === 0 ? 'Waiting since today' : `Waiting ${d} day${d === 1 ? '' : 's'}`, late: d >= 2 };
+/**
+ * Whole working days (Mon–Fri) from `iso` to `now`. A request that arrives on
+ * Friday evening has waited 0 working days on Saturday, not 1. UK bank
+ * holidays are not excluded: over-flagging on a bank holiday is safer than a
+ * holiday table that goes stale.
+ */
+export function businessDaysSince(iso: string | null | undefined, now = Date.now()): number {
+  if (!iso) return 0;
+  const start = new Date(iso); const end = new Date(now);
+  if (!(end > start)) return 0;
+  const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const last = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  let n = 0;
+  while (d.getTime() < last) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6) n++;
+  }
+  return n;
+}
+
+/** The moment `n` working days after `iso`, same time of day, skipping weekends. */
+export function addBusinessDays(iso: string, n: number): number {
+  const d = new Date(iso);
+  // Something that arrives at the weekend starts its clock on Monday morning.
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) { d.setUTCDate(d.getUTCDate() + 1); d.setUTCHours(0, 0, 0, 0); }
+  let left = n;
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) left--;
+  }
+  return d.getTime();
+}
+
+/**
+ * "Waiting 3 working days" — overdue once `limit` working days have passed
+ * since it arrived (applications and screenshots: 2).
+ */
+export function waitingLabel(iso: string | null | undefined, now = Date.now(), limit = 2): { text: string; late: boolean } {
+  const d = businessDaysSince(iso, now);
+  return {
+    text: d === 0 ? 'Waiting since today' : `Waiting ${d} working day${d === 1 ? '' : 's'}`,
+    late: !!iso && now > addBusinessDays(iso, limit),
+  };
 }

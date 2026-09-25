@@ -113,7 +113,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   for (const t of ['An application to decide', 'An email could not be delivered', '2 creators’ figures are over 90 days old']) {
     check(`needs-you-today lists: ${t}`, await page.getByText(t).first().isVisible());
   }
-  check('an overdue application is marked overdue', (await page.getByText('Oldest has waited 5 days').count()) > 0);
+  check('an overdue application is marked overdue, in working days', (await page.getByText(/Oldest has waited \d+ working days?/).count()) > 0);
   check('sidebar badge on Applications, red when overdue', await page.locator('aside').getByRole('button', { name: /^Applications 1 waiting, overdue/ }).isVisible());
   check('sidebar badge on Bugs', await page.locator('aside').getByRole('button', { name: /^Bugs & Errors 2 waiting, overdue/ }).isVisible());
   check('integration strip shows Airtable working', await page.getByText('Answering (120 ms)').isVisible());

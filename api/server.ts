@@ -6,6 +6,7 @@ import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
 import { TEMPLATES as EMAIL_TEMPLATES, esc } from './emails.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
+import { applySync, type SyncRow } from './airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
   isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose, getSchema,
@@ -971,12 +972,40 @@ app.all('/api/email/digest', dispatchLimiter, needsServiceRole, async (req, res)
   return res.json({ ok: true, queued: data, ...r });
 });
 
+/** Drain the Airtable write-back queue (migration 047). */
+async function dispatchAirtable(limit = 20): Promise<{ done: number; skipped: number; failed: number }> {
+  const { data, error } = await supabase.rpc('claim_airtable_sync', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  const out = { done: 0, skipped: 0, failed: 0 };
+  for (const row of (data ?? []) as SyncRow[]) {
+    const r = await applySync(row, { signalStatusField: process.env.AIRTABLE_SIGNAL_STATUS_FIELD });
+    await supabase.rpc('mark_airtable_sync', { p_id: row.id, p_outcome: r.outcome, p_note: r.note });
+    out[r.outcome]++;
+  }
+  return out;
+}
+
+app.all('/api/airtable/sync', dispatchLimiter, async (req, res, next) => {
+  if (isCron(req)) return next();
+  return verifyAuth(req, res, next);
+}, async (req, res, next) => (isCron(req) ? next() : staffOnly(req, res, next)), needsServiceRole, async (_req, res) => {
+  try {
+    return res.json({ ok: true, ...(await dispatchAirtable()) });
+  } catch (e) {
+    console.error('[airtable/sync]', (e as Error).message);
+    return res.status(502).json({ ok: false });
+  }
+});
+
 app.all('/api/email/dispatch', dispatchLimiter, async (req, res, next) => {
   if (isCron(req)) return next();
   return verifyAuth(req, res, next);
-}, needsServiceRole, async (_req, res) => {
+}, needsServiceRole, async (req, res) => {
   try {
     const r = await dispatchEmails();
+    // The daily cron also sweeps the Airtable queue, so a failed write-back
+    // is retried even on a day nobody opens the dashboard.
+    if (isCron(req)) await dispatchAirtable(50).catch(e => console.error('[airtable/sync cron]', (e as Error).message));
     return res.json({ ok: true, ...r });
   } catch (e) {
     console.error('[email/dispatch]', (e as Error).message);
@@ -1398,6 +1427,11 @@ app.get('/api/admin/health', verifyAuth, staffOnly, async (_req, res) => {
     else if ((stuck.count ?? 0) > 0) body.email = { ok: false, note: `${stuck.count} waiting over 30 minutes — dispatch may not be running` };
     else if ((dead.count ?? 0) > 0) body.email = { ok: false, note: `${dead.count} not delivered in the last day` };
     else body.email = { ok: true, note: sent.data?.sent_at ? `Last sent ${new Date(sent.data.sent_at as string).toISOString()}` : 'Nothing sent yet' };
+  }
+
+  if (HAS_SERVICE_ROLE && hasAirtable && body.airtable?.ok) {
+    const { count } = await supabase.from('airtable_sync').select('id', { count: 'exact', head: true }).eq('status', 'dead');
+    if (count) body.airtable = { ok: false, note: `Answering, but ${count} update${count === 1 ? '' : 's'} could not be written back` };
   }
 
   body.crons = process.env.CRON_SECRET

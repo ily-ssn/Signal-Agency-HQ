@@ -7,10 +7,13 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { kickEmail } from './db';
+import { businessDaysSince, addBusinessDays } from './relTime';
+export { businessDaysSince, addBusinessDays };
 
 // ── Queue counts ─────────────────────────────────────────────────────────────
-export type QueueKey = 'registrations' | 'approval' | 'growth-inbox' | 'comms' | 'bugs' | 'roster' | 'payouts' | 'email' | 'stale_figures';
-export type QueueCounts = Partial<Record<QueueKey, { n: number; oldest?: string | null }>>;
+export type QueueKey = 'registrations' | 'approval' | 'growth-inbox' | 'comms' | 'bugs' | 'roster' | 'payouts' | 'email' | 'airtable' | 'stale_figures';
+export interface QueueCount { n: number; oldest?: string | null; overdue?: number; undated?: number; next_due?: string | null }
+export type QueueCounts = Partial<Record<QueueKey, QueueCount>>;
 
 export async function getQueueCounts(): Promise<QueueCounts> {
   if (!isSupabaseConfigured) return {};
@@ -22,36 +25,56 @@ export async function getQueueCounts(): Promise<QueueCounts> {
 /** Tell the sidebar something was decided, so its counts refresh now rather than in a minute. */
 export function queuesChanged(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('signal:queues'));
+  // A decision may have queued an Airtable update; write it now, not tomorrow.
+  kickAirtableSync();
 }
 
 export interface TodayItem { key: QueueKey; page: string; text: string; days: number; tone: 'late' | 'waiting' }
 
-const DAY = 86_400_000;
 /**
- * "Needs you today": every queue with something in it, as a sentence, most
- * urgent first. Late = waiting past what a creator would reasonably expect.
+ * How long each queue may wait, in WORKING days, before it is overdue.
+ * Signal's own service levels. Payouts are not here: they are overdue only
+ * against a recorded due date (creator_payouts.due_on), never by age.
+ */
+export const OVERDUE_AFTER: Partial<Record<QueueKey, number>> = {
+  registrations: 2, comms: 1, approval: 1, roster: 2, 'growth-inbox': 3,
+  bugs: 0, email: 0, airtable: 0,
+};
+
+/**
+ * "Needs you today": every queue with something in it, as a sentence,
+ * overdue first; within each group, in the order below — what costs Signal
+ * most to leave (a fault still happening, a creator going cold).
  */
 export function needsToday(c: QueueCounts, now = Date.now()): TodayItem[] {
   const out: TodayItem[] = [];
-  const days = (iso?: string | null) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY)) : 0);
-  const add = (key: QueueKey, page: string, one: string, many: (n: number) => string, lateAfter: number) => {
+  const add = (key: QueueKey, page: string, one: string, many: (n: number) => string) => {
     const q = c[key];
     if (!q || !q.n) return;
-    const d = days(q.oldest);
-    out.push({ key, page, text: q.n === 1 ? one : many(q.n), days: d, tone: d >= lateAfter ? 'late' : 'waiting' });
+    const limit = OVERDUE_AFTER[key];
+    const late = limit === 0 || (limit !== undefined && !!q.oldest && now > addBusinessDays(q.oldest, limit));
+    out.push({ key, page, text: q.n === 1 ? one : many(q.n), days: businessDaysSince(q.oldest, now), tone: late ? 'late' : 'waiting' });
   };
-  add('bugs', 'bugs', 'A new fault report', n => `${n} new fault reports`, 0);
-  add('registrations', 'registrations', 'An application to decide', n => `${n} applications to decide`, 3);
-  add('comms', 'comms', 'A creator is waiting for a reply', n => `${n} creators are waiting for a reply`, 1);
-  add('approval', 'approval', 'Content to review', n => `${n} pieces of content to review`, 2);
-  add('roster', 'roster', 'Screenshots to check', n => `${n} screenshots to check`, 3);
-  add('growth-inbox', 'growth-inbox', 'A growth request to answer', n => `${n} growth requests to answer`, 5);
-  add('payouts', 'payouts', 'A payout to send', n => `${n} payouts to send`, 14);
-  add('email', 'email', 'An email could not be delivered', n => `${n} emails could not be delivered`, 0);
+  add('bugs', 'bugs', 'A new fault report', n => `${n} new fault reports`);
+  add('registrations', 'registrations', 'An application to decide', n => `${n} applications to decide`);
+  add('comms', 'comms', 'A creator is waiting for a reply', n => `${n} creators are waiting for a reply`);
+  add('approval', 'approval', 'Content to review', n => `${n} pieces of content to review`);
+  add('roster', 'roster', 'Screenshots to check', n => `${n} screenshots to check`);
+  add('growth-inbox', 'growth-inbox', 'A growth request to answer', n => `${n} growth requests to answer`);
+  const pay = c.payouts;
+  if (pay?.overdue) {
+    out.push({ key: 'payouts', page: 'payouts', days: 0, tone: 'late',
+      text: pay.overdue === 1 ? 'A payout is past its due date' : `${pay.overdue} payouts are past their due date` });
+  } else if (pay?.n) {
+    out.push({ key: 'payouts', page: 'payouts', days: 0, tone: 'waiting',
+      text: pay.undated
+        ? (pay.undated === 1 ? 'A payout is owed with no due date recorded' : `${pay.undated} payouts are owed with no due date recorded`)
+        : (pay.n === 1 ? 'A payout to send' : `${pay.n} payouts to send`) });
+  }
+  add('email', 'email', 'An email could not be delivered', n => `${n} emails could not be delivered`);
+  add('airtable', 'overview', 'An Airtable update could not be written', n => `${n} Airtable updates could not be written`);
   const stale = c.stale_figures?.n ?? 0;
   if (stale) out.push({ key: 'stale_figures', page: 'roster', text: stale === 1 ? 'One creator’s figures are over 90 days old' : `${stale} creators’ figures are over 90 days old`, days: 0, tone: 'waiting' });
-  // Overdue first; within each group, the order above — what costs Signal
-  // most to leave (a fault still happening, a creator going cold). Stable sort.
   const rank = (t: TodayItem) => (t.tone === 'late' ? 0 : 1);
   return out.sort((a, b) => rank(a) - rank(b));
 }
@@ -230,4 +253,45 @@ export function staleFor(iso: string | undefined, now = Date.now()): number | nu
   if (!iso) return null;
   const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
   return days > STALE_DAYS ? days : null;
+}
+
+// ── Airtable write-back ──────────────────────────────────────────────────────
+export interface AirtableSyncRow {
+  id: string; kind: string; creator_name: string | null; payload: Record<string, string>; reason: string;
+  status: 'queued' | 'sending' | 'done' | 'skipped' | 'failed' | 'dead'; attempts: number;
+  result: string | null; last_error: string | null; created_at: string; done_at: string | null;
+}
+
+export async function getAirtableSync(filter: 'problems' | 'all' = 'problems', limit = 50): Promise<AirtableSyncRow[]> {
+  if (!isSupabaseConfigured) return [];
+  let q = supabase.from('airtable_sync_status').select('*').order('created_at', { ascending: false }).limit(limit);
+  if (filter === 'problems') q = q.in('status', ['failed', 'dead']);
+  const { data, error } = await q;
+  if (error) return [];
+  return (data ?? []) as AirtableSyncRow[];
+}
+
+export async function retryAirtableSync(id: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('staff_retry_airtable_sync', { p_id: id });
+  if (error) throw new Error('That update could not be queued again. Try again.');
+  if (data) kickAirtableSync();
+  return Boolean(data);
+}
+
+/** Ask the server to write queued Airtable updates now; the daily sweep catches anything missed. */
+export function kickAirtableSync(): void {
+  if (!isSupabaseConfigured) return;
+  void (async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      await fetch('/api/airtable/sync', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
+    } catch { /* the daily sweep will write it */ }
+  })();
+}
+
+export function describeSync(r: Pick<AirtableSyncRow, 'kind' | 'payload'>): string {
+  if (r.kind === 'creator_status') return `Status → ${r.payload.status}`;
+  if (r.kind === 'creator_next_action') return 'Next Action filled';
+  return `Signal status → ${r.payload.value}`;
 }

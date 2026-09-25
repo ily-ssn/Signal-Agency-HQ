@@ -1,31 +1,53 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { needsToday, describeTimeline, fillReply } from './admin';
+import { needsToday, describeTimeline, fillReply, businessDaysSince } from './admin';
 import { readStored, writeStored } from './useStoredState';
 
 const NOW = new Date('2026-09-25T12:00:00Z').getTime();
 const ago = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 
 describe('needsToday', () => {
+  // Thursday 24 Sept 2026, midday UTC.
+  const THU = new Date('2026-09-24T12:00:00Z').getTime();
+  const at = (iso: string) => new Date(iso).toISOString();
   it('is empty when nothing is waiting', () => {
     expect(needsToday({}, NOW)).toEqual([]);
     expect(needsToday({ registrations: { n: 0, oldest: null } }, NOW)).toEqual([]);
   });
-  it('puts overdue work first, most costly first within it', () => {
-    const items = needsToday({
-      registrations: { n: 2, oldest: ago(1) },
-      payouts: { n: 1, oldest: ago(20) },
-      approval: { n: 3, oldest: ago(4) },
-    }, NOW);
-    expect(items.map(i => i.key)).toEqual(['approval', 'payouts', 'registrations']);
-    expect(items[1]).toMatchObject({ text: 'A payout to send', tone: 'late', days: 20 });
-    expect(items[2]).toMatchObject({ text: '2 applications to decide', tone: 'waiting' });
+  it('applications are overdue after 2 working days, not 2 calendar days', () => {
+    // Tuesday 11:00 → due Thursday 11:00: overdue at Thursday midday.
+    expect(needsToday({ registrations: { n: 1, oldest: at('2026-09-22T11:00:00Z') } }, THU)[0].tone).toBe('late');
+    // Tuesday 13:00 → due Thursday 13:00: not yet.
+    expect(needsToday({ registrations: { n: 1, oldest: at('2026-09-22T13:00:00Z') } }, THU)[0].tone).toBe('waiting');
+    // Friday evening → the weekend does not count: due Tuesday.
+    const fri = at('2026-09-18T18:00:00Z');
+    expect(needsToday({ registrations: { n: 1, oldest: fri } }, new Date('2026-09-21T23:00:00Z').getTime())[0].tone).toBe('waiting');
+    expect(needsToday({ registrations: { n: 1, oldest: fri } }, new Date('2026-09-23T09:00:00Z').getTime())[0].tone).toBe('late');
   });
-  it('treats any new fault or undelivered email as urgent', () => {
-    const items = needsToday({ bugs: { n: 1, oldest: ago(0) }, email: { n: 2, oldest: ago(0) } }, NOW);
+  it('messages and content are overdue after 1 working day, growth after 3', () => {
+    const wed = at('2026-09-23T10:00:00Z');
+    const items = needsToday({ comms: { n: 1, oldest: wed }, approval: { n: 2, oldest: wed }, 'growth-inbox': { n: 1, oldest: wed } }, THU);
+    expect(items.filter(i => i.tone === 'late').map(i => i.key)).toEqual(['comms', 'approval']);
+    expect(items.find(i => i.key === 'growth-inbox')?.tone).toBe('waiting');
+  });
+  it('payouts are overdue only against a recorded due date', () => {
+    expect(needsToday({ payouts: { n: 2, undated: 2, overdue: 0, oldest: ago(60) } }, NOW)[0])
+      .toMatchObject({ tone: 'waiting', text: '2 payouts are owed with no due date recorded' });
+    expect(needsToday({ payouts: { n: 2, undated: 0, overdue: 1, oldest: ago(3) } }, NOW)[0])
+      .toMatchObject({ tone: 'late', text: 'A payout is past its due date' });
+  });
+  it('treats any new fault, undelivered email or failed Airtable write as urgent', () => {
+    const items = needsToday({ bugs: { n: 1, oldest: ago(0) }, email: { n: 2, oldest: ago(0) }, airtable: { n: 1, oldest: ago(0) } }, NOW);
     expect(items.every(i => i.tone === 'late')).toBe(true);
   });
   it('names stale figures and sends staff to the roster', () => {
     expect(needsToday({ stale_figures: { n: 3 } }, NOW)[0]).toMatchObject({ page: 'roster', text: '3 creators’ figures are over 90 days old' });
+  });
+});
+
+describe('businessDaysSince', () => {
+  it('skips weekends', () => {
+    expect(businessDaysSince('2026-09-18T18:00:00Z', new Date('2026-09-21T09:00:00Z').getTime())).toBe(1);
+    expect(businessDaysSince('2026-09-25T09:00:00Z', NOW)).toBe(0);
   });
 });
 
