@@ -32,6 +32,29 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+
+/**
+ * ONE proxy in front of us, and Express has to be told.
+ *
+ * WHY: without it, req.ip is the Vercel edge address — the same value for
+ * every visitor — so express-rate-limit puts the entire internet in one
+ * bucket. One busy user could lock everybody else out. It also logs
+ * ERR_ERL_UNEXPECTED_X_FORWARDED_FOR on every single request, because Vercel
+ * always sends that header and Express was configured not to believe it.
+ *
+ * WHAT THIS IS NOT. I first thought this explained the 502 on every
+ * /api/crm/* route, having seen those requests hang in a local harness. A
+ * mutation check disproved it: with the line removed the routes still
+ * answer, so the hang had another cause and this is not the fix for it. It
+ * is kept because it is independently correct, not because it closes that
+ * bug — which is still open.
+ *
+ * `1`, not `true`: trusting every hop lets a client forge X-Forwarded-For
+ * and choose its own rate-limit key. One hop is exactly what sits in front
+ * of this.
+ */
+app.set('trust proxy', 1);
+
 app.use(express.json({ limit: '64kb' }));
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -820,7 +843,9 @@ app.post('/api/email/send', generalLimiter, verifyAuth, async (req, res) => {
 const crmLimiter = rateLimit({
   windowMs: 60_000,
   max: 240,
-  standardHeaders: true,
+  // 'draft-8' to match the other limiters. Differing for no reason is how a
+  // difference gets blamed for a bug it did not cause.
+  standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'Too many CRM requests. Wait a moment.' },
 });

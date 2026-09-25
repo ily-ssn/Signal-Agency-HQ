@@ -132,7 +132,16 @@ async function request(
     console.error('[airtable]', res.status, path, detail.slice(0, 300));
 
     if (res.status === 401 || res.status === 403) {
-      throw new AirtableError('Signal is not authorised to read the CRM. The Airtable token needs checking.', 502);
+      // 403, NOT 502. A permissions problem is not a broken gateway, and
+      // saying 502 made this failure indistinguishable from the function
+      // itself dying — which is exactly the confusion that cost an evening:
+      // the browser logged "responded with a status of 502" for what was
+      // actually a token without access to the base.
+      throw new AirtableError(
+        'Signal is not authorised to read the CRM. In Airtable, open the token and check '
+        + '"Signal Agency Operations CRM" is listed under Access — scopes and base access are separate.',
+        403,
+      );
     }
     if (res.status === 404) {
       throw new AirtableError('That CRM table or record no longer exists.', 404);
