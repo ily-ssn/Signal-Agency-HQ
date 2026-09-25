@@ -118,6 +118,12 @@ export const PRIVACY: LegalDocument = {
           </p>
           {addressBlock}
           <p>
+            Signal is based in Durham, England, and operates remotely. An authorised
+            partner based in Zimbabwe accesses personal information where needed to manage
+            creator and client relationships, maintain the platform and carry out business
+            operations.
+          </p>
+          <p>
             For any question about this policy or your information, contact {mail} or
             call {LEGAL_PHONE}. Written correspondence about your data can be sent to the
             address above.
@@ -440,18 +446,10 @@ export const PRIVACY: LegalDocument = {
       body: (
         <>
           <p>
-            Signal is intended for people aged <strong>17 or over</strong>. The platform
-            is not designed for children, and we do not knowingly create accounts for
-            anyone under 17. If you believe someone under 17 has an account, contact{' '}
-            {mail} and we will look into it.
+            Signal is for people aged <strong>18 or over</strong>. We do not knowingly
+            create accounts for anyone under 18. If you believe someone under 18 has an
+            account, contact {mail} and we will look into it.
           </p>
-          <Note>
-            Accounts for 17-year-olds mean Signal may process the personal data of minors,
-            and a 17-year-old&rsquo;s ability to enter a binding representation or campaign
-            agreement varies by jurisdiction. Whether to require guardian involvement, and
-            how to handle minors&rsquo; data, needs qualified legal advice before
-            onboarding creators under 18 at scale.
-          </Note>
         </>
       ),
     },
@@ -765,16 +763,9 @@ export const TERMS: LegalDocument = {
       body: (
         <>
           <p>
-            You must be <strong>17 or over</strong> to hold a Signal account. Access to the
+            You must be <strong>18 or over</strong> to hold a Signal account. Access to the
             platform is reviewed — applying does not guarantee acceptance onto the roster,
             and Signal may decline or revoke access at its discretion.
-          </p>
-          <p>
-            Being eligible to use the platform is not the same as being legally able to
-            enter into a particular commercial agreement. Depending on your age and where
-            you live, a representation or campaign agreement may require a parent or
-            guardian to be party to it. Signal will tell you if that applies to a specific
-            engagement.
           </p>
         </>
       ),
