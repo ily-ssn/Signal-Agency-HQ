@@ -34,7 +34,51 @@ const POSTHOG_HOST  = (import.meta.env.VITE_POSTHOG_HOST as string | undefined)
 const PROD = import.meta.env.PROD;
 
 export const sentryEnabled   = Boolean(DSN);
-export const analyticsEnabled = Boolean(POSTHOG_KEY);
+
+/**
+ * PRODUCT ANALYTICS IS OFF, whatever VITE_POSTHOG_KEY holds.
+ *
+ * WHY. The Privacy and Cookie Policies say Signal runs no analytics and sets
+ * no analytics cookies. With the key set in production, PostHog was running
+ * anyway: it stored an identifier in a cookie AND localStorage
+ * ('localStorage+cookie') and tied events to the signed-in account's id,
+ * role and stage. That is non-essential storage, which under PECR needs
+ * consent before it is set, and the published policy denied it happened.
+ *
+ * Whether Signal uses analytics at all, and under what consent, is the
+ * owner's decision, not the code's. Until it is made, the implementation
+ * matches the policy. Turning it back on needs ALL of: a consent banner that
+ * runs before initAnalytics(), the policies updated to name PostHog, and
+ * this constant changed — in one release.
+ */
+const ANALYTICS_APPROVED = false;
+export const analyticsEnabled = ANALYTICS_APPROVED && Boolean(POSTHOG_KEY);
+
+/**
+ * Remove what earlier releases stored, so a returning visitor's browser
+ * matches the policy too. PostHog names its storage `ph_<token>_posthog`
+ * (cookie and localStorage) plus a few `__ph_` keys.
+ */
+export function clearAnalyticsStorage(): void {
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('ph_') || k.startsWith('__ph')) localStorage.removeItem(k);
+    }
+  } catch { /* storage blocked: nothing to clear */ }
+  try {
+    for (const c of document.cookie.split(';')) {
+      const name = c.split('=')[0].trim();
+      if (!name.startsWith('ph_')) continue;
+      // PostHog sets its cookie on the registrable domain (cross-subdomain),
+      // so expire both the host-only and the parent-domain variants.
+      const host = location.hostname;
+      const parent = host.split('.').slice(-2).join('.');
+      for (const domain of ['', `; domain=${host}`, `; domain=.${parent}`]) {
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain}`;
+      }
+    }
+  } catch { /* no document (tests) or cookies blocked */ }
+}
 
 /**
  * Anything that looks like a person, stripped before it leaves the browser.
@@ -206,7 +250,7 @@ export interface EventProps {
 }
 
 export function initAnalytics(): void {
-  if (!POSTHOG_KEY) return;
+  if (!analyticsEnabled || !POSTHOG_KEY) { clearAnalyticsStorage(); return; }
 
   posthog.init(POSTHOG_KEY, {
     api_host: POSTHOG_HOST,
@@ -236,23 +280,23 @@ export function initAnalytics(): void {
  * email, handles and location are all deliberately absent.
  */
 export function identifyUser(userId: string, props?: { role?: string; signal_stage?: string }): void {
-  if (!POSTHOG_KEY) return;
+  if (!analyticsEnabled) return;
   posthog.identify(userId, props);
 }
 
 export function resetAnalytics(): void {
-  if (!POSTHOG_KEY) return;
+  if (!analyticsEnabled) return;
   posthog.reset();
 }
 
 export function track(event: SignalEvent, props?: EventProps): void {
-  if (!POSTHOG_KEY) return;
+  if (!analyticsEnabled) return;
   posthog.capture(event, props);
 }
 
 /** Page views, sent by the router rather than captured automatically. */
 export function trackPageView(page: string): void {
-  if (!POSTHOG_KEY) return;
+  if (!analyticsEnabled) return;
   posthog.capture('$pageview', { page });
 }
 

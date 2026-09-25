@@ -13,10 +13,16 @@ import type { ReactNode } from 'react';
  *   - Storage keys: enumerated from every localStorage call in src/,
  *     plus `signal-auth-token` set in src/lib/supabaseClient.ts.
  *   - Processors: Supabase (auth + Postgres), Vercel (hosting), Google
- *     (sign-in + webfonts via index.html), Anthropic and Tavily (reached
- *     server-side from api/server.ts).
- *   - No analytics, tag manager, advertising pixel or session-replay
- *     library exists in this codebase.
+ *     (sign-in + webfonts via index.html), the AI chain in
+ *     api/ai-providers.ts (OpenRouter, an optional configurable fallback,
+ *     Anthropic), Tavily (api/server.ts, staff only), Resend (api/services.ts),
+ *     Cloudflare Turnstile (src/components/shared/Turnstile.tsx), Sentry
+ *     (src/lib/observability.ts, only with a valid DSN) and Airtable
+ *     (api/airtable.ts, staff CRM).
+ *   - PostHog is bundled but OFF (ANALYTICS_APPROVED in observability.ts),
+ *     and clears any storage an earlier release set. It must not be turned
+ *     on without a consent banner and an update to these documents. No tag
+ *     manager, advertising pixel or session replay is used.
  *
  * If the implementation changes, these documents must change with it.
  */
@@ -42,7 +48,7 @@ export const LEGAL_ADDRESS_LINES = [
 ];
 
 // Bump when a document's substance changes, not on styling edits.
-export const LAST_UPDATED = '17 September 2026';
+export const LAST_UPDATED = '25 September 2026';
 
 export interface LegalSection {
   id: string;
@@ -181,16 +187,21 @@ export const PRIVACY: LegalDocument = {
           <h3>AI assistant</h3>
           <p>
             The platform includes an AI assistant. When you use it, the text of your
-            request and your Signal account identifier are sent to our server and on to
-            Anthropic, which generates the response. Some assistant features also send a
-            search query to Tavily. Do not put information into the assistant that you
+            request, and any profile context the feature needs, is sent to our server and
+            on to an AI provider that generates the response. We try OpenRouter first
+            (which routes the request to the model provider it selects); if that is
+            unavailable, a backup provider, and then Anthropic. Some staff tools also send
+            a search query to Tavily. Do not put information into the assistant that you
             would not want processed by those providers.
           </p>
 
           <h3>What we do not collect</h3>
           <p>
             Signal does not run advertising pixels, analytics tags, tag managers or
-            session-replay tools on this website. We do not build advertising profiles,
+            session-replay tools on this website. When something breaks, a technical
+            error report (what failed and where, with email addresses and tokens removed)
+            may be sent to our error-monitoring provider. Signal configures it not to
+            attach your IP address, cookies or what you typed. We do not build advertising profiles,
             and we do not track you across other websites. We take no payments through
             this website, so no card or bank details are collected here.
           </p>
@@ -242,8 +253,26 @@ export const PRIVACY: LegalDocument = {
               serve the webfonts used on this site.
             </li>
             <li>
-              <strong>Anthropic</strong> and <strong>Tavily</strong> — only when you use
-              the AI assistant, as described above.
+              <strong>OpenRouter</strong>, a configured backup AI provider, and{' '}
+              <strong>Anthropic</strong> — only when you use the AI assistant, as described
+              above. <strong>Tavily</strong> — search queries from staff research tools.
+            </li>
+            <li>
+              <strong>Resend</strong> — delivers the emails Signal sends you about your
+              application (your name and email address, and the message itself).
+            </li>
+            <li>
+              <strong>Cloudflare Turnstile</strong> — checks that sign-in and password-reset
+              requests come from a person, not a bot. Your browser contacts Cloudflare
+              for this on those pages.
+            </li>
+            <li>
+              <strong>Sentry</strong> — error monitoring, as described above.
+            </li>
+            <li>
+              <strong>Airtable</strong> — Signal staff keep creator and brand
+              relationship records (contact details, deals and follow-ups) there. It is
+              reached only by staff, through our server.
             </li>
           </ul>
 
@@ -263,10 +292,13 @@ export const PRIVACY: LegalDocument = {
           </p>
 
           <Note>
-            Supabase and Vercel may process or store data outside the UK depending on the
-            region each project is configured in. The actual hosting regions should be
-            confirmed in those dashboards and stated here, together with the transfer
-            safeguards relied on.
+            Several of these providers may process or store data outside the UK. Supabase
+            and Vercel depend on the region each project is configured in; OpenRouter,
+            the backup AI provider, Anthropic, Tavily, Resend, Sentry, Cloudflare and
+            Airtable each have their own processing locations. The actual regions, which
+            backup AI provider is configured, whether each provider has a data processing
+            agreement in place, and the transfer safeguards relied on should be confirmed
+            and stated here. This policy does not assert any of them until they are.
           </Note>
         </>
       ),
@@ -557,7 +589,7 @@ export const COOKIES: LegalDocument = {
       body: (
         <>
           <p>
-            Two third parties are contacted by your browser when you use this site:
+            These third parties are contacted by your browser when you use this site:
           </p>
           <ul>
             <li>
@@ -571,6 +603,18 @@ export const COOKIES: LegalDocument = {
               with Google, and only at that point. Google may set its own cookies on its
               own domains as part of signing you in; those are governed by Google&rsquo;s
               privacy policy, not ours.
+            </li>
+            <li>
+              <strong>Cloudflare Turnstile</strong> runs on the sign-in and password-reset
+              forms to tell people from bots. Your browser loads it from Cloudflare, which
+              receives your IP address and browser information for that check. Signal sets
+              no cookie for it.
+            </li>
+            <li>
+              <strong>Sentry</strong> receives a technical error report if something in the
+              app fails. Signal configures it not to attach cookies, IP addresses or what
+              you typed, and it sets no cookie. As with any web request, Sentry&rsquo;s
+              servers see the connection&rsquo;s IP address.
             </li>
           </ul>
           <Note>
