@@ -63,6 +63,9 @@ function when(iso: string): string {
 export default function Growth({ user, onNavigate }: Props) {
   const [requests, setRequests] = useState<GrowthRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  // Failed to load is not the same as "Nothing yet" — the list used to read
+  // empty when the query failed, telling a creator their requests were gone.
+  const [loadError, setLoadError] = useState(false);
   const [kind, setKind] = useState<GrowthRequest['kind']>('content_ideas');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -73,15 +76,19 @@ export default function Growth({ user, onNavigate }: Props) {
   const chosen = useMemo(() => GROWTH_KINDS.find(k => k.id === kind), [kind]);
 
   async function load() {
-    const r = await getGrowthRequests(user.id).catch(() => []);
-    setRequests(r);
+    try {
+      setRequests(await getGrowthRequests(user.id));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
   }
 
   useEffect(() => {
     let live = true;
     getGrowthRequests(user.id)
       .then(r => { if (live) setRequests(r); })
-      .catch(() => null)
+      .catch(() => { if (live) setLoadError(true); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [user.id]);
@@ -265,6 +272,20 @@ export default function Growth({ user, onNavigate }: Props) {
         <Card>
           {loading ? (
             <div className="skeleton" style={{ height: 90, borderRadius: R.card }} />
+          ) : loadError ? (
+            <div style={{ display: 'grid', justifyItems: 'center', gap: S[2] }}>
+              <Empty
+                title="Your requests could not be loaded"
+                body="Nothing has been lost — Signal could not be reached just now."
+              />
+              <button
+                onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                         fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accent }}
+              >
+                Try again
+              </button>
+            </div>
           ) : requests.length === 0 ? (
             <Empty
               icon={<Sparkles size={22} strokeWidth={1.6} />}

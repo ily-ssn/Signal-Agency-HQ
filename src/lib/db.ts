@@ -417,6 +417,14 @@ export async function getGrowthData(
 //  Opportunities
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * THROWS on failure — deliberately. It used to return [] on error, which the
+ * page rendered as "no opportunities right now": a creator could not tell a
+ * quiet week from a broken query, and the page's own error-and-retry state
+ * never appeared. [] now means genuinely empty. Callers catch: the
+ * Opportunities page shows retry, and getCreatorHome's settle() marks the
+ * module as failed.
+ */
 export async function getOpportunities(
   creatorId?: string
 ): Promise<Opportunity[]> {
@@ -446,8 +454,18 @@ export async function getOpportunities(
     // so this fallback would have become a guaranteed error rather than a
     // fallback. The view carries the safe columns and keeps RLS.
     const { data, error } = await supabase.from('open_opportunities').select('*').order('deadline');
-    if (error) { console.error('[db] getOpportunities:', error.message); return []; }
+    if (error) {
+      console.error('[db] getOpportunities:', error.message);
+      throw new Error('Opportunities could not be loaded.');
+    }
     return (data ?? []) as Opportunity[];
+  }
+
+  // Without these the cards would show "not interested" and "not invited"
+  // for opportunities the creator HAS acted on — wrong, not merely missing.
+  if (interestRes.error || inviteRes.error) {
+    console.error('[db] getOpportunities state:', (interestRes.error ?? inviteRes.error)?.message);
+    throw new Error('Opportunities could not be loaded.');
   }
 
   const interests = new Map<string, OpportunityInterest>(
@@ -3527,6 +3545,7 @@ export const GROWTH_KINDS: { id: GrowthRequest['kind']; label: string; blurb: st
   { id: 'other',            label: 'Something else',    blurb: '' },
 ];
 
+/** THROWS on failure, so an empty list means none — see getOpportunities. */
 export async function getGrowthRequests(creatorId: string): Promise<GrowthRequest[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
@@ -3534,7 +3553,10 @@ export async function getGrowthRequests(creatorId: string): Promise<GrowthReques
     .select('id, creator_id, kind, message, status, response, responded_at, created_at')
     .eq('creator_id', creatorId)
     .order('created_at', { ascending: false });
-  if (error) { console.error('[db] getGrowthRequests:', error.message); return []; }
+  if (error) {
+    console.error('[db] getGrowthRequests:', error.message);
+    throw new Error('Your requests could not be loaded.');
+  }
   return (data ?? []) as GrowthRequest[];
 }
 
