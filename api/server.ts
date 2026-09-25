@@ -7,7 +7,7 @@ import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
-  isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose,
+  isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose, getSchema,
   type TableKey, type AirtableRecord,
 } from './airtable.js';
 
@@ -1104,6 +1104,22 @@ app.get('/api/crm-diagnose', crmLimiter, verifyAuth, staffOnly, async (_req, res
   } catch (e) {
     console.error('[crm-diagnose]', (e as Error)?.message);
     res.status(502).json({ error: 'The diagnosis itself failed. Check the function logs.' });
+  }
+});
+
+/**
+ * The real field names for tables Signal has not hand-mapped.
+ *
+ * A missing schema.bases:read scope must not take the CRM down — it is a
+ * real, separate grant from schema.bases:write, and a token built before
+ * this feature existed will not have it. The client falls back to the old
+ * id-based labels when this 403s; it does not treat that as fatal.
+ */
+app.get('/api/crm-schema', crmLimiter, verifyAuth, staffOnly, async (_req, res) => {
+  try {
+    res.json(await getSchema());
+  } catch (e) {
+    crmFail(res, e);
   }
 });
 

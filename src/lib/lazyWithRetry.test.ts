@@ -85,9 +85,14 @@ describe('loading a chunk through a deployment', () => {
 
   it('never loops, however many times it is asked', async () => {
     const load = vi.fn().mockRejectedValue(staleChunk());
-    void lazyRetry(load)();
+    // Fire-and-forget on purpose — this test is about how many times reload
+    // fires, not about the settled value of either call. The second call
+    // rejects for real once the 10s reload guard has already tripped (see
+    // reloadOnceForNewBuild), so it needs a catch or Vitest reports it as an
+    // unhandled rejection even though the test's own assertion passes.
+    void lazyRetry(load)().catch(() => {});
     await new Promise(r => setTimeout(r, 10));
-    void lazyRetry(load)();
+    void lazyRetry(load)().catch(() => {});
     await new Promise(r => setTimeout(r, 10));
 
     // A reload that reloads into the same failure is a browser nobody can

@@ -197,6 +197,49 @@ export async function globalSearch(term: string): Promise<{ table: CrmTable; rec
   return 'error' in r ? [] : (r.results ?? []);
 }
 
+// ── Schema ────────────────────────────────────────────────────────────────────
+export interface FieldMeta { name: string; type: string }
+export interface TableSchema { name: string; fields: Record<string, FieldMeta> }
+
+/**
+ * The real field names, fetched once per page session.
+ *
+ * A module-level promise rather than a value: several tables can mount at
+ * once (a manager with two CRM tabs open) and each would otherwise fire its
+ * own request before the first had a chance to resolve and be reused.
+ * Caching the PROMISE means the second caller awaits the first call's
+ * result instead of starting a second one.
+ *
+ * NEVER THROWS. A token without schema.bases:read — a real, separate grant
+ * from the write scope, which a token built before this feature existed
+ * will not have — gets a 403 here specifically. That must not take the
+ * whole page down over a scope nobody may have meant to grant; every caller
+ * gets `null` back and falls to the id-based label it already had.
+ */
+let schemaPromise: Promise<Record<CrmTable, TableSchema> | null> | null = null;
+
+export function getCrmSchema(): Promise<Record<CrmTable, TableSchema> | null> {
+  if (!schemaPromise) {
+    schemaPromise = crm<Record<CrmTable, TableSchema>>('/api/crm-schema').then(r => {
+      if ('error' in r) {
+        console.warn('[crm] schema unavailable, falling back to field ids:', r.error);
+        // Do not cache the failure: a scope added later in the same session
+        // (staff fixes the token, hits Refresh) should be tried again rather
+        // than staying broken until a full reload.
+        schemaPromise = null;
+        return null;
+      }
+      return r;
+    });
+  }
+  return schemaPromise;
+}
+
+/** A field's real name, or the id itself when the schema could not be read. */
+export function fieldLabel(schema: TableSchema | null | undefined, fieldId: string): string {
+  return schema?.fields?.[fieldId]?.name ?? fieldId;
+}
+
 // ── Reading a record ─────────────────────────────────────────────────────────
 /** A field as text, whatever Airtable actually stored in it. */
 export function str(rec: CrmRecord | null | undefined, field: string): string {

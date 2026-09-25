@@ -77,7 +77,7 @@ export class AirtableError extends Error {
  */
 async function request(
   path: string,
-  init: { method?: string; body?: unknown; query?: URLSearchParams } = {},
+  init: { method?: string; body?: unknown; query?: URLSearchParams; rawPath?: boolean } = {},
   attempt = 0,
 ): Promise<unknown> {
   const token = process.env.AIRTABLE_TOKEN;
@@ -90,7 +90,11 @@ async function request(
   }
 
   const qs = init.query && [...init.query.keys()].length ? `?${init.query}` : '';
-  const url = `${API}/${BASE_ID}/${path}${qs}`;
+  // Record endpoints live at /v0/{baseId}/{table}; the metadata API lives at
+  // /v0/meta/bases/{baseId}/tables — a different shape, not a table under the
+  // base. rawPath skips the automatic BASE_ID prefix for callers that already
+  // have the full path after /v0/.
+  const url = init.rawPath ? `${API}/${path}${qs}` : `${API}/${BASE_ID}/${path}${qs}`;
 
   let res: Response;
   try {
@@ -279,6 +283,61 @@ export async function createRecord(
     method: 'POST',
     body: { fields, returnFieldsByFieldId: true },
   }) as AirtableRecord;
+}
+
+export interface FieldMeta { name: string; type: string }
+export interface TableSchema { name: string; fields: Record<string, FieldMeta> }
+
+/**
+ * The real field names, from Airtable itself — not guessed, not hand-typed.
+ *
+ * WHY THIS EXISTS. Campaigns, Deals, Finance, Applications and Campaign
+ * Candidates had no documented field ids, so their pages rendered raw
+ * fragments of the field id as column headers (`fldXtuNgDFdM...` shortened
+ * to `9UQGGK7W`) — legible to nobody. Typing out five more hand-built field
+ * maps, the way Creators and Brands have, means re-typing them every time a
+ * column is renamed in Airtable and getting a silently wrong label when
+ * somebody forgets.
+ *
+ * Airtable's Metadata API already knows every field's real name — this asks
+ * it, once, and the six tables Signal maps by hand can eventually retire in
+ * favour of it too.
+ *
+ * REQUIRES ITS OWN SCOPE. `schema.bases:read`, which is NOT implied by
+ * `schema.bases:write` — Airtable's scopes are independent, read is not a
+ * subset of write. A token without it gets a 403 here specifically, while
+ * every other route keeps working: this degrades to the old id-based labels
+ * rather than taking the page down over a missing scope nobody may have
+ * meant to grant.
+ *
+ * CACHED for five minutes, module-level. A base's field names change on the
+ * order of "someone renamed a column this afternoon", not every request —
+ * calling this on every page load would spend the rate-limit budget on
+ * information that is true.
+ */
+let schemaCache: { at: number; value: Record<TableKey, TableSchema> } | null = null;
+const SCHEMA_TTL_MS = 5 * 60_000;
+
+export async function getSchema(): Promise<Record<TableKey, TableSchema>> {
+  if (schemaCache && Date.now() - schemaCache.at < SCHEMA_TTL_MS) return schemaCache.value;
+
+  const json = await request(`meta/bases/${BASE_ID}/tables`, { rawPath: true }) as {
+    tables?: { id: string; name: string; fields?: { id: string; name: string; type: string }[] }[];
+  };
+
+  const byId = new Map((json.tables ?? []).map(t => [t.id, t]));
+  const out = {} as Record<TableKey, TableSchema>;
+
+  for (const [key, tableId] of Object.entries(TABLES) as [TableKey, string][]) {
+    const t = byId.get(tableId);
+    out[key] = {
+      name: t?.name ?? key,
+      fields: Object.fromEntries((t?.fields ?? []).map(f => [f.id, { name: f.name, type: f.type }])),
+    };
+  }
+
+  schemaCache = { at: Date.now(), value: out };
+  return out;
 }
 
 /**

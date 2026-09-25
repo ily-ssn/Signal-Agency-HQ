@@ -22,7 +22,10 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, Info } from 'lucide-react';
 import { F, S, R } from '../../shared/formKit';
-import { listRecords, describeRecord, type CrmRecord, type CrmTable as TableKey } from '../../../lib/crm';
+import {
+  listRecords, describeRecord, getCrmSchema, fieldLabel,
+  type CrmRecord, type CrmTable as TableKey, type TableSchema,
+} from '../../../lib/crm';
 import CrmTable, { Muted, type Column } from './CrmTable';
 
 const META: Record<string, { title: string; lede: string }> = {
@@ -48,7 +51,10 @@ const META: Record<string, { title: string; lede: string }> = {
   },
 };
 
-/** Field ids are unreadable; a record's own keys are all we have to label with. */
+/**
+ * Field ids are unreadable on their own — the last resort when the schema
+ * could not be fetched at all (a token missing schema.bases:read).
+ */
 function humanise(fieldId: string): string {
   return fieldId.startsWith('fld') ? fieldId.slice(3, 11) : fieldId;
 }
@@ -64,6 +70,25 @@ export default function GenericTable({ table }: { table: TableKey }) {
   const [nextOffset, setNextOffset] = React.useState<string | null>(null);
   const [nonce, setNonce] = React.useState(0);
   const [open, setOpen] = React.useState<CrmRecord | null>(null);
+
+  /**
+   * The real field names for this table, from Airtable's own metadata —
+   * see lib/crm/getCrmSchema. `undefined` means "still loading", `null`
+   * means "asked and could not get it" (missing scope, or offline); both
+   * fall back to the id-based label below rather than blocking the table.
+   */
+  const [schema, setSchema] = React.useState<TableSchema | null | undefined>(undefined);
+
+  React.useEffect(() => {
+    let live = true;
+    getCrmSchema().then(all => { if (live) setSchema(all?.[table] ?? null); });
+    return () => { live = false; };
+  }, [table]);
+
+  const label = React.useCallback(
+    (fieldId: string) => (schema ? fieldLabel(schema, fieldId) : humanise(fieldId)),
+    [schema],
+  );
 
   React.useEffect(() => {
     let live = true;
@@ -95,7 +120,7 @@ export default function GenericTable({ table }: { table: TableKey }) {
     }
     return seen.slice(0, 5).map((f, i) => ({
       key: f,
-      label: humanise(f),
+      label: label(f),
       width: i === 0 ? '24%' : undefined,
       hideBelow: i >= 3 ? 1100 : undefined,
       render: (rec: CrmRecord) => {
@@ -103,7 +128,11 @@ export default function GenericTable({ table }: { table: TableKey }) {
         return <Muted>{hit?.value ?? ''}</Muted>;
       },
     }));
-  }, [records]);
+    // `label` depends on `schema`, and columns must relabel themselves the
+    // moment the schema arrives — it usually resolves a moment after the
+    // records do, and without this dependency the table would be stuck
+    // showing id fragments until the next unrelated re-render.
+  }, [records, label]);
 
   if (open) {
     const rows = describeRecord(open);
@@ -139,7 +168,7 @@ export default function GenericTable({ table }: { table: TableKey }) {
                 display: 'block', fontSize: 11.5, fontWeight: 700, letterSpacing: '0.05em',
                 textTransform: 'uppercase', color: F.faint, marginBottom: 5,
               }}>
-                {humanise(field)}
+                {label(field)}
               </span>
               <span style={{ fontSize: 14, color: F.text, lineHeight: 1.6, wordBreak: 'break-word' }}>
                 {value}
@@ -174,11 +203,17 @@ export default function GenericTable({ table }: { table: TableKey }) {
         }}
         onPrev={() => setPageIndex(i => Math.max(0, i - 1))}
         note={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Info size={12} strokeWidth={2} aria-hidden />
-            Column names are Airtable field ids — this table’s schema has not been mapped yet.
-            Open a row for everything it holds.
-          </span>
+          // schema === null means it was asked for and refused — almost
+          // always a token missing schema.bases:read, which is a real,
+          // separate grant from schema.bases:write. Said plainly rather than
+          // left as unexplained id fragments in every header.
+          schema === null ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Info size={12} strokeWidth={2} aria-hidden />
+              Column names are Airtable field ids — add schema.bases:read to the CRM token to show
+              real names instead. Open a row for everything it holds.
+            </span>
+          ) : undefined
         }
         emptyTitle="Nothing in this table"
         emptyBody="Records appear here as they are added in Airtable."

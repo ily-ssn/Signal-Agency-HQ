@@ -209,11 +209,30 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   // lives. canViewFinancials still guards data elsewhere.
   const navItems = AGENCY_NAV;
 
-  // Group nav by section
-  const sections: string[] = [];
+  /**
+   * Group nav items by section, carrying items with no explicit `section`
+   * forward into the nearest one before them.
+   *
+   * AGENCY_NAV writes `section` only on the first item of each group —
+   * `{ id: 'crm-creators', section: 'Creator Management' }`, then three
+   * items after it with none — the way a person reads a heading: everything
+   * until the next one belongs to it.
+   *
+   * THIS WAS WRONG BEFORE. The old grouping keyed a missing `section` as its
+   * own bucket ('__none__'), which put sixteen items — Applications through
+   * Bugs & Errors — into one headerless group rendered directly under
+   * "Creator Management", while Brands, Follow-ups, Campaign Workspace and
+   * Team each ended up alone in a section of one, displaced to the very end
+   * of the sidebar. Visually indistinguishable from a single unsorted list,
+   * because that is what it was: a junk drawer with a label on the front.
+   */
+  const navGroups: { section: string; items: typeof navItems }[] = [];
   for (const item of navItems) {
-    const sec = item.section ?? '__none__';
-    if (!sections.includes(sec)) sections.push(sec);
+    if (item.section || navGroups.length === 0) {
+      navGroups.push({ section: item.section ?? '', items: [item] });
+    } else {
+      navGroups[navGroups.length - 1].items.push(item);
+    }
   }
 
   function navigate(page: AgencyPage, id?: string | null) {
@@ -296,16 +315,18 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-2 space-y-5">
-          {sections.map(sec => {
-            const items = navItems.filter(n => (n.section ?? '__none__') === sec);
+          {navGroups.map(({ section, items }, i) => {
             return (
-              <div key={sec}>
-                {sec !== '__none__' && (
+              <div
+                key={section || i}
+                style={i > 0 ? { borderTop: '1px solid var(--border)', paddingTop: 'var(--s-4)' } : undefined}
+              >
+                {section && (
                   <div
-                    className="text-[10px] font-black uppercase tracking-[0.2em] px-2 mb-1.5"
-                    style={{ color: 'var(--text-faint)' }}
+                    className="text-[10px] font-black uppercase tracking-[0.2em] px-2 mb-2"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    {sec}
+                    {section}
                   </div>
                 )}
                 <div className="space-y-0.5">
@@ -890,16 +911,18 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
 
         {/* All nav items */}
         <div className="px-3 py-3 flex-1 overflow-y-auto space-y-5">
-          {sections.map(sec => {
-            const items = navItems.filter(n => (n.section ?? '__none__') === sec);
+          {navGroups.map(({ section, items }, i) => {
             return (
-              <div key={sec}>
-                {sec !== '__none__' && (
+              <div
+                key={section || i}
+                style={i > 0 ? { borderTop: '1px solid var(--border)', paddingTop: 'var(--s-4)' } : undefined}
+              >
+                {section && (
                   <div
-                    className="text-[10px] font-black uppercase tracking-[0.2em] px-3 mb-1"
-                    style={{ color: 'var(--text-faint)' }}
+                    className="text-[10px] font-black uppercase tracking-[0.2em] px-3 mb-1.5"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    {sec}
+                    {section}
                   </div>
                 )}
                 <div className="space-y-0.5">
