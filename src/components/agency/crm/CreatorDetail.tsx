@@ -24,6 +24,8 @@ import {
 } from '../../../lib/crm';
 import { Chip } from './CrmTable';
 import { findSignalAccount, type LinkedAccount } from '../../../lib/db';
+import { getCrmInvite, inviteCrmCreator, type AirtableInvite } from '../../../lib/crm';
+import { toast } from '../../shared/Toaster';
 
 interface Props { id: string; onBack: () => void; onChanged?: () => void }
 
@@ -107,6 +109,9 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
    */
   const [account, setAccount] = React.useState<LinkedAccount | null>(null);
   const [accountChecked, setAccountChecked] = React.useState(false);
+  const [invite, setInvite] = React.useState<AirtableInvite | null>(null);
+  const [confirmInvite, setConfirmInvite] = React.useState(false);
+  const [inviting, setInviting] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -126,6 +131,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
     findSignalAccount({ airtableId: rec.id, email: str(rec, C.email) })
       .then(a => { if (live) { setAccount(a); setAccountChecked(true); } })
       .catch(() => { if (live) setAccountChecked(true); });
+    getCrmInvite(rec.id).then(i => { if (live) setInvite(i); }).catch(() => {});
     return () => { live = false; };
   }, [rec]);
 
@@ -318,7 +324,51 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                 {account.approval_status && account.approval_status !== 'approved'
                   && ` · ${account.approval_status}`}</>
             : 'No Signal account yet — this creator is in the CRM only, so there is no media kit to open.'}
+          {invite?.invited_at && (
+            <> · {invite.status === 'joined' ? `joined ${new Date(invite.joined_at ?? invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+                  : `invited ${new Date(invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} — waiting for them to join`}</>
+          )}
         </p>
+      )}
+
+      {/* Invite: a deliberate act, confirmed, and once-only (the server
+          refuses a second invitation for this record). Being in the CRM
+          never creates an account by itself. */}
+      {accountChecked && !account && (!invite || invite.status === 'failed') && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
+          {!confirmInvite ? (
+            <button onClick={() => setConfirmInvite(true)} disabled={!email}
+              title={email ? undefined : 'Add an email address to invite them'}
+              style={{ minHeight: 38, padding: '0 16px', borderRadius: R.pill, border: `1px solid ${F.lineHi}`, background: 'transparent',
+                       color: email ? F.text : F.faint, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: email ? 'pointer' : 'default' }}>
+              {invite?.status === 'failed' ? 'Try the invitation again' : 'Invite to Signal'}
+            </button>
+          ) : (
+            <>
+              <span style={{ fontSize: 13, color: F.dim }}>Send a Signal invitation to <strong style={{ color: F.text }}>{email}</strong>?</span>
+              <button disabled={inviting} onClick={async () => {
+                if (!rec) return;
+                setInviting(true);
+                const r = await inviteCrmCreator(rec.id);
+                setInviting(false); setConfirmInvite(false);
+                if ('error' in r) { setError(r.error); toast(r.error, 'error'); return; }
+                setInvite(r.invite);
+                toast(r.already ? 'Already invited — nothing was sent twice' : r.invited ? `Invitation sent to ${email}` : 'Linked to their existing Signal account');
+                const a = await findSignalAccount({ airtableId: rec.id, email }).catch(() => null);
+                if (a) setAccount(a);
+              }}
+                style={{ minHeight: 36, padding: '0 14px', borderRadius: R.pill, border: 'none', background: F.accent, color: F.onAccent,
+                         fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: inviting ? 'default' : 'pointer' }}>
+                {inviting ? 'Sending…' : 'Send invitation'}
+              </button>
+              <button onClick={() => setConfirmInvite(false)} disabled={inviting}
+                style={{ minHeight: 36, padding: '0 12px', borderRadius: R.pill, border: `1px solid ${F.line}`, background: 'transparent', color: F.dim, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+                Cancel
+              </button>
+            </>
+          )}
+          {invite?.status === 'failed' && invite.last_error && <span style={{ fontSize: 12, color: '#f0685e' }}>Last attempt: {invite.last_error}</span>}
+        </div>
       )}
 
       {/* ── Signal's working relationship — the editable half ── */}

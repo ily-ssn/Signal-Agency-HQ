@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 43;
+const TO = 44;
 
 const SUMMARY = {
   '027': 'a declined creator can apply again',
@@ -36,6 +36,7 @@ const SUMMARY = {
   '041': 'creator analytics: per-figure verification, private evidence, staff review',
   '042': 'events notify the right people, once; structured audience values checked',
   '043': 'transactional email through an outbox: queued once by events, sent by the server',
+  '044': 'inviting a CRM creator into Signal, once; joined on first sign-in',
 };
 
 const files = readdirSync(DIR)

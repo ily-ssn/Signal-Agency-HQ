@@ -590,6 +590,66 @@ async function approvedMember(req: express.Request, res: express.Response, next:
   }
 }
 
+/**
+ * Create (or find) a creator's Signal account and profile, by invitation.
+ *
+ * Shared by "Add creator" and "Invite to Signal" from the CRM so there is
+ * one way a person gets an account. Invite rather than create-with-password:
+ * they set their own. An address that already has an account is found and
+ * reused — never a second account, never a second invitation email.
+ */
+async function ensureCreatorAccount(opts: {
+  email: string; name: string; approved: boolean; origin?: string;
+  details?: Record<string, unknown>; airtableRecordId?: string | null; note: string;
+}): Promise<{ userId: string; invited: boolean } | { error: string; status: number }> {
+  const { email, name } = opts;
+  const { data: invited, error: inviteErr } = await supabase.auth.admin.inviteUserByEmail(email, {
+    data: { full_name: name },
+    redirectTo: `${opts.origin || 'https://withsignal.agency'}/dashboard`,
+  });
+  let userId = invited?.user?.id;
+  if (inviteErr) {
+    // Already registered: find them and carry on, without a second email.
+    const { data: list } = await supabase.auth.admin.listUsers();
+    const users = (list?.users ?? []) as Array<{ id: string; email?: string }>;
+    const existing = users.find(u => (u.email ?? '').toLowerCase() === email);
+    if (!existing) {
+      console.error('[creators] invite failed:', inviteErr.message);
+      return { error: inviteErr.message, status: 400 };
+    }
+    userId = existing.id;
+  }
+  if (!userId) return { error: 'No account came back.', status: 500 };
+
+  const d = opts.details ?? {};
+  const details = {
+    full_name: name, email, role: 'creator',
+    approval_status: opts.approved ? 'approved' : 'pending',
+    ...d,
+    ...(opts.airtableRecordId ? { airtable_creator_record_id: opts.airtableRecordId } : {}),
+  };
+  const { error: profErr } = await supabase.from('profiles')
+    .upsert({ id: userId, username: email.split('@')[0] + Math.floor(Math.random() * 9000 + 1000), ...details },
+            { onConflict: 'id' });
+  if (profErr) {
+    console.error('[creators] profile:', profErr.message);
+    return { error: 'The account was created but the profile was not saved.', status: 500 };
+  }
+  await supabase.from('pending_registrations').upsert({
+    user_id: userId, email, full_name: name, display_name: name,
+    status: opts.approved ? 'approved' : 'pending',
+    oauth_provider: 'email',
+    submitted_at: new Date().toISOString(),
+    internal_notes: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} — ${opts.note}`,
+    ...(d.bio ? { bio: d.bio } : {}), ...(d.niche ? { primary_niche: d.niche } : {}),
+    ...(d.instagram_handle ? { instagram_handle: d.instagram_handle } : {}),
+    ...(d.tiktok_handle ? { tiktok_handle: d.tiktok_handle } : {}),
+    ...(d.youtube_handle ? { youtube_handle: d.youtube_handle } : {}),
+    ...(d.location ? { country: d.location } : {}),
+  }, { onConflict: 'user_id' });
+  return { userId, invited: !inviteErr };
+}
+
 app.post('/api/creators/add', generalLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
   const b = req.body ?? {};
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
@@ -603,71 +663,17 @@ app.post('/api/creators/add', generalLimiter, verifyAuth, needsServiceRole, staf
   }
 
   try {
-    // Invite rather than create-with-password: they set their own, and the
-    // link is what tells them they have been added at all. Signal never
-    // holds a password it chose for somebody.
-    const { data: invited, error: inviteErr } = await supabase.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: name },
-      redirectTo: `${b.origin || 'https://withsignal.agency'}/dashboard`,
+    const r = await ensureCreatorAccount({
+      email, name, approved: b.approved !== false, origin: b.origin, note: 'added by Signal, not applied for',
+      details: {
+        niche: b.niche || null, niches: b.niche ? [b.niche] : null,
+        instagram_handle: b.instagram_handle || null, tiktok_handle: b.tiktok_handle || null,
+        youtube_handle: b.youtube_handle || null, location: b.country || null, bio: b.bio || null,
+      },
     });
-
-    let userId = invited?.user?.id;
-
-    if (inviteErr) {
-      // Already registered is not a failure — it is the common case of
-      // adding somebody who already signed up. Find them and carry on.
-      const { data: list } = await supabase.auth.admin.listUsers();
-      // Typed explicitly: the SDK's listUsers return does not narrow here and
-      // tsc widens `users` to never[], which would make `.email` an error.
-      const users = (list?.users ?? []) as Array<{ id: string; email?: string }>;
-      const existing = users.find(u => (u.email ?? '').toLowerCase() === email);
-      if (!existing) {
-        console.error('[creators/add] invite failed:', inviteErr.message);
-        return res.status(400).json({ error: inviteErr.message });
-      }
-      userId = existing.id;
-    }
-    if (!userId) return res.status(500).json({ error: 'No account came back.' });
-
-    // Service role, so RLS and the self-escalation trigger do not apply —
-    // which is correct here: this is staff acting on somebody else, and the
-    // check that matters already happened in staffOnly.
-    const details = {
-      full_name: name,
-      email,
-      role: 'creator',
-      approval_status: b.approved === false ? 'pending' : 'approved',
-      niche: b.niche || null,
-      niches: b.niche ? [b.niche] : null,
-      instagram_handle: b.instagram_handle || null,
-      tiktok_handle: b.tiktok_handle || null,
-      youtube_handle: b.youtube_handle || null,
-      location: b.country || null,
-      bio: b.bio || null,
-    };
-    const { error: profErr } = await supabase.from('profiles')
-      .upsert({ id: userId, username: email.split('@')[0] + Math.floor(Math.random() * 9000 + 1000), ...details },
-              { onConflict: 'id' });
-    if (profErr) {
-      console.error('[creators/add] profile:', profErr.message);
-      return res.status(500).json({ error: 'The account was created but the profile was not saved.' });
-    }
-
-    // An application row too, so they are not the "profile with no
-    // application" case that 028 exists to repair.
-    await supabase.from('pending_registrations').upsert({
-      user_id: userId, email, full_name: name, display_name: name,
-      status: details.approval_status === 'approved' ? 'approved' : 'pending',
-      oauth_provider: 'email',
-      bio: b.bio || null, primary_niche: b.niche || null,
-      instagram_handle: b.instagram_handle || null,
-      tiktok_handle: b.tiktok_handle || null,
-      youtube_handle: b.youtube_handle || null,
-      country: b.country || null,
-      submitted_at: new Date().toISOString(),
-      internal_notes: `${new Date().toISOString().slice(0, 16).replace('T', ' ')} — added by Signal, not applied for`,
-    }, { onConflict: 'user_id' });
-
+    if ('error' in r) return res.status(r.status).json({ error: r.error });
+    const { userId } = r;
+    const inviteErr = !r.invited;
     return res.json({ ok: true, userId, invited: !inviteErr });
   } catch (e) {
     console.error('[creators/add] failed:', (e as Error).message);
@@ -1036,6 +1042,85 @@ app.get('/api/crm/:table/all', crmLimiter, verifyAuth, staffOnly, async (req, re
     const { records, truncated } = await listAll(table, {}, 1500);
     res.json({ records, truncated });
   } catch (e) { crmFail(res, e); }
+});
+
+/**
+ * Invite a CRM creator into Signal — deliberately, once.
+ *
+ * HUMAN APPROVAL: nothing in Airtable does this on its own; a staff member
+ * presses the button on the creator's record. Research and prospect records
+ * never become accounts by existing.
+ *
+ *   trigger     staff press "Invite to Signal" on an Airtable creator record
+ *   conditions  staff; record exists; it has an email; not already invited
+ *   action      invite (or find) the account, link it to the record, record
+ *               who/when; optionally stamp the record in Airtable
+ *   twice?      the airtable_invites row is claimed first (primary key), so a
+ *               double click or a second staff member is told it is under way
+ *               or already done — one invitation email, ever
+ *   fails?      recorded as 'failed' with the reason; pressing again retries
+ */
+const AT_CREATOR_NAME = 'fldoZmtG6dSMRS7F4';   // src/lib/crm/fields.ts
+const AT_CREATOR_EMAIL = 'fldN4ERvnQAQ8fCbX';
+
+app.post('/api/crm/creators/:id/invite', crmLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
+  const recordId = String(req.params.id ?? '');
+  if (!/^rec[A-Za-z0-9]{14,}$/.test(recordId)) return res.status(400).json({ error: 'That is not a CRM record.' });
+  const staffId = (req as AuthRequest).verifiedUser?.id ?? null;
+
+  // Already done? Say so, and do nothing.
+  const { data: existing } = await supabase.from('airtable_invites').select('*').eq('airtable_record_id', recordId).maybeSingle();
+  if (existing && existing.status !== 'failed') {
+    return res.json({ ok: true, already: true, invite: existing });
+  }
+
+  let rec: { fields?: Record<string, unknown> };
+  try { rec = await getRecord('creators', recordId); }
+  catch { return res.status(502).json({ error: 'Could not read that record from Airtable just now.' }); }
+  const email = String(rec.fields?.[AT_CREATOR_EMAIL] ?? '').trim().toLowerCase();
+  const name = String(rec.fields?.[AT_CREATOR_NAME] ?? '').trim() || email.split('@')[0];
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ error: 'This record has no valid email address. Add one in the CRM first.' });
+  }
+
+  // Claim. The primary key makes a concurrent second request fail here.
+  const claim = existing
+    ? await supabase.from('airtable_invites').update({ status: 'inviting', email, last_error: null, updated_at: new Date().toISOString() })
+        .eq('airtable_record_id', recordId).eq('status', 'failed').select('airtable_record_id')
+    : await supabase.from('airtable_invites').insert({ airtable_record_id: recordId, email, status: 'inviting', invited_by: staffId }).select('airtable_record_id');
+  if (claim.error || !claim.data?.length) {
+    return res.status(409).json({ error: 'An invitation for this creator is already being sent.' });
+  }
+
+  const r = await ensureCreatorAccount({
+    email, name, approved: true, origin: typeof req.body?.origin === 'string' ? req.body.origin : undefined,
+    airtableRecordId: recordId, note: `invited from the CRM (${recordId})`,
+  });
+  if ('error' in r) {
+    await supabase.from('airtable_invites').update({ status: 'failed', last_error: r.error.slice(0, 300), updated_at: new Date().toISOString() })
+      .eq('airtable_record_id', recordId);
+    return res.status(r.status).json({ error: r.error });
+  }
+
+  const now = new Date().toISOString();
+  const invite = {
+    user_id: r.userId, status: r.invited ? 'invited' : 'linked', invited_by: staffId,
+    invited_at: now, last_error: null, updated_at: now,
+  } as Record<string, unknown>;
+
+  // Optional write-back, only to a field the owner has named. Airtable
+  // remains the CRM; a failure here is recorded, not fatal.
+  const field = process.env.AIRTABLE_SIGNAL_STATUS_FIELD;
+  if (field) {
+    try {
+      await updateRecord('creators', recordId, { [field]: r.invited ? 'Invited to Signal' : 'On Signal' });
+      invite.airtable_synced_at = now;
+    } catch (e) {
+      invite.airtable_sync_error = (e as Error).message.slice(0, 300);
+    }
+  }
+  await supabase.from('airtable_invites').update(invite).eq('airtable_record_id', recordId);
+  return res.json({ ok: true, invited: r.invited, invite: { airtable_record_id: recordId, email, ...invite } });
 });
 
 app.get('/api/crm/:table/record/:id', crmLimiter, verifyAuth, staffOnly, async (req, res) => {

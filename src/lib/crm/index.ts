@@ -354,3 +354,29 @@ export function toFollowUps(creators: CrmRecord[], brands: CrmRecord[]): FollowU
   return out.sort((a, b) =>
     rank[a.when] - rank[b.when] || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
 }
+
+// ── Inviting a CRM creator into Signal ──────────────────────────────────────
+
+export interface AirtableInvite {
+  airtable_record_id: string;
+  email: string;
+  user_id: string | null;
+  status: 'inviting' | 'invited' | 'linked' | 'joined' | 'failed';
+  invited_at: string | null;
+  joined_at: string | null;
+  last_error: string | null;
+}
+
+/** Where this record's invitation stands, if there is one. Staff only (RLS). */
+export async function getCrmInvite(recordId: string): Promise<AirtableInvite | null> {
+  const { data } = await supabase.from('airtable_invites').select('*').eq('airtable_record_id', recordId).maybeSingle();
+  return (data as AirtableInvite) ?? null;
+}
+
+/**
+ * Invite this CRM creator into Signal. Deliberate and once-only: the server
+ * refuses to send a second invitation for the same record.
+ */
+export async function inviteCrmCreator(recordId: string): Promise<{ invite: AirtableInvite; already?: boolean; invited?: boolean } | { error: string }> {
+  return crm(`/api/crm/creators/${recordId}/invite`, { method: 'POST', body: JSON.stringify({ origin: window.location.origin }) });
+}
