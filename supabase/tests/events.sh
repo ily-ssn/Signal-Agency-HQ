@@ -77,6 +77,12 @@ expect "being put forward tells the creator" "$(n "user_id='$A' AND action_page=
 echo "validation and access"
 refused "gender over 100% is refused by the database" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_gender','value_text','{\"women\":80,\"men\":40}')))")"
 refused "free-text gender is refused" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_gender','value_text','mostly women')))")"
+# Re-running RUN_NEXT replays 041's backfill with the shape check already in
+# place; legacy free-text audience must not abort it (it did once).
+psql -q -d "$DB" -c "UPDATE profiles SET audience_gender_split='72% women', audience_countries=ARRAY['UK'] WHERE id='$B'" >/dev/null
+expect "re-running 041 over legacy audience text succeeds" \
+  "$(psql -q -d "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/041_creator_metric_verification.sql >/dev/null 2>&1 && echo ok)" "ok"
+expect "…and leaves the shape check switched on" "$(psql -d "$DB" -tA -c "SELECT tgenabled FROM pg_trigger WHERE tgname='check_metric_shape'")" "O"
 expect "a valid split is accepted" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_gender','value_text','{\"women\":64,\"men\":34}')))")" "1"
 refused "a made-up country code is refused" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_countries','value_text','[{\"c\":\"England\"}]')))")"
 expect "canonical countries are accepted" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_countries','value_text','[{\"c\":\"GB\",\"p\":58}]')))")" "1"

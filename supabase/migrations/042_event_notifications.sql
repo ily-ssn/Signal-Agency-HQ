@@ -183,6 +183,10 @@ BEGIN
   IF NEW.value_text IS NULL OR (TG_OP = 'UPDATE' AND NEW.value_text IS NOT DISTINCT FROM OLD.value_text) THEN
     RETURN NEW;
   END IF;
+  -- Checks what PEOPLE send (through the app, with a signed-in session).
+  -- A migration or the SQL editor copying historical values has no session
+  -- and is not second-guessed: old free text stays readable as written.
+  IF auth.uid() IS NULL THEN RETURN NEW; END IF;
   IF NEW.metric = 'audience_gender' THEN
     BEGIN j := NEW.value_text::jsonb; EXCEPTION WHEN others THEN
       RAISE EXCEPTION 'Audience gender must be entered as percentages.' USING ERRCODE = 'check_violation'; END;

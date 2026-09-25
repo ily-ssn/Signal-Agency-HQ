@@ -378,6 +378,15 @@ GRANT EXECUTE ON FUNCTION public_media_kit_metrics(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public_media_kit_details(TEXT) TO anon, authenticated;
 
 -- ── Bring existing figures across, as what they are: creator-provided ──────
+-- Re-runs of this file happen (RUN_NEXT). The shape check added in 042 runs
+-- BEFORE the ON CONFLICT decides to skip a row, and legacy free text such as
+-- "72% women" is exactly what this step preserves — so it is paused for the
+-- copy and restored straight after. Historical values are kept as written.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'check_metric_shape') THEN
+    ALTER TABLE creator_metrics DISABLE TRIGGER check_metric_shape;
+  END IF;
+END $$;
 
 INSERT INTO creator_metrics (creator_id, platform, metric, value_num, value_text, source, status)
 SELECT id, x.platform, x.metric, x.num, x.txt, 'creator', 'unverified'
@@ -394,6 +403,12 @@ CROSS JOIN LATERAL (VALUES
 ) AS x(platform, metric, num, txt)
 WHERE p.role = 'creator' AND (x.num IS NOT NULL OR x.txt IS NOT NULL)
 ON CONFLICT (creator_id, platform, metric) DO NOTHING;
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'check_metric_shape') THEN
+    ALTER TABLE creator_metrics ENABLE TRIGGER check_metric_shape;
+  END IF;
+END $$;
 
 -- ── Prove it ────────────────────────────────────────────────────────────────
 DO $$
