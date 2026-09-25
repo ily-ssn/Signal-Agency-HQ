@@ -29,6 +29,7 @@ const SharedReview = React.lazy(lazyRetry(() => import('./components/public/Shar
 const PublicSite     = React.lazy(lazyRetry(() => import('./components/public/PublicSite')));
 const BrandsPage     = React.lazy(lazyRetry(() => import('./components/public/BrandsPage')));
 const CreatorsPage   = React.lazy(lazyRetry(() => import('./components/public/CreatorsPage')));
+const NotFound       = React.lazy(lazyRetry(() => import('./components/public/NotFound')));
 const LegalPage      = React.lazy(lazyRetry(() => import('./components/public/LegalPage')));
 
 // ── Who is staff ──────────────────────────────────────────────
@@ -748,6 +749,20 @@ export default function App() {
     return (
       <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
         <PublicSite />
+      </React.Suspense>
+    );
+  }
+
+  // Anything that isn't a known address gets an honest 404 rather than
+  // silently becoming the dashboard. An auth callback is never a 404: auth-js
+  // must still see it wherever Supabase sent it.
+  const clean = path.replace(/\/+$/, '') || '/';
+  const known = clean === '/' || clean === '/login' || clean === '/apply'
+    || clean === APP_ROOT || clean.startsWith(`${APP_ROOT}/`);
+  if (!known && !isAuthCallback()) {
+    return (
+      <React.Suspense fallback={<div style={{ background: '#0a0a0a', minHeight: '100vh' }} />}>
+        <NotFound />
       </React.Suspense>
     );
   }

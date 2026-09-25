@@ -1,6 +1,17 @@
 {
   "rewrites": [
     {
+      "source": "/kit/:username",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|facebot|whatsapp|twitterbot|slackbot|linkedinbot|discordbot|telegrambot|skypeuripreview|applebot|googlebot|bingbot|pinterest|redditbot|embedly|iframely).*"
+        }
+      ],
+      "destination": "/api/server"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/server"
     },
@@ -70,6 +81,10 @@
     {
       "path": "/api/email/dispatch",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/email/digest",
+      "schedule": "0 8 * * 1"
     }
   ]
 }

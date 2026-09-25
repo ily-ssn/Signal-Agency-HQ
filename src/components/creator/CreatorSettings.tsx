@@ -4,6 +4,7 @@ import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff, Copy, ExternalLin
 import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { supabase } from '../../lib/supabaseClient';
+import { toast as showAppToast } from '../shared/Toaster';
 import { updateProfile, claimUsername } from '../../lib/db';
 import { checkHandle, slugifyHandle, mediaKitUrl } from '../../lib/handle';
 import { uploadProfileImage } from '../../lib/uploadImage';
@@ -205,7 +206,7 @@ function SettingsNav() {
 }
 
 // ── Row ───────────────────────────────────────────────────────
-function Row({ children, last }: { children: React.ReactNode; last?: boolean }) {
+function Row({ children, last }: { key?: React.Key; children: React.ReactNode; last?: boolean }) {
   return (
     <div
       className="flex items-center justify-between gap-4 py-3.5 px-4"
@@ -840,11 +841,20 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
   // be a single tap when turning it on took a QR scan and a code.
   const [confirmRemoveMfa, setConfirmRemoveMfa] = useState<string | null>(null);
 
-  // Notifications
-  const [notifDeals, setNotifDeals] = useState(true);
-  const [notifDeadlines, setNotifDeadlines] = useState(true);
-  const [notifPayments, setNotifPayments] = useState(true);
-  const [notifTraining, setNotifTraining] = useState(false);
+  // Email preferences (045). These four toggles used to be local state that
+  // saved nothing and changed nothing. Now each is a real opt-out, stored on
+  // the profile and honoured when an email is queued.
+  const initialPrefs = ((user as unknown as { email_prefs?: Record<string, boolean> }).email_prefs) ?? {};
+  const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(initialPrefs);
+  const [prefSaving, setPrefSaving] = useState<string | null>(null);
+  async function setPref(key: 'opportunities' | 'campaigns' | 'analytics', on: boolean) {
+    const next = { ...emailPrefs, [key]: on };
+    setEmailPrefs(next); setPrefSaving(key);
+    const { error } = await supabase.rpc('set_my_email_prefs', { p_prefs: next });
+    setPrefSaving(null);
+    if (error) { setEmailPrefs(emailPrefs); showAppToast('That didn’t save — try again', 'error'); return; }
+    showAppToast(on ? 'You’ll get these emails' : 'Those emails are off — you’ll still see them in Signal');
+  }
 
   // Save / toast
   const [saving, setSaving] = useState(false);
@@ -1747,23 +1757,23 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       <SectionHeader label="Notifications" id="notifications" />
 
       <div className="rounded-xl overflow-hidden">
-        <Row>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>New deal alerts</span>
-          <Toggle on={notifDeals} onChange={setNotifDeals} label="New deal alerts" />
-        </Row>
-        <Row>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Content deadline reminders</span>
-          <Toggle on={notifDeadlines} onChange={setNotifDeadlines} label="Content deadline reminders" />
-        </Row>
-        <Row>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Payment received</span>
-          <Toggle on={notifPayments} onChange={setNotifPayments} label="Payment received" />
-        </Row>
-        <Row last>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Training reminders</span>
-          <Toggle on={notifTraining} onChange={setNotifTraining} label="Training reminders" />
-        </Row>
+        {([
+          ['opportunities', 'New opportunities', 'When Signal invites you to a campaign.'],
+          ['campaigns', 'Campaign updates', 'Confirmations, revision requests and approvals.'],
+          ['analytics', 'Analytics verification', 'When Signal verifies your figures or needs an update.'],
+        ] as const).map(([key, label, hint], i) => (
+          <Row key={key} last={i === 2}>
+            <span>
+              <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)', display: 'block' }}>{label} by email</span>
+              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{hint}{prefSaving === key ? ' · saving…' : ''}</span>
+            </span>
+            <Toggle on={emailPrefs[key] !== false} onChange={v => void setPref(key, v)} label={`${label} by email`} />
+          </Row>
+        ))}
       </div>
+      <p className="text-xs" style={{ color: 'var(--text-faint)', margin: '8px 4px 0', lineHeight: 1.6 }}>
+        Everything still appears in your Signal notifications. Emails about your application, payments and your account always send.
+      </p>
 
       {/* ── DANGER ZONE ──────────────────────────────────────── */}
       <SectionHeader label="Danger Zone" id="danger" />

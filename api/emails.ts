@@ -181,6 +181,43 @@ export const TEMPLATES: Record<string, (v: V) => Built> = {
     cta: { label: 'Update your analytics', href: `${APP}/dashboard/profile` },
   }),
 
+  // Sent to the address a brand typed on /brands. Deliberately contains
+  // NOTHING they typed (no name, company or brief): a public form that
+  // echoed input into an email to any address would be a spam relay.
+  brief_received: () => layout({
+    subject: 'We’ve got your brief — Signal',
+    preheader: 'A person at Signal will reply to you directly.',
+    kicker: 'Brief received',
+    heading: 'Thanks — your brief is with us.',
+    paragraphs: [
+      'A person at Signal reads every brief and will reply to this address directly, usually with a few questions first.',
+      'If anything changes in the meantime, just reply to this email.',
+    ],
+    cta: { label: 'See how Signal works with brands', href: `${APP}/brands` },
+    after: ['If you didn’t send a brief to Signal, you can ignore this email.'],
+  }),
+
+  staff_digest: v => {
+    const n = (k: string) => Number(v[k] ?? 0);
+    const line = (count: number, one: string, many: string) => `<strong>${count}</strong> ${count === 1 ? one : many}`;
+    const items = [
+      line(n('new_applications'), 'new application this week', 'new applications this week'),
+      `${line(n('waiting_applications'), 'application waiting', 'applications waiting')}${n('oldest_application_days') >= 2 ? ` — the oldest for ${n('oldest_application_days')} days` : ''}`,
+      line(n('evidence_waiting'), 'analytics submission to verify', 'analytics submissions to verify'),
+      line(n('content_waiting'), 'piece of content to review', 'pieces of content to review'),
+      line(n('invites_not_joined'), 'invited creator who hasn’t joined yet', 'invited creators who haven’t joined yet'),
+    ];
+    const quiet = items.every((_, i) => [n('new_applications'), n('waiting_applications'), n('evidence_waiting'), n('content_waiting'), n('invites_not_joined')][i] === 0);
+    return layout({
+      subject: quiet ? 'Signal this week: all clear' : 'Signal this week: what’s waiting',
+      preheader: quiet ? 'Nothing is waiting on the team.' : 'Applications, analytics and content waiting on the team.',
+      kicker: `Week ${esc(v.week ?? '')}`,
+      heading: quiet ? 'All clear this week.' : 'What’s waiting on the team.',
+      paragraphs: quiet ? [`Hi ${name(v)}, nothing is waiting on Signal right now.`] : [`Hi ${name(v)}, here’s where things stand:`, ...items],
+      cta: { label: 'Open Signal Management', href: `${APP}/dashboard/overview` },
+    });
+  },
+
   payment_paid: v => layout({
     subject: `Payment for ${campaign(v)} marked as paid`,
     preheader: 'It can take a few working days to reach your account.',

@@ -59,12 +59,22 @@ describe('/api/brand-brief', () => {
   it('emails Signal — a fixed address — with the brand as Reply-To', async () => {
     const r = await post({ ...GOOD, to: 'victim@example.invalid' });
     expect(r.status).toBe(200);
-    expect(sent).toHaveLength(1);
+    await new Promise(r => setTimeout(r, 20)); // the brand's copy is sent after the reply
+    expect(sent).toHaveLength(2);
     expect(sent[0].to).toEqual(['eirine@withsignal.agency']);
     expect(sent[0].replyTo).toBe('sam@brand.example');
     expect(sent[0].subject).toBe('Brand brief — Fixture Co');
     expect(sent[0].html).toContain('Finding creators');
     expect(sent[0].html).not.toContain('Not a real option');
+  });
+
+  it('sends the brand a confirmation that contains nothing they typed', async () => {
+    await post({ ...GOOD, name: 'Spam <a href=x>click</a>', company: 'Buy pills', message: 'Visit evil.example for a prize now please' });
+    await new Promise(r => setTimeout(r, 20));
+    const ack = sent[1];
+    expect(ack.to).toBe('sam@brand.example');
+    expect(ack.subject).toMatch(/got your brief/);
+    expect(ack.html).not.toMatch(/Spam|Buy pills|evil\.example/);
   });
 
   it('refuses a brief missing what Signal needs to reply', async () => {

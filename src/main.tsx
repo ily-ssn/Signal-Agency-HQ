@@ -4,6 +4,7 @@ import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
 import ConsentBanner from './components/shared/ConsentBanner.tsx';
 import Toaster from './components/shared/Toaster.tsx';
+import ConnectionBanner from './components/shared/ConnectionBanner.tsx';
 import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
 import { watchForCrashes } from './lib/crashWatch.ts';
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
         way to decline analytics. */}
     <ConsentBanner />
     <Toaster />
+    <ConnectionBanner />
   </StrictMode>,
 );
 

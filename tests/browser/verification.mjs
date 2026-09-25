@@ -220,7 +220,10 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   check('rejecting without a reason is refused', await page.getByText('Tell the creator why').isVisible());
   await page.fill('textarea', 'Cropped — please include the whole Audience tab');
   await page.getByRole('button', { name: 'Reject evidence' }).click();
-  await page.getByText(/Earlier evidence \(2\)/).waitFor({ timeout: 5000 });
+  // Nothing is sent for five seconds, so Undo genuinely undoes.
+  check('rejecting offers Undo before anything is sent',
+    await page.getByRole('button', { name: 'Undo' }).isVisible() && !db.evidence.some(e => e.status === 'rejected'));
+  await page.getByText(/Earlier evidence \(2\)/).waitFor({ timeout: 12000 });
   check('rejected evidence stays on record', db.evidence.some(e => e.status === 'rejected'));
   await ctx.close();
 }

@@ -14,6 +14,7 @@ import {
 import { getPendingRegistrations, getNotifications, subscribeToNotifications, markNotificationsRead, getBugReports } from '../../lib/db';
 import { useRoute, isAppPage } from '../../lib/router';
 import { toast } from '../shared/Toaster';
+import { groupNotifications } from '../../lib/groupNotifications';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -213,7 +214,15 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
 
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
   /** Open what a notification is about: mark it read, go there, close the list. */
-  function openNotification(n: import('../../types').AppNotification) {
+  function openNotification(n: import('../../types').AppNotification & { groupIds?: string[] }) {
+    if (n.groupIds) {
+      // A group opens the list it stands for, and clears all of it.
+      const ids = n.groupIds;
+      setNotifications(prev => prev.map(x => (ids.includes(x.id) ? { ...x, is_read: true } : x)));
+      void markNotificationsRead(user.id, ids);
+      if (isAppPage(n.action_page)) navigate(n.action_page as AgencyPage, null); else setNotifOpen(false);
+      return;
+    }
     if (!n.is_read) {
       setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
       void markNotificationsRead(user.id, [n.id]);
@@ -629,7 +638,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                           <Bell size={20} strokeWidth={1.5} />
                           All caught up
                         </div>
-                      ) : notifications.slice(0, 8).map((n, i) => {
+                      ) : groupNotifications(notifications).slice(0, 8).map((n, i) => {
                         const GRADS: Record<string, string> = {
                           deal: 'var(--accent)',
                           payment: 'var(--success)',

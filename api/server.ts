@@ -126,6 +126,9 @@ const generalLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Applied once, here, to every route. It used to be repeated on individual
+// routes as well, and express-rate-limit counted each request twice there —
+// those routes hit their limit at half the intended rate.
 app.use(generalLimiter);
 
 // ── Clients ───────────────────────────────────────────────────────────────────
@@ -316,7 +319,7 @@ app.post('/api/ai/stream', aiLimiter, verifyAuth, approvedMember, aiAccountLimit
 // Was unauthenticated. Every route that costs money or reaches a third
 // party sits behind verifyAuth now; /api/health is the only exception,
 // because a health check that needs a session cannot report an outage.
-app.get('/api/research', generalLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (_req, res) => {
+app.get('/api/research', verifyAuth, staffOnly, aiAccountLimiter, async (_req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json({ status: 'demo_mode', items: [] });
@@ -650,7 +653,7 @@ async function ensureCreatorAccount(opts: {
   return { userId, invited: !inviteErr };
 }
 
-app.post('/api/creators/add', generalLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
+app.post('/api/creators/add', verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
   const b = req.body ?? {};
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
   const name = typeof b.full_name === 'string' ? b.full_name.trim() : '';
@@ -689,7 +692,7 @@ app.post('/api/creators/add', generalLimiter, verifyAuth, needsServiceRole, staf
  * fees, payouts and content, and "remove this test account" is never meant to
  * mean "delete a campaign's history".
  */
-app.post('/api/creators/remove', generalLimiter, verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
+app.post('/api/creators/remove', verifyAuth, needsServiceRole, staffOnly, async (req, res) => {
   const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
   if (!userId) return res.status(400).json({ error: 'Which creator?' });
 
@@ -731,7 +734,7 @@ app.post('/api/creators/remove', generalLimiter, verifyAuth, needsServiceRole, s
  * the rate limiter, which is what stops it becoming a way to burn through
  * Cloudflare quota.
  */
-app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
+app.post('/api/turnstile/verify', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   // Behind Cloudflare's proxy the socket address is Cloudflare, not the
   // visitor, so prefer the forwarded header when present.
@@ -763,6 +766,62 @@ app.post('/api/turnstile/verify', generalLimiter, async (req, res) => {
     return res.status(403).json({ ok: false, error: "That didn't verify. Please try again." });
   }
   return res.json({ ok: true });
+});
+
+// ── Link previews for media kits ────────────────────────────────────────────
+/**
+ * WhatsApp, iMessage, Slack and LinkedIn read a page's <meta> tags without
+ * running JavaScript, so a shared /kit/<handle> link previewed as generic
+ * Signal. vercel.json sends those crawlers (by user agent) here instead;
+ * people still get the app. Only what the public kit already shows is used,
+ * for approved creators only (public_media_kit, 021).
+ */
+function ogHtml(o: { title: string; description: string; image: string; url: string }): string {
+  const a = (v: string) => esc(v);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>${a(o.title)}</title>
+<meta name="description" content="${a(o.description)}">
+<meta property="og:type" content="profile"><meta property="og:site_name" content="Signal">
+<meta property="og:title" content="${a(o.title)}"><meta property="og:description" content="${a(o.description)}">
+<meta property="og:image" content="${a(o.image)}"><meta property="og:url" content="${a(o.url)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${a(o.title)}"><meta name="twitter:description" content="${a(o.description)}">
+<meta name="twitter:image" content="${a(o.image)}">
+<link rel="canonical" href="${a(o.url)}">
+</head><body><a href="${a(o.url)}">${a(o.title)}</a></body></html>`;
+}
+
+// Both paths: vercel.json rewrites crawler requests for /kit/<handle> to this
+// function, and Express sees the original URL.
+app.get(['/api/og/kit/:username', '/kit/:username'], async (req, res) => {
+  const origin = (process.env.APP_URL || 'https://withsignal.agency').replace(/\/+$/, '');
+  const username = String(req.params.username ?? '').replace(/[^\w.\-]/g, '').slice(0, 60);
+  const url = `${origin}/kit/${username}`;
+  const fallback = { title: 'Signal — creator media kit', description: 'Creator partnerships, without the chasing.', image: `${origin}/brand/generated/og-card.jpg`, url };
+  res.set('Cache-Control', 'public, max-age=600');
+  try {
+    const { data } = await supabase.rpc('public_media_kit', { p_username: username }).maybeSingle();
+    const p = data as Record<string, unknown> | null;
+    if (!p) return res.type('html').send(ogHtml(fallback));
+    const { data: m } = await supabase.rpc('public_media_kit_metrics', { p_username: username });
+    const metrics = (m ?? []) as Array<{ platform: string; metric: string; value_num: number | null; state: string }>;
+    const top = metrics.filter(x => x.metric === 'followers' && x.value_num).sort((x, y) => Number(y.value_num) - Number(x.value_num))[0];
+    const compact = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}K` : String(n);
+    const platform = top ? ({ instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' } as Record<string, string>)[top.platform] ?? '' : '';
+    const bits = [
+      p.niche ? String(p.niche) : null,
+      top ? `${compact(Number(top.value_num))} on ${platform}${top.state === 'verified' ? ' · Verified by Signal' : ''}` : null,
+      p.location ? String(p.location) : null,
+    ].filter(Boolean);
+    return res.type('html').send(ogHtml({
+      title: `${String(p.full_name || username)} — media kit on Signal`,
+      description: bits.length ? bits.join(' · ') : 'Creator media kit, managed by Signal.',
+      image: String(p.banner_url || p.avatar_url || fallback.image),
+      url,
+    }));
+  } catch {
+    return res.type('html').send(ogHtml(fallback));
+  }
 });
 
 // ── Brand briefs (public /brands form) ───────────────────────────────────────
@@ -844,6 +903,12 @@ ${row('Project', project)}${row('Help with', needs.join(', '))}${row('Budget', b
     replyTo: email,
   });
   if (!result.ok) return res.status(502).json({ ok: false, error: 'unsent' });
+
+  // A copy for the brand, so they know it arrived and have a thread to reply
+  // to. Fixed wording only — see brief_received — and never blocking: the
+  // brief has already reached Signal.
+  const ack = EMAIL_TEMPLATES.brief_received({});
+  void sendEmail({ to: email, subject: ack.subject, html: ack.html, text: ack.text, from: FROM.notifications, replyTo: REPLY_TO });
   return res.json({ ok: true });
 });
 
@@ -896,6 +961,15 @@ function isCron(req: express.Request): boolean {
   const secret = process.env.CRON_SECRET;
   return !!secret && req.headers.authorization === `Bearer ${secret}`;
 }
+
+/** Weekly staff digest (Vercel cron, Mondays). Queued once per week per person. */
+app.all('/api/email/digest', dispatchLimiter, needsServiceRole, async (req, res) => {
+  if (!isCron(req)) return res.status(401).json({ ok: false });
+  const { data, error } = await supabase.rpc('queue_staff_digest');
+  if (error) { console.error('[email/digest]', error.message); return res.status(502).json({ ok: false }); }
+  const r = await dispatchEmails().catch(() => ({ sent: 0, failed: 0 }));
+  return res.json({ ok: true, queued: data, ...r });
+});
 
 app.all('/api/email/dispatch', dispatchLimiter, async (req, res, next) => {
   if (isCron(req)) return next();

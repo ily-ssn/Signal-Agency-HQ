@@ -22,10 +22,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  ArrowRight, Sparkles, Wallet, Inbox, CheckCircle2, Clock, Compass, FileVideo,
+  ArrowRight, Sparkles, Check, Wallet, Inbox, CheckCircle2, Clock, Compass, FileVideo,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
+import { getCreatorMetrics, type CreatorMetric } from '../../lib/metrics';
+import { setupSteps, strength } from '../../lib/setup';
 import {
   getCreatorHome, subscribeToNotifications, getCreatorCampaigns, flattenDeliverables,
   type CreatorHomeData, type DeliverableItem,
@@ -236,6 +238,9 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         )}
       </motion.header>
 
+      {/* ── Getting set up, only while something is missing ── */}
+      <SetupChecklist user={user} go={go} />
+
       {/* ── The month, in four numbers ── */}
       {/* 150, not 212: at 212 a phone gets one tile per row and four screens
           of scrolling before any content. Two-up is what the references do
@@ -431,70 +436,74 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </Card>
       </div>
 
-      {/* ── Finish the profile, only while it is unfinished ── */}
-      <ProfileNudge user={user} onOpen={() => go('profile')} />
     </motion.div>
   );
 }
 
 /**
- * Shown only while something is missing, and gone the moment it is not.
- *
- * A "profile 100% complete" card that never leaves is a permanent reminder
- * of nothing.
+ * "Getting set up" — shown only while something is missing, and gone the
+ * moment it is not. A "100% complete" card that never leaves is a permanent
+ * reminder of nothing. Each step opens the page where it is done.
  */
-function ProfileNudge({ user, onOpen }: { user: Profile; onOpen: () => void }) {
-  const checks = [
-    { label: 'a photo', done: Boolean(user.avatar_url) },
-    { label: 'a short bio', done: Boolean(user.bio) },
-    { label: 'your category', done: Boolean(user.niche) },
-    { label: 'a handle', done: Boolean(user.instagram_handle || user.tiktok_handle || user.youtube_handle) },
-    { label: 'where you are', done: Boolean(user.location) },
-  ];
-  const missing = checks.filter(c => !c.done);
-  if (missing.length === 0) return null;
-
-  const pct = Math.round(((checks.length - missing.length) / checks.length) * 100);
+function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => void }) {
+  const [metrics, setMetrics] = useState<CreatorMetric[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    getCreatorMetrics(user.id).then(r => { if (live) setMetrics(r.metrics); }).catch(() => { if (live) setMetrics([]); });
+    return () => { live = false; };
+  }, [user.id]);
+  const steps = useMemo(() => setupSteps(user, metrics), [user, metrics]);
+  if (metrics === null) return null;
+  const pct = strength(steps);
+  if (pct === 100) return null;
+  const next = steps.find(s => !s.done);
 
   return (
-    <Card onClick={onOpen} label="Finish your profile">
-      <div style={{ display: 'flex', alignItems: 'center', gap: S[4], flexWrap: 'wrap' }}>
-        <span aria-hidden style={{
-          width: 44, height: 44, borderRadius: R.pill, flexShrink: 0,
-          background: 'rgba(207,247,35,0.10)', border: `1px solid rgba(207,247,35,0.25)`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accent }} />
-        </span>
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <p style={{ fontSize: 15, fontWeight: 600, color: D.text, margin: 0 }}>
-            Your profile is {pct}% done
-          </p>
-          <p style={{ fontSize: 13.5, color: D.faint, margin: '3px 0 0', lineHeight: 1.55 }}>
-            Brands see this before they see anything else. Still to add:{' '}
-            {missing.map(m => m.label).join(', ')}.
-          </p>
+    <motion.div variants={rise}>
+      <Card label="Getting set up">
+        <div style={{ display: 'flex', alignItems: 'center', gap: S[4], flexWrap: 'wrap' }}>
+          <span aria-hidden style={{
+            width: 44, height: 44, borderRadius: R.pill, flexShrink: 0,
+            background: 'rgba(207,247,35,0.10)', border: `1px solid rgba(207,247,35,0.25)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accent }} />
+          </span>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <p style={{ fontSize: 15, fontWeight: 600, color: D.text, margin: 0 }}>Getting set up · {pct}%</p>
+            <p style={{ fontSize: 13.5, color: D.faint, margin: '3px 0 0', lineHeight: 1.55 }}>
+              The more of this is done, the better Signal can match you — and the stronger your media kit reads.
+            </p>
+          </div>
         </div>
-        <span style={{
-          fontSize: 13.5, fontWeight: 700, color: D.accent,
-          display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
-        }}>
-          Finish it <ArrowRight size={14} strokeWidth={2.4} aria-hidden />
-        </span>
-      </div>
-
-      {/* A bar, not a ring: one value against a whole is a length. */}
-      <div style={{
-        height: 6, borderRadius: R.pill, background: D.inset,
-        marginTop: S[4], overflow: 'hidden',
-      }}>
-        <motion.div
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: pct / 100 }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
-          style={{ height: '100%', background: D.accent, transformOrigin: 'left', borderRadius: R.pill }}
-        />
-      </div>
-    </Card>
+        <div style={{ height: 6, borderRadius: R.pill, background: D.inset, margin: `${S[4]}px 0 ${S[3]}px`, overflow: 'hidden' }}>
+          <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: pct / 100 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+            style={{ height: '100%', background: D.accent, transformOrigin: 'left', borderRadius: R.pill }} />
+        </div>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
+          {steps.map(st => (
+            <li key={st.id}>
+              <button onClick={() => go(st.page)} disabled={st.done}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: S[3], padding: '10px 8px', borderRadius: 12,
+                         background: st === next ? 'rgba(207,247,35,0.06)' : 'transparent', border: 'none', textAlign: 'left',
+                         cursor: st.done ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center',
+                  background: st.done ? D.accent : 'transparent', border: st.done ? 'none' : `1.5px solid ${D.lineHi}` }}>
+                  {st.done && <Check size={12} strokeWidth={3} style={{ color: D.onAccent }} />}
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: st.done ? D.faint : D.text,
+                                 textDecoration: st.done ? 'line-through' : 'none' }}>{st.label}</span>
+                  {!st.done && <span style={{ display: 'block', fontSize: 12.5, color: D.faint, marginTop: 2 }}>{st.hint}</span>}
+                </span>
+                {!st.done && <ArrowRight size={14} strokeWidth={2.2} aria-hidden style={{ color: st === next ? D.accent : D.faint }} />}
+                <span className="sr-only">{st.done ? '(done)' : ''}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </motion.div>
   );
 }

@@ -12,6 +12,40 @@ import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
 import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile } from '../../lib/db';
 import { track } from '../../lib/observability';
+import { setupSteps, strength, markKitShared } from '../../lib/setup';
+import { getCreatorMetrics, type CreatorMetric } from '../../lib/metrics';
+
+/**
+ * How ready this kit is to send, and what would make it stronger — the same
+ * steps as the Home checklist, so the two always agree. Hidden at 100%.
+ */
+function KitStrength({ user }: { user: Profile }) {
+  const [metrics, setMetrics] = React.useState<CreatorMetric[] | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    getCreatorMetrics(user.id).then(r => { if (live) setMetrics(r.metrics); }).catch(() => { if (live) setMetrics([]); });
+    return () => { live = false; };
+  }, [user.id]);
+  if (metrics === null) return null;
+  const steps = setupSteps(user, metrics).filter(s => s.id !== 'kit');
+  const pct = strength(steps);
+  if (pct === 100) return null;
+  const missing = steps.filter(s => !s.done);
+  return (
+    <div className="mt-4 rounded-xl" style={{ padding: '14px 16px', background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Kit strength</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
+      </div>
+      <div style={{ height: 5, borderRadius: 99, background: 'var(--bg-surface)', margin: '8px 0 10px', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)', borderRadius: 99, transition: 'width 500ms' }} />
+      </div>
+      <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
+        To make it stronger: {missing.map(m => m.label.toLowerCase()).join(', ')}.
+      </p>
+    </div>
+  );
+}
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
@@ -556,6 +590,7 @@ export default function MediaKit({ user }: Props) {
       await navigator.clipboard.writeText(shareUrl);
       showToast('Link copied. Share it with brands.');
       track('media_kit_link_copied');
+      markKitShared(user.id);
     } catch {
       showToast(`Couldn't copy — your link is ${shareUrl}`);
     }
@@ -581,6 +616,7 @@ export default function MediaKit({ user }: Props) {
       try {
         await navigator.share({ title: `${user.full_name} — media kit`, url });
         track('media_kit_shared');
+        markKitShared(user.id);
         return;
       } catch (e) {
         if ((e as Error).name === 'AbortError') return; // they closed it
@@ -803,6 +839,8 @@ export default function MediaKit({ user }: Props) {
             allDeals={myDeals}
           />
 
+          <KitStrength user={user} />
+
           {/* Share / export actions */}
           <div className="mt-4 space-y-2">
             {/* See it as a brand does, then send it. Preview opens the real
@@ -813,7 +851,7 @@ export default function MediaKit({ user }: Props) {
               target="_blank"
               rel="noopener noreferrer"
               aria-disabled={!user.username}
-              onClick={e => { if (!user.username) { e.preventDefault(); showToast('Set a username in Settings to get your kit link.'); } }}
+              onClick={e => { if (!user.username) { e.preventDefault(); showToast('Set a username in Settings to get your kit link.'); return; } markKitShared(user.id); }}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
               style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', textDecoration: 'none' }}
             >

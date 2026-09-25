@@ -7,6 +7,7 @@ import type React from 'react';
 import { ShieldCheck, Clock, AlertCircle, CircleDashed, Globe } from 'lucide-react';
 import { D } from './dashKit';
 import { formatDay, isStale, type CreatorMetric } from '../../lib/metrics';
+import { relTime } from '../../lib/relTime';
 
 export function MetricState({ m, compact = false }: { m?: Pick<CreatorMetric, 'status' | 'source' | 'verified_at'> | null; compact?: boolean }) {
   const base: React.CSSProperties = {
@@ -17,7 +18,7 @@ export function MetricState({ m, compact = false }: { m?: Pick<CreatorMetric, 's
   if (m.status === 'verified') {
     const stale = isStale(m);
     return (
-      <span style={{ ...base, color: stale ? D.warn : D.ok }} title={stale ? 'Checked a while ago — worth refreshing' : undefined}>
+      <span style={{ ...base, color: stale ? D.warn : D.ok }} title={`Verified ${relTime(m.verified_at)}${stale ? ' — worth refreshing' : ''}`}>
         <ShieldCheck size={13} aria-hidden />
         {compact ? 'Verified' : 'Signal verified'}
         <span style={{ color: D.faint, fontWeight: 500 }}>· {formatDay(m.verified_at)}{stale ? ' · due a refresh' : ''}</span>

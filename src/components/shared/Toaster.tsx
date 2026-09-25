@@ -71,3 +71,20 @@ export default function Toaster() {
     </div>
   );
 }
+
+/**
+ * Do something after a short grace period, with Undo.
+ *
+ * For decisions that notify or email someone (rejecting evidence, asking for
+ * an update): nothing is sent until the window closes, so Undo genuinely
+ * undoes — there is no email to recall. Safer than a confirmation dialog on
+ * every click, and faster for the common case.
+ */
+export function withUndo(text: string, commit: () => void | Promise<void>, onUndo?: () => void, ms = 5000): void {
+  let cancelled = false;
+  const timer = setTimeout(() => { if (!cancelled) void commit(); }, ms);
+  toast(text, 'info', {
+    label: 'Undo',
+    run: () => { cancelled = true; clearTimeout(timer); onUndo?.(); toast('Undone — nothing was sent', 'ok'); },
+  });
+}

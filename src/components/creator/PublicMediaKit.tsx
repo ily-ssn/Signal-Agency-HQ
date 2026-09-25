@@ -150,22 +150,7 @@ interface RateCard {
   ytIntegration: [number, number];
 }
 
-function calcRates(followers: number, er: number): RateCard {
-  // micro tier (10K–100K): CPM £28–80
-  const cpmLow  = followers <= 100_000 ? 28 : followers <= 1_000_000 ? 18 : 10;
-  const cpmHigh = followers <= 100_000 ? 80 : followers <= 1_000_000 ? 55 : 35;
-  const erBonus = er > 5 ? 1.2 : 1;
-  const base1k  = followers / 1000;
-  const low  = Math.round(base1k * cpmLow  * erBonus / 50) * 50;
-  const high = Math.round(base1k * cpmHigh * erBonus / 50) * 50;
 
-  return {
-    igReel:        [low, high],
-    ttVideo:       [Math.round(low * 0.75 / 50) * 50, Math.round(high * 0.75 / 50) * 50],
-    igStory:       [Math.round(low * 0.35 / 50) * 50, Math.round(high * 0.35 / 50) * 50],
-    ytIntegration: [Math.round(low * 2.5 / 50) * 50, Math.round(high * 2.5 / 50) * 50],
-  };
-}
 
 function fmtRange([lo, hi]: [number, number]): string {
   return `£${lo.toLocaleString('en-GB')}–${hi.toLocaleString('en-GB')}`;
@@ -318,6 +303,7 @@ export default function PublicMediaKit() {
   const [notFound, setNotFound] = useState(false);
   const [kitMetrics, setKitMetrics] = useState<KitMetric[]>([]);
   const [details, setDetails] = useState<Awaited<ReturnType<typeof getKitDetails>>>(null);
+  const [ownRates, setOwnRates] = useState<{ base?: number; story?: number; reel?: number; youtube?: number } | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -365,7 +351,12 @@ export default function PublicMediaKit() {
           // Figures with their provenance, and the supporting details. Both
           // are approved-creator-only functions (041); neither can return
           // evidence. A failure here leaves the classic stats row in place.
-          const [m, d] = await Promise.all([getKitMetrics(username), getKitDetails(username)]);
+          const [m, d, rr] = await Promise.all([
+            getKitMetrics(username), getKitDetails(username),
+            // The creator's OWN rates (045). Nothing is derived from followers.
+            supabase.rpc('public_media_kit_rates', { p_username: username }).then(x => x.data ?? null, () => null),
+          ]);
+          setOwnRates((rr as typeof ownRates) ?? null);
           setKitMetrics(m);
           setDetails(d);
           // Counted only for visitors who accepted analytics (see consent).
@@ -449,30 +440,19 @@ export default function PublicMediaKit() {
   if (!profile) return null;
 
   /**
-   * The creator's own rates when they have published some, derived ones
-   * otherwise.
-   *
-   * The derived figures were all this page had, so a creator could set £2,500
-   * a Reel in the editor and the page a brand opened still quoted whatever
-   * their follower count implied. Their number wins over ours.
-   *
-   * A single rate becomes a range around itself rather than a bare figure,
-   * because the card is a range and one number in a row of spans reads as a
-   * rendering fault.
+   * Only rates the creator set themselves. The kit used to fill gaps with
+   * prices calculated from follower count — figures a brand could take as a
+   * quote that nobody had actually given. A single rate is shown as a narrow
+   * band around itself ("from"), and no rates at all reads "on request".
    */
-  const derived = calcRates(
-    Math.max(profile.instagram_followers ?? 0, profile.tiktok_followers ?? 0),
-    profile.engagement_rate ?? 0,
-  );
-  const own = profile.media_kit?.rates;
-  const band = (v: number | undefined, fallback: [number, number]): [number, number] =>
-    v && v > 0 ? [Math.round(v * 0.85 / 50) * 50, Math.round(v * 1.25 / 50) * 50] : fallback;
-  const rates: RateCard = {
-    igReel:        band(own?.reel,    derived.igReel),
-    ttVideo:       band(own?.base,    derived.ttVideo),
-    igStory:       band(own?.story,   derived.igStory),
-    ytIntegration: band(own?.youtube, derived.ytIntegration),
-  };
+  const band = (v?: number): [number, number] | null =>
+    v && v > 0 ? [Math.round(v * 0.85 / 50) * 50, Math.round(v * 1.25 / 50) * 50] : null;
+  const rateRows = [
+    { label: 'IG Reel', r: band(ownRates?.reel) },
+    { label: 'TikTok Video', r: band(ownRates?.base) },
+    { label: 'IG Story Set', r: band(ownRates?.story) },
+    { label: 'YouTube Integration', r: band(ownRates?.youtube) },
+  ].filter((x): x is { label: string; r: [number, number] } => !!x.r);
 
   const initials = nameInitials(profile.full_name ?? 'C');
   // collabs@signal-agency.com was a domain Signal does not own, on the button
@@ -758,16 +738,24 @@ export default function PublicMediaKit() {
           <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 4 }}>
             Rate Card
           </div>
-          <p style={{ fontSize: 12, color: 'rgba(241,245,249,0.35)', margin: '0 0 12px', fontStyle: 'italic' }}>
-            Indicative rates — final pricing on application
-          </p>
-          <RateRow label="IG Reel"             range={fmtRange(rates.igReel)} />
-          <RateRow label="TikTok Video"         range={fmtRange(rates.ttVideo)} />
-          <RateRow label="IG Story Set"         range={fmtRange(rates.igStory)} />
-          <div style={{ padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>YouTube Integration</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(rates.ytIntegration)}</span>
-          </div>
+          {rateRows.length > 0 ? (
+            <>
+              <p style={{ fontSize: 12, color: 'rgba(241,245,249,0.35)', margin: '0 0 12px', fontStyle: 'italic' }}>
+                Set by the creator — final pricing depends on the brief
+              </p>
+              {rateRows.map((x, i) => (
+                <div key={x.label} style={{ padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                            borderBottom: i < rateRows.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                  <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>{x.label}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(x.r)}</span>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.7)', margin: '4px 0 0', lineHeight: 1.6 }}>
+              Rates on request — send a brief and Signal will come back with pricing for exactly what you need.
+            </p>
+          )}
         </motion.div>
 
         {/* Book a Collab CTA */}

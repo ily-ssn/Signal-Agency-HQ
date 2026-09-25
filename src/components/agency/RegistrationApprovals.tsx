@@ -4,6 +4,7 @@ import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw } from
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
 import ApplicationDetail from './ApplicationDetail';
+import { waitingLabel } from '../../lib/relTime';
 import AddCreator from './AddCreator';
 
 interface Props {
@@ -304,6 +305,11 @@ export default function RegistrationApprovals({ user }: Props) {
                   {/* Time + oauth */}
                   <div className="text-right shrink-0">
                     <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>{timeAgo(reg.created_at)}</div>
+                    {/* Still waiting on Signal: how long, amber after two days. */}
+                    {(reg.status === 'pending' || reg.status === 'under_review') && (() => {
+                      const w = waitingLabel((reg as { submitted_at?: string | null }).submitted_at ?? reg.created_at);
+                      return <div className="text-[10px] font-bold" style={{ color: w.late ? '#f5a524' : 'var(--text-faint)' }}>{w.text}</div>;
+                    })()}
                     <div
                       className="text-[10px] font-semibold mt-0.5 px-1.5 py-0.5 rounded"
                       style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)' }}

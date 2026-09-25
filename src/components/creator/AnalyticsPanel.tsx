@@ -16,6 +16,7 @@ import { D, S, R, Card, rise } from '../shared/dashKit';
 import { MetricState } from '../shared/MetricState';
 import { GenderInput, CountriesInput } from '../shared/AudienceInputs';
 import { toast } from '../shared/Toaster';
+import { relTime } from '../../lib/relTime';
 import { track } from '../../lib/observability';
 import {
   PLATFORMS, platformDef, toInput, fromInput, formatDay, getCreatorMetrics, saveMyMetrics, submitEvidence,
@@ -310,7 +311,7 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
               <li key={e.id} style={{ padding: '10px 12px', borderRadius: 14, border: `1px solid ${D.line}`, display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: S[3], fontSize: 13 }}>
                   <span style={{ color: D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.file_name ?? 'Screenshot'} <span style={{ color: D.faint }}>· {formatDay(e.created_at)}</span>
+                    {e.file_name ?? 'Screenshot'} <span style={{ color: D.faint }} title={formatDay(e.created_at)}>· {relTime(e.created_at)}</span>
                   </span>
                   <span style={{ color: s.colour, fontWeight: 700, whiteSpace: 'nowrap' }}>{s.text}</span>
                 </div>

@@ -15,7 +15,8 @@ import { FileText, Loader2, ShieldCheck, ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { F, S, R } from '../shared/formKit';
 import { MetricState } from '../shared/MetricState';
-import { toast } from '../shared/Toaster';
+import { toast, withUndo } from '../shared/Toaster';
+import { relTime, waitingLabel } from '../../lib/relTime';
 import {
   PLATFORMS, platformDef, metricDef, formatValue, formatDay, toInput, fromInput, isStale,
   getCreatorMetrics, evidenceUrl, reviewMetric, reviewEvidence,
@@ -116,7 +117,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
               <ul style={{ listStyle: 'none', margin: `${S[2]}px 0 0`, padding: 0, display: 'grid', gap: 6 }}>
                 {past.map(e => (
                   <li key={e.id} style={{ fontSize: 12.5, color: F.dim, display: 'flex', gap: S[2], flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span>{platformDef(e.platform).label} · {formatDay(e.created_at)}</span>
+                    <span title={formatDay(e.created_at)}>{platformDef(e.platform).label} · {relTime(e.created_at)}</span>
                     <span style={{ color: e.status === 'accepted' ? '#3ecf8e' : '#f0685e', fontWeight: 700 }}>
                       {e.status === 'accepted' ? 'Accepted' : e.status === 'rejected' ? 'Rejected' : 'More requested'}
                     </span>
@@ -175,20 +176,25 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
     await onDone();
   }
 
-  async function decline() {
+  const [scheduled, setScheduled] = useState(false);
+  function decline() {
     if (!mode) return;
     if (!note.trim()) { setError('Tell the creator why, so they can fix it.'); return; }
-    setBusy(true); setError('');
-    const r = await reviewEvidence(ev.id, mode, note.trim());
-    setBusy(false);
-    if (!r.ok) { setError(r.error ?? 'Could not save.'); return; }
-    toast(mode === 'reject' ? 'Evidence rejected — the creator has been told why' : 'Request sent to the creator');
-    await onDone();
+    setError('');
+    const action = mode, text = note.trim();
+    setScheduled(true);
+    withUndo(action === 'reject' ? 'Rejecting — the creator will be told why' : 'Sending your request to the creator', async () => {
+      const r = await reviewEvidence(ev.id, action, text);
+      if (!r.ok) { setScheduled(false); setError(r.error ?? 'Could not save.'); toast('That didn’t save — try again', 'error'); return; }
+      await onDone();
+    }, () => setScheduled(false));
   }
 
   return (
-    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      style={{ border: `1px solid rgba(245,165,36,0.3)`, borderRadius: 18, padding: S[4], display: 'grid', gap: S[3], background: F.raised }}>
+    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: scheduled ? 0.45 : 1, y: 0 }}
+      aria-busy={scheduled}
+      style={{ border: `1px solid rgba(245,165,36,0.3)`, borderRadius: 18, padding: S[4], display: 'grid', gap: S[3], background: F.raised,
+               pointerEvents: scheduled ? 'none' : undefined }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr)', gap: S[4] }}>
         <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${F.line}`, background: F.surface, aspectRatio: '9 / 16', display: 'grid', placeItems: 'center' }}>
           {isImage && preview
@@ -199,8 +205,11 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
         </div>
         <div style={{ display: 'grid', gap: S[2], alignContent: 'start', minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 13.5, color: F.text, fontWeight: 700 }}>
-            {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }}>· sent {formatDay(ev.created_at)}</span>
+            {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }} title={formatDay(ev.created_at)}>· sent {relTime(ev.created_at)}</span>
           </p>
+          {(() => { const w = waitingLabel(ev.created_at); return w.late
+            ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: '#f5a524', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 99 }}>{w.text}</span>
+            : null; })()}
           {ev.note && <p style={{ margin: 0, fontSize: 12.5, color: F.dim }}>“{ev.note}”</p>}
           <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>Confirm each figure matches the screenshot — correct it if not.</p>
           {metrics.map(m => {
@@ -258,12 +267,16 @@ function FigureRow({ m, name, onDone }: { key?: React.Key; m: CreatorMetric; nam
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   if (!def) return null;
-  async function flag() {
+  function flag() {
     if (!note.trim()) return;
-    setBusy(true);
-    await reviewMetric(m.id, 'needs_update', { note: note.trim() });
-    setBusy(false); setFlagging(false); setNote('');
-    await onDone();
+    const text = note.trim();
+    setBusy(true); setFlagging(false); setNote('');
+    withUndo('Asking the creator to update this figure', async () => {
+      const r = await reviewMetric(m.id, 'needs_update', { note: text });
+      setBusy(false);
+      if (!r.ok) { toast('That didn’t save — try again', 'error'); return; }
+      await onDone();
+    }, () => setBusy(false));
   }
   return (
     <div style={{ padding: '8px 0', borderBottom: `1px solid ${F.line}`, display: 'grid', gap: 6 }}>
