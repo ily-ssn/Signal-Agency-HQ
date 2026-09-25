@@ -201,7 +201,17 @@ export function buildChain(): AIProvider[] {
         'X-Title': 'Signal Agency',
       },
     }),
-    // Second free tier, if configured. Any OpenAI-compatible endpoint works:
+    // Google Gemini, the backup. GEMINI_API_KEY was set in production but
+    // nothing read it, so the "backup" was never in the chain. Gemini speaks
+    // the same /chat/completions shape through Google's OpenAI-compatible
+    // endpoint. Model configurable without a deploy.
+    openAICompatible({
+      name: 'gemini',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      apiKey: process.env.GEMINI_API_KEY,
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    }),
+    // Any other OpenAI-compatible endpoint, if configured:
     // NVIDIA NIM (https://integrate.api.nvidia.com/v1), Groq, Together.
     openAICompatible({
       name: 'fallback',

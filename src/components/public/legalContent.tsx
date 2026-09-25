@@ -14,8 +14,8 @@ import type { ReactNode } from 'react';
  *     plus `signal-auth-token` set in src/lib/supabaseClient.ts.
  *   - Processors: Supabase (auth + Postgres), Vercel (hosting), Google
  *     (sign-in + webfonts via index.html), the AI chain in
- *     api/ai-providers.ts (OpenRouter, an optional configurable fallback,
- *     Anthropic), Tavily (api/server.ts, staff only), Resend (api/services.ts),
+ *     api/ai-providers.ts (OpenRouter, Google Gemini, an optional
+ *     configurable fallback, Anthropic), Tavily (api/server.ts, staff only), Resend (api/services.ts),
  *     Cloudflare Turnstile (src/components/shared/Turnstile.tsx), Sentry
  *     (src/lib/observability.ts, only with a valid DSN) and Airtable
  *     (api/airtable.ts, staff CRM).
@@ -190,7 +190,7 @@ export const PRIVACY: LegalDocument = {
             request, and any profile context the feature needs, is sent to our server and
             on to an AI provider that generates the response. We try OpenRouter first
             (which routes the request to the model provider it selects); if that is
-            unavailable, a backup provider, and then Anthropic. Some staff tools also send
+            unavailable, Google&rsquo;s Gemini API, and then Anthropic. Some staff tools also send
             a search query to Tavily. Do not put information into the assistant that you
             would not want processed by those providers.
           </p>
@@ -253,7 +253,7 @@ export const PRIVACY: LegalDocument = {
               serve the webfonts used on this site.
             </li>
             <li>
-              <strong>OpenRouter</strong>, a configured backup AI provider, and{' '}
+              <strong>OpenRouter</strong>, <strong>Google</strong> (Gemini API) and{' '}
               <strong>Anthropic</strong> — only when you use the AI assistant, as described
               above. <strong>Tavily</strong> — search queries from staff research tools.
             </li>
@@ -294,9 +294,11 @@ export const PRIVACY: LegalDocument = {
           <Note>
             Several of these providers may process or store data outside the UK. Supabase
             and Vercel depend on the region each project is configured in; OpenRouter,
-            the backup AI provider, Anthropic, Tavily, Resend, Sentry, Cloudflare and
-            Airtable each have their own processing locations. The actual regions, which
-            backup AI provider is configured, whether each provider has a data processing
+            Google, Anthropic, Tavily, Resend, Sentry, Cloudflare and Airtable each have
+            their own processing locations. Google&rsquo;s terms for the Gemini API differ
+            between its free and paid tiers, including whether submitted content may be
+            used to improve Google&rsquo;s products; which tier Signal uses should be
+            confirmed. The actual regions, whether each provider has a data processing
             agreement in place, and the transfer safeguards relied on should be confirmed
             and stated here. This policy does not assert any of them until they are.
           </Note>
