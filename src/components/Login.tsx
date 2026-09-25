@@ -4,7 +4,8 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { appRootUrl } from '../lib/routes';
 import EditorialImage from './public/EditorialImage';
-import Turnstile, { turnstileEnabled, verifyTurnstileToken } from './shared/Turnstile';
+import Turnstile, { turnstileEnabled } from './shared/Turnstile';
+import { captchaOptions, isCaptchaRefusal, readyToSubmit, CAPTCHA_REFUSED, CAPTCHA_PENDING } from '../lib/captcha';
 import type { EditorialAsset } from './public/EditorialImage';
 import './public/public.css';
 import './public/portal.css';
@@ -96,6 +97,7 @@ function LoginForm({
   showPass, setShowPass, busy, errorText,
   loginType, setLoginType, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText,
   handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken,
+  captchaKey, captchaDown, retryCaptcha,
 }: {
   email: string; setEmail: (v: string) => void;
   password: string; setPassword: (v: string) => void;
@@ -110,6 +112,7 @@ function LoginForm({
   handleReset: () => void;
   resetNote: string;
   setCaptchaToken: (v: string) => void;
+  captchaKey: number; captchaDown: boolean; retryCaptcha: () => void;
 }) {
   const isInfluencer = loginType === 'influencer';
   const prefersReduced = useReducedMotion();
@@ -253,7 +256,16 @@ function LoginForm({
             the button so an interactive challenge does not shove the submit
             control off the fold when it does appear. */}
         <div style={{ marginTop: 2 }}>
-          <Turnstile onToken={setCaptchaToken} onUnavailable={setCaptchaDown} theme="dark" />
+          <div key={captchaKey}>
+            <Turnstile onToken={setCaptchaToken} onUnavailable={setCaptchaDown} theme="dark" />
+          </div>
+          {captchaDown && (
+            <button type="button" onClick={retryCaptcha} className="portal-link"
+              style={{ background: 'none', border: 'none', padding: 0, marginTop: 4, cursor: 'pointer',
+                       fontFamily: 'inherit', fontSize: 12.5, color: 'var(--accent)' }}>
+              Retry bot check
+            </button>
+          )}
         </div>
 
         <button
@@ -390,6 +402,13 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
    * locking people out of the live site.
    */
   const [captchaDown, setCaptchaDown] = useState(false);
+  // Remounts the widget. Tokens are single-use, so every attempt needs a
+  // fresh one; also how "Retry bot check" gets a second chance to load.
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const resetCaptcha = () => { setCaptchaToken(''); setCaptchaDown(false); setCaptchaKey(k => k + 1); };
+  /** Supabase's error, or ours if it was the CAPTCHA that refused. */
+  const authError = (message: string) =>
+    isCaptchaRefusal(message) ? CAPTCHA_REFUSED : friendlyAuthError(message);
   const prefersReduced = useReducedMotion();
 
   /**
@@ -435,16 +454,11 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     e.preventDefault();
     setErrorText('');
 
-    // Checked SERVER-side. The token alone proves nothing — it is a string
-    // the browser handed us, and only Cloudflare can say whether it is real.
-    if (turnstileEnabled && !captchaDown) {
-      setBusy(true);
-      const human = await verifyTurnstileToken(captchaToken);
-      setBusy(false);
-      if (!human) {
-        setErrorText("That didn't verify. Refresh the page and try again.");
-        return;
-      }
+    // The token goes to Supabase, which verifies it — see src/lib/captcha.ts
+    // for why this page no longer checks it itself.
+    if (!readyToSubmit(turnstileEnabled, captchaToken, captchaDown)) {
+      setErrorText(CAPTCHA_PENDING);
+      return;
     }
 
     // Agency email/password goes through the same guard as agency Google:
@@ -462,10 +476,11 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: appRootUrl() },
+        options: { emailRedirectTo: appRootUrl(), ...captchaOptions(captchaToken) },
       });
       setBusy(false);
-      if (error) { setErrorText(friendlyAuthError(error.message)); return; }
+      resetCaptcha();
+      if (error) { setErrorText(authError(error.message)); return; }
       try { localStorage.setItem('signal_new_creator', 'true'); } catch { /* private mode */ }
       // No session means Supabase is set to confirm addresses first. Say so
       // plainly — otherwise the page looks like it did nothing.
@@ -476,8 +491,10 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       }
       return;
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setErrorText(friendlyAuthError(error.message));
+    const { error } = await supabase.auth.signInWithPassword({
+      email, password, options: captchaOptions(captchaToken),
+    });
+    if (error) { setErrorText(authError(error.message)); resetCaptcha(); }
     setBusy(false);
   };
 
@@ -520,18 +537,23 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       setResetNote('Enter your email above first, then press this again.');
       return;
     }
-    setBusy(true);
-    if (turnstileEnabled && !captchaDown && !(await verifyTurnstileToken(captchaToken))) {
-      setBusy(false);
-      setResetNote("That didn't verify. Refresh the page and try again.");
+    if (!readyToSubmit(turnstileEnabled, captchaToken, captchaDown)) {
+      setResetNote(CAPTCHA_PENDING);
       return;
     }
-    await supabase.auth.resetPasswordForEmail(addr, { redirectTo: appRootUrl() }).catch(() => null);
+    setBusy(true);
+    const res = await supabase.auth
+      .resetPasswordForEmail(addr, { redirectTo: appRootUrl(), ...captchaOptions(captchaToken) })
+      .catch(() => null);
     setBusy(false);
+    resetCaptcha();
+    // Only a CAPTCHA refusal is reported; any other outcome gets the same
+    // answer, so this box cannot be used to learn who has an account.
+    if (isCaptchaRefusal(res?.error?.message)) { setResetNote(CAPTCHA_REFUSED); return; }
     setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
   };
 
-  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText };
+  const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText, captchaKey, captchaDown, retryCaptcha: resetCaptcha };
 
   // Grid cells are declared as data so the stagger index and the markup
   // cannot fall out of step. Crops are anchored per photograph; none of

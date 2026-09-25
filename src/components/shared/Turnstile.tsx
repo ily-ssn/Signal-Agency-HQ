@@ -24,12 +24,11 @@
  * didn't verify, refresh and try again" for ever. Observed on the live site
  * blocking account creation completely.
  *
- * `onUnavailable` is how the widget now says "I could not run". A caller that
- * gets it must SKIP verification rather than send a token it knows is empty.
- * That is a deliberate trade: every Signal application is read by a human
- * before it means anything, so a bot reaching the review queue costs a
- * moment's attention, while failing closed costs real creators at the front
- * door and tells them to go and reconfigure their browser.
+ * `onUnavailable` is how the widget says "I could not run". The caller does
+ * NOT skip the check on the strength of it — a browser-side flag is not a
+ * control. The token is handed to Supabase Auth, which enforces it when
+ * CAPTCHA protection is on; if the widget could not run, the person is
+ * offered a retry and Google sign-in. See src/lib/captcha.ts.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -145,7 +144,7 @@ export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Pr
       <div ref={ref} />
       {failed && (
         <p role="alert" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.5 }}>
-          Couldn&rsquo;t run the bot check &mdash; carrying on without it.
+          Couldn&rsquo;t run the bot check. Retry it, allow challenges.cloudflare.com, or use Continue with Google.
         </p>
       )}
     </div>
