@@ -135,7 +135,8 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
     await page.getByText('Verify your analytics once').isVisible() && await page.getByText('Brands never see them').isVisible());
   await page.fill('#m-instagram\\:followers', '78,700');
   await page.fill('#m-instagram\\:engagement_rate', '2.37');
-  await page.fill('#m-instagram\\:audience_gender', 'Women 64%, Men 34%');
+  await page.fill('#m-instagram\\:audience_gender-women', '64');
+  await page.fill('#m-instagram\\:audience_gender-men', '34');
   await page.getByRole('button', { name: /Save Instagram figures/ }).click();
   await page.getByText('Saved.').waitFor({ timeout: 5000 });
   await page.getByText('Creator provided · not yet verified').nth(2).waitFor({ timeout: 5000 }).catch(() => {});

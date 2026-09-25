@@ -1,17 +1,18 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  LayoutDashboard, Briefcase, Zap, Bell, LogOut, X,
+  LayoutDashboard, Briefcase, Zap, Bell, LogOut, X, MessageSquarePlus,
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
   ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { rememberPage } from '../../lib/sessionCache';
-import { useRoute } from '../../lib/router';
+import { useRoute, isAppPage } from '../../lib/router';
+import { toast } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
-import { updateProfile, getNotifications, subscribeToNotifications, createNotification } from '../../lib/db';
+import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -28,6 +29,7 @@ const Performance            = React.lazy(lazyRetry(() => import('./Performance'
 const CreatorProfile         = React.lazy(lazyRetry(() => import('./CreatorProfile')));
 const Growth                 = React.lazy(lazyRetry(() => import('./Growth')));
 const Support                = React.lazy(lazyRetry(() => import('./Support')));
+import FeedbackDialog from '../shared/FeedbackDialog';
 const CreatorOnboarding      = React.lazy(lazyRetry(() => import('./CreatorOnboarding')));
 
 // ── Props ─────────────────────────────────────────────────────
@@ -101,6 +103,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [notifOpen, setNotifOpen]       = useState(false);
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     (localStorage.getItem('signal_theme') as 'dark' | 'light') ?? 'dark'
   );
@@ -183,6 +186,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     });
     const unsub = subscribeToNotifications(user.id, (n) => {
       setNotifications(prev => [n, ...prev]);
+      // Something happened while they were here: say so, once, with a way
+      // straight to it. The bell still carries it if they miss this.
+      toast(n.title, 'info', isAppPage(n.action_page) ? { label: 'View', run: () => openNotificationRef.current?.(n) } : undefined);
     });
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
@@ -210,7 +216,26 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
   function markAllRead() {
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    // Persisted: a read that only lived in this component came back unread
+    // on the next refresh.
+    void markNotificationsRead(user.id);
   }
+
+  const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
+  /** Open what a notification is about: mark it read, go there, close the list. */
+  function openNotification(n: import('../../types').AppNotification) {
+    if (!n.is_read) {
+      setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
+      void markNotificationsRead(user.id, [n.id]);
+    }
+    if (isAppPage(n.action_page)) {
+      const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
+      navigate(n.action_page as CreatorPage, id);
+    } else {
+      setNotifOpen(false);
+    }
+  }
+  openNotificationRef.current = openNotification;
 
   const navigate = useCallback((page: CreatorPage, id?: string | null) => {
     go(page, id);
@@ -401,6 +426,16 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </div>
           </button>
           <button
+            onClick={() => setFeedbackOpen(true)}
+            className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
+            style={{ height: 32, padding: '0 10px', color: signOutColor, background: 'transparent', border: 'none', cursor: 'pointer' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-primary)')}
+            onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
+          >
+            <MessageSquarePlus size={13} strokeWidth={1.8} />
+            Send feedback
+          </button>
+          <button
             onClick={onLogout}
             className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
             style={{ height: 32, padding: '0 10px', color: signOutColor, background: 'transparent', border: 'none', cursor: 'pointer' }}
@@ -412,6 +447,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           </button>
         </div>
       </aside>
+
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* ── Main column ──────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -447,6 +484,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               {/* Notification bell — navigates to notifications page on mobile */}
               <motion.button
                 onClick={() => navigate('notifications')}
+                aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                 className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
@@ -529,6 +567,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               <div className="relative" ref={notifRef}>
                 <motion.button
                   onClick={() => setNotifOpen(o => !o)}
+                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                  aria-expanded={notifOpen}
                   className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                   style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
                   whileHover={{ scale: 1.1, background: 'var(--bg-elevated)' }}
@@ -630,6 +670,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                           return (
                             <div
                               key={n.id}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => openNotification(n)}
+                              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n); } }}
                               style={{
                                 display: 'flex', alignItems: 'flex-start', gap: 12,
                                 padding: '13px 18px',

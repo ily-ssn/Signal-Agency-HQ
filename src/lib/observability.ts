@@ -234,7 +234,12 @@ export type SignalEvent =
   | 'campaign_live'
   | 'campaign_completed'
   // Money
-  | 'payment_state_changed';
+  | 'payment_state_changed'
+  // Analytics verification and the media kit
+  | 'verification_submitted'
+  | 'media_kit_viewed'
+  | 'media_kit_link_copied'
+  | 'media_kit_shared';
 
 /**
  * Properties allowed on an event.

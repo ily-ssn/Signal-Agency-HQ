@@ -13,6 +13,7 @@
  * report are listed — nothing here is derived or estimated.
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { COUNTRIES } from './countries';
 
 export type Platform = 'instagram' | 'tiktok' | 'youtube' | 'all';
 export type MetricKey =
@@ -25,7 +26,7 @@ export type EvidenceStatus = 'submitted' | 'accepted' | 'rejected' | 'info_reque
 export interface MetricDef {
   key: MetricKey;
   label: string;
-  kind: 'count' | 'percent' | 'text';
+  kind: 'count' | 'percent' | 'text' | 'gender' | 'countries';
   placeholder: string;
   hint?: string;
 }
@@ -65,10 +66,57 @@ export interface CreatorEvidence {
 }
 
 const AUDIENCE: MetricDef[] = [
-  { key: 'audience_gender', label: 'Audience gender', kind: 'text', placeholder: 'Women 64%, Men 34%' },
+  { key: 'audience_gender', label: 'Audience gender', kind: 'gender', placeholder: '' },
   { key: 'audience_age', label: 'Audience age', kind: 'text', placeholder: '18–24 41%, 25–34 38%' },
-  { key: 'audience_countries', label: 'Top countries', kind: 'text', placeholder: 'UK 58%, US 14%, Ireland 6%' },
+  { key: 'audience_countries', label: 'Top countries', kind: 'countries', placeholder: '' },
 ];
+
+// ── Structured audience values ──────────────────────────────────────────────
+//
+// Gender and countries used to be free text, which produced "72% women",
+// "Women 64%, Men 34%" and "UK, U.K., England" for the same facts. They are
+// stored as small JSON documents now (the SQL validates the shape), and
+// anything older that is not JSON is shown as the creator wrote it.
+
+export interface GenderSplit { women: number | null; men: number | null; other: number | null }
+export interface CountryShare { c: string; p: number | null }
+
+export function parseGender(text: string | null | undefined): GenderSplit | null {
+  if (!text || !text.trim().startsWith('{')) return null;
+  try {
+    const o = JSON.parse(text) as Record<string, unknown>;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return { women: n(o.women), men: n(o.men), other: n(o.other) };
+  } catch { return null; }
+}
+
+export function parseCountries(text: string | null | undefined): CountryShare[] | null {
+  if (!text || !text.trim().startsWith('[')) return null;
+  try {
+    const a = JSON.parse(text) as Array<Record<string, unknown>>;
+    return a.filter(x => typeof x?.c === 'string').map(x => ({ c: String(x.c), p: typeof x.p === 'number' ? x.p : null }));
+  } catch { return null; }
+}
+
+export function countryName(code: string): string {
+  return COUNTRIES.find(c => c.code === code)?.name ?? code;
+}
+
+/** Problems a creator should fix before saving, in words. */
+export function validateGender(g: GenderSplit): string | null {
+  const vals = [g.women, g.men, g.other].filter((v): v is number => v != null);
+  if (vals.some(v => v < 0 || v > 100)) return 'Each share is between 0 and 100%.';
+  const total = vals.reduce((a, b) => a + b, 0);
+  if (total > 100.5) return `These add up to ${Math.round(total)}% — they can't be more than 100%.`;
+  return null;
+}
+
+export function validateCountries(list: CountryShare[]): string | null {
+  if (list.some(x => x.p != null && (x.p < 0 || x.p > 100))) return 'Each share is between 0 and 100%.';
+  const total = list.reduce((a, x) => a + (x.p ?? 0), 0);
+  if (total > 100.5) return `These add up to ${Math.round(total)}% — they can't be more than 100%.`;
+  return null;
+}
 
 export const PLATFORMS: Array<{ id: Platform; label: string; evidenceHint: string; metrics: MetricDef[] }> = [
   {
@@ -141,6 +189,17 @@ export function isStale(m: Pick<CreatorMetric, 'status' | 'verified_at'>, now = 
 }
 
 export function formatValue(def: Pick<MetricDef, 'kind'> | undefined, m: Pick<CreatorMetric, 'value_num' | 'value_text'>): string {
+  if (def?.kind === 'gender') {
+    const g = parseGender(m.value_text);
+    if (!g) return m.value_text ?? '';
+    return [['Women', g.women], ['Men', g.men], ['Other', g.other]]
+      .filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}%`).join(' · ');
+  }
+  if (def?.kind === 'countries') {
+    const list = parseCountries(m.value_text);
+    if (!list) return m.value_text ?? '';
+    return list.map(x => `${countryName(x.c)}${x.p != null ? ` ${x.p}%` : ''}`).join(' · ');
+  }
   if (!def || def.kind === 'text') return m.value_text ?? '';
   if (m.value_num == null) return '';
   if (def.kind === 'percent') return `${Number(m.value_num).toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
@@ -159,7 +218,7 @@ export function formatDay(iso: string | null | undefined): string {
 /** What the creator is asked to type, from what is stored. */
 export function toInput(def: MetricDef, m?: Pick<CreatorMetric, 'value_num' | 'value_text'> | null): string {
   if (!m) return '';
-  if (def.kind === 'text') return m.value_text ?? '';
+  if (def.kind === 'text' || def.kind === 'gender' || def.kind === 'countries') return m.value_text ?? '';
   return m.value_num == null ? '' : String(m.value_num);
 }
 
@@ -167,7 +226,7 @@ export function toInput(def: MetricDef, m?: Pick<CreatorMetric, 'value_num' | 'v
 export function fromInput(def: MetricDef, raw: string): { value_num: number | null; value_text: string | null } {
   const t = raw.trim();
   if (!t) return { value_num: null, value_text: null };
-  if (def.kind === 'text') return { value_num: null, value_text: t.slice(0, 300) };
+  if (def.kind === 'text' || def.kind === 'gender' || def.kind === 'countries') return { value_num: null, value_text: t.slice(0, 300) };
   const k = /k$/i.test(t) ? 1000 : /m$/i.test(t) ? 1_000_000 : 1;
   const n = Number(t.replace(/[^\d.]/g, ''));
   if (!Number.isFinite(n)) return { value_num: null, value_text: null };

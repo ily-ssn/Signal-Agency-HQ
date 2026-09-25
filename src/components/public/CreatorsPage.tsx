@@ -233,8 +233,8 @@ export default function CreatorsPage() {
           kicker="For creators"
           lines={['You make the work.', 'We handle the rest.']}
           lede="Signal brings you brand partnerships that fit what you make, then handles the negotiating, the paperwork and the back-and-forth — so your time goes on creating."
-          asset="podcast-portrait"
-          position="50% 30%"
+          asset="sunglasses-closeup"
+          position="50% 40%"
         >
           <ul className="pub-facts" aria-label="The basics">
             <li className="pub-fact">Non-exclusive</li>

@@ -51,7 +51,11 @@ export type EditorialAsset =
   | 'podcast-portrait'
   | 'podcast-relaxed'
   | 'streetwear-editorial'
-  | 'streetwear-group';
+  | 'streetwear-group'
+  | 'coastal-boats'
+  | 'sunglasses-portrait'
+  | 'sunglasses-closeup'
+  | 'yacht-essentials';
 
 /**
  * Describes what is actually in each frame. Must be revisited whenever the
@@ -84,6 +88,10 @@ const ALT: Record<EditorialAsset, string> = {
     'A group of creators photographed from above on a street, styled in streetwear.',
   'streetwear-group':
     'A group of creators in dark streetwear, photographed from above at night.',
+  'coastal-boats': 'A motor yacht heading out through a sea arch in turquoise water.',
+  'sunglasses-portrait': 'A man in mirrored sports sunglasses and a black puffer jacket, against a white backdrop.',
+  'sunglasses-closeup': 'A close crop of a woman in dark sunglasses with glossed lips, lit warmly at night.',
+  'yacht-essentials': 'A cap, sunscreen and sunglasses laid out on the cushioned deck of a yacht.',
 };
 
 /** Canonical description plus measured geometry, for callers that need it. */

@@ -15,6 +15,7 @@ import { FileText, Loader2, ShieldCheck, ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { F, S, R } from '../shared/formKit';
 import { MetricState } from '../shared/MetricState';
+import { toast } from '../shared/Toaster';
 import {
   PLATFORMS, platformDef, metricDef, formatValue, formatDay, toInput, fromInput, isStale,
   getCreatorMetrics, evidenceUrl, reviewMetric, reviewEvidence,
@@ -170,6 +171,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
     const r = await reviewEvidence(ev.id, 'accept');
     setBusy(false);
     if (!r.ok) { setError(r.error ?? 'Could not accept.'); return; }
+    toast(metrics.length === 1 ? 'Figure verified' : `${metrics.length} figures verified`);
     await onDone();
   }
 
@@ -180,6 +182,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
     const r = await reviewEvidence(ev.id, mode, note.trim());
     setBusy(false);
     if (!r.ok) { setError(r.error ?? 'Could not save.'); return; }
+    toast(mode === 'reject' ? 'Evidence rejected — the creator has been told why' : 'Request sent to the creator');
     await onDone();
   }
 
@@ -206,7 +209,9 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
             return (
               <label key={m.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.1fr)', gap: S[2], alignItems: 'center', fontSize: 13, color: F.dim }}>
                 {def.label}
-                <input style={box} value={values[m.id] ?? toInput(def, m)} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />
+                {def.kind === 'gender' || def.kind === 'countries'
+                  ? <span style={{ color: F.text }}>{formatValue(def, m) || '—'}</span>
+                  : <input style={box} value={values[m.id] ?? toInput(def, m)} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />}
               </label>
             );
           })}

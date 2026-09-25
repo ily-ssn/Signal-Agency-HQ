@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
 import ConsentBanner from './components/shared/ConsentBanner.tsx';
+import Toaster from './components/shared/Toaster.tsx';
 import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
 import { watchForCrashes } from './lib/crashWatch.ts';
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
     {/* Outside the app's boundary: a crash must not also take away the
         way to decline analytics. */}
     <ConsentBanner />
+    <Toaster />
   </StrictMode>,
 );
 

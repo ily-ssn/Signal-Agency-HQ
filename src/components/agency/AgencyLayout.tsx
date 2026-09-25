@@ -11,8 +11,9 @@ import {
   AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
-import { getPendingRegistrations, getNotifications, subscribeToNotifications, getBugReports } from '../../lib/db';
-import { useRoute } from '../../lib/router';
+import { getPendingRegistrations, getNotifications, subscribeToNotifications, markNotificationsRead, getBugReports } from '../../lib/db';
+import { useRoute, isAppPage } from '../../lib/router';
+import { toast } from '../shared/Toaster';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -159,6 +160,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
     getNotifications(user.id, 50).then(n => { if (!cancelled) setNotifications(n); });
     const unsub = subscribeToNotifications(user.id, n => {
       setNotifications(prev => [n, ...prev]);
+      // Something happened while they were here: say so, once, with a way
+      // straight to it. The bell still carries it if they miss this.
+      toast(n.title, 'info', isAppPage(n.action_page) ? { label: 'View', run: () => openNotificationRef.current?.(n) } : undefined);
     });
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
@@ -202,7 +206,26 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
 
   function markAllRead() {
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    // Persisted: a read that only lived in this component came back unread
+    // on the next refresh.
+    void markNotificationsRead(user.id);
   }
+
+  const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
+  /** Open what a notification is about: mark it read, go there, close the list. */
+  function openNotification(n: import('../../types').AppNotification) {
+    if (!n.is_read) {
+      setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
+      void markNotificationsRead(user.id, [n.id]);
+    }
+    if (isAppPage(n.action_page)) {
+      const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
+      navigate(n.action_page as AgencyPage, id);
+    } else {
+      setNotifOpen(false);
+    }
+  }
+  openNotificationRef.current = openNotification;
 
   // Every remaining staff surface is available to all staff: the
   // finance-only view moved to Airtable, which is where that permission now
@@ -534,6 +557,8 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setNotifOpen(o => !o)}
+                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                  aria-expanded={notifOpen}
                 className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                 style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
                 onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
@@ -619,6 +644,10 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                         return (
                           <div
                             key={n.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => openNotification(n)}
+                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n); } }}
                             style={{
                               display: 'flex', alignItems: 'flex-start', gap: 12,
                               padding: '13px 18px',

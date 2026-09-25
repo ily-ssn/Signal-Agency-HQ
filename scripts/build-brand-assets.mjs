@@ -68,6 +68,10 @@ const PHOTOS = [
   { file: 'signal-podcast-relaxed.png', name: 'podcast-relaxed' },
   { file: 'signal-streetwear-editorial.jpg', name: 'streetwear-editorial' },
   { file: 'signal-streetwear-group.png', name: 'streetwear-group' },
+  { file: 'signal-coastal-boats.png', name: 'coastal-boats' },
+  { file: 'signal-mirrored-sunglasses-portrait.png', name: 'sunglasses-portrait' },
+  { file: 'signal-sunglasses-closeup.png', name: 'sunglasses-closeup' },
+  { file: 'signal-yacht-essentials.png', name: 'yacht-essentials' },
 ];
 
 async function buildPhotos() {

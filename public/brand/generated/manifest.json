@@ -159,5 +159,39 @@
       480,
       640
     ]
+  },
+  "coastal-boats": {
+    "w": 958,
+    "h": 1641,
+    "widths": [
+      480,
+      640
+    ]
+  },
+  "sunglasses-portrait": {
+    "w": 1087,
+    "h": 1447,
+    "widths": [
+      480,
+      640,
+      960
+    ]
+  },
+  "sunglasses-closeup": {
+    "w": 1125,
+    "h": 1398,
+    "widths": [
+      480,
+      640,
+      960
+    ]
+  },
+  "yacht-essentials": {
+    "w": 941,
+    "h": 1672,
+    "widths": [
+      480,
+      640
+    ]
   }
 }

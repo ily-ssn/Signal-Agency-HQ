@@ -20,6 +20,7 @@ import {
   subscribeToSupportThread, type SupportMessage,
 } from '../../lib/db';
 import { Page, PageHeader, Card, Skeleton, EASE_OUT } from '../shared/ui';
+import FeedbackDialog from '../shared/FeedbackDialog';
 
 interface Props { user: Profile }
 
@@ -36,6 +37,7 @@ function timeLabel(iso: string): string {
 
 export default function Support({ user }: Props) {
   const reduce = useReducedMotion();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
@@ -102,6 +104,18 @@ export default function Support({ user }: Props) {
         title="Support"
         subtitle="Message Signal directly. Someone on the team will pick it up — you do not need to know who."
       />
+
+      {/* Feedback is not a support conversation: a bug or an idea goes to the
+          team's feedback queue, not into this thread. Here so phones — which
+          have no sidebar — can reach it too. */}
+      <p style={{ margin: '0 0 var(--s-4)', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+        Found a bug or have an idea?{' '}
+        <button onClick={() => setFeedbackOpen(true)}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, color: 'var(--accent-text)' }}>
+          Send feedback
+        </button>
+      </p>
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       <Card style={{ display: 'flex', flexDirection: 'column', minHeight: 'min(62vh, 560px)' }}>
         <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--s-5)' }}>

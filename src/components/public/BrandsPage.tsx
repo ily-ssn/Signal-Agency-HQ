@@ -320,7 +320,12 @@ function validate(f: Fields): Record<string, string> {
 
 function BriefForm() {
   const prefersReduced = useReducedMotion();
-  const [f, setF] = useState<Fields>(EMPTY);
+  // Arriving from a creator's media kit (/brands?creator=handle#brief): the
+  // brief starts with who they want to work with.
+  const [f, setF] = useState<Fields>(() => {
+    const handle = typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('creator') ?? '').replace(/[^\w.\-]/g, '').slice(0, 60);
+    return handle ? { ...EMPTY, project: `Partnership with @${handle}` } : EMPTY;
+  });
   const [needs, setNeeds] = useState<string[]>([]);
   const [honey, setHoney] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -537,8 +542,8 @@ export default function BrandsPage() {
           kicker="For brands"
           lines={['The right creators.', 'None of the legwork.']}
           lede="Signal finds creators who genuinely suit your brief, organises what you need to judge them, and runs the partnership from first conversation to final deliverable. Your team approves the work instead of chasing it."
-          asset="jersey-duo"
-          position="50% 30%"
+          asset="sunglasses-portrait"
+          position="50% 22%"
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
             <a href="#brief" className="pub-btn pub-btn-solid">

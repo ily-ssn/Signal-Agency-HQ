@@ -14,9 +14,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Lock, Upload, Loader2, Check, FileText, AlertCircle } from 'lucide-react';
 import { D, S, R, Card, rise } from '../shared/dashKit';
 import { MetricState } from '../shared/MetricState';
+import { GenderInput, CountriesInput } from '../shared/AudienceInputs';
+import { toast } from '../shared/Toaster';
+import { track } from '../../lib/observability';
 import {
   PLATFORMS, platformDef, toInput, fromInput, formatDay, getCreatorMetrics, saveMyMetrics, submitEvidence,
-  EVIDENCE_TYPES, type CreatorMetric, type CreatorEvidence, type MetricKey, type Platform,
+  EVIDENCE_TYPES, parseGender, parseCountries, validateGender, validateCountries, type CreatorMetric, type CreatorEvidence, type MetricKey, type Platform,
 } from '../../lib/metrics';
 import type { Profile } from '../../types';
 
@@ -75,12 +78,20 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
     && draft[`${platform}:${d.key}`] !== toInput(d, byKey.get(`${platform}:${d.key}`)));
 
   async function save() {
+    const bad = changed.map(d => {
+      const raw = draft[`${platform}:${d.key}`];
+      if (d.kind === 'gender') { const g = parseGender(raw); return g ? validateGender(g) : null; }
+      if (d.kind === 'countries') { const c = parseCountries(raw); return c ? validateCountries(c) : null; }
+      return null;
+    }).find(Boolean);
+    if (bad) { setMessage({ ok: false, text: bad }); return; }
     setSaving(true); setMessage(null);
     const res = await saveMyMetrics(changed.map(d => ({ platform, metric: d.key, ...fromInput(d, draft[`${platform}:${d.key}`]) })));
     setSaving(false);
     if (!res.ok) { setMessage({ ok: false, text: res.error ?? 'That did not save.' }); return; }
     setDraft(d => Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith(`${platform}:`))));
     setMessage({ ok: true, text: 'Saved.' });
+    toast(`${def.label} figures saved`);
     await load();
   }
 
@@ -146,9 +157,15 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                         <label htmlFor={`m-${k}`} style={{ fontSize: 13, fontWeight: 700, color: D.dim }}>{d.label}</label>
                         <MetricState m={m} />
                       </div>
-                      <input id={`m-${k}`} style={input} inputMode={d.kind === 'text' ? 'text' : 'decimal'}
-                        value={val(d.key)} placeholder={d.placeholder}
-                        onChange={e => { setDraft(x => ({ ...x, [k]: e.target.value })); setMessage(null); }} />
+                      {d.kind === 'gender' ? (
+                        <GenderInput idPrefix={`m-${k}`} value={val(d.key)} onChange={v => { setDraft(x => ({ ...x, [k]: v })); setMessage(null); }} />
+                      ) : d.kind === 'countries' ? (
+                        <CountriesInput idPrefix={`m-${k}`} value={val(d.key)} onChange={v => { setDraft(x => ({ ...x, [k]: v })); setMessage(null); }} />
+                      ) : (
+                        <input id={`m-${k}`} style={input} inputMode={d.kind === 'text' ? 'text' : 'decimal'}
+                          value={val(d.key)} placeholder={d.placeholder}
+                          onChange={e => { setDraft(x => ({ ...x, [k]: e.target.value })); setMessage(null); }} />
+                      )}
                       {editingVerified && (
                         <p style={{ fontSize: 12, color: D.warn, margin: 0 }}>Changing this removes Signal&rsquo;s verification until it&rsquo;s checked again.</p>
                       )}
@@ -223,6 +240,9 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
     if (!res.ok) { setError(res.error ?? 'That did not go through.'); return; }
     setFile(null); setNote('');
     if (fileRef.current) fileRef.current.value = '';
+    toast('Sent to Signal for review');
+    // Which platform and how many figures — never the figures themselves.
+    track('verification_submitted', { platform, step: chosen.length });
     await onDone();
   }
 

@@ -11,6 +11,7 @@ import PlatformLogo from '../shared/PlatformLogo';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
 import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile } from '../../lib/db';
+import { track } from '../../lib/observability';
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
@@ -554,6 +555,7 @@ export default function MediaKit({ user }: Props) {
     try {
       await navigator.clipboard.writeText(shareUrl);
       showToast('Link copied. Share it with brands.');
+      track('media_kit_link_copied');
     } catch {
       showToast(`Couldn't copy — your link is ${shareUrl}`);
     }
@@ -572,6 +574,21 @@ export default function MediaKit({ user }: Props) {
    * suggested filename, and "Signal — Creator partnerships" is not what
    * anybody wants their media kit called.
    */
+  /** The phone's own share sheet where there is one; otherwise copy. */
+  async function handleShare() {
+    const url = `${window.location.origin}/kit/${user.username}`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `${user.full_name} — media kit`, url });
+        track('media_kit_shared');
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return; // they closed it
+      }
+    }
+    await handleCopyLink();
+  }
+
   function handleDownloadPdf() {
     if (pdfLoading) return;
     setPdfLoading(true);
@@ -788,18 +805,39 @@ export default function MediaKit({ user }: Props) {
 
           {/* Share / export actions */}
           <div className="mt-4 space-y-2">
-            <button
-              onClick={handleCopyLink}
+            {/* See it as a brand does, then send it. Preview opens the real
+                public page — not a copy of it — so what the creator checks is
+                exactly what a brand receives. */}
+            <a
+              href={user.username ? `/kit/${user.username}` : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-disabled={!user.username}
+              onClick={e => { if (!user.username) { e.preventDefault(); showToast('Set a username in Settings to get your kit link.'); } }}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{
-                background: 'var(--accent)',
-                border: 'none',
-                color: 'var(--on-accent)',
-              }}
+              style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', textDecoration: 'none' }}
             >
-              <Copy size={14} strokeWidth={2} />
-              Share Media Kit
-            </button>
+              <ExternalLink size={14} strokeWidth={2} />
+              Preview live kit
+            </a>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={handleCopyLink}
+                className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', color: 'var(--text-primary)' }}
+              >
+                <Copy size={14} strokeWidth={2} />
+                Copy link
+              </button>
+              <button
+                onClick={handleShare}
+                className="flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
+                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', color: 'var(--text-primary)' }}
+              >
+                <Link2 size={14} strokeWidth={2} />
+                Share
+              </button>
+            </div>
 
             <button
               onClick={handleDownloadPdf}

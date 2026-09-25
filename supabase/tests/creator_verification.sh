@@ -20,13 +20,15 @@ psql -q -d "$DB" -f supabase/tests/supabase_defaults.sql
 psql -q -d "$DB" -c 'CREATE PUBLICATION supabase_realtime;' >/dev/null 2>&1
 # Everything up to 040, then fixtures (so the 041 backfill has data), then 041.
 for f in supabase/migrations/0*.sql; do
-  [[ "$f" == *041_* ]] && continue
+  [[ "$(basename "$f")" > "041" ]] && continue   # 041 onwards run after the fixtures
   psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>/tmp/cv_err.txt || { echo "MIGRATION FAILED: $f"; tail -3 /tmp/cv_err.txt; exit 1; }
 done
 psql -q -d "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures_view_access.sql >/dev/null
 psql -q -d "$DB" -c "UPDATE profiles SET tiktok_followers=51200, audience_gender_split='72% women' WHERE id='$B'" >/dev/null
-psql -q -d "$DB" -v ON_ERROR_STOP=1 -f supabase/migrations/041_creator_metric_verification.sql >/dev/null 2>/tmp/cv_err.txt \
-  || { echo "041 FAILED"; tail -3 /tmp/cv_err.txt; exit 1; }
+for f in supabase/migrations/0*.sql; do
+  [[ "$(basename "$f")" > "041" ]] || continue
+  psql -q -d "$DB" -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>/tmp/cv_err.txt || { echo "FAILED: $f"; tail -3 /tmp/cv_err.txt; exit 1; }
+done
 
 q() { # role user sql
   psql -d "$DB" -tA -c "BEGIN; SET LOCAL ROLE $1;
@@ -44,7 +46,8 @@ expect "existing TikTok followers came across as creator-provided" \
 expect "existing audience text came across" "$(sql "SELECT value_text FROM creator_metrics WHERE creator_id='$B' AND metric='audience_gender'")" "72% women"
 
 echo "creator A enters figures"
-q authenticated $A "SELECT set_my_metrics('[{\"platform\":\"instagram\",\"metric\":\"followers\",\"value_num\":78000},{\"platform\":\"instagram\",\"metric\":\"engagement_rate\",\"value_num\":2.37},{\"platform\":\"instagram\",\"metric\":\"audience_gender\",\"value_text\":\"Women 64%, Men 34%\"}]'::jsonb)" >/dev/null
+q authenticated $A "SELECT set_my_metrics('[{\"platform\":\"instagram\",\"metric\":\"followers\",\"value_num\":78000},{\"platform\":\"instagram\",\"metric\":\"engagement_rate\",\"value_num\":2.37}]'::jsonb)" >/dev/null
+q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_gender','value_text','{\"women\":64,\"men\":34}')))" >/dev/null
 expect "stored as creator-provided, unverified" "$(sql "SELECT source||'/'||status FROM creator_metrics WHERE creator_id='$A' AND platform='instagram' AND metric='followers'")" "creator/unverified"
 expect "legacy profile column kept in step" "$(sql "SELECT instagram_followers FROM profiles WHERE id='$A'")" "78000"
 refused "A cannot write the table directly" "$(q authenticated $A "UPDATE creator_metrics SET status='verified' WHERE creator_id='$A'")"

@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
+import { track } from '../../lib/observability';
 import { ShieldCheck } from 'lucide-react';
 import {
   getKitMetrics, getKitDetails, platformDef, metricDef, formatValue, PLATFORMS,
@@ -367,6 +368,8 @@ export default function PublicMediaKit() {
           const [m, d] = await Promise.all([getKitMetrics(username), getKitDetails(username)]);
           setKitMetrics(m);
           setDetails(d);
+          // Counted only for visitors who accepted analytics (see consent).
+          track('media_kit_viewed');
         } else {
           setNotFound(true);
         }
@@ -474,7 +477,11 @@ export default function PublicMediaKit() {
   const initials = nameInitials(profile.full_name ?? 'C');
   // collabs@signal-agency.com was a domain Signal does not own, on the button
   // a brand presses to start a conversation. Every enquiry went nowhere.
-  const mailtoUrl = `mailto:${SIGNAL_EMAIL}?subject=${encodeURIComponent(`Collab with ${profile.full_name ?? ''}`)}`;
+  // A brand reading a kit is one step from a brief. "Book a Collab" opened a
+  // blank email; it now goes to the /brands brief form with this creator
+  // already named, so the enquiry arrives with its context and a reply-to.
+  const briefUrl = `/brands?creator=${encodeURIComponent(profile.username)}#brief`;
+  const firstName = (profile.full_name ?? '').trim().split(/\s+/)[0] || 'this creator';
 
   return (
     <div style={pageStyle}>
@@ -771,7 +778,7 @@ export default function PublicMediaKit() {
           style={{ marginBottom: 40 }}
         >
           <a
-            href={mailtoUrl}
+            href={briefUrl}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -793,7 +800,7 @@ export default function PublicMediaKit() {
             onMouseOut={e => (e.currentTarget.style.opacity = '1')}
           >
             <Mail size={17} strokeWidth={2} />
-            Book a Collab →
+            Work with {firstName} →
           </a>
         </motion.div>
 
