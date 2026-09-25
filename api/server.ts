@@ -103,6 +103,21 @@ const aiLimiter = rateLimit({
   message: { error: 'Too many AI requests — slow down a bit.' },
 });
 
+/**
+ * Per ACCOUNT, on top of per IP. The IP limit alone let one signed-in
+ * account spend without bound from a pool of addresses, and throttled a
+ * whole office sharing one. Applied after verifyAuth, so the key is the
+ * verified user id. Shared by every paid route, so it is one budget.
+ */
+const aiAccountLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 100,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: req => (req as AuthRequest).verifiedUser?.id ?? 'unknown',
+  message: { error: 'This account has used its AI allowance for the hour. Try again later.' },
+});
+
 const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 120,
@@ -234,7 +249,7 @@ function buildMessages(req: AIRequest): Anthropic.MessageParam[] {
 }
 
 // ── POST /api/ai  (non-streaming) ────────────────────────────────────────────
-app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/ai', aiLimiter, verifyAuth, approvedMember, aiAccountLimiter, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) return res.status(400).json({ error: 'prompt required' });
 
@@ -259,7 +274,7 @@ app.post('/api/ai', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── POST /api/ai/stream  (SSE streaming) ─────────────────────────────────────
-app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/ai/stream', aiLimiter, verifyAuth, approvedMember, aiAccountLimiter, async (req, res) => {
   const body = req.body as AIRequest;
   if (!body.prompt) { res.status(400).json({ error: 'prompt required' }); return; }
 
@@ -300,7 +315,7 @@ app.post('/api/ai/stream', aiLimiter, verifyAuth, async (req, res) => {
 // Was unauthenticated. Every route that costs money or reaches a third
 // party sits behind verifyAuth now; /api/health is the only exception,
 // because a health check that needs a session cannot report an outage.
-app.get('/api/research', generalLimiter, verifyAuth, async (_req, res) => {
+app.get('/api/research', generalLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (_req, res) => {
   try {
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json({ status: 'demo_mode', items: [] });
@@ -348,12 +363,14 @@ app.get('/api/research', generalLimiter, verifyAuth, async (_req, res) => {
     return res.json({ status: 'live', items });
   } catch (err) {
     console.error('[Signal AI] Research error:', err);
-    return res.json({ status: 'error', items: [] });
+    // An error, not an empty briefing: 200 with no items read as "nothing
+    // happened today" when in fact nothing was checked.
+    return res.status(502).json({ status: 'error', error: 'The briefing could not be generated.', items: [] });
   }
 });
 
 // ── POST /api/tavily/search ───────────────────────────────────────────────────
-app.post('/api/tavily/search', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/tavily/search', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (req, res) => {
   const { query } = req.body as { query?: string };
   if (!query?.trim()) return res.status(400).json({ error: 'query required' });
 
@@ -383,7 +400,7 @@ app.post('/api/tavily/search', aiLimiter, verifyAuth, async (req, res) => {
 });
 
 // ── POST /api/youtube/search ──────────────────────────────────────────────────
-app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/youtube/search', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (req, res) => {
   const { query } = req.body as { query?: string };
   if (!query?.trim()) return res.status(400).json({ error: 'query required' });
 
@@ -422,16 +439,13 @@ app.post('/api/youtube/search', aiLimiter, verifyAuth, async (req, res) => {
   }
 });
 
-// ── GET /api/deal-tracker ─────────────────────────────────────────────────────
-app.get('/api/deal-tracker', generalLimiter, verifyAuth, async (_req, res) => {
-  try {
-    const { data, error } = await supabase.from('active_campaigns').select('*').order('created_at', { ascending: false });
-    if (error) throw error;
-    res.json({ deals: data || [] });
-  } catch {
-    res.json({ deals: [], note: 'Supabase not configured — running in demo mode' });
-  }
-});
+// /api/deal-tracker was removed. It read every row of `active_campaigns`
+// with the service role — no staff check, no ownership filter — for any
+// signed-in account. That relation exists in no migration and not in the
+// live database, so it always failed, and the failure was answered 200 with
+// an empty list labelled "demo mode": a broken route that looked like an
+// empty pipeline. Nothing in the app called it. Campaign data is read
+// through RLS-scoped queries in src/lib/db.ts instead.
 
 // ── GET /api/health ───────────────────────────────────────────────────────────
 // ── Structured AI tasks ───────────────────────────────────────────────────────
@@ -443,7 +457,7 @@ app.get('/api/deal-tracker', generalLimiter, verifyAuth, async (_req, res) => {
  * a client cannot rewrite the rules that keep a model from inventing rights
  * terms or budgets. The client sends data; the wording is not negotiable.
  */
-app.post('/api/ai/task', aiLimiter, verifyAuth, async (req, res) => {
+app.post('/api/ai/task', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (req, res) => {
   const { task, input } = req.body ?? {};
 
   try {
@@ -539,6 +553,38 @@ async function staffOnly(req: express.Request, res: express.Response, next: expr
     next();
   } catch (e) {
     console.error('[staffOnly] failed:', (e as Error).message);
+    return res.status(502).json({ error: 'Could not check your access just now. Try again.' });
+  }
+}
+
+/**
+ * Signed in AND allowed in: staff, or a creator whose application was
+ * approved. The app shows pending and rejected applicants a holding page,
+ * but that is the UI; these routes spend money on every call, and verifyAuth
+ * alone let any account that had merely signed up call them directly.
+ * Allowlist, not denylist: an approval state added later is refused until
+ * someone decides otherwise.
+ */
+async function approvedMember(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = (req as AuthRequest).verifiedUser;
+  if (!user) {
+    if (ALLOW_DEMO_AUTH) return next();
+    return res.status(401).json({ error: 'Sign in to use this.' });
+  }
+  try {
+    const { data, error } = await supabase
+      .from('profiles').select('role, approval_status').eq('id', user.id).maybeSingle();
+    if (error) {
+      console.error('[approvedMember] lookup:', error.message);
+      return res.status(502).json({ error: 'Could not check your access just now. Try again.' });
+    }
+    const staff = !!data && ['owner', 'admin', 'ops'].includes(data.role);
+    if (!staff && data?.approval_status !== 'approved') {
+      return res.status(403).json({ error: 'This is available once your application is approved.' });
+    }
+    next();
+  } catch (e) {
+    console.error('[approvedMember] failed:', (e as Error).message);
     return res.status(502).json({ error: 'Could not check your access just now. Try again.' });
   }
 }
