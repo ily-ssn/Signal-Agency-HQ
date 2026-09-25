@@ -4,12 +4,17 @@ import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 
 export default defineConfig(({mode}) => {
+  // Loaded only for API_PORT below (dev proxy target), which never reaches
+  // the bundle.
+  //
+  // There used to be a `define` here inlining process.env.GEMINI_API_KEY —
+  // AI Studio scaffolding, referenced by no code. With loadEnv's '' prefix
+  // it read ALL environment variables, not just VITE_ ones, so a single
+  // client line mentioning that name would have published a server secret
+  // in the bundle. Removed rather than left as a loaded gun.
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [react(), tailwindcss()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
