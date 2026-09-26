@@ -8,7 +8,7 @@
  * Deliberately limited: one visible at a time, a few seconds, an optional
  * single action. It confirms that something happened; it is not a log.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Key } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, AlertCircle, Bell } from 'lucide-react';
 
@@ -24,6 +24,22 @@ export function toast(text: string, tone: Tone = 'ok', action?: ToastMsg['action
 
 const ICON = { ok: Check, error: AlertCircle, info: Bell } as const;
 const COLOUR = { ok: '#3ecf8e', error: '#f0685e', info: '#cff723' } as const;
+
+/**
+ * The success tick draws itself: a stroke traced in ~300ms, the way a hand
+ * would make it. A tick that appears instantly is a status; one that is
+ * drawn is a confirmation. Instant under reduced motion.
+ */
+function DrawnCheck({ colour, reduce }: { key?: Key; colour: string; reduce: boolean }) {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}>
+      <motion.circle cx="12" cy="12" r="10" fill="none" stroke={colour} strokeWidth="2" opacity={0.35}
+        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.28, ease: 'easeOut' }} />
+      <motion.path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke={colour} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.3, ease: 'easeOut', delay: 0.18 }} />
+    </svg>
+  );
+}
 
 export default function Toaster() {
   const [msg, setMsg] = useState<ToastMsg | null>(null);
@@ -56,7 +72,9 @@ export default function Toaster() {
             style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440,
                      padding: '11px 14px', borderRadius: 16, background: '#17171c', border: '1px solid rgba(255,255,255,0.12)',
                      boxShadow: '0 16px 40px rgba(0,0,0,0.45)', color: '#f4f4f5', fontSize: 14, lineHeight: 1.4 }}>
-            <Icon size={16} aria-hidden style={{ color: COLOUR[msg.tone], flexShrink: 0 }} />
+            {msg.tone === 'ok'
+              ? <DrawnCheck colour={COLOUR.ok} reduce={!!reduced} key={msg.id} />
+              : <Icon size={16} aria-hidden style={{ color: COLOUR[msg.tone], flexShrink: 0 }} />}
             <span style={{ minWidth: 0 }}>{msg.text}</span>
             {msg.action && (
               <button onClick={() => { msg.action!.run(); setMsg(null); }}

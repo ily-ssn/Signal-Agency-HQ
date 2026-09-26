@@ -9,6 +9,7 @@ import AddCreator from './AddCreator';
 import { useStoredState } from '../../lib/useStoredState';
 import { queuesChanged } from '../../lib/admin';
 import { bulkButton } from './adminKit';
+import AliveIcon from '../shared/AliveIcon';
 
 interface Props {
   user: Profile;
@@ -250,7 +251,7 @@ export default function RegistrationApprovals({ user }: Props) {
           animate={{ opacity: 1 }}
           className="flex flex-col items-center justify-center py-16 gap-3"
         >
-          <Users size={36} strokeWidth={1.2} style={{ color: 'var(--text-faint)' }} />
+          <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Users size={36} strokeWidth={1.2} style={{ color: 'var(--text-faint)' }} />} /></span>
           <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
             {registrations.length === 0 ? 'No applications yet'
               : filter === 'pending' ? 'Every application has been decided'

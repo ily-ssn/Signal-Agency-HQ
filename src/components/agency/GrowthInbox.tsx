@@ -30,6 +30,7 @@ import { BulkBar, bulkButton, SavedReplyPicker } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
 import { usePresenceRecord } from './presence';
+import AliveIcon from '../shared/AliveIcon';
 
 interface Props { user: Profile }
 
@@ -191,7 +192,7 @@ export default function GrowthInbox({ user }: Props) {
           padding: `${S[6]}px ${S[4]}px`, textAlign: 'center',
           border: `1px solid ${F.line}`, borderRadius: R.card, background: F.surface,
         }}>
-          <Sparkles size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />
+          <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Sparkles size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />} /></span>
           <p style={{ fontSize: 14.5, fontWeight: 600, color: F.dim, margin: `${S[2]}px 0 0` }}>
             {rows.length === 0 ? 'Nothing asked yet' : 'Nothing open'}
           </p>

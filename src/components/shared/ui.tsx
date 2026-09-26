@@ -16,6 +16,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
+import AliveIcon from './AliveIcon';
 
 // Matches --ease-out in index.css. Duplicated as an array because motion
 // takes cubic-bezier control points, not a CSS custom property.
@@ -212,7 +213,7 @@ export function EmptyState({
             color: 'var(--text-faint)', marginBottom: 'var(--s-4)',
           }}
         >
-          <Icon size={20} strokeWidth={1.6} />
+          <AliveIcon icon={Icon} size={20} strokeWidth={1.6} />
         </span>
       )}
       <p style={{

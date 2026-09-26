@@ -28,6 +28,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { BulkBar, bulkButton } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
+import AliveIcon from '../shared/AliveIcon';
 
 interface Props { user: Profile }
 
@@ -251,7 +252,7 @@ export default function Bugs({ user }: Props) {
         </div>
       ) : shown.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[3], padding: `${S[8]}px ${S[4]}px`, textAlign: 'center' }}>
-          <Bug size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />
+          <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Bug size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />} /></span>
           <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
             {rows.length === 0 ? 'Nothing has broken. Long may it last.' : filter === 'open' ? 'Every report has been dealt with.' : 'Nothing in that state.'}
           </p>

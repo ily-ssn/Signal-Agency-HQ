@@ -11,6 +11,7 @@ import { queuesChanged } from '../../lib/admin';
 import { relTime } from '../../lib/relTime';
 import DealCardView from './DealCardView';
 import { toast } from '../shared/Toaster';
+import AliveIcon from '../shared/AliveIcon';
 
 export default function Proposals({ viewer, openId }: { viewer: 'creator' | 'signal'; openId?: string | null }) {
   const [cards, setCards] = useState<DealCard[] | null>(null);
@@ -37,7 +38,7 @@ export default function Proposals({ viewer, openId }: { viewer: 'creator' | 'sig
       {cards === null && <div className="skeleton" style={{ height: 320, borderRadius: 20 }} />}
       {cards?.length === 0 && (
         <div style={{ padding: '48px 20px', textAlign: 'center', border: '1px solid var(--border)', borderRadius: 20, color: 'var(--text-secondary)' }}>
-          <Inbox size={26} aria-hidden style={{ color: 'var(--text-faint)' }} />
+          <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Inbox size={26} aria-hidden style={{ color: 'var(--text-faint)' }} />} /></span>
           <p style={{ margin: '10px 0 4px', fontWeight: 700, color: 'var(--text-primary)' }}>No proposals yet</p>
           <p style={{ margin: 0, fontSize: 13.5 }}>
             {viewer === 'creator' ? 'Brands start one from the “Start a partnership” button on your media kit. Share your kit link to get the first.' : 'Brands start them from creators’ media kits.'}

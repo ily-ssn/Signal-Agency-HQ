@@ -34,6 +34,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { F, S, R } from './formKit';
+import AliveIcon from './AliveIcon';
 
 export { F, S, R };
 
@@ -534,7 +535,7 @@ export function Empty({ title, body, icon, action }: { title: string; body: stri
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[2],
       padding: `${S[6]}px ${S[4]}px`, textAlign: 'center',
     }}>
-      {icon && <span aria-hidden style={{ color: D.faint, marginBottom: 2 }}>{icon}</span>}
+      {icon && <span aria-hidden style={{ color: D.faint, marginBottom: 2 }}><AliveIcon icon={icon} /></span>}
       <p style={{ fontSize: 14.5, fontWeight: 600, color: D.dim, margin: 0 }}>{title}</p>
       <p style={{ fontSize: 13, color: D.faint, margin: 0, lineHeight: 1.6, maxWidth: '34ch' }}>{body}</p>
       {action && (
