@@ -42,3 +42,11 @@ describe('turnText', () => {
     expect(turnText({ status: 'agreed', turn: null }, 'brand')).toBe('Agreed');
   });
 });
+
+describe('no anchoring', () => {
+  it('a new proposal starts with no fee — the brand names it', () => {
+    const t = defaultTerms();
+    expect(t.fee_pence).toBe(0);
+    expect(termRows(t).find(r => r.key === 'fee')?.value).toBe('Not set yet');
+  });
+});

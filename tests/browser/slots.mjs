@@ -34,11 +34,11 @@ function rpc(name, a, who) {
       forecasts: { measured: 2, in_range: 1, above: 1, below: 0, verified: 1 } };
     case 'public_open_slots': return db.slots.filter(s => s.status === 'planned' && s.open_to_partner && s.goes_live_on > day(0))
       .map(s => ({ id: s.id, format: s.format, platform: s.format.split('_')[0], goes_live_on: s.goes_live_on, concept: s.concept,
-        forecast_low: s.forecast_low, forecast_high: s.forecast_high, price_pence: s.price_pence, currency: s.currency }));
+        category: s.category ?? null, commercial_format: s.commercial_format ?? 'open', forecast_low: s.forecast_low, forecast_high: s.forecast_high }));
     case 'slot_save': {
       if (a.p_goes_live_on <= day(0)) throw new Error('A slot is declared before it happens: choose a date from tomorrow.');
       const s = { id: `s${++seq}`, creator_id: who, format: a.p_format, goes_live_on: a.p_goes_live_on, concept: a.p_concept, forecast_low: a.p_low,
-        forecast_high: a.p_high, open_to_partner: a.p_open, price_pence: a.p_price, currency: 'GBP', status: 'planned', deal_card_id: null, post_url: null,
+        forecast_high: a.p_high, open_to_partner: a.p_open, price_pence: a.p_price, currency: 'GBP', category: a.p_category, commercial_format: a.p_commercial, status: 'planned', deal_card_id: null, post_url: null,
         actual_views: null, actual_source: null, measured_at: null };
       db.slots.push(s); return s;
     }
@@ -99,7 +99,10 @@ async function session(who, viewport = { width: 1280, height: 900 }) {
   await page.getByLabel('What it is, in a line').fill('What I actually spend in a week');
   await page.getByLabel('Forecast: at least').fill('180000');
   await page.getByLabel('Forecast: up to').fill('260000');
-  await page.getByLabel(/Price/).fill('1400');
+  await page.getByLabel('Category').fill('Money');
+  await page.getByLabel('Partnership that fits').selectOption('integrated');
+  await page.getByLabel(/from” rate/).fill('1400');
+  check('the rate is explained as private', await page.getByText(/private to you and Signal — brands never see it/).isVisible());
   await page.getByRole('button', { name: 'Plan this slot' }).click();
   await page.getByText('Open on your kit').waitFor({ timeout: 8000 }).catch(() => {});
   check('the slot is planned and open on the kit', await page.getByText('Open on your kit').isVisible() && db.slots.some(s => s.concept === 'What I actually spend in a week'));
@@ -119,12 +122,15 @@ async function session(who, viewport = { width: 1280, height: 900 }) {
   await page.goto(`${BASE}/kit/amara`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: /Open\s*slots/ }).waitFor({ timeout: 8000 });
   check('the kit offers the open slot', await page.getByText('What I actually spend in a week').isVisible() && await page.getByText('180K–260K views').first().isVisible());
+  check('…with its category and partnership fit', await page.getByText('Brand integrated into the piece').isVisible());
+  check('…and no price anywhere on the kit', !(await page.content()).includes('1,400'));
   check('the passport shows forecast accuracy', await page.getByText('1 of 2 forecasts landed in range').isVisible());
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/slots-kit.png`, fullPage: true });
-  await page.getByRole('link', { name: /Book this slot/ }).click();
+  await page.getByRole('link', { name: /Propose for this slot/ }).click();
   await page.getByText(/Booking Amara’s slot/).waitFor({ timeout: 8000 });
-  check('the Deal Card starts from the slot', (await page.getByLabel('Campaign').inputValue()) === 'What I actually spend in a week'
-    && (await page.getByLabel('Fee').inputValue()) === '1400' && (await page.getByLabel('Deadline').inputValue()) === day(14));
+  check('the Deal Card starts from the slot — but the brand names the fee', (await page.getByLabel('Campaign').inputValue()) === 'What I actually spend in a week'
+    && (await page.getByLabel('Fee').inputValue()) === '' && (await page.getByLabel('Deadline').inputValue()) === day(14));
+  await page.getByLabel('Fee').fill('1250');
   await page.getByLabel('Company').fill('Glow Beauty');
   await page.getByLabel('Your name').fill('Jo Doe');
   await page.getByLabel(/Work email/).fill('jo@glow.example');

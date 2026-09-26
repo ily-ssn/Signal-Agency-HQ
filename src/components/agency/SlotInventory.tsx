@@ -8,7 +8,7 @@ import { ShieldCheck, Loader2, ExternalLink } from 'lucide-react';
 import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { toast } from '../shared/Toaster';
-import { slotInventory, verifySlot, formatLabel, platformOf, forecastText, slotDate, measurableFrom, views, type Slot } from '../../lib/slots';
+import { slotInventory, verifySlot, formatLabel, platformOf, forecastText, slotDate, measurableFrom, views, commercialLabel, type Slot } from '../../lib/slots';
 
 const chip = (on: boolean): CSSProperties => ({
   fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 999,
@@ -69,7 +69,8 @@ export default function SlotInventory(_: { user: Profile }) {
         </span>
         <span style={{ display: 'block', fontSize: 14, color: 'var(--text-primary)', marginTop: 2 }}>{s.concept}</span>
         <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-faint)', marginTop: 2 }}>
-          Forecast {forecastText(s.forecast_low, s.forecast_high)}{s.price_pence ? ` · £${Math.round(s.price_pence / 100).toLocaleString('en-GB')}` : ''}
+          Forecast {forecastText(s.forecast_low, s.forecast_high)}{s.category ? ` · ${s.category}` : ''} · {commercialLabel(s.commercial_format)}
+          {s.price_pence ? ` · indicative from £${Math.round(s.price_pence / 100).toLocaleString('en-GB')} (private)` : ''}
           {s.actual_views != null ? ` · creator says ${views(s.actual_views)}` : ''}
           {s.post_url && <> · <a href={s.post_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-text)' }}>post <ExternalLink size={11} /></a></>}
         </span>
@@ -91,7 +92,7 @@ export default function SlotInventory(_: { user: Profile }) {
         <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>Slot inventory</h1>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', maxWidth: '64ch', lineHeight: 1.6 }}>
           What the roster is making in the next eight weeks, with their own forecasts. Open slots are on each creator&rsquo;s kit for brands to book.
-          {open.length > 0 && <> <strong style={{ color: 'var(--text-primary)' }}>{open.length} open</strong>{openValue ? `, £${Math.round(openValue / 100).toLocaleString('en-GB')} at list price` : ''}.</>}
+          {open.length > 0 && <> <strong style={{ color: 'var(--text-primary)' }}>{open.length} open</strong>{openValue ? `, £${Math.round(openValue / 100).toLocaleString('en-GB')} at creators’ indicative rates (private — brands don’t see these)` : ''}.</>}
         </p>
       </header>
 

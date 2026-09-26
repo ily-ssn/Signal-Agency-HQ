@@ -65,7 +65,8 @@ export interface DealCard {
   creator: { name: string; username: string; avatar_url: string | null } | null;
   campaign_creator_id: string | null;
   /** The creator's slot this card books, when it came from one (049). */
-  slot?: { id: string; format: DeliverableKind; goes_live_on: string; concept: string; forecast_low: number; forecast_high: number; status: string } | null;
+  slot?: { id: string; format: DeliverableKind; goes_live_on: string; concept: string; category?: string | null; commercial_format?: string;
+          forecast_low: number; forecast_high: number; status: string; indicative_pence?: number | null } | null;
   created_at: string;
   updated_at: string;
   closed_at: string | null;
@@ -103,7 +104,7 @@ export function deadlineText(iso: string): string {
 export function termRows(t: DealTerms): { key: string; label: string; value: string }[] {
   return [
     { key: 'deliverables', label: 'Deliverables', value: deliverablesText(t.deliverables) },
-    { key: 'fee', label: 'Fee', value: money(t.fee_pence, t.currency) },
+    { key: 'fee', label: 'Fee', value: t.fee_pence > 0 ? money(t.fee_pence, t.currency) : 'Not set yet' },
     { key: 'usage', label: 'Usage', value: usageText(t) },
     { key: 'exclusivity', label: 'Exclusivity', value: exclusivityText(t) },
     { key: 'revisions', label: 'Revision rounds', value: String(t.revisions) },
@@ -121,7 +122,8 @@ export function diffTerms(from: DealTerms, to: DealTerms): { key: string; label:
 export function defaultTerms(): DealTerms {
   const d = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   return {
-    deliverables: [{ kind: 'tiktok_video', qty: 1 }], fee_pence: 100000, currency: 'GBP',
+    // No default fee: a number here would anchor the negotiation. The brand names it.
+    deliverables: [{ kind: 'tiktok_video', qty: 1 }], fee_pence: 0, currency: 'GBP',
     usage_organic: true, usage_paid: false, usage_months: 6,
     exclusivity_category: null, exclusivity_days: 0, revisions: 1, deadline: d, payment_days: 30, notes: null,
   };

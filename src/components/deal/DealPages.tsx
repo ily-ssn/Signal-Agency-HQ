@@ -13,7 +13,7 @@ import {
   type DealCard, type DealTerms,
 } from '../../lib/dealCards';
 import TermsEditor from './TermsEditor';
-import { publicOpenSlots, slotDate, forecastText, formatLabel, type OpenSlot } from '../../lib/slots';
+import { publicOpenSlots, slotDate, forecastText, formatLabel, commercialLabel, type OpenSlot } from '../../lib/slots';
 import { CalendarClock } from 'lucide-react';
 import DealCardView from './DealCardView';
 import '../creator/kit.css';
@@ -48,10 +48,8 @@ export function DealComposer() {
       const s = list.find(x => x.id === slotId);
       if (!s) return;
       setSlot(s);
-      setTerms(t => ({
-        ...t, deliverables: [{ kind: s.format, qty: 1 }], deadline: s.goes_live_on,
-        fee_pence: s.price_pence ?? t.fee_pence, currency: s.currency,
-      }));
+      // What the slot is — never a price: the brand proposes the fee (050).
+      setTerms(t => ({ ...t, deliverables: [{ kind: s.format, qty: 1 }], deadline: s.goes_live_on }));
       setF(v => ({ ...v, title: v.title || s.concept }));
     });
   }, [slotId, username]);
@@ -106,7 +104,8 @@ export function DealComposer() {
               <CalendarClock size={16} aria-hidden />
               <span>
                 Booking {first}&rsquo;s slot: <strong>{slotDate(slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong> · {formatLabel(slot.format)}
-                {' '}· &ldquo;{slot.concept}&rdquo; · forecast {forecastText(slot.forecast_low, slot.forecast_high)}. The terms start from it; change anything.
+                {' '}· &ldquo;{slot.concept}&rdquo;{slot.category ? ` · ${slot.category}` : ''} · {commercialLabel(slot.commercial_format)}
+                {' '}· forecast {forecastText(slot.forecast_low, slot.forecast_high)}. Propose your fee and terms below.
               </span>
             </div>
           )}

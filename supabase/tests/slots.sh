@@ -23,7 +23,7 @@ q() { psql -d "$DB" -tA -c "BEGIN; SET LOCAL ROLE $1; SELECT set_config('request
 expect()  { if [ "$2" = "$3" ]; then echo "  PASS $1"; else echo "  FAIL $1 — got [$2] want [$3]"; FAILS=$((FAILS+1)); fi; }
 refused() { case "$2" in *ERROR*|*denied*) echo "  PASS $1";; *) echo "  FAIL $1 — got [$2]"; FAILS=$((FAILS+1));; esac; }
 D() { date -d "$1" +%F; }
-SAVE="slot_save(NULL, 'tiktok_video', '$(D '+14 days')', 'What I actually spend in a week', 180000, 260000, true, 140000, 'GBP')"
+SAVE="slot_save(NULL, 'tiktok_video', '$(D '+14 days')', 'What I actually spend in a week', 180000, 260000, true, 140000, 'GBP', 'Money', 'integrated')"
 TERMS="{\"deliverables\":[{\"kind\":\"tiktok_video\",\"qty\":1}],\"fee_pence\":140000,\"currency\":\"GBP\",\"usage_organic\":true,\"usage_paid\":false,\"usage_months\":3,\"exclusivity_days\":0,\"revisions\":1,\"deadline\":\"$(D '+14 days')\",\"payment_days\":30}"
 
 echo "declaring"
@@ -34,13 +34,17 @@ refused "a forecast must be a sensible range" "$(q authenticated $A "SELECT slot
 refused "staff cannot declare slots for a creator" "$(q authenticated $S "SELECT ${SAVE}")"
 refused "nobody writes the table directly" "$(q authenticated $A "UPDATE content_slots SET forecast_high = 999999 WHERE id='$SL'")"
 expect  "another creator cannot see it" "$(q authenticated $B "SELECT count(*) FROM content_slots")" "0"
-expect  "brands see it as open, with price and forecast" "$(q anon '' "SELECT (public_open_slots('creator-a')->0->>'forecast_low')||'/'||(public_open_slots('creator-a')->0->>'price_pence')")" "180000/140000"
+expect  "brands see what the slot is: forecast, category, partnership fit" "$(q anon '' "SELECT (public_open_slots('creator-a')->0->>'forecast_low')||'/'||(public_open_slots('creator-a')->0->>'category')||'/'||(public_open_slots('creator-a')->0->>'commercial_format')")" "180000/Money/integrated"
+expect  "…and never the creator's private rate" "$(q anon '' "SELECT (public_open_slots('creator-a')->0) ? 'price_pence'")" "f"
+expect  "the creator keeps their indicative rate" "$(e "SELECT price_pence FROM content_slots WHERE id='$SL'")" "140000"
 
 echo "booking through a Deal Card"
 C1=$(e "SET ROLE service_role; SELECT deal_card_create('creator-a','Glow','Jo','jo@glow.example','Book: spend week','$TERMS','tok_slot_one_0123456789abcdefghijklmn','$SL')")
 C2=$(e "SET ROLE service_role; SELECT deal_card_create('creator-a','Rival','Max','max@rival.example','Same slot please','$TERMS','tok_slot_two_0123456789abcdefghijklmn','$SL')")
 expect  "two brands can ask for the same slot" "$(e "SELECT count(*) FROM deal_cards WHERE slot_id='$SL' AND turn='creator'")" "2"
 expect  "the card says which slot it is for" "$(q anon '' "SELECT deal_card_brand_get('tok_slot_one_0123456789abcdefghijklmn')->'slot'->>'concept'")" "What I actually spend in a week"
+expect  "the brand's card has no indicative rate" "$(q anon '' "SELECT deal_card_brand_get('tok_slot_one_0123456789abcdefghijklmn')->'slot'->>'indicative_pence' IS NULL")" "t"
+expect  "Signal's view of the card shows it, to steer the negotiation" "$(q authenticated $S "SELECT deal_card_list()->0->'slot'->>'indicative_pence'")" "140000"
 q authenticated $A "SELECT deal_card_respond('$C1', 1, 'accept', NULL, NULL)" >/dev/null
 expect  "agreeing one books the slot" "$(e "SELECT status||'/'||(deal_card_id='$C1') FROM content_slots WHERE id='$SL'")" "booked/true"
 expect  "…and closes the other proposal" "$(e "SELECT status FROM deal_cards WHERE id='$C2'")" "declined"

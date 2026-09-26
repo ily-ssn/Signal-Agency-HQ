@@ -11,6 +11,18 @@ export type SlotFormat = Extract<DeliverableKind,
   'tiktok_video' | 'instagram_reel' | 'instagram_post' | 'instagram_story' | 'youtube_video' | 'youtube_short'>;
 export const SLOT_FORMATS: SlotFormat[] = ['tiktok_video', 'instagram_reel', 'instagram_post', 'instagram_story', 'youtube_video', 'youtube_short'];
 export type SlotStatus = 'planned' | 'booked' | 'posted' | 'measured' | 'cancelled';
+export type CommercialFormat = 'dedicated' | 'integrated' | 'product_placement' | 'open';
+
+/** What kind of partnership a slot suits (050). Public; the price is not. */
+export const COMMERCIAL_FORMATS: { id: CommercialFormat; label: string }[] = [
+  { id: 'open', label: 'Open to discuss' },
+  { id: 'dedicated', label: 'Dedicated to the brand' },
+  { id: 'integrated', label: 'Brand integrated into the piece' },
+  { id: 'product_placement', label: 'Product placement' },
+];
+export function commercialLabel(c: CommercialFormat | null | undefined): string {
+  return COMMERCIAL_FORMATS.find(x => x.id === c)?.label ?? 'Open to discuss';
+}
 
 export interface Slot {
   id: string;
@@ -21,8 +33,11 @@ export interface Slot {
   forecast_low: number;
   forecast_high: number;
   open_to_partner: boolean;
+  /** Indicative "from" rate: private to the creator and Signal (050). */
   price_pence: number | null;
   currency: 'GBP' | 'EUR' | 'USD';
+  category: string | null;
+  commercial_format: CommercialFormat;
   status: SlotStatus;
   deal_card_id: string | null;
   post_url: string | null;
@@ -37,7 +52,7 @@ export interface Slot {
 
 export interface OpenSlot {
   id: string; format: SlotFormat; platform: 'instagram' | 'tiktok' | 'youtube'; goes_live_on: string;
-  concept: string; forecast_low: number; forecast_high: number; price_pence: number | null; currency: Slot['currency'];
+  concept: string; category: string | null; commercial_format: CommercialFormat; forecast_low: number; forecast_high: number;
 }
 
 export interface ForecastRecord { measured: number; in_range: number; above: number; below: number; verified: number }
@@ -99,10 +114,12 @@ export async function listMySlots(userId: string): Promise<Slot[]> {
 export async function saveSlot(s: {
   id?: string | null; format: SlotFormat; goes_live_on: string; concept: string; forecast_low: number; forecast_high: number;
   open_to_partner: boolean; price_pence: number | null; currency?: Slot['currency'];
+  category?: string | null; commercial_format?: CommercialFormat;
 }): Promise<Slot> {
   const { data, error } = await supabase.rpc('slot_save', {
     p_id: s.id ?? null, p_format: s.format, p_goes_live_on: s.goes_live_on, p_concept: s.concept,
     p_low: s.forecast_low, p_high: s.forecast_high, p_open: s.open_to_partner, p_price: s.price_pence, p_currency: s.currency ?? 'GBP',
+    p_category: s.category ?? null, p_commercial: s.commercial_format ?? 'open',
   });
   if (error) throw new Error(clean(error.message));
   return data as Slot;

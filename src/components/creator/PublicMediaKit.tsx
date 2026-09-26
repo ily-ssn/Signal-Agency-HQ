@@ -23,7 +23,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ShieldCheck, MapPin, Heart, Play } from 'lucide-react';
 import { kitAccent, safePosts } from '../../lib/kitStyle';
 import { getTrackRecord } from '../../lib/dealCards';
-import { publicOpenSlots, forecastText, formatLabel, accuracyText, type OpenSlot } from '../../lib/slots';
+import { publicOpenSlots, forecastText, formatLabel, accuracyText, commercialLabel, type OpenSlot } from '../../lib/slots';
 import { supabase } from '../../lib/supabaseClient';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -479,7 +479,7 @@ export default function PublicMediaKit() {
           <section className="sk-section" aria-label="Open slots">
             <h2 className="sk-h">Open <em>slots</em></h2>
             <p className="sk-lede" style={{ marginBottom: 22 }}>
-              What {firstName} is making next, with {firstName}&rsquo;s own forecast. Book one and the terms start from it.
+              What {firstName} is making next, with {firstName}&rsquo;s own forecast. Propose a partnership on one and agree the terms on a Deal Card.
             </p>
             <div className="sk-slots">
               {slots.map(sl => {
@@ -492,10 +492,14 @@ export default function PublicMediaKit() {
                     <div style={{ minWidth: 0 }}>
                       <div className="sk-slot-meta"><PlatformLogo platform={sl.platform} size={14} /> {formatLabel(sl.format)} · {d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</div>
                       <p className="sk-slot-concept">{sl.concept}</p>
-                      <div className="sk-slot-meta">Forecast <b>{forecastText(sl.forecast_low, sl.forecast_high)}</b></div>
+                      <div className="sk-slot-meta">
+                        <span>Forecast <b>{forecastText(sl.forecast_low, sl.forecast_high)}</b></span>
+                        {sl.category && <span>{sl.category}</span>}
+                        <span>{commercialLabel(sl.commercial_format)}</span>
+                      </div>
                     </div>
                     <a className="sk-slot-book" href={`${dealUrl}?slot=${sl.id}`}>
-                      Book this slot {sl.price_pence ? <small>£{Math.round(sl.price_pence / 100).toLocaleString('en-GB')}</small> : null}
+                      Propose for this slot
                     </a>
                   </article>
                 );

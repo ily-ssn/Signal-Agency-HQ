@@ -11,7 +11,7 @@ import PlatformLogo from '../shared/PlatformLogo';
 import { toast } from '../shared/Toaster';
 import {
   listMySlots, saveSlot, cancelSlot, measureSlot, SLOT_FORMATS, formatLabel, platformOf, forecastText, slotDate,
-  measurableFrom, outcome, views, type Slot, type SlotFormat,
+  measurableFrom, outcome, views, COMMERCIAL_FORMATS, commercialLabel, type Slot, type SlotFormat, type CommercialFormat,
 } from '../../lib/slots';
 
 const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 18 };
@@ -30,7 +30,7 @@ const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 
 const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/[^0-9]/g, '')) || 0));
 
 function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
-  const [f, setF] = useState({ format: 'tiktok_video' as SlotFormat, date: '', concept: '', low: '', high: '', open: true, price: '' });
+  const [f, setF] = useState({ format: 'tiktok_video' as SlotFormat, date: '', concept: '', category: '', commercial: 'open' as CommercialFormat, low: '', high: '', open: true, price: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e: FormEvent) {
@@ -38,9 +38,10 @@ function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
     try {
       const s = await saveSlot({
         format: f.format, goes_live_on: f.date, concept: f.concept.trim(), forecast_low: num(f.low), forecast_high: num(f.high),
-        open_to_partner: f.open, price_pence: f.open && f.price ? num(f.price) * 100 : null,
+        open_to_partner: f.open, price_pence: f.price ? num(f.price) * 100 : null,
+        category: f.category.trim() || null, commercial_format: f.commercial,
       });
-      onSaved(s); setF({ ...f, date: '', concept: '', low: '', high: '', price: '' });
+      onSaved(s); setF({ ...f, date: '', concept: '', category: '', low: '', high: '', price: '' });
       toast(f.open ? 'Slot planned — brands can book it from your kit' : 'Slot planned');
     } catch (err) { setError((err as Error).message); }
     setBusy(false);
@@ -58,6 +59,14 @@ function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
       <label style={{ display: 'grid', gap: 6 }}><span style={label}>What it is, in a line</span>
         <input style={input} required minLength={3} maxLength={140} value={f.concept} placeholder="What I actually spend in a week"
           onChange={e => setF({ ...f, concept: e.target.value })} /></label>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Category</span>
+          <input style={input} maxLength={40} value={f.category} placeholder="e.g. Skincare" onChange={e => setF({ ...f, category: e.target.value })} /></label>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Partnership that fits</span>
+          <select style={input} value={f.commercial} onChange={e => setF({ ...f, commercial: e.target.value as CommercialFormat })}>
+            {COMMERCIAL_FORMATS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select></label>
+      </div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: at least</span>
           <input style={input} inputMode="numeric" required value={f.low} placeholder="180,000" onChange={e => setF({ ...f, low: e.target.value })} /></label>
@@ -71,11 +80,13 @@ function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 14, color: 'var(--text-primary)', cursor: 'pointer' }}>
           <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> Open to a brand partner
         </label>
-        {f.open && (
-          <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>Price £</span>
-            <input style={{ ...input, width: 130 }} inputMode="numeric" value={f.price} placeholder="Optional" onChange={e => setF({ ...f, price: e.target.value })} /></label>
-        )}
+        <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>Your “from” rate £</span>
+          <input style={{ ...input, width: 130 }} inputMode="numeric" value={f.price} placeholder="Optional" onChange={e => setF({ ...f, price: e.target.value })} /></label>
       </div>
+      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
+        Your rate is private to you and Signal — brands never see it. They propose terms on a Deal Card, and the price
+        is agreed there, once usage, exclusivity and what&rsquo;s involved are clear.
+      </p>
       {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13.5 }}>{error}</p>}
       <div><button type="submit" style={btn(true)} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Plan this slot</button></div>
     </form>
@@ -139,7 +150,8 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
             {s.actual_views != null && <> · Actual <strong style={{ color: 'var(--text-primary)' }}>{views(s.actual_views)}</strong>
               {' '}<span style={{ color: out === 'below' ? 'var(--warning)' : 'var(--success)', fontWeight: 700 }}>
                 {out === 'in_range' ? 'in range' : out === 'above' ? 'beat it' : 'under'}</span></>}
-            {s.open_to_partner && s.price_pence && s.status === 'planned' ? ` · £${Math.round(s.price_pence / 100).toLocaleString('en-GB')}` : ''}
+            {s.category ? ` · ${s.category}` : ''}{s.open_to_partner && s.status === 'planned' ? ` · ${commercialLabel(s.commercial_format)}` : ''}
+            {s.price_pence && s.status === 'planned' ? <span title="Private to you and Signal"> · from £{Math.round(s.price_pence / 100).toLocaleString('en-GB')} (private)</span> : null}
           </div>
           {s.actual_views != null && (
             <div role="img" aria-label={`Forecast ${forecastText(s.forecast_low, s.forecast_high)}, actual ${views(s.actual_views)}`}

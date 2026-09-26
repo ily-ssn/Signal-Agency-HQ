@@ -16,7 +16,7 @@ import {
   type DealCard, type DealTerms, type DealAction,
 } from '../../lib/dealCards';
 import TermsEditor from './TermsEditor';
-import { slotDate, forecastText } from '../../lib/slots';
+import { slotDate, forecastText, commercialLabel } from '../../lib/slots';
 import { CalendarClock } from 'lucide-react';
 import { relTime } from '../../lib/relTime';
 import './deal.css';
@@ -103,7 +103,10 @@ export default function DealCardView({ card, viewer, onRespond }: {
             <CalendarClock size={16} aria-hidden />
             <span>
               Books {card.creator?.name.split(' ')[0] ?? 'the creator'}&rsquo;s slot on <strong>{slotDate(card.slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
-              {' '}· &ldquo;{card.slot.concept}&rdquo; · forecast {forecastText(card.slot.forecast_low, card.slot.forecast_high)}
+              {' '}· &ldquo;{card.slot.concept}&rdquo;{card.slot.category ? ` · ${card.slot.category}` : ''} · {commercialLabel(card.slot.commercial_format as never)}
+              {' '}· forecast {forecastText(card.slot.forecast_low, card.slot.forecast_high)}
+              {viewer === 'signal' && card.slot.indicative_pence
+                ? <> · <strong>creator&rsquo;s indicative rate from {money(card.slot.indicative_pence, card.terms.currency)}</strong> (private)</> : null}
             </span>
           </div>
         )}
