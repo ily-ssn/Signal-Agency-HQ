@@ -249,8 +249,16 @@ export default function MyEarnings({ user }: Props) {
     !['closed', 'prospecting', 'pitched'].includes(d.stage)
   );
 
-  const totalEarned  = closedDeals.reduce((s, d) => s + d.creator_payout, 0);
-  const totalPending = pendingDeals.reduce((s, d) => s + d.creator_payout, 0);
+  // Payout records are the receipt of what Signal owes and has sent (022).
+  // Where they exist they are the truth: a deal can still read "contracted"
+  // while its payout is already owed, which showed "Pending £0" directly
+  // under "£720 · Awaiting payment".
+  const owedFromPayouts = payouts.filter(p => ['owed', 'scheduled', 'failed'].includes(p.status))
+    .reduce((s, p) => s + (p.net_pence ?? 0) / 100, 0);
+  const sentFromPayouts = payouts.filter(p => p.status === 'sent')
+    .reduce((s, p) => s + (p.net_pence ?? 0) / 100, 0);
+  const totalEarned  = Math.max(closedDeals.reduce((s, d) => s + d.creator_payout, 0), sentFromPayouts);
+  const totalPending = Math.max(pendingDeals.reduce((s, d) => s + d.creator_payout, 0), owedFromPayouts);
   const totalPipeline = pipelineDeals.reduce((s, d) => s + d.creator_payout, 0);
   const avgDealValue  = allDeals.length
     ? Math.round(allDeals.reduce((s, d) => s + d.creator_payout, 0) / allDeals.length)
@@ -400,7 +408,9 @@ export default function MyEarnings({ user }: Props) {
               tick={{ fill: 'var(--text-faint)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              tickFormatter={v => `£${(v / 1000).toFixed(0)}k`}
+              // Whole pounds under £1k, one decimal above: "£0k, £0k, £1k" repeated ticks.
+              tickFormatter={v => v >= 1000 ? `£${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k` : `£${Math.round(v)}`}
+              allowDecimals={false}
               width={38}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />

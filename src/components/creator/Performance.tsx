@@ -96,8 +96,10 @@ function Provenance({ p }: { p: CreatorPerformance }) {
         <div style={{ display: 'flex', gap: S[3], alignItems: 'flex-start' }}>
           <Info size={16} strokeWidth={2} aria-hidden style={{ color: D.warn, flexShrink: 0, marginTop: 2 }} />
           <p style={{ fontSize: 13.5, color: D.dim, margin: 0, lineHeight: 1.6 }}>
-            {p.missingMetrics} of your {p.campaignsTotal === 1 ? 'campaign' : 'campaigns'}{' '}
-            {p.missingMetrics === 1 ? 'has' : 'have'} no figures recorded yet, so the totals
+            {p.campaignsTotal === 1
+              ? 'Your campaign has'
+              : `${p.missingMetrics} of your ${p.campaignsTotal} campaigns ${p.missingMetrics === 1 ? 'has' : 'have'}`}{' '}
+            no figures recorded yet, so the totals
             below are lower than what you actually did. Signal enters these by hand after a
             campaign goes live — ask your manager if something looks missing.
           </p>

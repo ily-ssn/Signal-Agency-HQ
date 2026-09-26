@@ -5,9 +5,9 @@
  * on the right, newest activity first — and unanswered creators sorted to the
  * top, because the list exists to answer the question "who is waiting".
  *
- * Whoever replies, the creator sees "Signal Support". That is deliberate: a
- * creator should not learn who is on shift, and support that depends on
- * reaching one named person stops working the moment that person is away.
+ * Whoever replies, the creator sees THAT person — photo, name and title
+ * (052). It is still one thread per creator, not per manager, so anyone on
+ * the team can pick it up when someone is away.
  *
  * This replaces CommsHub, which rendered DEMO_MESSAGES — a fake inbox with
  * fake contacts. The table and its policies were real the whole time; nothing
@@ -141,7 +141,7 @@ export default function SupportInbox({ user }: Props) {
     <Page width="wide">
       <PageHeader
         title="Messages"
-        subtitle="Creators message Signal Support. Whoever replies, they see Signal — not a name."
+        subtitle="Every creator’s Support chat. When you reply, they see your photo, name and title — anyone on the team can pick a thread up."
       />
 
       {loading ? (
@@ -312,7 +312,7 @@ export default function SupportInbox({ user }: Props) {
                 value={draft}
                 onChange={e => setDraft(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                placeholder="Reply as Signal Support…"
+                placeholder="Reply — they’ll see it’s from you…"
                 rows={1}
                 style={{
                   flex: 1, minWidth: 0, minHeight: 42, maxHeight: 160, resize: 'vertical',

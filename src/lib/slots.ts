@@ -122,6 +122,7 @@ export async function saveSlot(s: {
     p_category: s.category ?? null, p_commercial: s.commercial_format ?? 'open',
   });
   if (error) throw new Error(clean(error.message));
+  if (!data) throw new Error('That didn’t save. Refresh and try again.');
   return data as Slot;
 }
 
@@ -133,6 +134,7 @@ export async function cancelSlot(id: string): Promise<void> {
 export async function measureSlot(id: string, url: string, viewsN: number | null): Promise<Slot> {
   const { data, error } = await supabase.rpc('slot_measure', { p_id: id, p_url: url, p_views: viewsN });
   if (error) throw new Error(clean(error.message));
+  if (!data) throw new Error('That didn’t save. Refresh and try again.');
   return data as Slot;
 }
 
@@ -147,6 +149,7 @@ export async function slotInventory(days = 56): Promise<Slot[]> {
 export async function verifySlot(id: string, viewsN: number): Promise<Slot> {
   const { data, error } = await supabase.rpc('slot_verify', { p_id: id, p_views: viewsN });
   if (error) throw new Error(clean(error.message));
+  if (!data) throw new Error('That didn’t save. Refresh and try again.');
   return data as Slot;
 }
 

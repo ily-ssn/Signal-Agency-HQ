@@ -708,17 +708,17 @@ function ProfileStrengthCard({
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              Profile Strength
+              Profile details
             </div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-              Complete your profile to get better brand matches
+              The fields on this page. How ready your kit is lives on Home.
             </div>
           </div>
           <div
             className="syne font-black text-2xl"
             style={{ color: barColor }}
           >
-            {score}%
+            {items.filter(i => i.done).length}/{items.length}
           </div>
         </div>
 
@@ -872,7 +872,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setEnrolling(true);
     setMfaError('');
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Signal HQ' });
-    if (error || !data) { setMfaError(error?.message ?? 'Failed to start enrollment'); setEnrolling(false); return; }
+    if (error || !data?.totp) { setMfaError(error?.message ?? 'Two-factor setup could not start. Try again, or ask Signal.'); setEnrolling(false); return; }
     setQrCode(data.totp.qr_code);
     setTotpSecret(data.totp.secret);
     setFactorId(data.id);

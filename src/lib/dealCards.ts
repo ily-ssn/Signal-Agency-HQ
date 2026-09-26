@@ -167,6 +167,7 @@ export async function brandRespond(token: string, version: number, action: DealA
   });
   if (error) throw new Error(clean(error.message));
   void fetch('/api/deals/nudge', { method: 'POST' }).catch(() => undefined);
+  if (!data) throw new Error('That didn’t go through. Refresh and try again.');
   return data as DealCard;
 }
 
@@ -184,6 +185,7 @@ export async function respondDealCard(id: string, version: number, action: DealA
   });
   if (error) throw new Error(clean(error.message));
   kickEmail();
+  if (!data) throw new Error('That didn’t go through. Refresh and try again.');
   return data as DealCard;
 }
 

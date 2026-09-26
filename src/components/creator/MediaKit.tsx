@@ -27,7 +27,9 @@ function KitStrength({ user }: { user: Profile }) {
     return () => { live = false; };
   }, [user.id]);
   if (metrics === null) return null;
-  const steps = setupSteps(user, metrics).filter(s => s.id !== 'kit');
+  // All five, as Home counts them — two different percentages for one idea
+  // ("how ready am I?") on two pages read as a bug.
+  const steps = setupSteps(user, metrics);
   const pct = strength(steps);
   if (pct === 100) return null;
   const missing = steps.filter(s => !s.done);

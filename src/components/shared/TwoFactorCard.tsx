@@ -48,7 +48,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
       // single abandoned enrolment used to block every later one.
       friendlyName: `Signal HQ ${new Date().toISOString().slice(0, 19)}`,
     });
-    if (err || !data) {
+    if (err || !data?.totp) {
       setEnrolling(false);
       setError(err?.message ?? 'Could not start setup.');
       return;
