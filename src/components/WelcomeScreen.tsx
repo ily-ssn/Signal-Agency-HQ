@@ -1,272 +1,279 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  Zap, MessageCircle, Briefcase, Wallet, ImageIcon,
-  UserCheck, FileCheck, Mail, ArrowRight, Sparkles,
-} from 'lucide-react';
+/**
+ * The first thing a new account sees — once per account, not once per device.
+ *
+ * WHAT IT USED TO BE: three screens of floating particles and a feature list,
+ * remembered in localStorage — so every new phone, browser or cleared cache
+ * showed it again, and staff saw it on every device they signed in on.
+ *
+ * WHAT IT IS NOW:
+ *   · Creators are welcomed by the person who approved them: their photo,
+ *     their name, their title. Then their media kit link, ready to copy —
+ *     something useful in the first minute. Then, only if the kit is missing
+ *     them, a few questions that fill it in: a photo, a bio in their own
+ *     words, a category and where they are. Every question is skippable.
+ *   · Staff get one screen pointing at their profile, which is what creators
+ *     will see beside their replies.
+ *   · "Seen" is written to the account (054: profiles.welcomed_at). Deleting
+ *     or resetting the account clears it, so it shows again only then.
+ */
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { ArrowRight, Camera, Check, Copy, Loader2, MessageCircle } from 'lucide-react';
 import type { Profile } from '../types';
-import { nameToGradient } from '../lib/avatarGradient';
+import { getMyWelcome, markWelcomed, updateProfile, type MyWelcome } from '../lib/db';
+import { uploadProfileImage } from '../lib/uploadImage';
+import { COUNTRIES } from '../lib/countries';
+import { Picker } from './shared/formKit';
+import { EASE_OUT } from './shared/ui';
 
 interface Props {
   user: Profile;
-  onDismiss: () => void;
+  /** `go` is the page to open next, when the person chose one ("Say hi"). */
+  onDismiss: (updated?: Partial<Profile>, go?: string) => void;
 }
 
-/**
- * What the product actually does.
- *
- * These lists had drifted into a promise: the creator screen advertised a
- * Training Academy and Growth Analytics, and the staff screen an AI Command
- * Centre, a Creator Roster, a Deal Pipeline and Smart Match — six surfaces,
- * none of which still exist. This is the first screen a new account sees, so
- * it is the worst possible place to describe software that is not there.
- *
- * Every entry below maps to a page in the navigation.
- */
-const AGENCY_FEATURES = [
-  { icon: UserCheck,     color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)', title: 'Applications',     desc: 'Review creators who have applied, and approve or decline them.' },
-  { icon: FileCheck,     color: 'var(--success)',     bg: 'rgba(62,207,142,0.15)', title: 'Content Approval', desc: 'Review deliverables against the brief and send revisions back.' },
-  { icon: MessageCircle, color: 'var(--warning)',     bg: 'rgba(245,165,36,0.15)', title: 'Messages',         desc: 'Talk to creators directly, without leaving the platform.' },
-  { icon: Mail,          color: 'var(--text-secondary)', bg: 'var(--bg-elevated)', title: 'Creator Invite',   desc: 'Compose a Signal invitation and copy it straight into Gmail.' },
+const NICHES = [
+  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
+  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
 ];
 
-const CREATOR_FEATURES = [
-  { icon: Zap,           color: 'var(--accent-text)', bg: 'rgba(207,247,35,0.15)', title: 'Opportunities', desc: 'Partnerships matched to your profile, with the terms stated up front.' },
-  { icon: Briefcase,     color: 'var(--success)',     bg: 'rgba(62,207,142,0.15)', title: 'Campaigns',     desc: 'Every live campaign, its brief, its deadline and what it needs from you.' },
-  { icon: Wallet,        color: 'var(--warning)',     bg: 'rgba(245,165,36,0.15)', title: 'Money',         desc: 'What is agreed, what is due, and what has cleared.' },
-  { icon: ImageIcon,     color: 'var(--text-secondary)', bg: 'var(--bg-elevated)', title: 'Media Kit',     desc: 'A current, shareable kit generated from your profile.' },
-];
+type Step = 'hello' | 'photo' | 'bio' | 'where' | 'done';
 
-function getRoleLabel(role: Profile['role']): string {
-  switch (role) {
-    case 'owner': return 'Agency Owner';
-    case 'admin': return 'Agency Admin';
-    case 'ops':   return 'Operations';
-    default:      return 'Creator';
-  }
+function initials(name: string): string {
+  const p = name.trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : (p[0]?.[1] ?? ''))).toUpperCase() || 'S';
 }
 
+function Face({ src, name, size }: { src?: string | null; name: string; size: number }) {
+  return src
+    ? <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 999, objectFit: 'cover', display: 'block', border: '3px solid var(--surface-card)' }} />
+    : <span aria-hidden style={{ width: size, height: size, borderRadius: 999, display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: size * 0.34, border: '3px solid var(--surface-card)' }}>{initials(name)}</span>;
+}
 
-const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
-  id: i,
-  delay: (i * 0.7) % 5,
-  duration: 5 + (i * 0.4) % 6,
-  x: (i * 17 + 3) % 100,
-  size: 3 + (i % 4) * 2,
-  color: ['rgba(207,247,35,0.5)', 'rgba(207,247,35,0.4)', 'rgba(56,189,248,0.3)', 'rgba(62,207,142,0.3)'][i % 4],
-}));
+/** Which kit questions this creator still needs — only those are asked. */
+export function kitQuestions(u: Profile): Step[] {
+  const q: Step[] = [];
+  if (!u.avatar_url) q.push('photo');
+  if (!u.bio?.trim()) q.push('bio');
+  if (!u.niche || !u.location) q.push('where');
+  return q;
+}
+
+const btn = (primary: boolean): React.CSSProperties => ({
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, padding: '0 22px',
+  borderRadius: 999, border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer', fontFamily: 'inherit',
+  fontSize: 15, fontWeight: 800, background: primary ? 'var(--accent)' : 'transparent',
+  color: primary ? 'var(--on-accent)' : 'var(--text-primary)',
+});
+const h1: React.CSSProperties = { fontSize: 'clamp(26px, 5vw, 34px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: '0 0 10px', lineHeight: 1.15 };
+const lead: React.CSSProperties = { fontSize: 15.5, color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 };
 
 export default function WelcomeScreen({ user, onDismiss }: Props) {
-  const [step, setStep] = useState(0);
+  const reduce = useReducedMotion();
   const isCreator = user.role === 'creator';
-  const features = isCreator ? CREATOR_FEATURES : AGENCY_FEATURES;
-  const firstName = user.full_name.split(' ')[0];
+  const first = (user.full_name || '').trim().split(/\s+/)[0] || 'there';
+  const [w, setW] = useState<MyWelcome | null>(null);
+  const [steps] = useState<Step[]>(() => ['hello', ...(isCreator ? kitQuestions(user) : []), 'done']);
+  const [i, setI] = useState(0);
+  const [patch, setPatch] = useState<Partial<Profile>>({});
+  const [bio, setBio] = useState(user.bio ?? '');
+  const [niche, setNiche] = useState(user.niche ?? '');
+  const [location, setLocation] = useState(user.location ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const step = steps[i];
+  const asked = steps.length - 2;
 
-  const STEPS = [
-    {
-      key: 'hero',
-      content: (
-        <div className="flex flex-col items-center text-center px-6">
-          {/* Animated logo */}
-          <motion.div
-            initial={{ scale: 0.5, opacity: 0, rotate: -10 }}
-            animate={{ scale: 1, opacity: 1, rotate: 0 }}
-            transition={{ duration: 0.6, type: 'spring', stiffness: 180 }}
-            className="relative mb-7"
-          >
-            {/* Outer glow ring */}
-            <div
-              className="w-24 h-24 rounded-3xl flex items-center justify-center relative"
-              style={{ background: 'var(--accent)' }}
-            >
-              <Sparkles size={42} color="#fff" strokeWidth={1.5} />
-            </div>
-          </motion.div>
+  useEffect(() => { void getMyWelcome().then(setW); }, []);
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.5 }}
-          >
-            <div className="text-[11px] font-black uppercase tracking-[0.3em] mb-2" style={{ color: 'var(--accent-text)' }}>
-              Signal Agency HQ
-            </div>
-            <h1
-              className="syne text-4xl font-black leading-tight mb-4"
-              style={{
-                background: 'var(--text-primary)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}
-            >
-              Hey, {firstName}.
-            </h1>
-            <p className="text-sm leading-relaxed max-w-xs mx-auto" style={{ color: 'var(--text-secondary)' }}>
-              {isCreator
-                ? 'Your manager has everything set up. Your deals, earnings, and growth — all in one place.'
-                : 'Your full-stack talent agency platform is ready. AI-powered and built for the modern agency.'}
-            </p>
+  const kitUrl = user.username ? `${window.location.origin}/kit/${user.username}` : null;
+  const approver = w?.approver_name ?? null;
 
-            {/* Role pill */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.5, type: 'spring' }}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold"
-              style={{
-                background: 'rgba(207,247,35,0.18)',
-                border: '1px solid rgba(207,247,35,0.35)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <span
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black text-white"
-                style={{ background: nameToGradient(user.full_name) }}
-              >
-                {user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()}
-              </span>
-              {getRoleLabel(user.role)}
-            </motion.div>
-          </motion.div>
-        </div>
-      ),
-    },
-    {
-      key: 'features',
-      content: (
-        <div className="px-5 w-full">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="text-center mb-5"
-          >
-            <h2
-              className="syne text-2xl font-black"
-              style={{
-                background: 'var(--text-primary)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}
-            >
-              What's inside
-            </h2>
-            <p className="text-xs mt-1" style={{ color: 'var(--text-faint)' }}>
-              Everything you need, in your pocket
-            </p>
-          </motion.div>
-          <div className="grid grid-cols-2 gap-3">
-            {features.map((f, i) => (
-              <motion.div
-                key={f.title}
-                initial={{ opacity: 0, y: 20, scale: 0.9 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ delay: i * 0.08, duration: 0.4, type: 'spring', stiffness: 200 }}
-                className="rounded-2xl p-4 relative overflow-hidden"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border)',
-                  backdropFilter: 'blur(12px)',
-                }}
-              >
-                <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center mb-3"
-                  style={{ background: f.bg }}
-                >
-                  <f.icon size={16} color={f.color} strokeWidth={2} />
-                </div>
-                <div className="text-xs font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-                  {f.title}
-                </div>
-                <div className="text-[10px] leading-snug" style={{ color: 'var(--text-faint)' }}>
-                  {f.desc}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      ),
-    },
-  ];
+  async function finish(go?: string) {
+    setBusy(true);
+    await markWelcomed();
+    setBusy(false);
+    onDismiss(patch, go);
+  }
+  function next() { setError(''); setI(n => Math.min(n + 1, steps.length - 1)); }
+
+  async function save(p: Partial<Profile>) {
+    setBusy(true); setError('');
+    const ok = await updateProfile(user.id, p);
+    setBusy(false);
+    if (!ok) { setError('That didn’t save. Try again, or skip for now.'); return false; }
+    setPatch(x => ({ ...x, ...p }));
+    return true;
+  }
+
+  async function photo(f: File | undefined) {
+    if (!f) return;
+    setBusy(true); setError('');
+    const r = await uploadProfileImage(user.id, f, 'avatar');
+    setBusy(false);
+    if (!r.ok || !r.url) { setError(r.error ?? 'That image didn’t upload.'); return; }
+    if (await save({ avatar_url: r.url })) next();
+  }
+
+  async function copy() {
+    if (!kitUrl) return;
+    try { await navigator.clipboard.writeText(kitUrl); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* the link is on screen to select */ }
+  }
+
+  const skip = <button type="button" onClick={next} disabled={busy} style={{ ...btn(false), border: 'none', color: 'var(--text-faint)' }}>Skip for now</button>;
+  const qNum = i; // questions start at index 1
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)', zIndex: 'var(--z-dialog)' }}>
-
-      {/* Aurora background */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {/* Particles */}
-        {PARTICLES.map(p => (
-          <motion.div
-            key={p.id}
-            style={{
-              position: 'absolute', bottom: -20, left: `${p.x}%`,
-              width: p.size, height: p.size, borderRadius: '50%',
-              background: p.color, pointerEvents: 'none',
-            }}
-            animate={{ y: [0, -900], opacity: [0, 0.6, 0.4, 0], scale: [1, 0.8, 0.5] }}
-            transition={{ duration: p.duration, delay: p.delay, repeat: Infinity, ease: 'linear' }}
-          />
-        ))}
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 flex flex-col items-center justify-center relative z-10">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={step}
-            initial={{ opacity: 0, x: 32 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -32 }}
-            transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-            className="w-full max-w-sm flex flex-col items-center"
-          >
-            {STEPS[step].content}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* Bottom controls */}
-      <div className="relative z-10 px-6 pb-10 pt-4 flex flex-col items-center gap-4">
-        {/* Step dots */}
-        <div className="flex items-center gap-2">
-          {STEPS.map((_, i) => (
-            <motion.button
-              key={i}
-              onClick={() => setStep(i)}
-              animate={{ width: i === step ? 20 : 6 }}
-              transition={{ duration: 0.25 }}
-              className="rounded-full"
-              style={{
-                height: 6,
-                background: i === step ? 'var(--accent)' : 'rgba(255,255,255,0.2)',
-              }}
-            />
-          ))}
-        </div>
-
-        {/* CTA */}
-        <motion.button
-          whileTap={{ scale: 0.96 }}
-          whileHover={{ scale: 1.02 }}
-          onClick={step < STEPS.length - 1 ? () => setStep(s => s + 1) : onDismiss}
-          className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-sm font-bold"
-          style={{
-            background: 'var(--accent)',
-            color: 'var(--on-accent)',
-            boxShadow: 'none',
-          }}
-        >
-          {step < STEPS.length - 1 ? 'Next' : "Let's Go"}
-          <ArrowRight size={15} strokeWidth={2.5} />
-        </motion.button>
-
-        {step === 0 && (
-          <button onClick={onDismiss} className="text-xs" style={{ color: 'var(--text-faint)' }}>
-            Skip intro
-          </button>
+    <div role="dialog" aria-modal="true" aria-label="Welcome to Signal" style={{
+      position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', background: 'var(--page)', overflowY: 'auto',
+      display: 'grid', placeItems: 'center', padding: '32px 16px',
+    }}>
+      <div style={{ width: '100%', maxWidth: 520 }}>
+        {asked > 0 && step !== 'hello' && step !== 'done' && (
+          <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)', margin: '0 0 14px' }}>
+            Your kit · {qNum} of {asked}
+          </p>
         )}
+        <AnimatePresence mode="wait">
+          <motion.section key={step}
+            initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.32, ease: EASE_OUT }}>
+
+            {step === 'hello' && (isCreator ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: 24 }}>
+                  <Face src={w?.approver_avatar} name={approver ?? 'Signal'} size={76} />
+                  {approver && (
+                    <div style={{ marginLeft: 14 }}>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{approver}</div>
+                      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-text)', marginTop: 3 }}>
+                        Signal · {w?.approver_title ?? 'Manager'}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <h1 style={h1}>Welcome to Signal, {first}.</h1>
+                <p style={lead}>
+                  {approver ? `${approver.split(' ')[0]} approved your application` : 'Your application was approved'}
+                  {' '}— you’re on the roster. Anything you need, message us in Support and{approver ? ` ${approver.split(' ')[0]}` : ' your manager'} will pick it up.
+                </p>
+                {kitUrl && (
+                  <div style={{ marginTop: 22, padding: 16, borderRadius: 16, background: 'var(--surface-card)', border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Your media kit is live</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                      <code style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14, color: 'var(--text-primary)' }}>{kitUrl.replace(/^https?:\/\//, '')}</code>
+                      <button type="button" onClick={() => void copy()} aria-label="Copy your kit link"
+                        style={{ ...btn(false), minHeight: 38, padding: '0 14px', fontSize: 13 }}>
+                        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => asked > 0 ? next() : void finish()}>
+                    {asked > 0 ? 'Complete my kit' : 'Take me in'} <ArrowRight size={16} />
+                  </button>
+                  <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish('support')}>
+                    <MessageCircle size={16} /> Say hi
+                  </button>
+                </div>
+                {asked > 0 && <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '14px 0 0' }}>{asked} quick question{asked === 1 ? '' : 's'} to finish your kit. Skip any of them.</p>}
+              </>
+            ) : (
+              <>
+                <div style={{ marginBottom: 22 }}><Face src={user.avatar_url} name={user.full_name || 'Signal'} size={76} /></div>
+                <h1 style={h1}>Welcome to Signal, {first}.</h1>
+                <p style={lead}>
+                  Add a photo and your title in My profile — it’s what creators see beside your replies in Support,
+                  and what the team sees on the Team page.
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish('my-profile')}>Set up my profile <ArrowRight size={16} /></button>
+                  <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish()}>Take me in</button>
+                </div>
+              </>
+            ))}
+
+            {step === 'photo' && (
+              <>
+                <h1 style={h1}>Add a photo</h1>
+                <p style={lead}>The first thing a brand sees on your kit. A clear shot of your face works best.</p>
+                <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { void photo(e.target.files?.[0]); e.target.value = ''; }} />
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 24 }}>
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => file.current?.click()}>
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />} Choose a photo
+                  </button>
+                  {skip}
+                </div>
+              </>
+            )}
+
+            {step === 'bio' && (
+              <>
+                <h1 style={h1}>Say who you are</h1>
+                <p style={lead}>Two or three lines, in your own words — what you make and who watches. This is the bio on your kit.</p>
+                <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} aria-label="Your bio"
+                  placeholder="e.g. Honest skincare for sensitive skin, filmed in my bathroom in Leeds. Mostly women 18–34."
+                  style={{ width: '100%', boxSizing: 'border-box', marginTop: 20, padding: 14, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface-card)', color: 'var(--text-primary)', fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' }} />
+                <div style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'right' }}>{bio.length}/300</div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+                  <button type="button" style={btn(true)} disabled={busy || bio.trim().length < 10}
+                    onClick={() => void save({ bio: bio.trim() }).then(ok => ok && next())}>Save <ArrowRight size={16} /></button>
+                  {skip}
+                </div>
+              </>
+            )}
+
+            {step === 'where' && (
+              <>
+                <h1 style={h1}>Your category, and where you are</h1>
+                <p style={lead}>Brands filter by both, so they decide which briefs reach you.</p>
+                <div role="group" aria-label="Your main category" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
+                  {NICHES.map(n => (
+                    <button key={n} type="button" aria-pressed={niche === n} onClick={() => setNiche(n)}
+                      style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                               border: `1px solid ${niche === n ? 'var(--accent)' : 'var(--border)'}`,
+                               background: niche === n ? 'var(--accent)' : 'transparent', color: niche === n ? 'var(--on-accent)' : 'var(--text-secondary)' }}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ marginTop: 18 }}>
+                  <Picker label="Country" value={location} onChange={setLocation} placeholder="Where you’re based"
+                    options={COUNTRIES.map(c => ({ value: c.name, label: c.name }))} />
+                </div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
+                  <button type="button" style={btn(true)} disabled={busy || (!niche && !location)}
+                    onClick={() => {
+                      const p: Partial<Profile> = {};
+                      if (niche) { p.niche = niche; p.niches = Array.from(new Set([niche, ...(user.niches ?? [])])); }
+                      if (location) p.location = location;
+                      void save(p).then(ok => ok && next());
+                    }}>Save <ArrowRight size={16} /></button>
+                  {skip}
+                </div>
+              </>
+            )}
+
+            {step === 'done' && (
+              <>
+                <h1 style={h1}>You’re all set, {first}.</h1>
+                <p style={lead}>
+                  Your Home page has today’s to-do list — deadlines, content due and anything waiting on you.
+                  Your calendar shows every day you’re booked.
+                </p>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish()}>Take me in <ArrowRight size={16} /></button>
+                  {kitUrl && <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish('media-kit')}>See my kit</button>}
+                </div>
+              </>
+            )}
+
+            {error && <p role="alert" style={{ margin: '14px 0 0', fontSize: 13.5, color: 'var(--danger)' }}>{error}</p>}
+          </motion.section>
+        </AnimatePresence>
       </div>
     </div>
   );

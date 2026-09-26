@@ -1164,6 +1164,23 @@ export interface SupportMessage {
   sender_id?: string | null;
 }
 
+/** Who welcomes this account: the manager who approved it (054). */
+export interface MyWelcome { approver_name: string | null; approver_avatar: string | null; approver_title: string | null; approved_at: string | null }
+
+export async function getMyWelcome(): Promise<MyWelcome | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('my_welcome');
+  if (error) { console.error('[db] getMyWelcome:', error.message); return null; }
+  return (Array.isArray(data) ? data[0] : data) as MyWelcome | null;
+}
+
+/** The welcome has been seen — on this account, so no other device shows it again. */
+export async function markWelcomed(): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase.rpc('mark_welcomed');
+  if (error) console.error('[db] markWelcomed:', error.message);
+}
+
 /** A manager as a creator sees them in support: photo, name, title. Nothing else. */
 export interface SupportStaffCard { id: string; name: string; avatar_url: string | null; title: string }
 

@@ -13,7 +13,7 @@ import { useInactivity } from './hooks/useInactivity';
 import AppShellSkeleton from './components/AppShellSkeleton';
 import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
 import { APP_ROOT } from './lib/routes';
-import { appPath, parseAppPath } from './lib/router';
+import { appPath, parseAppPath, isAppPage, navigate } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 import { identifyUser, resetAnalytics, captureError } from './lib/observability';
 import { lazyRetry } from './lib/lazyWithRetry';
@@ -279,8 +279,11 @@ function AuthenticatedApp() {
           setUser(null);
         } else {
           setPendingAuthUser(null);
-          const key = `signal_welcome_${profile.id}`;
-          if (!localStorage.getItem(key) && profile.approval_status !== 'pending') {
+          // Once per ACCOUNT (054: profiles.welcomed_at), not per device —
+          // it used to live in localStorage and came back on every new
+          // browser. Only approved accounts: an applicant waiting on a
+          // decision, or a declined one, has nothing to be welcomed into.
+          if (!profile.welcomed_at && profile.approval_status === 'approved') {
             setShowWelcome(true);
           }
           // A pending or rejected account must not leave a pre-paint hint
@@ -534,9 +537,10 @@ function AuthenticatedApp() {
   }
 
   if (showWelcome) {
-    return <WelcomeScreen user={user} onDismiss={() => {
-      localStorage.setItem(`signal_welcome_${user.id}`, '1');
+    return <WelcomeScreen user={user} onDismiss={(updated, go) => {
+      setUser(u => (u ? { ...u, ...updated, welcomed_at: new Date().toISOString() } : u));
       setShowWelcome(false);
+      if (go && isAppPage(go)) navigate(go);
     }} />;
   }
 

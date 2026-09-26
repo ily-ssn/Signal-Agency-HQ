@@ -39,6 +39,8 @@ export interface Profile {
   linkedin_handle?: string | null;
   /** Staff only (052): the title creators see beside replies. NULL shows "Manager". */
   staff_title?: string | null;
+  /** 054: when this account saw its welcome. NULL shows it (once per account). */
+  welcomed_at?: string | null;
   website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;
