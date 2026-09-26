@@ -63,6 +63,7 @@ const SLUGS: Record<AppPage, string> = {
   followups:          'follow-ups',
   calendar:           'calendar',
   schedule:           'schedule',
+  playbook:           'playbook',
   comms:           'messages',
   invoices:        'invoices',
   payouts:         'payouts',

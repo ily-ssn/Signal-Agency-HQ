@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ExternalLink, FileCheck, RotateCcw, Sparkles } from 'lucide-react';
 import type { Profile } from '../../types';
-import { getFeedbackHistory, getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
+import { getCreatorCampaigns, getFeedbackHistory, getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
 import { useStoredState } from '../../lib/useStoredState';
@@ -25,8 +25,50 @@ import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, usePresenceRecord } from './presence';
 import { queuesChanged } from '../../lib/admin';
 import { navigate } from '../../lib/router';
+import AiPanel from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
+import WhyTip from './WhyTip';
 
 interface Props { user: Profile }
+
+interface ReviewAssist {
+  checks: { label: string; ok: boolean; note: string }[];
+  feedback: string;
+}
+
+/** The platform, when the link makes it obvious. Empty when it doesn't. */
+function platformOf(url: string | null | undefined): string {
+  const u = (url ?? '').toLowerCase();
+  if (u.includes('instagram.com')) return 'instagram';
+  if (u.includes('tiktok.com')) return 'tiktok';
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+  return '';
+}
+
+/**
+ * Review assist: the brief's must-include / avoid lists when the submission
+ * names its campaign row, else empty. A failed lookup just means the model
+ * checks without them.
+ */
+async function reviewAssist(it: ReviewItem) {
+  let mustInclude = '';
+  let avoid = '';
+  const ccId = (it as unknown as Record<string, unknown>).campaign_creator_id;
+  if (typeof ccId === 'string' && ccId) {
+    try {
+      const c = (await getCreatorCampaigns(it.creator_id)).find(x => x.id === ccId) as unknown as Record<string, unknown> | undefined;
+      mustInclude = typeof c?.required_messages === 'string' ? c.required_messages : '';
+      avoid = typeof c?.prohibited_claims === 'string' ? c.prohibited_claims : '';
+    } catch { /* check without them */ }
+  }
+  return staffAi<ReviewAssist>('content_review', {
+    caption: it.caption ?? '',
+    url: it.content_url ?? '',
+    platform: platformOf(it.content_url),
+    must_include: mustInclude,
+    avoid,
+  });
+}
 
 interface FeedbackSummary {
   summary: string;
@@ -277,6 +319,55 @@ export default function ContentApproval({ user }: Props) {
 
                   {open && (
                     <div style={{ marginTop: 'var(--s-4)', paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)' }}>
+                      <div style={{ marginBottom: 'var(--s-4)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+                          <WhyTip topic="ad_label" />
+                        </div>
+                        <AiPanel<ReviewAssist>
+                          compact
+                          title="Review assist"
+                          action="Check"
+                          run={() => reviewAssist(it)}
+                          note="AI can get things wrong — look at the content yourself before deciding."
+                        >
+                          {d => (
+                            <div style={{ display: 'grid', gap: 10 }}>
+                              {d.checks.length > 0 && (
+                                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+                                  {d.checks.map((c, ci) => (
+                                    <li key={ci} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+                                      <span aria-label={c.ok ? 'OK' : 'Check'} style={{
+                                        flexShrink: 0, width: 16, textAlign: 'center', fontWeight: 800,
+                                        color: c.ok ? 'var(--success)' : 'var(--warning)',
+                                      }}>
+                                        {c.ok ? '✓' : '!'}
+                                      </span>
+                                      <span style={{ minWidth: 0 }}>
+                                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{c.label}</span>
+                                        {c.note && <span style={{ color: 'var(--text-faint)' }}> — {c.note}</span>}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {d.feedback && (
+                                <div style={{
+                                  padding: 'var(--s-3)', background: 'var(--bg-elevated)',
+                                  border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
+                                }}>
+                                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>{d.feedback}</p>
+                                  <div style={{ marginTop: 'var(--s-2)' }}>
+                                    <Button tone="ghost" onClick={() => setFeedback(d.feedback)}>
+                                      Use as feedback
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </AiPanel>
+                      </div>
+
                       {/*
                         Only offered from the second round on. Consolidating a
                         single note is just a slower way to read it, and every
@@ -404,6 +495,7 @@ export default function ContentApproval({ user }: Props) {
                           <RotateCcw size={14} strokeWidth={2} aria-hidden />
                           Request a revision
                         </Button>
+                        <WhyTip topic="revision" />
                         <Button tone="ghost" onClick={closePanel}>
                           Cancel
                         </Button>

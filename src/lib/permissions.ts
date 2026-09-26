@@ -29,7 +29,7 @@ export type AgencyPage =
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
-  | 'followups' | 'calendar' | 'schedule';
+  | 'followups' | 'calendar' | 'schedule' | 'playbook';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -64,6 +64,7 @@ export type CreatorPage =
  */
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string; system?: 'airtable' }> = [
   { id: 'overview',        label: 'Overview',         section: 'Overview' },
+  { id: 'playbook',        label: 'Playbook'          },
 
   // What is waiting on a person, in the order it goes cold.
   { id: 'registrations',   label: 'Applications',     section: 'Inbox' },

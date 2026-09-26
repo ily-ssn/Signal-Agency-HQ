@@ -68,6 +68,11 @@ const DB = {
   growth_requests: [{ id: 'g1', creator_id: C, kind: 'content_feedback', message: 'Can you look at my hooks?', status: 'open', created_at: ts(-2) }],
   creator_metrics: [{ id: 'cm1', creator_id: C, platform: 'instagram', metric: 'followers', value: 48200, status: 'verified', updated_at: ts(-20), created_at: ts(-20) }],
   todos: [],
+  playbook_entries: [
+    { id: 'pb1', slug: 'applications', title: 'Judging an application', prompt: 'What makes you say yes?', body: 'Rate card required.', position: 10, updated_at: ts(-3), updated_by: STAFF },
+    { id: 'pb2', slug: 'voice', title: 'How Signal talks', prompt: 'Tone with creators.', body: '', position: 30, updated_at: ts(-3), updated_by: null },
+  ],
+  playbook_questions: [{ id: 'pq1', question: 'Do we allow perpetual usage?', asked_by: EI, answered: false, created_at: ts(-1) }],
   saved_replies: [{ id: 'r1', title: 'Welcome', body: 'Hi {first_name}, welcome to Signal!', created_by: STAFF, updated_at: ts(-5) }],
   bug_reports: [{ id: 'b1', kind: 'error', message: 'Example fault', status: 'new', user_email: 'ada@example.invalid', created_at: ts(-1), url: '/dashboard' }],
   invoices: [], invoice_lines: [], creator_payouts: [{ id: 'p1', campaign_creator_id: CC1, creator_id: C, gross_fee_pence: 90000, commission_pct: 20, commission_pence: 18000, net_pence: 72000, currency: 'GBP', status: 'owed', due_on: day(3), created_at: ts(-1) }],
@@ -164,6 +169,22 @@ const AI_CALLS = [];
 function aiReply(path, body) {
   if (path === '/api/ai/vision') return { ok: true, provider: 'gemini', data: { platform: 'instagram', followers: 51200, avg_views: 18300, avg_reach: 22000, engagement_rate: 4.3,
     audience_gender: { female: 71, male: 28, other: 1 }, audience_age: '18–24 38%, 25–34 41%', audience_countries: [{ country: 'United Kingdom', pct: 62 }, { country: 'Ireland', pct: 9 }], unsure: ['Reach was partly cropped'] } };
+  if (path === '/api/ai/staff') switch (body.task) {
+    case 'ask_staff': return { ok: true, data: { answer: 'The Playbook says: reply within one working day.', covered: true, page: 'comms' } };
+    case 'application_readout': return { ok: true, data: { summary: 'Cara makes cooking reels for UK students.', strengths: ['Clear audience'], flags: ['No rate card'], playbook: [] } };
+    case 'draft_decision': return { ok: true, data: { message: 'Hi Cara, thanks for applying…' } };
+    case 'suggest_reply': return { ok: true, data: { reply: 'Hi Ada — it goes out Friday.', needs_owner: false } };
+    case 'catch_up': return { ok: true, data: { asked: ['Payout date'], promised: ['Friday'], open: [] } };
+    case 'brief_check': return { ok: true, data: { missing: ['Usage length'], vague: [], questions: ['Can I post a Story too?'] } };
+    case 'content_review': return { ok: true, data: { checks: [{ label: 'Marked as an ad', ok: false, note: 'Add #ad' }], feedback: 'Please add #ad at the start.' } };
+    case 'roster_search': return { ok: true, data: { niches: ['Beauty'], countries: ['United Kingdom'], platforms: [], min_followers: null, max_followers: 200000, free_from: null, free_to: null, text: null } };
+    case 'explain_deal_staff': return { ok: true, data: { changed: ['Fee unchanged'], playbook: ['The Playbook doesn’t cover this'], ask_brand: ['Paid usage length?'] } };
+    case 'chase_draft': return { ok: true, data: { subject: 'Your payment', message: 'Hi Ada, £720.00 is on its way.' } };
+    case 'report_writeup': return { ok: true, data: { summary: 'The campaign went live.', highlights: [] } };
+    case 'briefing': return { ok: true, data: { headline: 'One application waiting.', first: ['Review Cara'], also: [] } };
+    default: return { ok: false, error: 'Unknown task.' };
+  }
+  if (path === '/api/ai/task') return { ok: true, data: { rationale: 'Beauty audience in the UK.' } };
   if (path === '/api/ai/apply-coach') return { ok: true, data: { tips: [{ field: 'rate_card', tip: 'Add a rate card so a manager can see where you start.' }] } };
   switch (body.task) {
     case 'explain_brief': return { ok: true, provider: 'openrouter', data: { summary: 'Glow Co wants one Instagram Reel about their serum.', make: ['1 Instagram Reel'], due: 'Content today; live in 2 days', must_include: ['Mention it is fragrance-free'], avoid: ['Medical claims'], rights: 'Organic use only.' } };

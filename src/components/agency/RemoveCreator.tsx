@@ -20,6 +20,7 @@ import { Button } from '../shared/ui';
 import { TypeToConfirm, confirmMatches } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
+import WhyTip from './WhyTip';
 
 export default function RemoveCreator({ name, userId, applicationId, campaigns, staffId, onRemoved, onCancel }: {
   name: string;
@@ -72,7 +73,7 @@ export default function RemoveCreator({ name, userId, applicationId, campaigns, 
           <p style={p}>
             {name} is on {campaigns} campaign{campaigns === 1 ? '' : 's'}, so their account can’t be deleted —
             their fees, payouts and content belong to it. Mark them inactive instead: their history stays,
-            and they drop out of the active roster.
+            and they drop out of the active roster. <WhyTip topic="cant_delete" />
           </p>
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Button onClick={() => void inactive()} disabled={busy}>

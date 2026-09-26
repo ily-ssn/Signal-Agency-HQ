@@ -32,6 +32,8 @@ import {
 } from '../shared/dashKit';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 import TodayList from '../shared/TodayList';
+import AiPanel, { AiList } from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
 import { getQueueCounts, needsToday, getIntegrationHealth, type QueueCounts, type HealthCheck } from '../../lib/admin';
 import { writeStored } from '../../lib/useStoredState';
 import { AirtableSyncPanel } from './adminKit';
@@ -122,6 +124,39 @@ export default function Overview({ user, onNavigate }: Props) {
     ];
   }, [roster]);
 
+  /**
+   * The facts the morning briefing may use — only what this page already
+   * loaded. The server discards a briefing with any number not in here.
+   */
+  const briefingFacts = useMemo(() => {
+    const now = new Date();
+    const long = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const f: Record<string, unknown> = {
+      today: now.toISOString().slice(0, 10),
+      today_long: long(now),
+      weekday: now.toLocaleDateString('en-GB', { weekday: 'long' }),
+      waiting_now: today.map(t => {
+        const q = queues[t.key];
+        const age = t.key !== 'payouts' && t.days > 0 ? `, oldest waited ${t.days} working day${t.days === 1 ? '' : 's'}` : '';
+        return `${t.text} (${t.key}: ${q?.n ?? 0} waiting${age}${t.tone === 'late' ? ', overdue' : ''})`;
+      }),
+      applications_waiting: waiting.length,
+      campaigns_running: liveCampaigns.length,
+      creators_on_roster: roster.length,
+      open_faults: openBugs.length,
+      payouts_owed: queues.payouts?.n ?? owed.length,
+    };
+    const pay = queues.payouts;
+    if (pay?.overdue) f.payouts_overdue = pay.overdue;
+    if (pay?.undated) f.payouts_without_due_date = pay.undated;
+    if (pay?.next_due) {
+      f.payouts_next_due = pay.next_due.slice(0, 10);
+      const d = new Date(`${pay.next_due.slice(0, 10)}T00:00:00`);
+      if (!Number.isNaN(d.getTime())) f.payouts_next_due_long = long(d);
+    }
+    return f;
+  }, [today, queues, waiting, liveCampaigns, roster, openBugs, owed]);
+
   const go = (p: AgencyPage) => () => onNavigate?.(p);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -179,6 +214,35 @@ export default function Overview({ user, onNavigate }: Props) {
           </p>
         )}
       </motion.header>
+
+      {/* ── Morning briefing: a draft read of the queues above, nothing more ── */}
+      <motion.div variants={rise}>
+        <AiPanel<{ headline: string; first: string[]; also: string[] }>
+          title="Morning briefing"
+          action="Brief me"
+          compact
+          note="Written from today’s queues on this page. AI can get things wrong — check it against the real thing."
+          run={() => staffAi<{ headline: string; first: string[]; also: string[] }>('briefing', { facts: briefingFacts })}
+        >
+          {b => (
+            <div>
+              <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)' }}>{b.headline}</p>
+              {b.first.length > 0 && (
+                <>
+                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Do first</p>
+                  <AiList items={b.first} />
+                </>
+              )}
+              {b.also.length > 0 && (
+                <>
+                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Also</p>
+                  <AiList items={b.also} />
+                </>
+              )}
+            </div>
+          )}
+        </AiPanel>
+      </motion.div>
 
       {/* ── Dated work today: deadlines, go-lives, payouts — and your own list ── */}
       <motion.div variants={rise}>

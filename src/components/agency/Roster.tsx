@@ -21,7 +21,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
-  Mail, X, Ban, Sparkles, UserMinus, Undo2,
+  Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2,
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { getRoster, setSignalStage, type RosterEntry } from '../../lib/db';
@@ -36,6 +36,9 @@ import { CreatorTimeline } from './adminKit';
 import { usePresenceRecord, AlsoHere } from './presence';
 import AliveIcon from '../shared/AliveIcon';
 import RemoveCreator from './RemoveCreator';
+import { AiBadge } from '../shared/AiPanel';
+import { staffAi, type RosterFilters } from '../../lib/staffAi';
+import { getCalendar, dayKey, fromKey } from '../../lib/calendar';
 
 interface Props { user: Profile }
 
@@ -59,6 +62,62 @@ function reach(c: RosterEntry): number {
   return (c.instagram_followers ?? 0) + (c.tiktok_followers ?? 0) + (c.youtube_subscribers ?? 0);
 }
 
+// ── Plain-English search ──────────────────────────────────────────────────────
+// The AI only turns words into filters; the filtering happens here, on the
+// rows already loaded, and every filter it chose is shown and removable.
+
+/** 'UK' and 'United Kingdom' are the same place; so are 'US' and 'United States'. */
+const COUNTRY_ALIASES: Record<string, string> = {
+  uk: 'united kingdom', gb: 'united kingdom', 'great britain': 'united kingdom', britain: 'united kingdom',
+  england: 'united kingdom', scotland: 'united kingdom', wales: 'united kingdom', 'northern ireland': 'united kingdom',
+  us: 'united states', usa: 'united states', america: 'united states', 'united states of america': 'united states',
+  uae: 'united arab emirates',
+};
+function normCountry(v: string): string {
+  const k = v.trim().toLowerCase().replace(/\./g, '');
+  return COUNTRY_ALIASES[k] ?? k;
+}
+function inCountry(r: RosterEntry, country: string): boolean {
+  const want = normCountry(country);
+  const where = [r.location, r.city].filter(Boolean).map(v => String(v));
+  return where.some(w => normCountry(w) === want || w.toLowerCase().includes(want)
+    || w.split(',').some(part => normCountry(part) === want));
+}
+const PLATFORM_FIELDS = {
+  instagram: { handle: 'instagram_handle', n: 'instagram_followers' },
+  tiktok: { handle: 'tiktok_handle', n: 'tiktok_followers' },
+  youtube: { handle: 'youtube_handle', n: 'youtube_subscribers' },
+} as const;
+const PLATFORM_LABEL: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+
+function shortDay(k: string): string {
+  return fromKey(k).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function matchesAi(r: RosterEntry, f: RosterFilters, busy: Set<string> | null): boolean {
+  if (f.niches.length) {
+    const theirs = [r.niche, ...(r.niches ?? [])].filter(Boolean).map(n => String(n).toLowerCase());
+    if (!f.niches.some(n => theirs.includes(n.toLowerCase()))) return false;
+  }
+  if (f.countries.length && !f.countries.some(c => inCountry(r, c))) return false;
+  for (const p of f.platforms) {
+    const field = PLATFORM_FIELDS[p as keyof typeof PLATFORM_FIELDS];
+    if (field && !r[field.handle]) return false;
+  }
+  if (f.min_followers != null || f.max_followers != null) {
+    const one = f.platforms.length === 1 ? PLATFORM_FIELDS[f.platforms[0] as keyof typeof PLATFORM_FIELDS] : undefined;
+    const n = one ? (r[one.n] ?? 0) : reach(r);
+    if (f.min_followers != null && n < f.min_followers) return false;
+    if (f.max_followers != null && n > f.max_followers) return false;
+  }
+  if (f.text) {
+    const t = f.text.toLowerCase();
+    if (![r.full_name, r.username, r.bio].some(v => String(v ?? '').toLowerCase().includes(t))) return false;
+  }
+  if (busy && busy.has(r.id)) return false;
+  return true;
+}
+
 export default function Roster({ user }: Props) {
   const [rows, setRows] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +131,64 @@ export default function Roster({ user }: Props) {
   const [toReview, setToReview] = useState<Record<string, number>>({});
   // Newest figure per creator: a kit quoting last season's numbers is flagged.
   const [ages, setAges] = useState<Record<string, string>>({});
+  // Plain-English search: the question, the filters the AI turned it into,
+  // and — for "free" — who is booked in that window.
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiFilters, setAiFilters] = useState<RosterFilters | null>(null);
+  const [bookedIds, setBookedIds] = useState<Set<string> | null>(null);
+
+  async function aiSearch() {
+    const q = aiQuery.trim();
+    if (!q || aiBusy) return;
+    setAiBusy(true); setAiError('');
+    const r = await staffAi<RosterFilters>('roster_search', { query: q, today: dayKey(new Date()) })
+      .catch(() => ({ ok: false, data: undefined, error: undefined }));
+    if (!r.ok || !r.data) {
+      setAiBusy(false);
+      setAiError(r.error ?? 'That search didn’t work this time — use the filters below.');
+      return;
+    }
+    let f = r.data;
+    let booked: Set<string> | null = null;
+    if (f.free_from && f.free_to) {
+      const from = f.free_from <= f.free_to ? f.free_from : f.free_to;
+      const to = f.free_from <= f.free_to ? f.free_to : f.free_from;
+      try {
+        const events = await getCalendar(from, to);
+        booked = new Set(events
+          .filter(e => e.booked && e.creator_id && e.starts_on <= to && e.ends_on >= from)
+          .map(e => e.creator_id as string));
+        f = { ...f, free_from: from, free_to: to };
+      } catch {
+        // No calendar, no "free" filter — say so rather than guess.
+        f = { ...f, free_from: null, free_to: null };
+        setAiError('The calendar didn’t load, so “free” wasn’t applied.');
+      }
+    }
+    setAiFilters(f);
+    setBookedIds(booked);
+    setAiBusy(false);
+  }
+  function clearAi() { setAiFilters(null); setBookedIds(null); setAiError(''); }
+  function editAi(patch: Partial<RosterFilters>) {
+    setAiFilters(f => (f ? { ...f, ...patch } : f));
+    if ('free_from' in patch) setBookedIds(null);
+  }
+  const aiChips = useMemo(() => {
+    if (!aiFilters) return [];
+    const f = aiFilters;
+    const chips: { key: string; label: string; remove: () => void }[] = [];
+    for (const n of f.niches) chips.push({ key: `n-${n}`, label: n, remove: () => editAi({ niches: f.niches.filter(x => x !== n) }) });
+    for (const c of f.countries) chips.push({ key: `c-${c}`, label: c, remove: () => editAi({ countries: f.countries.filter(x => x !== c) }) });
+    for (const p of f.platforms) chips.push({ key: `p-${p}`, label: `On ${PLATFORM_LABEL[p] ?? p}`, remove: () => editAi({ platforms: f.platforms.filter(x => x !== p) }) });
+    if (f.min_followers != null) chips.push({ key: 'min', label: `Over ${compact(f.min_followers)}`, remove: () => editAi({ min_followers: null }) });
+    if (f.max_followers != null) chips.push({ key: 'max', label: `Under ${compact(f.max_followers)}`, remove: () => editAi({ max_followers: null }) });
+    if (f.free_from && f.free_to) chips.push({ key: 'free', label: `Free ${shortDay(f.free_from)}–${shortDay(f.free_to)}`, remove: () => editAi({ free_from: null, free_to: null }) });
+    if (f.text) chips.push({ key: 'text', label: `“${f.text}”`, remove: () => editAi({ text: null }) });
+    return chips;
+  }, [aiFilters]);
 
   async function load() {
     setLoading(true);
@@ -106,12 +223,13 @@ export default function Roster({ user }: Props) {
         const has = r.niche === niche || (r.niches ?? []).includes(niche);
         if (!has) return false;
       }
+      if (aiFilters && !matchesAi(r, aiFilters, aiFilters.free_from ? bookedIds : null)) return false;
       if (!q) return true;
       return [r.full_name, r.email, r.username, r.location, r.city, r.niche,
               r.instagram_handle, r.tiktok_handle, r.youtube_handle]
         .some(v => String(v ?? '').toLowerCase().includes(q));
     });
-  }, [rows, query, filter, niche, ages]);
+  }, [rows, query, filter, niche, ages, aiFilters, bookedIds]);
 
   const totals = useMemo(() => ({
     people: rows.filter(r => r.signal_stage !== 'inactive').length,
@@ -169,6 +287,80 @@ export default function Roster({ user }: Props) {
 
       {/* Find somebody */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S[3], marginBottom: S[5] }}>
+        {/* Plain English → filters. The AI picks filters; the page applies them, visibly. */}
+        <div style={{ borderRadius: 16, border: `1px solid ${F.line}`, background: F.surface, padding: 12 }}>
+          <form
+            onSubmit={e => { e.preventDefault(); void aiSearch(); }}
+            style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}
+          >
+            <AiBadge />
+            <label htmlFor="roster-ai-search" style={{ fontSize: 13.5, fontWeight: 700, color: F.text }}>Search in plain English</label>
+            <div style={{ display: 'flex', gap: S[2], width: '100%' }}>
+              <input
+                id="roster-ai-search"
+                value={aiQuery}
+                onChange={e => setAiQuery(e.target.value)}
+                placeholder="UK beauty creators free next week under 50k"
+                style={{
+                  flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box',
+                  background: F.raised, border: `1px solid ${F.line}`, borderRadius: R.control,
+                  padding: `0 ${S[3]}px`, fontSize: 15, color: F.text, fontFamily: 'inherit', outline: 'none',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={aiBusy || aiQuery.trim().length < 3}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 16px', borderRadius: 999,
+                  border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+                  fontSize: 13.5, fontWeight: 700, cursor: aiBusy ? 'wait' : 'pointer', fontFamily: 'inherit', flexShrink: 0,
+                }}
+              >
+                {aiBusy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
+                {aiBusy ? 'Searching…' : 'Search'}
+              </button>
+            </div>
+          </form>
+          {aiError && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: F.faint }}>{aiError}</p>}
+          {aiFilters && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+              {aiChips.length === 0 && <span style={{ fontSize: 13, color: F.faint }}>No filters came out of that search.</span>}
+              {aiChips.map(c => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={c.remove}
+                  aria-label={`Remove filter ${c.label}`}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, padding: '0 10px',
+                    borderRadius: R.pill, border: `1px solid ${F.line}`, background: F.raised, color: F.text,
+                    fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  }}
+                >
+                  {c.label} <X size={12} aria-hidden style={{ color: F.faint }} />
+                </button>
+              ))}
+              <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: F.dim, marginLeft: 4 }}>
+                {loading ? '' : `${shown.length} match`}
+              </span>
+              <button
+                type="button"
+                onClick={clearAi}
+                style={{
+                  background: 'none', border: 'none', color: F.accentText, cursor: 'pointer', padding: '6px 4px',
+                  fontFamily: 'inherit', fontSize: 13, textDecoration: 'underline', textUnderlineOffset: 3,
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          )}
+          {aiFilters && (
+            <p style={{ margin: '8px 0 0', fontSize: 11.5, color: F.faint }}>
+              AI turned your words into these filters — check them. Remove any that are wrong.
+            </p>
+          )}
+        </div>
         <div style={{ position: 'relative' }}>
           <Search size={16} aria-hidden style={{
             position: 'absolute', left: S[4], top: '50%', transform: 'translateY(-50%)', color: F.faint,
@@ -219,7 +411,7 @@ export default function Roster({ user }: Props) {
           </p>
           {rows.length > 0 && (
             <button
-              onClick={() => { setQuery(''); setFilter('all'); setNiche(''); }}
+              onClick={() => { setQuery(''); setFilter('all'); setNiche(''); clearAi(); }}
               style={{
                 background: 'none', border: 'none', color: F.accentText, cursor: 'pointer',
                 fontFamily: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3,

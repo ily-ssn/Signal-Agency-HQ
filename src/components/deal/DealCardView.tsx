@@ -21,9 +21,12 @@ import { CalendarClock } from 'lucide-react';
 import { relTime } from '../../lib/relTime';
 import AiPanel, { AiList } from '../shared/AiPanel';
 import { creatorAi, type DealExplained } from '../../lib/creatorAi';
+import { staffAi } from '../../lib/staffAi';
+import WhyTip from '../agency/WhyTip';
 import './deal.css';
 
 type Viewer = 'brand' | 'creator' | 'signal';
+type DealExplainedStaff = { changed: string[]; playbook: string[]; ask_brand: string[] };
 
 const PARTY = (p: string, card: DealCard) =>
   p === 'brand' ? card.brand_company : p === 'signal' ? 'Signal' : (card.creator?.name.split(' ')[0] ?? 'Creator');
@@ -94,6 +97,15 @@ export default function DealCardView({ card, viewer, onRespond, activeCampaigns 
     });
   }
 
+  // "Read this counter" (Signal staff only): same inputs, staff task. No clashes, no fee judgement.
+  function explainDealStaff() {
+    const changes = priorTerms ? diffTerms(priorTerms, card.terms).map(m => ({ label: m.label, from: m.from, to: m.to })) : [];
+    return staffAi<DealExplainedStaff>('explain_deal_staff', {
+      terms: termRows(card.terms).map(r => ({ label: r.label, value: r.value })),
+      changes,
+    });
+  }
+
   async function go(action: DealAction, terms?: DealTerms) {
     setBusy(action); setError('');
     try {
@@ -154,7 +166,7 @@ export default function DealCardView({ card, viewer, onRespond, activeCampaigns 
           <dl className="dc-rows">
             {termRows(card.terms).map(r => (
               <div key={r.key} className={`dc-row ${changedKeys.has(r.key) && card.turn !== null ? 'dc-row--changed' : ''}`}>
-                <dt>{r.label}</dt><dd>{r.value}</dd>
+                <dt>{r.label}{viewer === 'signal' && r.key === 'exclusivity' && <> <WhyTip topic="exclusivity" /></>}{viewer === 'signal' && r.key === 'usage' && <> <WhyTip topic="paid_usage" /></>}</dt><dd>{r.value}</dd>
               </div>
             ))}
           </dl>
@@ -175,6 +187,21 @@ export default function DealCardView({ card, viewer, onRespond, activeCampaigns 
                   {d.plain.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>In plain words</strong><AiList items={d.plain} /></div>}
                   {d.changed.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>What changed</strong><AiList items={d.changed} /></div>}
                   {d.watch.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Worth a second look</strong><AiList items={d.watch} tone="warn" /></div>}
+                </div>
+              )}
+            </AiPanel>
+          </div>
+        )}
+
+        {viewer === 'signal' && (
+          <div style={{ padding: '0 24px 18px' }}>
+            <AiPanel<DealExplainedStaff> title="Read this counter" action="Explain" run={explainDealStaff}
+              note="AI can get things wrong — check it against the terms above. It won’t name or judge a fee.">
+              {d => (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {d.changed.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>What changed</strong><AiList items={d.changed} /></div>}
+                  {d.playbook.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>What the Playbook says</strong><AiList items={d.playbook} /></div>}
+                  {d.ask_brand.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Worth asking the brand</strong><AiList items={d.ask_brand} /></div>}
                 </div>
               )}
             </AiPanel>

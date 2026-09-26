@@ -25,6 +25,10 @@ import type { Profile } from '../../types';
 import { createOpportunity } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
 import { Card, Button } from '../shared/ui';
+import AiPanel, { AiList } from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
+
+type BriefCheck = { missing: string[]; vague: string[]; questions: string[] };
 
 interface Props {
   user: Profile;
@@ -296,7 +300,30 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
           </Field>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-6)', flexWrap: 'wrap' }}>
+        {/* AI check — reads the form, never fills it, never blocks saving. */}
+        <div style={{ marginTop: 'var(--s-6)' }}>
+          <AiPanel<BriefCheck> title="Check this brief" action="Check"
+            run={() => staffAi<BriefCheck>('brief_check', { brief: {
+              title: d.title, brand: d.brand_name, objective: d.objective, target_audience: d.target_audience,
+              market: d.target_market, product_service: d.product_service, deadline: d.deadline,
+              usage_duration: d.usage_duration, usage_territory: d.usage_territory,
+              exclusivity_category: d.exclusivity_category, exclusivity_duration: d.exclusivity_duration,
+              required_messages: d.required_messages, prohibited_claims: d.prohibited_claims,
+              reporting_expected: d.reporting_expected,
+            } })}
+            note="AI can get things wrong — it only checks. Nothing is filled in, and you can save either way.">
+            {r => (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {r.missing.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Missing</strong><AiList items={r.missing} tone="warn" /></div>}
+                {r.vague.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Vague</strong><AiList items={r.vague} /></div>}
+                {r.questions.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Creators will ask</strong><AiList items={r.questions} /></div>}
+                {!r.missing.length && !r.vague.length && !r.questions.length && <span>Nothing obvious missing.</span>}
+              </div>
+            )}
+          </AiPanel>
+        </div>
+
+        <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-4)', flexWrap: 'wrap' }}>
           <Button onClick={() => void save()} disabled={saving || !d.title.trim() || !d.brand_name.trim()}>
             <Check size={15} strokeWidth={2.2} aria-hidden />
             {saving ? 'Saving…' : 'Create campaign'}

@@ -349,7 +349,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                               </button>
                             )}
                           </div>
-                          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>AI can get things wrong — your manager has the final word.</p>
+                          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>{searchCrm ? 'AI can get things wrong — the Playbook and Shayne have the final word.' : 'AI can get things wrong — your manager has the final word.'}</p>
                         </>
                       )}
                   </div>

@@ -22,10 +22,10 @@
  * manager away from a half-finished review.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, Check, ExternalLink, Info, Mail, MapPin, MessageSquareWarning,
-  Phone, RotateCcw, Trash2, UserMinus, X,
+  Phone, RotateCcw, Trash2, UserMinus, X, Loader2,
 } from 'lucide-react';
 import type { PendingRegistration, Profile } from '../../types';
 import { APPLICATION_STATUS_LABEL, CREATOR_TYPE_LABEL } from '../../types';
@@ -39,6 +39,10 @@ import { AlsoHere, usePresenceRecord } from './presence';
 import { withUndo, toast } from '../shared/Toaster';
 import { getSavedReplies, fillReply } from '../../lib/admin';
 import { queuesChanged } from '../../lib/admin';
+import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
+import WhyTip from './WhyTip';
+import { staffAi, type Readout } from '../../lib/staffAi';
+import type { AiResult } from '../../lib/creatorAi';
 
 interface Props {
   application: PendingRegistration;
@@ -211,6 +215,54 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     { kind: 'youtube' as const, handle: a.youtube_handle, url: a.youtube_url, label: 'YouTube', followers: a.youtube_subscribers },
   ].filter(s => s.handle || s.url)), [a]);
 
+  /**
+   * What the AI reads: the application as this page shows it, minus contact
+   * details (email, phone) — it has no need of them. It reads and drafts;
+   * the manager decides and sends.
+   */
+  const aiFacts = useMemo(() => ({
+    name: a.display_name || a.full_name, bio: a.bio,
+    city: a.city, country: a.country,
+    creator_type: a.creator_type ? CREATOR_TYPE_LABEL[a.creator_type] : null,
+    instagram: a.instagram_handle, instagram_followers: a.instagram_followers,
+    tiktok: a.tiktok_handle, tiktok_followers: a.tiktok_followers,
+    youtube: a.youtube_handle, youtube_subscribers: a.youtube_subscribers,
+    portfolio: a.portfolio_url, media_kit: a.media_kit_url,
+    primary_niche: a.primary_niche, niches: a.niches, formats: a.content_formats, languages: a.languages,
+    rate_card: a.rate_card, wants: a.preferred_campaign_types, likes_working_with: a.preferred_brand_categories,
+    excluded_categories: a.excluded_categories, previous_brands: a.previous_brands, dream_brands: a.dream_brands,
+    available_for_paid: a.available_for_paid,
+    average_views: a.average_views, audience_age_range: a.audience_age_range,
+    audience_gender_split: a.audience_gender_split, audience_countries: a.audience_countries,
+  }), [a]);
+
+  // "Draft it for me" in the decline / more-info panels. Fills the textarea
+  // with a draft the manager edits; it never sends anything.
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  useEffect(() => { setDraftError(''); }, [pending]);
+  const draftIt = useCallback(async (kind: 'decline' | 'more_info') => {
+    setDrafting(true); setDraftError('');
+    const notes = [note.trim(), message.trim()].filter(Boolean).join('\n');
+    const r = await staffAi<{ message: string }>('draft_decision', { kind, application: aiFacts, notes }).catch((): AiResult<{ message: string }> => ({ ok: false }));
+    setDrafting(false);
+    if (r.ok && r.data?.message) setMessage(r.data.message);
+    else setDraftError(r.error ?? 'No draft this time — write it yourself.');
+  }, [aiFacts, note, message]);
+
+  const draftButton = (kind: 'decline' | 'more_info') => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '0 0 var(--s-2)' }}>
+      <button type="button" onClick={() => void draftIt(kind)} disabled={drafting || busy}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999, border: '1px solid var(--accent)',
+                 background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, cursor: drafting ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+        <AiBadge />
+        {drafting ? <><Loader2 size={13} className="animate-spin" aria-hidden /> Drafting…</> : 'Draft it for me'}
+      </button>
+      <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>A draft for you to edit — nothing is sent until you send it.</span>
+      {draftError && <span role="alert" style={{ fontSize: 12.5, color: 'var(--text-faint)', width: '100%' }}>{draftError}</span>}
+    </div>
+  );
+
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', marginBottom: 'var(--s-4)', flexWrap: 'wrap' }}>
@@ -287,6 +339,34 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
           </p>
         )}
       </Card>
+
+      {/* ── AI read-out: a reading aid, never a verdict ── */}
+      <div style={{ marginBottom: 'var(--s-4)' }}>
+        <AiPanel<Readout>
+          title="Read-out"
+          action="Read this application"
+          note="A read-out, not a decision. AI can get things wrong — check it against the application."
+          run={() => staffAi<Readout>('application_readout', { application: aiFacts })}
+        >
+          {d => (
+            <>
+              <p style={{ margin: 0 }}>{d.summary}</p>
+              {d.strengths.length > 0 && (<>
+                <p style={{ margin: '10px 0 0', fontSize: 12, fontWeight: 800, color: 'var(--text-primary)' }}>Strengths</p>
+                <AiList items={d.strengths} />
+              </>)}
+              {d.flags.length > 0 && (<>
+                <p style={{ margin: '10px 0 0', fontSize: 12, fontWeight: 800, color: 'var(--warning)' }}>Flags</p>
+                <AiList items={d.flags} tone="warn" />
+              </>)}
+              {d.playbook.length > 0 && (<>
+                <p style={{ margin: '10px 0 0', fontSize: 12, fontWeight: 800, color: 'var(--text-primary)' }}>Against the Playbook</p>
+                <AiList items={d.playbook} />
+              </>)}
+            </>
+          )}
+        </AiPanel>
+      </div>
 
       {/* ── Go and look at them ── */}
       <Section title="Where to look">
@@ -449,12 +529,15 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               <Button onClick={() => void openApprove()} disabled={busy}>
                 <Check size={15} strokeWidth={2.4} aria-hidden /> Approve
               </Button>
+              <WhyTip topic="approve" />
               <Button tone="secondary" onClick={() => setPending('info')} disabled={busy}>
                 <Info size={14} strokeWidth={2} aria-hidden /> Request more information
               </Button>
+              <WhyTip topic="more_info" />
               <Button tone="ghost" onClick={() => setPending('decline')} disabled={busy}>
                 <X size={14} strokeWidth={2} aria-hidden /> Decline
               </Button>
+              <WhyTip topic="decline" />
             </div>
           )}
 
@@ -505,6 +588,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 This goes straight to them and reopens their application so they can
                 answer. Be specific about what is missing.
               </p>
+              {draftButton('more_info')}
               <textarea value={message} onChange={e => setMessage(e.target.value)}
                 placeholder="Could you add a rate card, and the link to your TikTok?"
                 aria-label="What information is needed" style={AREA} />
@@ -531,6 +615,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 simply incomplete, ask for more information instead — declining is
                 harder to undo than asking.
               </p>
+              {draftButton('decline')}
               <textarea value={message} onChange={e => setMessage(e.target.value)}
                 placeholder="Optional. Shown to the creator." aria-label="Reason for declining" style={AREA} />
               <div style={{ marginTop: 'var(--s-2)' }}>

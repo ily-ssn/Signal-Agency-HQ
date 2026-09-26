@@ -12,7 +12,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 export interface AiResult<T> { ok: boolean; data?: T; provider?: string; error?: string }
 
-async function post<T>(path: string, body: unknown): Promise<AiResult<T>> {
+export async function post<T>(path: string, body: unknown): Promise<AiResult<T>> {
   if (!isSupabaseConfigured) return { ok: false, error: 'The assistant isn’t available here.' };
   try {
     const { data: { session } } = await supabase.auth.getSession();

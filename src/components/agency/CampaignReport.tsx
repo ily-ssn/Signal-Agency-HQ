@@ -20,10 +20,12 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, ExternalLink } from 'lucide-react';
+import { BarChart3, Check, Copy, ExternalLink } from 'lucide-react';
 import { getCampaignReport, type CampaignReport as Report } from '../../lib/db';
 import { formatPence } from '../../lib/commission';
 import { Card, Button, Skeleton } from '../shared/ui';
+import AiPanel, { AiList } from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
 
 interface Props { opportunityId: string }
 
@@ -47,6 +49,58 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
       {hint && (
         <p style={{ fontSize: 10.5, color: 'var(--text-faint)', margin: '1px 0 0' }}>{hint}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The report's own figures, exactly as the page shows them (and the exact
+ * count beside each abbreviated one). The server discards a write-up that
+ * uses any number not in here, so nothing can be calculated or rounded anew.
+ */
+function reportFacts(report: Report): Record<string, unknown> {
+  const t = report.totals;
+  const f: Record<string, unknown> = {
+    campaign: report.title,
+    brand: report.brand_name ?? undefined,
+    creators_confirmed: t.creators,
+    creators_reported: t.reported,
+    partial: t.reported < t.creators ? `yes — only ${t.reported} of ${t.creators} creators have reported, so totals are partial` : undefined,
+    posts_live: report.creators.filter(c => !!c.live_url).length,
+  };
+  const add = (key: string, n: number) => { if (n) { f[key] = n.toLocaleString('en-GB'); f[`${key}_as_shown`] = compact(n); } };
+  add('views', t.views);
+  add('reach', t.reach);
+  add('impressions', t.impressions);
+  add('engagements', t.engagements);
+  add('clicks', t.clicks);
+  if (t.spendPence) f.spend = formatPence(t.spendPence);
+  if (report.cpmPence != null) f.cpm = formatPence(report.cpmPence);
+  if (report.engagementRate != null) f.engagement_rate = `${report.engagementRate.toFixed(2)}%`;
+  return f;
+}
+
+function WriteUp({ data }: { data: { summary: string; highlights: string[] } }) {
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState('');
+  async function copy() {
+    const text = [data.summary, ...data.highlights.map(h => `• ${h}`)].join('\n');
+    try { await navigator.clipboard.writeText(text); setCopied(true); setErr(''); }
+    catch { setErr('Copy did not work — select the text instead.'); }
+  }
+  return (
+    <div>
+      <p style={{ margin: 0, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{data.summary}</p>
+      <AiList items={data.highlights} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+        <button type="button" onClick={() => void copy()}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999,
+                   border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+                   fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+        </button>
+        {err && <span role="alert" style={{ fontSize: 12, color: 'var(--text-faint)' }}>{err}</span>}
+      </div>
     </div>
   );
 }
@@ -114,6 +168,18 @@ export default function CampaignReport({ opportunityId }: Props) {
               label="Engagement"
               value={report.engagementRate != null ? `${report.engagementRate.toFixed(2)}%` : '—'}
             />
+          </div>
+
+          <div style={{ marginBottom: 'var(--s-4)' }}>
+            <AiPanel<{ summary: string; highlights: string[] }>
+              title="Write the summary"
+              action="Draft"
+              compact
+              note="Every number comes from this report. A draft — check it before it goes to the brand."
+              run={() => staffAi<{ summary: string; highlights: string[] }>('report_writeup', { facts: reportFacts(report) })}
+            >
+              {data => <WriteUp data={data} />}
+            </AiPanel>
           </div>
 
           <div style={{ display: 'grid', gap: 'var(--s-2)' }}>

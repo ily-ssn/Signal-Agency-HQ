@@ -1897,6 +1897,12 @@ export interface CreatorCampaignView extends CampaignCreator {
   campaign_brand: string;
   campaign_stage: CampaignStage;
   campaign_deadline: string | null;
+  /** The brief's own words (016), for explaining briefs and checking drafts. */
+  description?: string | null;
+  objective?: string | null;
+  required_messages?: string | null;
+  prohibited_claims?: string | null;
+  campaign_end?: string | null;
   /** Rights come from the campaign, where 006 already made them first-class. */
   usage_organic?: boolean | null;
   usage_paid_media?: boolean | null;

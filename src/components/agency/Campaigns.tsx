@@ -43,6 +43,8 @@ import InviteCreators from './InviteCreators';
 import ShareLinks from './ShareLinks';
 import DealTerms from './DealTerms';
 import CampaignReport from './CampaignReport';
+import { AiBadge } from '../shared/AiPanel';
+import { matchRationale } from '../../lib/staffAi';
 import {
   Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT,
 } from '../shared/ui';
@@ -164,7 +166,7 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
 // ── Candidate row ──────────────────────────────────────────────
 
 function CandidateRow({
-  c, user, busy, onRun, onShortlist, onUnshortlist, onSelect, onDecline, onSaved,
+  c, user, busy, onRun, onShortlist, onUnshortlist, onSelect, onDecline, onSaved, campaign,
 }: {
   // This tsconfig has no `strict`, so React's implicit `key` is not folded
   // into props types and tsc reports it as an unknown prop. Declared, as the
@@ -180,11 +182,31 @@ function CandidateRow({
   onDecline: () => void;
   /** Reload after terms change, so the row shows what was stored. */
   onSaved: () => void;
+  /** The brief, for the AI "Why they fit" line. Optional — absent, no button. */
+  campaign?: Opportunity | null;
 }) {
   const [open, setOpen] = useState(false);
   const [rationale, setRationale] = useState('');
   const cc = c.campaign_creator;
   const state = cc?.state ?? null;
+  // AI "Why they fit": shown under the row, never saved. Failure just says so.
+  const [fit, setFit] = useState<{ busy: boolean; text: string; error: string }>({ busy: false, text: '', error: '' });
+  async function whyTheyFit() {
+    if (!campaign) return;
+    setFit({ busy: true, text: '', error: '' });
+    try {
+      const r = await matchRationale({
+        campaignTitle: campaign.title,
+        objective: campaign.objective ?? undefined,
+        targetAudience: campaign.target_audience ?? undefined,
+        creatorNiche: c.niche ?? undefined,
+        creatorAudienceSize: reach(c) ? `${compact(reach(c))} followers` : undefined,
+      });
+      setFit(r.ok && r.data ? { busy: false, text: r.data.rationale, error: '' } : { busy: false, text: '', error: r.error ?? 'No suggestion this time.' });
+    } catch {
+      setFit({ busy: false, text: '', error: 'No suggestion this time.' });
+    }
+  }
 
   return (
     <Card style={{ padding: 'var(--s-4) var(--s-5)' }}>
@@ -239,6 +261,31 @@ function CandidateRow({
             <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '8px 0 0', lineHeight: 1.6 }}>
               {cc.match_rationale}
             </p>
+          )}
+
+          {cc && !cc.match_rationale && campaign && (
+            <div style={{ margin: '8px 0 0' }}>
+              {!fit.text && (
+                <button type="button" onClick={() => void whyTheyFit()} disabled={fit.busy}
+                  aria-label={`Why ${c.full_name} fits — AI suggestion`}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 10px 0 4px',
+                    background: 'none', border: '1px solid var(--border)', borderRadius: 999, cursor: fit.busy ? 'default' : 'pointer',
+                    fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'inherit',
+                  }}>
+                  <AiBadge /> {fit.busy ? 'Thinking…' : 'Why they fit'}
+                </button>
+              )}
+              {fit.text && (
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                  <AiBadge /> <span>{fit.text}</span>
+                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-faint)', marginTop: 4 }}>
+                    AI suggestion, not saved — check it before using it.
+                  </span>
+                </div>
+              )}
+              {fit.error && <p role="status" style={{ fontSize: 12, color: 'var(--text-faint)', margin: '4px 0 0' }}>{fit.error}</p>}
+            </div>
           )}
 
           {/*
@@ -719,6 +766,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
               }))}
               onDecline={() => void run(() => declineCreatorForCampaign(id, c.creator_id))}
               onSaved={() => void load()}
+              campaign={campaign}
             />
           ))}
         </div>

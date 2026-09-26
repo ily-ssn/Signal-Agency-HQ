@@ -18,7 +18,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BanknoteArrowUp, Check, RotateCcw, Wallet } from 'lucide-react';
+import { BanknoteArrowUp, Check, Copy, Loader2, RotateCcw, Wallet, X } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   getPayouts, setPayoutStatus, setPayoutDue, type PayoutStatus, type PayoutWithCreator,
@@ -27,6 +27,9 @@ import { formatPence } from '../../lib/commission';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip } from '../shared/ui';
 import { queuesChanged } from '../../lib/admin';
 import { navigate } from '../../lib/router';
+import { staffAi } from '../../lib/staffAi';
+import { AiBadge } from '../shared/AiPanel';
+import WhyTip from './WhyTip';
 
 interface Props { user: Profile }
 
@@ -50,6 +53,112 @@ const STATUS_TONE: Record<PayoutStatus, string> = {
 function isOverdue(r: PayoutWithCreator): boolean {
   if (!r.due_on || r.status === 'sent' || r.status === 'cancelled') return false;
   return r.due_on < new Date().toISOString().slice(0, 10);
+}
+
+/** "Tuesday 29 September 2026" — the form a person would write in a message. */
+function longDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso
+    : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/**
+ * A DRAFT update to the creator about their payment. Nothing is sent and
+ * nothing is marked: a person copies it, edits it, and sends it themselves.
+ * Every figure the draft may use is passed in the facts — the server discards
+ * a draft that contains any number that is not there.
+ */
+function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const [draft, setDraft] = useState<{ subject: string; message: string } | null>(null);
+  const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  async function run() {
+    setState('busy'); setErr(''); setCopied(false);
+    const facts: Record<string, unknown> = {
+      creator_first_name: (row.creator_name || '').split(' ')[0] || 'there',
+      amount: formatPence(row.net_pence, row.currency),
+      campaign: row.campaign_title ?? undefined,
+      status: STATUS_LABEL[row.status],
+      overdue: isOverdue(row) ? 'yes — past the agreed due date' : undefined,
+    };
+    if (row.due_on) { facts.due_on = row.due_on; facts.due_on_long = longDate(row.due_on); }
+    else facts.due_on = 'not recorded — do not give a date';
+    try {
+      const r = await staffAi<{ subject: string; message: string }>('chase_draft', { kind: 'payout_update', facts });
+      if (r.ok && r.data?.message) { setDraft(r.data); setState('done'); }
+      else { setErr(r.error ?? 'No draft this time.'); setState('failed'); }
+    } catch {
+      setErr('No draft this time.'); setState('failed');
+    }
+  }
+
+  async function copy() {
+    if (!draft) return;
+    const text = draft.subject ? `${draft.subject}\n\n${draft.message}` : draft.message;
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setErr('Copy did not work — select the text instead.'); }
+  }
+
+  const btn: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999,
+    border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+    fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+  };
+
+  if (state === 'idle') {
+    return (
+      <button type="button" onClick={() => void run()} style={btn}>
+        <AiBadge /> Draft update to creator
+      </button>
+    );
+  }
+
+  return (
+    <section aria-label={`Draft update to ${row.creator_name}`} style={{
+      flex: '1 1 100%', marginTop: 'var(--s-2)', borderRadius: 16, border: '1px solid var(--border)',
+      background: 'var(--bg-surface)', padding: 12,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <AiBadge />
+        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
+          Update to {row.creator_name}
+        </span>
+        {state === 'busy' && (
+          <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-faint)' }}>
+            <Loader2 size={14} className="animate-spin" aria-hidden /> Drafting…
+          </span>
+        )}
+        {(state === 'done' || state === 'failed') && (
+          <button type="button" onClick={() => void run()} aria-label="Draft again" title="Draft again"
+            style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
+            <RotateCcw size={14} />
+          </button>
+        )}
+        <button type="button" onClick={() => { setState('idle'); setDraft(null); setErr(''); }} aria-label="Close draft" title="Close"
+          style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
+          <X size={14} />
+        </button>
+      </div>
+      {state === 'done' && draft && (
+        <div style={{ marginTop: 10, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          {draft.subject && (
+            <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)' }}>{draft.subject}</p>
+          )}
+          <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.message}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+            <button type="button" onClick={() => void copy()} style={btn}>
+              {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+            </button>
+            <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
+              A draft only — nothing is sent. Check it, then send it yourself.
+            </span>
+          </div>
+        </div>
+      )}
+      {err && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--text-faint)' }}>{err}</p>}
+    </section>
+  );
 }
 
 export default function Payouts({ user }: Props) {
@@ -206,6 +315,7 @@ export default function Payouts({ user }: Props) {
                         }}
                       />
                     </label>
+                    <WhyTip topic="payout_due" />
                     {!r.due_on && (
                       <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>No due date recorded</span>
                     )}
@@ -230,6 +340,7 @@ export default function Payouts({ user }: Props) {
                         Schedule
                       </Button>
                     )}
+                    {(r.status === 'owed' || r.status === 'scheduled') && <PayoutUpdateDraft row={r} />}
                   </div>
                 )}
 

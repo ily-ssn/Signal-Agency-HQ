@@ -8,6 +8,7 @@ import { TEMPLATES as EMAIL_TEMPLATES, esc } from './emails.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './creator-ai.js';
+import { runStaffTask } from './staff-ai.js';
 import { applySync, type SyncRow } from './airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
@@ -547,6 +548,42 @@ app.post('/api/ai/vision', aiLimiter, verifyAuth, approvedMember, aiAccountLimit
   } catch (err) {
     console.error('[ai/vision]', (err as Error).message);
     return res.json({ ok: false, error: 'Couldn’t read that screenshot right now — type the figures in instead.' });
+  }
+});
+
+// ── AI for the team ──────────────────────────────────────────────────────────
+/**
+ * Staff tasks (staff-ai.ts). Each reads the Playbook (054) — Signal's own
+ * words on how it works — so a new team member gets the owner's judgement,
+ * not a generic assistant's. Cached for a minute; an edit shows up quickly.
+ */
+let playbookCache: { at: number; text: string } | null = null;
+async function loadPlaybook(): Promise<string> {
+  if (playbookCache && Date.now() - playbookCache.at < 60_000) return playbookCache.text;
+  const { data, error } = await supabase.from('playbook_entries').select('title, body, position').neq('body', '').order('position');
+  if (error) { console.error('[playbook]', error.message); return playbookCache?.text ?? ''; }
+  const text = (data ?? []).map(r => `## ${r.title}\n${String(r.body).slice(0, 4000)}`).join('\n\n').slice(0, 20000);
+  playbookCache = { at: Date.now(), text };
+  return text;
+}
+
+app.post('/api/ai/staff', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (req, res) => {
+  const { task, input } = req.body ?? {};
+  const userId = (req as AuthRequest).verifiedUser?.id ?? null;
+  try {
+    const playbook = await loadPlaybook();
+    const result = await runStaffTask(String(task ?? ''), (input && typeof input === 'object') ? input : {}, {
+      playbook,
+      // Gaps go on the owner's list: the Playbook page shows them.
+      logQuestion: async q => {
+        if (!userId) return;
+        await supabase.from('playbook_questions').insert({ question: q.slice(0, 500), asked_by: userId });
+      },
+    });
+    return res.json(result);
+  } catch (err) {
+    console.error('[ai/staff]', task, (err as Error).message);
+    return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
   }
 });
 

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange } from 'lucide-react';
+import { staffAi } from '../../lib/staffAi';
+import { getCalendar, dayKey, addDays } from '../../lib/calendar';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -46,6 +48,7 @@ const CrmBrands              = React.lazy(lazyRetry(() => import('./crm/Brands')
 const CrmGeneric             = React.lazy(lazyRetry(() => import('./crm/GenericTable')));
 const FollowUps              = React.lazy(lazyRetry(() => import('./crm/FollowUps')));
 const Schedule               = React.lazy(lazyRetry(() => import('./Schedule')));
+const Playbook               = React.lazy(lazyRetry(() => import('./Playbook')));
 const CrmCalendar            = React.lazy(lazyRetry(() => import('./crm/Calendar')));
 const Proposals              = React.lazy(lazyRetry(() => import('../deal/Proposals')));
 const MyProfile              = React.lazy(lazyRetry(() => import('./MyProfile')));
@@ -70,6 +73,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'deal-cards':   Handshake,
   'slot-inventory': CalendarDays,
   schedule:        CalendarRange,
+  playbook:        BookOpen,
   'my-profile':   UserRound,
   // Signal Management — the Airtable CRM
   'crm-creators':     Users,
@@ -284,6 +288,25 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     help: () => setHelpOpen(true),
   });
 
+  /**
+   * Ask Signal (staff): answered from the Playbook plus today's facts —
+   * queues and what's booked this week. What the Playbook can't answer is
+   * logged for the owner (054 playbook_questions).
+   */
+  const askStaff = async (question: string) => {
+    const today = dayKey(new Date());
+    const events = await getCalendar(today, addDays(today, 7)).catch(() => []);
+    const snapshot = {
+      today,
+      queues: Object.entries(queues).map(([k, v]) => `${k}: ${(v as { n?: number })?.n ?? 0}`).join(', '),
+      this_week: events.map(e => `${e.starts_on}: ${e.detail} — ${e.title}${e.creator_name ? ` (${e.creator_name})` : ''}`).slice(0, 25),
+    };
+    const r = await staffAi<{ answer: string; covered: boolean; page: string | null }>('ask_staff', { question, snapshot });
+    return r.ok && r.data
+      ? { ok: true, data: { answer: r.data.covered ? r.data.answer : `${r.data.answer} (Added to the Playbook’s open questions.)`, page: r.data.page, handoff: false } }
+      : { ok: false, error: r.error };
+  };
+
   function markAllRead() {
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     // Persisted: a read that only lived in this component came back unread
@@ -385,6 +408,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
       case 'deal-cards':    return <S fallback={F}><Proposals viewer="signal" openId={route.id} /></S>;
+      case 'playbook':      return <S fallback={F}><Playbook user={user} /></S>;
       case 'schedule':      return <S fallback={F}><Schedule onNavigate={(p, id) => { if (isAppPage(p)) navigate(p as AgencyPage, id); }} /></S>;
       case 'slot-inventory': return <S fallback={F}><SlotInventory user={user} /></S>;
       case 'my-profile':    return <S fallback={F}><MyProfile user={user} onSaved={setUser} /></S>;
@@ -908,6 +932,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               setPaletteOpen(false);
             }}
             pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.system === 'airtable' ? `${n.label} (Airtable)` : n.label }))}
+            askSignal={askStaff}
             // Staff only. The server refuses a creator regardless, but there
             // is no reason to make the request.
             searchCrm

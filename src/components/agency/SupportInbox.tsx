@@ -16,11 +16,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { MessageCircle, SendHorizonal } from 'lucide-react';
+import { MessageCircle, SendHorizonal, Sparkles, Loader2 } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   listSupportThreads, getSupportThread, sendSupportMessage,
   markSupportThreadRead, subscribeToSupportThread, getProfile, getCreatorPayouts,
+  getCreatorCampaigns, getMyPayouts,
   type SupportThread, type SupportMessage,
 } from '../../lib/db';
 import type { Deal } from '../../types';
@@ -28,6 +29,8 @@ import { flagForLocation } from '../../lib/countries';
 import { Page, PageHeader, Card, Skeleton, EmptyState, EASE_OUT } from '../shared/ui';
 import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, usePresenceRecord } from './presence';
+import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
 
 interface Props { user: Profile }
 
@@ -62,6 +65,13 @@ export default function SupportInbox({ user }: Props) {
   const [who, setWho] = useState<Profile | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+  // AI drafts only: a suggestion lands in the reply box for a person to edit
+  // and send. Nothing here sends on its own.
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState('');
+  const [needsOwner, setNeedsOwner] = useState(false);
+  const openRef = useRef<string | null>(null);
+  openRef.current = openId;
 
   const loadThreads = useCallback(async () => {
     const rows = await listSupportThreads();
@@ -99,6 +109,7 @@ export default function SupportInbox({ user }: Props) {
 
   useEffect(() => {
     if (openId) void loadThread(openId);
+    setSuggestNote(''); setNeedsOwner(false);
   }, [openId, loadThread]);
 
   useEffect(() => {
@@ -130,12 +141,58 @@ export default function SupportInbox({ user }: Props) {
       setDraft(text);
       setError("That didn't send. Try again.");
     } else {
+      setNeedsOwner(false);
       await loadThread(openId);
     }
     setSending(false);
   }
 
   const open = threads.find(t => t.creator_id === openId) ?? null;
+
+  /** The last 20 messages, in the shape the staff AI reads. */
+  function aiMessages() {
+    return messages.filter(m => !m.id.startsWith('pending-')).slice(-20)
+      .map(m => ({ body: m.body, from_staff: m.from_support }));
+  }
+
+  /** Facts the reply may lean on — cheap reads only, first name only. */
+  async function creatorFacts(creatorId: string): Promise<Record<string, unknown>> {
+    const [campaigns, payouts] = await Promise.all([
+      getCreatorCampaigns(creatorId).catch(() => []),
+      getMyPayouts(creatorId).catch(() => []),
+    ]);
+    return {
+      name: (open?.creator_name ?? who?.full_name ?? '').trim().split(/\s+/)[0] || null,
+      campaigns: campaigns.slice(0, 10).map(c => ({
+        brand: c.campaign_brand, title: c.campaign_title, state: c.state,
+        content_deadline: c.content_deadline ?? null, live_date: c.live_date ?? null,
+      })),
+      payouts: payouts.slice(0, 10).map(p => ({
+        net: `£${(p.net_pence / 100).toFixed(2)}`, status: p.status, due_on: p.due_on ?? null,
+      })),
+    };
+  }
+
+  async function suggestReply() {
+    if (!openId || suggesting || messages.length === 0) return;
+    const forId = openId;
+    setSuggesting(true); setSuggestNote(''); setNeedsOwner(false);
+    try {
+      const context = await creatorFacts(forId);
+      const r = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'support', messages: aiMessages(), context });
+      if (forId !== openRef.current) return;
+      if (r.ok && r.data?.reply) {
+        setDraft(r.data.reply);
+        setNeedsOwner(r.data.needs_owner === true);
+      } else {
+        setSuggestNote(r.error ?? 'No suggestion this time.');
+      }
+    } catch {
+      setSuggestNote('No suggestion this time.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   return (
     <Page width="wide">
@@ -297,9 +354,58 @@ export default function SupportInbox({ user }: Props) {
               </div>
             </div>
 
+            {openId && messages.length >= 4 && (
+              <div key={openId} style={{ padding: 'var(--s-3) var(--s-3) 0', borderTop: '1px solid var(--border)' }}>
+                <AiPanel<{ asked: string[]; promised: string[]; open: string[] }>
+                  compact
+                  title="Catch me up"
+                  action="Summarise"
+                  run={() => staffAi('catch_up', { messages: aiMessages() })}
+                >
+                  {d => (
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {[['Asked', d.asked], ['Promised', d.promised], ['Still open', d.open]].map(([label, items]) => (
+                        <div key={label as string}>
+                          <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>{label as string}</strong>
+                          {(items as string[]).length
+                            ? <AiList items={items as string[]} tone={label === 'Still open' ? 'warn' : undefined} />
+                            : <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-faint)' }}>Nothing.</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </AiPanel>
+              </div>
+            )}
             {openId && (
               <div style={{ padding: 'var(--s-2) var(--s-3) 0', borderTop: '1px solid var(--border)' }}>
                 <SavedReplyPicker current={draft} name={open?.creator_name} onInsert={setDraft} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 'var(--s-2)' }}>
+                  <button
+                    type="button"
+                    onClick={() => void suggestReply()}
+                    disabled={suggesting || messages.length === 0}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px',
+                      borderRadius: 999, border: '1px solid var(--accent)', background: 'transparent',
+                      color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+                      cursor: suggesting || messages.length === 0 ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    <AiBadge />
+                    {suggesting ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+                    {suggesting ? 'Thinking…' : 'Suggest a reply'}
+                  </button>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>Fills the box below — read and edit before sending.</span>
+                </div>
+                {needsOwner && (
+                  <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, fontWeight: 600, color: 'var(--warning)' }}>
+                    This one may need Shayne — check before sending.
+                  </p>
+                )}
+                {suggestNote && (
+                  <p role="alert" style={{ margin: '6px 0 0', fontSize: 12.5, color: 'var(--text-faint)' }}>{suggestNote}</p>
+                )}
               </div>
             )}
             <form onSubmit={send} style={{

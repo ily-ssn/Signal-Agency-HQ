@@ -14,7 +14,7 @@
  * happened, and closing it silently is worse.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Sparkles, RefreshCw, Send, Loader2, Check, ChevronDown, ChevronRight,
@@ -31,6 +31,8 @@ import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
 import { usePresenceRecord } from './presence';
 import AliveIcon from '../shared/AliveIcon';
+import { AiBadge } from '../shared/AiPanel';
+import { staffAi } from '../../lib/staffAi';
 
 interface Props { user: Profile }
 
@@ -76,6 +78,41 @@ export default function GrowthInbox({ user }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // AI drafts only: the suggestion fills the answer box for a person to edit
+  // and send. Nothing here sends on its own.
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState('');
+  const [needsOwner, setNeedsOwner] = useState(false);
+  const openRef = useRef<string | null>(null);
+  openRef.current = openId;
+
+  async function suggestReply(r: GrowthRequestWithCreator) {
+    if (suggesting) return;
+    setSuggesting(true); setSuggestNote(''); setNeedsOwner(false);
+    try {
+      const messages = [
+        { body: r.message, from_staff: false },
+        ...(r.response?.trim() ? [{ body: r.response, from_staff: true }] : []),
+      ];
+      const context = {
+        name: r.creator_name.trim().split(/\s+/)[0] || null,
+        membership: r.creator_membership ? MEMBERSHIP_LABEL[r.creator_membership] : null,
+        request_kind: GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind,
+      };
+      const res = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'growth', messages, context });
+      if (openRef.current !== r.id) return;
+      if (res.ok && res.data?.reply) {
+        setDraft(res.data.reply);
+        setNeedsOwner(res.data.needs_owner === true);
+      } else {
+        setSuggestNote(res.error ?? 'No suggestion this time.');
+      }
+    } catch {
+      setSuggestNote('No suggestion this time.');
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -220,7 +257,7 @@ export default function GrowthInbox({ user }: Props) {
                   aria-label={`Select ${r.creator_name}'s request`}
                   style={{ position: 'absolute', top: S[4], right: S[4], width: 16, height: 16, cursor: 'pointer', zIndex: 1 }} />
                 <button
-                  onClick={() => { setOpenId(isOpen ? null : r.id); setDraft(r.response ?? ''); }}
+                  onClick={() => { setOpenId(isOpen ? null : r.id); setDraft(r.response ?? ''); setSuggestNote(''); setNeedsOwner(false); }}
                   style={{
                     width: '100%', padding: S[4], paddingRight: S[4] + 28, background: 'none', border: 'none',
                     cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
@@ -269,6 +306,36 @@ export default function GrowthInbox({ user }: Props) {
                     <div style={{ marginTop: S[2] }}>
                       <SavedReplyPicker current={draft} name={r.creator_name} onInsert={setDraft} />
                     </div>
+                    {(r.status === 'open' || r.status === 'in_progress') && (
+                      <div style={{ marginTop: S[2] }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => void suggestReply(r)}
+                            disabled={suggesting}
+                            style={{
+                              display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px',
+                              borderRadius: R.pill, border: '1px solid var(--accent)', background: 'transparent',
+                              color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+                              cursor: suggesting ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            <AiBadge />
+                            {suggesting ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+                            {suggesting ? 'Thinking…' : 'Suggest a reply'}
+                          </button>
+                          <span style={{ fontSize: 11.5, color: F.faint }}>Fills the box above — read and edit before sending.</span>
+                        </div>
+                        {needsOwner && (
+                          <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, fontWeight: 600, color: 'var(--warning)' }}>
+                            This one may need Shayne — check before sending.
+                          </p>
+                        )}
+                        {suggestNote && (
+                          <p role="alert" style={{ margin: '6px 0 0', fontSize: 12.5, color: F.faint }}>{suggestNote}</p>
+                        )}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', gap: S[2], marginTop: S[3], flexWrap: 'wrap' }}>
                       <button
                         onClick={() => void reply(r.id)}
