@@ -15,6 +15,13 @@
 --     due dates and queue counts attach to the new table.
 -- ═══════════════════════════════════════════════════════════════════════════
 
+
+-- If a table this script changes is busy, give up after 5 seconds instead of
+-- waiting: a waiting ALTER TABLE queues every other query on that table
+-- behind it, so sign-ins hang site-wide until it finishes. Failing fast
+-- rolls the whole script back; just run it again a moment later.
+SET lock_timeout = '5s';
+
 -- ── Pre-flight ──
 -- Pre-flight for 022 (the money layer). Changes nothing. If anything below
 -- would make 022 unsafe on this database, it stops the whole script with the

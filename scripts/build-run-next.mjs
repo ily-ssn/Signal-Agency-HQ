@@ -103,7 +103,14 @@ const sections = files.map(f => {
 ${body.trimStart()}`;
 });
 
-writeFileSync('supabase/RUN_NEXT.sql', header + sections.join('') );
+const LOCK_GUARD = `
+-- If a table this script changes is busy, give up after 5 seconds instead of
+-- waiting: a waiting ALTER TABLE queues every other query on that table
+-- behind it, so sign-ins hang site-wide until it finishes. Failing fast
+-- rolls the whole script back; just run it again a moment later.
+SET lock_timeout = '5s';
+`;
+writeFileSync('supabase/RUN_NEXT.sql', header + LOCK_GUARD + sections.join('') );
 
 // ── APPLY_022_MONEY.sql: pre-flight, 022, then 046 and 047 again ────────────
 const section = f => sections[files.indexOf(f)] ?? (() => {
@@ -132,6 +139,7 @@ writeFileSync('supabase/APPLY_022_MONEY.sql', `-- ${RULE}
 --     due dates and queue counts attach to the new table.
 -- ${RULE}
 
+${LOCK_GUARD}
 -- ── Pre-flight ──
 ${readFileSync('supabase/preflight/022_money.sql', 'utf8')}${section(f022)}${later.map(section).join('')}
 `);
