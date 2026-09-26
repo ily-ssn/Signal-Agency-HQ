@@ -1492,7 +1492,18 @@ app.get('/api/admin/health', verifyAuth, staffOnly, async (_req, res) => {
   body.crons = process.env.CRON_SECRET
     ? { ok: true, note: 'Daily email sweep and Monday digest are scheduled' }
     : { ok: false, note: 'CRON_SECRET is not set, so scheduled jobs are refused' };
-  body.ai = { ok: Boolean(process.env.ANTHROPIC_API_KEY), note: process.env.ANTHROPIC_API_KEY ? 'Configured' : 'No AI provider key set' };
+  // The whole failover chain, not one key: OpenRouter and Gemini carry most
+  // of the load, and checking only ANTHROPIC_API_KEY reported "No AI provider"
+  // while two providers were answering.
+  {
+    const chain = chainStatus();
+    const warm = chain.filter(p => !p.cold).map(p => p.name);
+    body.ai = chain.length === 0
+      ? { ok: false, note: 'No AI provider key set' }
+      : warm.length === 0
+        ? { ok: false, note: `All providers cooling off after errors (${chain.map(p => p.name).join(', ')})` }
+        : { ok: true, note: `Answering via ${warm[0]}${chain.length > 1 ? `, then ${chain.filter(p => p.name !== warm[0]).map(p => p.name).join(', ')}` : ''}` };
+  }
 
   healthCache = { at: Date.now(), body };
   res.json(body);
