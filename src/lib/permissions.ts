@@ -25,7 +25,7 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 export type AgencyPage =
   | 'overview' | 'registrations' | 'roster' | 'campaigns' | 'approval' | 'comms'
   | 'invoices' | 'payouts' | 'email' | 'documents' | 'team' | 'security' | 'bugs'
-  | 'growth-inbox' | 'deal-cards'
+  | 'growth-inbox' | 'deal-cards' | 'slot-inventory'
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
@@ -44,7 +44,7 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
  * place the work is visible to them.
  */
 export type CreatorPage =
-  | 'home' | 'opportunities' | 'proposals' | 'deals' | 'content' | 'earnings'
+  | 'home' | 'opportunities' | 'proposals' | 'slots' | 'deals' | 'content' | 'earnings'
   | 'performance' | 'media-kit' | 'profile' | 'growth'
   | 'notifications' | 'support' | 'settings';
 
@@ -75,6 +75,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   // Signal's own records: accounts, live campaigns and money.
   { id: 'roster',          label: 'Roster',           section: 'Signal' },
   { id: 'campaigns',       label: 'Campaign Workspace' },
+  { id: 'slot-inventory',  label: 'Slot Inventory'    },
   { id: 'payouts',         label: 'Payouts'           },
   { id: 'invoices',        label: 'Invoices'          },
 
@@ -118,6 +119,7 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'home',          label: 'Home',          section: 'Overview' },
   { id: 'opportunities', label: 'Opportunities', section: 'Work'     },
   { id: 'proposals',     label: 'Proposals'                          },
+  { id: 'slots',         label: 'Slots'                              },
   { id: 'deals',         label: 'Campaigns'                          },
   { id: 'content',       label: 'Content'                            },
   { id: 'earnings',      label: 'Money'                              },

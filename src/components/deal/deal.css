@@ -90,3 +90,8 @@
 .dc-history time { color: var(--dc-faint); font-size: 12px; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .dc-btn { transition: none; } .dc-btn:hover:not(:disabled) { transform: none; } }
+
+/* The slot a card books (049). */
+.dc-slot { display: flex; gap: 10px; align-items: flex-start; margin: 16px 24px 0; padding: 12px 14px; border-radius: 14px;
+  background: var(--dc-ground); font-size: 13.5px; line-height: 1.5; color: var(--dc-ink-2); }
+.dc-slot svg { margin-top: 2px; }

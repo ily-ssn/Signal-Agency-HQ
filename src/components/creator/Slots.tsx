@@ -1,0 +1,229 @@
+/**
+ * Slots: plan what you're making next, say how it will do, and see how
+ * close you were. Open slots appear on your media kit for brands to book
+ * (they arrive as Deal Cards in Proposals). After going live you add the
+ * link; at 7 days, the views. Forecast accuracy builds on your track record.
+ */
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { CalendarClock, Plus, Link2, Trash2, Loader2, ShieldCheck } from 'lucide-react';
+import type { Profile } from '../../types';
+import PlatformLogo from '../shared/PlatformLogo';
+import { toast } from '../shared/Toaster';
+import {
+  listMySlots, saveSlot, cancelSlot, measureSlot, SLOT_FORMATS, formatLabel, platformOf, forecastText, slotDate,
+  measurableFrom, outcome, views, type Slot, type SlotFormat,
+} from '../../lib/slots';
+
+const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 18 };
+const input: CSSProperties = {
+  width: '100%', minHeight: 42, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-elevated)',
+  color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box',
+};
+const label: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' };
+const btn = (primary = false): CSSProperties => ({
+  minHeight: 42, padding: '0 16px', borderRadius: 999, border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer',
+  background: primary ? 'var(--accent)' : 'transparent', color: primary ? 'var(--on-accent)' : 'var(--text-primary)',
+  fontWeight: 700, fontSize: 14, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
+});
+const today = () => new Date().toISOString().slice(0, 10);
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/[^0-9]/g, '')) || 0));
+
+function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
+  const [f, setF] = useState({ format: 'tiktok_video' as SlotFormat, date: '', concept: '', low: '', high: '', open: true, price: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const s = await saveSlot({
+        format: f.format, goes_live_on: f.date, concept: f.concept.trim(), forecast_low: num(f.low), forecast_high: num(f.high),
+        open_to_partner: f.open, price_pence: f.open && f.price ? num(f.price) * 100 : null,
+      });
+      onSaved(s); setF({ ...f, date: '', concept: '', low: '', high: '', price: '' });
+      toast(f.open ? 'Slot planned — brands can book it from your kit' : 'Slot planned');
+    } catch (err) { setError((err as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={submit} style={{ ...card, display: 'grid', gap: 14 }} aria-label="Plan a slot">
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Goes live</span>
+          <input style={input} type="date" min={tomorrow()} required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Format</span>
+          <select style={input} value={f.format} onChange={e => setF({ ...f, format: e.target.value as SlotFormat })}>
+            {SLOT_FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}</option>)}
+          </select></label>
+      </div>
+      <label style={{ display: 'grid', gap: 6 }}><span style={label}>What it is, in a line</span>
+        <input style={input} required minLength={3} maxLength={140} value={f.concept} placeholder="What I actually spend in a week"
+          onChange={e => setF({ ...f, concept: e.target.value })} /></label>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: at least</span>
+          <input style={input} inputMode="numeric" required value={f.low} placeholder="180,000" onChange={e => setF({ ...f, low: e.target.value })} /></label>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: up to</span>
+          <input style={input} inputMode="numeric" required value={f.high} placeholder="260,000" onChange={e => setF({ ...f, high: e.target.value })} /></label>
+      </div>
+      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
+        Views you expect at 7 days. Honest beats high: your track record shows how often you land inside your own range.
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 14, color: 'var(--text-primary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> Open to a brand partner
+        </label>
+        {f.open && (
+          <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>Price £</span>
+            <input style={{ ...input, width: 130 }} inputMode="numeric" value={f.price} placeholder="Optional" onChange={e => setF({ ...f, price: e.target.value })} /></label>
+        )}
+      </div>
+      {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13.5 }}>{error}</p>}
+      <div><button type="submit" style={btn(true)} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Plan this slot</button></div>
+    </form>
+  );
+}
+
+function Measure({ slot, onSaved }: { slot: Slot; onSaved: (s: Slot) => void }) {
+  const [url, setUrl] = useState(slot.post_url ?? '');
+  const [v, setV] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const from = measurableFrom(slot.goes_live_on);
+  const ready = today() >= from;
+  async function save() {
+    setBusy(true); setError('');
+    try { onSaved(await measureSlot(slot.id, url.trim(), ready && v ? num(v) : null)); toast(ready && v ? 'Measured — it’s on your record' : 'Link saved'); }
+    catch (err) { setError((err as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr) 140px auto' }}>
+        <input style={input} value={url} placeholder="https://… the post" aria-label="Link to the post" onChange={e => setUrl(e.target.value)} />
+        <input style={input} inputMode="numeric" value={v} disabled={!ready} aria-label="Views at 7 days"
+          placeholder={ready ? 'Views at 7 days' : `Views from ${slotDate(from)}`} onChange={e => setV(e.target.value)} />
+        <button type="button" style={btn(true)} disabled={busy || !url.trim()} onClick={() => void save()}>
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} Save
+        </button>
+      </div>
+      {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
+    </div>
+  );
+}
+
+function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (s: Slot) => void; onRemove: (id: string) => void }) {
+  const past = s.goes_live_on <= today();
+  const out = outcome(s);
+  const status = s.status === 'booked' ? 'Booked by a brand' : s.status === 'measured' ? (s.actual_source === 'signal' ? 'Verified by Signal' : 'Measured')
+    : s.status === 'posted' ? 'Posted' : s.open_to_partner ? 'Open on your kit' : 'Private';
+  // Forecast bar: the range, and where the actual landed.
+  const max = Math.max(s.forecast_high * 1.4, s.actual_views ?? 0, 1);
+  return (
+    <article style={card} aria-label={s.concept}>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+        <div style={{ textAlign: 'center', minWidth: 56, borderRadius: 12, background: 'var(--bg-elevated)', padding: '8px 0' }} aria-hidden>
+          <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1, color: 'var(--text-primary)' }}>{new Date(`${s.goes_live_on}T12:00:00Z`).getUTCDate()}</div>
+          <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>
+            {new Date(`${s.goes_live_on}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+            <PlatformLogo platform={platformOf(s.format)} size={13} /> {formatLabel(s.format)} · {slotDate(s.goes_live_on)}
+            <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: s.status === 'booked' || s.actual_source === 'signal' ? 'var(--accent-text)' : 'var(--text-faint)' }}>
+              {s.actual_source === 'signal' && <ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} />} {status}
+            </span>
+          </div>
+          <p style={{ margin: '4px 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{s.concept}</p>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            Forecast {forecastText(s.forecast_low, s.forecast_high)}
+            {s.actual_views != null && <> · Actual <strong style={{ color: 'var(--text-primary)' }}>{views(s.actual_views)}</strong>
+              {' '}<span style={{ color: out === 'below' ? 'var(--warning)' : 'var(--success)', fontWeight: 700 }}>
+                {out === 'in_range' ? 'in range' : out === 'above' ? 'beat it' : 'under'}</span></>}
+            {s.open_to_partner && s.price_pence && s.status === 'planned' ? ` · £${Math.round(s.price_pence / 100).toLocaleString('en-GB')}` : ''}
+          </div>
+          {s.actual_views != null && (
+            <div role="img" aria-label={`Forecast ${forecastText(s.forecast_low, s.forecast_high)}, actual ${views(s.actual_views)}`}
+              style={{ position: 'relative', height: 10, marginTop: 10, borderRadius: 99, background: 'var(--bg-elevated)' }}>
+              <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(s.forecast_low / max) * 100}%`, width: `${((s.forecast_high - s.forecast_low) / max) * 100}%`, background: 'var(--accent-dim)', borderRadius: 99 }} />
+              <span style={{ position: 'absolute', top: -3, bottom: -3, width: 4, left: `calc(${(s.actual_views / max) * 100}% - 2px)`, background: 'var(--text-primary)', borderRadius: 2 }} />
+            </div>
+          )}
+        </div>
+        {s.status === 'planned' && !past && (
+          <button type="button" aria-label={`Cancel slot: ${s.concept}`} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 6 }}
+            onClick={async () => { try { await cancelSlot(s.id); onRemove(s.id); toast('Slot cancelled'); } catch (err) { toast((err as Error).message, 'error'); } }}>
+            <Trash2 size={15} />
+          </button>
+        )}
+      </div>
+      {past && s.status !== 'measured' && <Measure slot={s} onSaved={onChange} />}
+    </article>
+  );
+}
+
+export default function Slots({ user }: { user: Profile }) {
+  const [slots, setSlots] = useState<Slot[] | null>(null);
+  const [planning, setPlanning] = useState(false);
+  useEffect(() => { void listMySlots(user.id).then(setSlots); }, [user.id]);
+
+  const groups = useMemo(() => {
+    const all = slots ?? [];
+    const t = today();
+    return {
+      upcoming: all.filter(s => s.goes_live_on > t && s.status !== 'measured'),
+      toMeasure: all.filter(s => s.goes_live_on <= t && s.status !== 'measured'),
+      measured: all.filter(s => s.status === 'measured').reverse(),
+    };
+  }, [slots]);
+  const acc = useMemo(() => {
+    const m = groups.measured;
+    return m.length ? { n: m.length, hit: m.filter(s => outcome(s) === 'in_range').length } : null;
+  }, [groups.measured]);
+
+  const replace = (s: Slot) => setSlots(prev => {
+    const list = prev ?? [];
+    return list.some(x => x.id === s.id) ? list.map(x => (x.id === s.id ? s : x)) : [...list, s].sort((a, b) => a.goes_live_on.localeCompare(b.goes_live_on));
+  });
+  const remove = (id: string) => setSlots(prev => (prev ?? []).filter(x => x.id !== id));
+
+  const section = (title: string, list: Slot[], hint: string) => list.length > 0 && (
+    <section style={{ display: 'grid', gap: 10 }} aria-label={title}>
+      <h2 style={{ margin: '8px 0 0', fontSize: 13, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{title}</h2>
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--text-faint)' }}>{hint}</p>
+      {list.map(s => <SlotRow key={s.id} s={s} onChange={replace} onRemove={remove} />)}
+    </section>
+  );
+
+  return (
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 860, paddingBottom: 96, display: 'grid', gap: 18 }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div>
+          <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>Slots</h1>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', maxWidth: '60ch', lineHeight: 1.6 }}>
+            Plan what you&rsquo;re making next and say how it&rsquo;ll do. Open slots show on your media kit, and brands can book them.
+          </p>
+        </div>
+        {acc && (
+          <div style={{ ...card, padding: '12px 16px', textAlign: 'right' }}>
+            <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-primary)' }}>{acc.hit}<span style={{ fontSize: 14, color: 'var(--text-faint)' }}> / {acc.n}</span></div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Forecasts in range</div>
+          </div>
+        )}
+      </header>
+
+      {planning ? <Planner onSaved={s => { replace(s); setPlanning(false); }} />
+        : <div><button type="button" style={btn(true)} onClick={() => setPlanning(true)}><CalendarClock size={15} /> Plan a slot</button></div>}
+
+      {slots === null && <div className="skeleton" style={{ height: 160, borderRadius: 18 }} />}
+      {slots?.length === 0 && !planning && (
+        <div style={{ ...card, textAlign: 'center', padding: 36, color: 'var(--text-secondary)' }}>
+          <p style={{ margin: '0 0 6px', fontWeight: 700, color: 'var(--text-primary)' }}>No slots yet</p>
+          <p style={{ margin: 0, fontSize: 13.5 }}>Plan your next post with a forecast. Even without a brand, every measured slot builds your record.</p>
+        </div>
+      )}
+      {section('Went live — add the numbers', groups.toMeasure, 'Add the link now, and the views once it is 7 days old.')}
+      {section('Coming up', groups.upcoming, 'Open slots can be booked from your kit. Forecasts lock on the day, or when a brand books.')}
+      {section('Measured', groups.measured, 'Forecast range shaded; the line is where it actually landed.')}
+    </div>
+  );
+}

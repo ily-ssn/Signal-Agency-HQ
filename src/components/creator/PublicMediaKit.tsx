@@ -23,6 +23,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ShieldCheck, MapPin, Heart, Play } from 'lucide-react';
 import { kitAccent, safePosts } from '../../lib/kitStyle';
 import { getTrackRecord } from '../../lib/dealCards';
+import { publicOpenSlots, forecastText, formatLabel, accuracyText, type OpenSlot } from '../../lib/slots';
 import { supabase } from '../../lib/supabaseClient';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -147,7 +148,8 @@ export default function PublicMediaKit() {
   const [metrics, setMetrics] = useState<KitMetric[]>([]);
   const [details, setDetails] = useState<Awaited<ReturnType<typeof getKitDetails>>>(null);
   const [rates, setRates] = useState<{ base?: number; story?: number; reel?: number; youtube?: number } | null>(null);
-  const [record, setRecord] = useState<Awaited<ReturnType<typeof getTrackRecord>>>(null);
+  const [record, setRecord] = useState<(Awaited<ReturnType<typeof getTrackRecord>> & { forecasts?: import('../../lib/slots').ForecastRecord }) | null>(null);
+  const [slots, setSlots] = useState<OpenSlot[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -176,13 +178,14 @@ export default function PublicMediaKit() {
           banner_url: (r.banner_url as string) ?? null,
           media_kit: (r.media_kit as MediaKitSettings) ?? null,
         };
-        const [m, d, rr, tr] = await Promise.all([
+        const [m, d, rr, tr, os] = await Promise.all([
           getKitMetrics(username), getKitDetails(username),
           supabase.rpc('public_media_kit_rates', { p_username: username }).then(x => x.data ?? null, () => null),
           getTrackRecord(username),
+          publicOpenSlots(username),
         ]);
         if (!live) return;
-        setProfile(p); setMetrics(m); setDetails(d); setRates((rr as typeof rates) ?? null); setRecord(tr);
+        setProfile(p); setMetrics(m); setDetails(d); setRates((rr as typeof rates) ?? null); setRecord(tr); setSlots(os);
         track('media_kit_viewed');
       } catch {
         if (live) setNotFound(true);
@@ -275,6 +278,7 @@ export default function PublicMediaKit() {
   const briefUrl = `/brands?creator=${encodeURIComponent(profile.username)}#brief`;
   const dealUrl = `/kit/${encodeURIComponent(profile.username)}/deal`;
   const worked = record ? record.completed + record.active : 0;
+  const accuracy = accuracyText(record?.forecasts);
   const photo = profile.avatar_url || profile.banner_url;
   const year = new Date().getFullYear();
   const rise = (i: number) => (reduce ? {} : {
@@ -283,6 +287,7 @@ export default function PublicMediaKit() {
   });
   const voice = voiceLine(profile.bio);
   const restOfBio = voice ? profile.bio.trim().slice(voice.length).trim() : profile.bio.trim();
+  const hasAbout = !!restOfBio || !!details?.content_formats?.length || !!details?.languages?.length;
 
   return (
     <div className="sk" style={{ ['--sk-lime' as string]: view.accent } as React.CSSProperties}>
@@ -345,9 +350,11 @@ export default function PublicMediaKit() {
 
       <div className="sk-wrap">
         {/* ── About + audience ── */}
-        {(restOfBio || voice || view.gender || view.ageM || view.countries.length > 0 || details?.content_formats?.length) && (
+        {/* About only when it has something the masthead hasn't already said:
+            a one-sentence bio is the voice line up top, so it is not repeated. */}
+        {(hasAbout || view.gender || view.ageM || view.countries.length > 0) && (
           <section className="sk-section sk-two">
-            <div>
+            {hasAbout && <div>
               <h2 className="sk-h">About <em>{firstName}</em></h2>
               {(restOfBio || (!voice && profile.bio)) && <p className="sk-lede">{restOfBio || profile.bio}</p>}
               {details?.content_formats?.length ? (
@@ -362,7 +369,7 @@ export default function PublicMediaKit() {
                   <div className="sk-tags">{details.languages.map(l => <span key={l} className="sk-chip">{l}</span>)}</div>
                 </>
               ) : null}
-            </div>
+            </div>}
 
             {(view.gender || view.ageM || view.countries.length > 0) && (
               <div>
@@ -467,17 +474,52 @@ export default function PublicMediaKit() {
           </section>
         )}
 
+        {/* ── Open slots: upcoming content a brand can book (049) ── */}
+        {slots.length > 0 && (
+          <section className="sk-section" aria-label="Open slots">
+            <h2 className="sk-h">Open <em>slots</em></h2>
+            <p className="sk-lede" style={{ marginBottom: 22 }}>
+              What {firstName} is making next, with {firstName}&rsquo;s own forecast. Book one and the terms start from it.
+            </p>
+            <div className="sk-slots">
+              {slots.map(sl => {
+                const d = new Date(`${sl.goes_live_on}T12:00:00Z`);
+                return (
+                  <article key={sl.id} className="sk-slot">
+                    <div className="sk-slot-date" aria-hidden>
+                      <b>{d.getUTCDate()}</b><span>{d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</span>
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="sk-slot-meta"><PlatformLogo platform={sl.platform} size={14} /> {formatLabel(sl.format)} · {d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</div>
+                      <p className="sk-slot-concept">{sl.concept}</p>
+                      <div className="sk-slot-meta">Forecast <b>{forecastText(sl.forecast_low, sl.forecast_high)}</b></div>
+                    </div>
+                    <a className="sk-slot-book" href={`${dealUrl}?slot=${sl.id}`}>
+                      Book this slot {sl.price_pence ? <small>£{Math.round(sl.price_pence / 100).toLocaleString('en-GB')}</small> : null}
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+            {accuracy && <p className="sk-note">{accuracy}{record?.forecasts?.verified ? ` · ${record.forecasts.verified} verified by Signal` : ''}.</p>}
+          </section>
+        )}
+
         {/* ── Track record: what work through Signal has proven ── */}
-        {record && worked > 0 && (
+        {record && (worked > 0 || accuracy) && (
           <section className="sk-section" aria-label="Track record">
             <h2 className="sk-h">Track <em>record</em></h2>
             <div className="sk-services">
-              <div className="sk-service"><h3>Partnerships through Signal</h3><div className="sk-price">{worked}</div></div>
+              {worked > 0 && <div className="sk-service"><h3>Partnerships through Signal</h3><div className="sk-price">{worked}</div></div>}
               {record.brands > 0 && <div className="sk-service"><h3>Brands worked with</h3><div className="sk-price">{record.brands}</div></div>}
               {record.rehired > 0 && <div className="sk-service"><h3>Brands that came back</h3><div className="sk-price">{record.rehired}</div></div>}
+              {record.forecasts && record.forecasts.measured > 0 && (
+                <div className="sk-service"><h3>Forecasts that landed in range</h3>
+                  <div className="sk-price">{record.forecasts.in_range}<small style={{ marginLeft: 6 }}>of {record.forecasts.measured}</small></div></div>
+              )}
               {record.member_since && <div className="sk-service"><h3>On Signal since</h3><div className="sk-price">{record.member_since}</div></div>}
             </div>
-            <p className="sk-note">Counted by Signal from campaigns it managed — not self-reported.</p>
+            <p className="sk-note">Partnerships are counted by Signal from campaigns it managed. Forecasts are the creator&rsquo;s own, set before posting and compared with views at 7 days{record.forecasts?.verified ? `; ${record.forecasts.verified} of those checked by Signal` : ''}.</p>
           </section>
         )}
 

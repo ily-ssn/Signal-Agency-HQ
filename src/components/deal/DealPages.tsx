@@ -13,6 +13,8 @@ import {
   type DealCard, type DealTerms,
 } from '../../lib/dealCards';
 import TermsEditor from './TermsEditor';
+import { publicOpenSlots, slotDate, forecastText, formatLabel, type OpenSlot } from '../../lib/slots';
+import { CalendarClock } from 'lucide-react';
 import DealCardView from './DealCardView';
 import '../creator/kit.css';
 import './deal.css';
@@ -36,6 +38,23 @@ export function DealComposer() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Booking one of the creator's open slots: the card starts from it (049).
+  const slotId = new URLSearchParams(window.location.search).get('slot');
+  const [slot, setSlot] = useState<OpenSlot | null>(null);
+
+  useEffect(() => {
+    if (!slotId) return;
+    void publicOpenSlots(username).then(list => {
+      const s = list.find(x => x.id === slotId);
+      if (!s) return;
+      setSlot(s);
+      setTerms(t => ({
+        ...t, deliverables: [{ kind: s.format, qty: 1 }], deadline: s.goes_live_on,
+        fee_pence: s.price_pence ?? t.fee_pence, currency: s.currency,
+      }));
+      setF(v => ({ ...v, title: v.title || s.concept }));
+    });
+  }, [slotId, username]);
 
   useEffect(() => {
     void supabase.rpc('public_media_kit', { p_username: username }).maybeSingle().then(({ data }) => {
@@ -49,7 +68,7 @@ export function DealComposer() {
   async function send(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setErrors({});
-    const r = await proposeDeal({ username, ...f, terms });
+    const r = await proposeDeal({ username, ...f, terms, slot_id: slot?.id ?? null });
     setBusy(false);
     if (r.ok === false) { setErrors(r.errors ?? {}); setError(r.error ?? (r.errors ? 'Check the highlighted fields.' : 'That did not send.')); return; }
     if (r.token) window.location.assign(`/deal/${r.token}`);
@@ -82,6 +101,15 @@ export function DealComposer() {
       </p>
       <form className="dc" onSubmit={send} noValidate>
         <div className="dc-card">
+          {slot && (
+            <div className="dc-slot" style={{ marginBottom: 4 }}>
+              <CalendarClock size={16} aria-hidden />
+              <span>
+                Booking {first}&rsquo;s slot: <strong>{slotDate(slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong> · {formatLabel(slot.format)}
+                {' '}· &ldquo;{slot.concept}&rdquo; · forecast {forecastText(slot.forecast_low, slot.forecast_high)}. The terms start from it; change anything.
+              </span>
+            </div>
+          )}
           <div className="dc-edit" style={{ borderTop: 'none' }}>
             <div className="dc-grid2">
               {field('company', 'Company', { autoComplete: 'organization', maxLength: 160 })}

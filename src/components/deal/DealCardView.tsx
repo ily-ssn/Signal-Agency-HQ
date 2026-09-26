@@ -16,6 +16,8 @@ import {
   type DealCard, type DealTerms, type DealAction,
 } from '../../lib/dealCards';
 import TermsEditor from './TermsEditor';
+import { slotDate, forecastText } from '../../lib/slots';
+import { CalendarClock } from 'lucide-react';
 import { relTime } from '../../lib/relTime';
 import './deal.css';
 
@@ -94,6 +96,16 @@ export default function DealCardView({ card, viewer, onRespond }: {
             </ul>
             {lastCounter.note && <q>{lastCounter.note}</q>}
           </section>
+        )}
+
+        {card.slot && (
+          <div className="dc-slot">
+            <CalendarClock size={16} aria-hidden />
+            <span>
+              Books {card.creator?.name.split(' ')[0] ?? 'the creator'}&rsquo;s slot on <strong>{slotDate(card.slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
+              {' '}· &ldquo;{card.slot.concept}&rdquo; · forecast {forecastText(card.slot.forecast_low, card.slot.forecast_high)}
+            </span>
+          </div>
         )}
 
         <div className="dc-body">

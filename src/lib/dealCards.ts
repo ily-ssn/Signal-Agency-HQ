@@ -64,6 +64,8 @@ export interface DealCard {
   brand_email?: string | null;
   creator: { name: string; username: string; avatar_url: string | null } | null;
   campaign_creator_id: string | null;
+  /** The creator's slot this card books, when it came from one (049). */
+  slot?: { id: string; format: DeliverableKind; goes_live_on: string; concept: string; forecast_low: number; forecast_high: number; status: string } | null;
   created_at: string;
   updated_at: string;
   closed_at: string | null;
@@ -138,7 +140,7 @@ const clean = (m: string | undefined) =>
 
 // ── Brand side (no account; the link is the key) ────────────────────────────
 export async function proposeDeal(body: {
-  username: string; company: string; contact: string; email: string; title: string; terms: DealTerms; company_url_confirm?: string;
+  username: string; company: string; contact: string; email: string; title: string; terms: DealTerms; company_url_confirm?: string; slot_id?: string | null;
 }): Promise<{ ok: true; token: string | null } | { ok: false; error?: string; errors?: Record<string, string> }> {
   try {
     const r = await fetch('/api/deals/propose', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

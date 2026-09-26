@@ -874,6 +874,8 @@ app.post('/api/deals/propose', proposeLimiter, needsServiceRole, async (req, res
   const contact = str(b.contact, 120);
   const email = str(b.email, 200);
   const title = str(b.title, 160);
+  // Booking one of the creator's open slots (049), when the brand came from one.
+  const slotId = typeof b.slot_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.slot_id) ? b.slot_id : null;
   const errors: Record<string, string> = {};
   if (!company) errors.company = 'Which company is this for?';
   if (!contact) errors.contact = 'Your name, please.';
@@ -884,7 +886,7 @@ app.post('/api/deals/propose', proposeLimiter, needsServiceRole, async (req, res
   const token = randomBytes(32).toString('base64url');
   const { data, error } = await supabase.rpc('deal_card_create', {
     p_username: username, p_company: company, p_contact: contact, p_email: email,
-    p_title: title, p_terms: b.terms ?? null, p_token: token,
+    p_title: title, p_terms: b.terms ?? null, p_token: token, p_slot: slotId,
   });
   if (error || !data) {
     // The database's own sentences ("Choose a deadline.") are written for people.

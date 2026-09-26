@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 48;
+const TO = 49;
 /**
  * 022 (the money tables) never landed on the live database. It is NOT in
  * RUN_NEXT: it goes in APPLY_022_MONEY.sql, behind a pre-flight that stops
@@ -50,6 +50,7 @@ const SUMMARY = {
   '046': 'admin dashboard: queue counts, staff audit trail, timeline, saved\n--       replies, presence, email resend',
   '047': 'Airtable write-back queue (Creator records), payout due dates',
   '048': 'Deal Cards (proposal → counter → agreed → campaign) and the public track record',
+  '049': 'Slots: forecast, bookable future content; booked by Deal Cards; forecast accuracy',
 };
 
 const files = readdirSync(DIR)
