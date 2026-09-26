@@ -1,0 +1,197 @@
+/**
+ * One Deal Card, for whoever is looking: the brand (via their private link),
+ * the creator, or Signal staff acting on the creator's side.
+ *
+ *   header      who, what, the fee, whose move it is
+ *   what moved  the fields the last counter changed, from → to
+ *   terms       the current version, changed rows highlighted
+ *   actions     Accept · Counter · Decline — only when it is your move
+ *   counter     the same terms as fields, with a live "you're changing" list
+ *   history     every version, who moved and when
+ */
+import { useMemo, useState } from 'react';
+import { Check, X, ArrowLeftRight, Loader2 } from 'lucide-react';
+import {
+  termRows, diffTerms, money, turnText,
+  type DealCard, type DealTerms, type DealAction,
+} from '../../lib/dealCards';
+import TermsEditor from './TermsEditor';
+import { relTime } from '../../lib/relTime';
+import './deal.css';
+
+type Viewer = 'brand' | 'creator' | 'signal';
+
+const PARTY = (p: string, card: DealCard) =>
+  p === 'brand' ? card.brand_company : p === 'signal' ? 'Signal' : (card.creator?.name.split(' ')[0] ?? 'Creator');
+
+const ACTION_TEXT: Record<string, string> = {
+  proposed: 'proposed', countered: 'countered', accepted: 'accepted', declined: 'declined', withdrawn: 'withdrew',
+};
+
+export default function DealCardView({ card, viewer, onRespond }: {
+  key?: string;
+  card: DealCard;
+  viewer: Viewer;
+  onRespond: (action: DealAction, terms?: DealTerms, note?: string) => Promise<void>;
+}) {
+  const side = viewer === 'brand' ? 'brand' : 'creator';
+  const myMove = card.turn === side;
+  const [mode, setMode] = useState<'view' | 'counter' | 'decline'>('view');
+  const [draft, setDraft] = useState<DealTerms>(card.terms);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<DealAction | null>(null);
+  const [error, setError] = useState('');
+
+  // What the last move changed, so the reader sees the negotiation, not a wall.
+  const lastCounter = [...card.events].reverse().find(e => e.action === 'countered');
+  const previous = useMemo(() => {
+    if (!lastCounter) return null;
+    const earlier = card.events.filter(e => e.terms && e.version < lastCounter.version);
+    return earlier.length ? earlier[earlier.length - 1].terms : null;
+  }, [card.events, lastCounter]);
+  const moved = previous && lastCounter?.terms ? diffTerms(previous, lastCounter.terms) : [];
+  const changedKeys = new Set(moved.map(m => m.key));
+  const pending = diffTerms(card.terms, draft);
+
+  async function go(action: DealAction, terms?: DealTerms) {
+    setBusy(action); setError('');
+    try {
+      await onRespond(action, terms, note.trim() || undefined);
+      setMode('view'); setNote('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(null);
+  }
+
+  const status = card.status === 'agreed' ? 'agreed' : card.turn === null ? 'closed' : myMove ? 'you' : 'wait';
+  const other = viewer === 'brand' ? (card.creator?.name.split(' ')[0] ?? 'the creator') : card.brand_company;
+
+  return (
+    <article className="dc" aria-label={`Deal Card: ${card.title}`}>
+      <div className="dc-card">
+        <header className="dc-head">
+          <div className="dc-parties">
+            <b>{card.brand_company}</b> × <b>{card.creator?.name ?? 'Creator'}</b>
+            <span>· Version {card.version}</span>
+          </div>
+          <h2 className="dc-title">{card.title}</h2>
+          <div className="dc-fee">
+            <b>{money(card.terms.fee_pence, card.terms.currency)}</b>
+            <span className={`dc-chip ${status === 'you' ? 'dc-chip--you' : status === 'agreed' ? 'dc-chip--agreed' : status === 'closed' ? 'dc-chip--closed' : ''}`}>
+              {turnText(card, side)}
+            </span>
+          </div>
+        </header>
+
+        {moved.length > 0 && lastCounter && card.turn !== null && (
+          <section className="dc-diff" aria-label="What changed">
+            <h3>{PARTY(lastCounter.party, card)} changed</h3>
+            <ul>
+              {moved.map(m => (
+                <li key={m.key}><span>{m.label}</span><span><s>{m.from}</s><strong>{m.to}</strong></span></li>
+              ))}
+            </ul>
+            {lastCounter.note && <q>{lastCounter.note}</q>}
+          </section>
+        )}
+
+        <div className="dc-body">
+          <dl className="dc-rows">
+            {termRows(card.terms).map(r => (
+              <div key={r.key} className={`dc-row ${changedKeys.has(r.key) && card.turn !== null ? 'dc-row--changed' : ''}`}>
+                <dt>{r.label}</dt><dd>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {card.terms.notes && <p className="dc-notes">{card.terms.notes}</p>}
+          {viewer === 'signal' && card.brand_email && (
+            <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--dc-mute)' }}>
+              Brand contact: {card.brand_contact} · <a href={`mailto:${card.brand_email}`}>{card.brand_email}</a>
+            </p>
+          )}
+        </div>
+
+        {mode === 'counter' && (
+          <>
+            <TermsEditor terms={draft} onChange={setDraft} />
+            <div className="dc-edit" style={{ paddingTop: 0, borderTop: 'none' }}>
+              {pending.length > 0 ? (
+                <section className="dc-diff" style={{ margin: 0 }} aria-live="polite">
+                  <h3>You’re changing</h3>
+                  <ul>{pending.map(m => <li key={m.key}><span>{m.label}</span><span><s>{m.from}</s><strong>{m.to}</strong></span></li>)}</ul>
+                </section>
+              ) : <p style={{ margin: 0, fontSize: 13.5, color: 'var(--dc-mute)' }}>Change any term above to make a counter.</p>}
+              <label className="dc-field"><span>A line to {other} (optional)</span>
+                <input className="dc-in" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Happy with organic, but paid usage is priced separately" />
+              </label>
+              {error && <p className="dc-error" role="alert">{error}</p>}
+              <div className="dc-grid2">
+                <button type="button" className="dc-btn" onClick={() => { setMode('view'); setDraft(card.terms); setError(''); }}>Cancel</button>
+                <button type="button" className="dc-btn dc-btn--go" disabled={!pending.length || busy !== null} onClick={() => void go('counter', draft)}>
+                  {busy === 'counter' ? <Loader2 size={16} className="animate-spin" /> : <ArrowLeftRight size={16} />} Send counter
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {mode === 'decline' && (
+          <div className="dc-edit">
+            <label className="dc-field"><span>A reason for {other} (optional)</span>
+              <input className="dc-in" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Fully booked in October" />
+            </label>
+            {error && <p className="dc-error" role="alert">{error}</p>}
+            <div className="dc-grid2">
+              <button type="button" className="dc-btn" onClick={() => setMode('view')}>Back</button>
+              <button type="button" className="dc-btn dc-btn--quiet" disabled={busy !== null} onClick={() => void go(viewer === 'brand' && !myMove ? 'withdraw' : 'decline')}>
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />} {viewer === 'brand' && !myMove ? 'Withdraw proposal' : 'Decline'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'view' && card.turn !== null && (myMove ? (
+          <>
+            {error && <p className="dc-error" role="alert" style={{ padding: '0 24px' }}>{error}</p>}
+            <div className="dc-actions">
+              <button type="button" className="dc-btn dc-btn--lime" disabled={busy !== null} onClick={() => void go('accept')}>
+                {busy === 'accept' ? <Loader2 size={16} className="animate-spin" /> : <Check size={17} strokeWidth={2.6} />} Accept
+              </button>
+              <button type="button" className="dc-btn dc-btn--go" disabled={busy !== null} onClick={() => { setDraft(card.terms); setMode('counter'); }}>
+                <ArrowLeftRight size={16} /> Counter
+              </button>
+              <button type="button" className="dc-btn dc-btn--quiet" disabled={busy !== null} onClick={() => setMode('decline')}>
+                <X size={16} /> Decline
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="dc-wait">
+            Waiting on {other}. You’ll be told the moment they respond.
+            {viewer === 'brand' && (
+              <> <button type="button" onClick={() => setMode('decline')}
+                style={{ background: 'none', border: 'none', padding: 0, color: 'var(--dc-bad)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' }}>Withdraw</button></>
+            )}
+          </div>
+        ))}
+
+        {card.status === 'agreed' && (
+          <div className="dc-wait" style={{ color: 'var(--dc-good)', fontWeight: 600 }}>
+            Agreed in principle. {viewer === 'brand' ? 'Signal will be in touch with the agreement and next steps.' : 'It’s now a campaign — Signal will send the agreement.'}
+          </div>
+        )}
+
+        <ol className="dc-history" aria-label="History">
+          {card.events.map((e, i) => (
+            <li key={i}>
+              <i aria-hidden />
+              <span><strong>{PARTY(e.party, card)}</strong>{e.by ? ` (${e.by})` : ''} {ACTION_TEXT[e.action]}{e.terms ? ` · v${e.version} · ${money(e.terms.fee_pence, e.terms.currency)}` : ''}{e.note && e.action !== 'countered' ? ` — “${e.note}”` : ''}</span>
+              <time dateTime={e.at} title={new Date(e.at).toLocaleString('en-GB')}>{relTime(e.at)}</time>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </article>
+  );
+}

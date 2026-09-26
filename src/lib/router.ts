@@ -31,6 +31,7 @@ const SLUGS: Record<AppPage, string> = {
   // Creator
   home:            '',
   opportunities:   'opportunities',
+  proposals:       'proposals',
   deals:           'campaigns',
   content:         'content',
   earnings:        'money',
@@ -48,6 +49,7 @@ const SLUGS: Record<AppPage, string> = {
   bugs:            'bugs',
   approval:        'approvals',
   'growth-inbox':  'growth-requests',
+  'deal-cards':    'proposals-all',
   'crm-creators':     'creators',
   'crm-brands':       'brands',
   'crm-candidates':   'candidates',

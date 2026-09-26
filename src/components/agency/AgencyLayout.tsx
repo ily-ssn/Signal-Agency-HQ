@@ -46,6 +46,7 @@ const CrmBrands              = React.lazy(lazyRetry(() => import('./crm/Brands')
 const CrmGeneric             = React.lazy(lazyRetry(() => import('./crm/GenericTable')));
 const FollowUps              = React.lazy(lazyRetry(() => import('./crm/FollowUps')));
 const CrmCalendar            = React.lazy(lazyRetry(() => import('./crm/Calendar')));
+const Proposals              = React.lazy(lazyRetry(() => import('../deal/Proposals')));
 
 // ── Icon map ──────────────────────────────────────────────────
 const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
@@ -63,6 +64,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   bugs:          Bug,
   email:         Mail,
   'growth-inbox': Sparkles,
+  'deal-cards':   Handshake,
   // Signal Management — the Airtable CRM
   'crm-creators':     Users,
   'crm-brands':       Building2,
@@ -357,6 +359,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'bugs':          return <S fallback={F}><Bugs user={user} /></S>;
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
+      case 'deal-cards':    return <S fallback={F}><Proposals viewer="signal" openId={route.id} /></S>;
       case 'crm-creators':  return <S fallback={F}><CrmCreators onNavigate={navigate} openId={route.id} /></S>;
       case 'crm-brands':    return <S fallback={F}><CrmBrands onNavigate={navigate} openId={route.id} /></S>;
       case 'followups':     return <S fallback={F}><FollowUps onNavigate={navigate} /></S>;

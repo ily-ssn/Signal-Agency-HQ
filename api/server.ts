@@ -1,4 +1,5 @@
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
@@ -851,6 +852,58 @@ const BRIEF_NEEDS = ['Finding creators', 'A full campaign', 'Rates & negotiation
   'Briefs & contracts', 'Running a partnership', 'Not sure yet'] as const;
 const BRIEF_BUDGETS = ['Under £2k', '£2k–£5k', '£5k–£15k', '£15k–£50k', '£50k+', 'Prefer not to say'] as const;
 const BRIEF_TIMELINES = ['As soon as possible', 'Within a month', '1–3 months', '3+ months', 'Just exploring'] as const;
+
+// ── Deal Cards: a brand proposes from a creator's kit (048) ─────────────────
+/**
+ * Public, like the brief form, and guarded the same way: 10 an hour per IP,
+ * a honeypot, and the database validates every term (deal_terms_clean). The
+ * brand's private link is minted here — 32 random bytes — and handed back
+ * once so they land on their card; the database keeps only its hash for
+ * lookups, plus a locked copy used to put it in their emails.
+ */
+const proposeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { ok: false, error: 'Too many proposals from this connection. Try again later.' },
+});
+app.post('/api/deals/propose', proposeLimiter, needsServiceRole, async (req, res) => {
+  const b = req.body ?? {};
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  if (str(b.company_url_confirm, 200)) return res.json({ ok: true, token: null });
+  const username = str(b.username, 60);
+  const company = str(b.company, 160);
+  const contact = str(b.contact, 120);
+  const email = str(b.email, 200);
+  const title = str(b.title, 160);
+  const errors: Record<string, string> = {};
+  if (!company) errors.company = 'Which company is this for?';
+  if (!contact) errors.contact = 'Your name, please.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = 'A work email — your private link goes here.';
+  if (!title) errors.title = 'Give the campaign a name.';
+  if (Object.keys(errors).length) return res.status(400).json({ ok: false, errors });
+
+  const token = randomBytes(32).toString('base64url');
+  const { data, error } = await supabase.rpc('deal_card_create', {
+    p_username: username, p_company: company, p_contact: contact, p_email: email,
+    p_title: title, p_terms: b.terms ?? null, p_token: token,
+  });
+  if (error || !data) {
+    // The database's own sentences ("Choose a deadline.") are written for people.
+    const msg = error?.message && !/violates|syntax|function|relation/i.test(error.message)
+      ? error.message : 'That proposal could not be sent. Check the terms and try again.';
+    return res.status(400).json({ ok: false, error: msg });
+  }
+  void dispatchEmails().catch(() => undefined);
+  return res.json({ ok: true, token });
+});
+
+// A brand has no session, so after they respond on a card nothing would send
+// the queued email until the daily sweep. This only drains what is already
+// queued — it cannot create mail — and is rate limited.
+const nudgeLimiter = rateLimit({ windowMs: 60 * 1000, max: 6, standardHeaders: 'draft-8', legacyHeaders: false });
+app.post('/api/deals/nudge', nudgeLimiter, needsServiceRole, async (_req, res) => {
+  const r = await dispatchEmails(10).catch(() => ({ sent: 0, failed: 0 }));
+  return res.json({ ok: true, ...r });
+});
 
 app.post('/api/brand-brief', briefLimiter, async (req, res) => {
   const b = req.body ?? {};

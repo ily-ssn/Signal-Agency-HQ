@@ -184,6 +184,56 @@ export const TEMPLATES: Record<string, (v: V) => Built> = {
   // Sent to the address a brand typed on /brands. Deliberately contains
   // NOTHING they typed (no name, company or brief): a public form that
   // echoed input into an email to any address would be a spam relay.
+  // ── Deal Cards (048) ──────────────────────────────────────────────────────
+  // To the BRAND, who has no account: every email carries their private link,
+  // which is the only way back to the card. Never forwarded by Signal.
+  deal_brand_update: v => {
+    const who = String(v.creator || 'The creator');
+    const link = `${APP}/deal/${encodeURIComponent(String(v.token || ''))}`;
+    const title = esc(v.title);
+    const byAction: Record<string, { subject: string; heading: string; body: string }> = {
+      sent:    { subject: `Your proposal to ${who} is in`, heading: 'Your proposal has been sent.',
+                 body: `${esc(who)} and the Signal team can now see <strong>${title}</strong>. You’ll get an email the moment they accept, counter or decline.` },
+      counter: { subject: `${who} sent a counter-proposal`, heading: `${who} came back with a counter.`,
+                 body: `On <strong>${title}</strong>. Open it to see exactly which terms changed, then accept, counter or decline.` },
+      accept:  { subject: `${who} accepted — it’s agreed`, heading: 'It’s agreed.',
+                 body: `<strong>${title}</strong> is agreed in principle. Signal will be in touch with the agreement and next steps.` },
+      decline: { subject: `${who} declined your proposal`, heading: 'Not this time.',
+                 body: `${esc(who)} has declined <strong>${title}</strong>. The card shows any note they left.` },
+    };
+    const a = byAction[String(v.action)] ?? byAction.sent;
+    return layout({
+      subject: a.subject, preheader: 'Open your Deal Card to see the details.', kicker: 'Deal Card',
+      heading: a.heading,
+      paragraphs: [`Hi ${esc(v.contact || 'there')},`, a.body],
+      cta: { label: 'Open the Deal Card', href: link },
+      after: ['Keep this email: the button is your private link to this proposal. Anyone with it can view and respond, so don’t forward it.'],
+    });
+  },
+  // To the CREATOR.
+  deal_creator_update: v => {
+    const co = String(v.company || 'A brand');
+    const title = esc(v.title);
+    const byAction: Record<string, { subject: string; heading: string; body: string }> = {
+      propose:  { subject: `New proposal from ${co}`, heading: `${co} wants to work with you.`,
+                  body: `They’ve sent a Deal Card for <strong>${title}</strong> with the deliverables, fee and terms laid out. Accept it, change what doesn’t work, or decline.` },
+      counter:  { subject: `${co} sent a counter-proposal`, heading: `${co} came back with changes.`,
+                  body: `On <strong>${title}</strong>. The card shows exactly what changed.` },
+      accept:   { subject: `${co} accepted — it’s agreed`, heading: 'It’s agreed.',
+                  body: `<strong>${title}</strong> is agreed in principle and is now in your campaigns. Signal will send the agreement.` },
+      decline:  { subject: `${co} closed their proposal`, heading: 'That one’s closed.',
+                  body: `${esc(co)} declined <strong>${title}</strong>.` },
+      withdraw: { subject: `${co} withdrew their proposal`, heading: 'That one’s closed.',
+                  body: `${esc(co)} withdrew <strong>${title}</strong>.` },
+    };
+    const a = byAction[String(v.action)] ?? byAction.propose;
+    return layout({
+      subject: a.subject, preheader: 'Open it in Signal.', kicker: 'Deal Card',
+      heading: a.heading, paragraphs: [`Hi ${esc(v.name || 'there')},`, a.body],
+      cta: { label: 'Open in Signal', href: `${APP}/dashboard/proposals` },
+    });
+  },
+
   brief_received: () => layout({
     subject: 'We’ve got your brief — Signal',
     preheader: 'A person at Signal will reply to you directly.',

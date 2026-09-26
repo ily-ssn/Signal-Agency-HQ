@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 47;
+const TO = 48;
 /**
  * 022 (the money tables) never landed on the live database. It is NOT in
  * RUN_NEXT: it goes in APPLY_022_MONEY.sql, behind a pre-flight that stops
@@ -49,6 +49,7 @@ const SUMMARY = {
   '045': 'public kit rates, email preferences, weekly staff digest',
   '046': 'admin dashboard: queue counts, staff audit trail, timeline, saved\n--       replies, presence, email resend',
   '047': 'Airtable write-back queue (Creator records), payout due dates',
+  '048': 'Deal Cards (proposal → counter → agreed → campaign) and the public track record',
 };
 
 const files = readdirSync(DIR)
@@ -111,7 +112,7 @@ const section = f => sections[files.indexOf(f)] ?? (() => {
 })();
 const all = readdirSync(DIR).filter(f => /^\d{3}_.*\.sql$/.test(f)).sort();
 const f022 = all.find(f => f.startsWith('022_'));
-const later = all.filter(f => f.startsWith('046_') || f.startsWith('047_'));
+const later = all.filter(f => Number(f.slice(0, 3)) >= 46 && Number(f.slice(0, 3)) <= TO);
 writeFileSync('supabase/APPLY_022_MONEY.sql', `-- ${RULE}
 --  Signal — migration 022 (invoices, invoice lines, creator payouts), which
 --  the live database never received.
@@ -125,7 +126,7 @@ writeFileSync('supabase/APPLY_022_MONEY.sql', `-- ${RULE}
 --     missing, a money table already exists in a different shape, or a
 --     same-named function has different arguments. One transaction: if
 --     anything fails, nothing is applied. Idempotent: safe to run twice.
---  4. 046 and 047 are replayed at the end so the payout history trigger,
+--  4. 046 onwards are replayed at the end so the payout history trigger,
 --     due dates and queue counts attach to the new table.
 -- ${RULE}
 

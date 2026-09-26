@@ -11,7 +11,7 @@ import { businessDaysSince, addBusinessDays } from './relTime';
 export { businessDaysSince, addBusinessDays };
 
 // ── Queue counts ─────────────────────────────────────────────────────────────
-export type QueueKey = 'registrations' | 'approval' | 'growth-inbox' | 'comms' | 'bugs' | 'roster' | 'payouts' | 'email' | 'airtable' | 'stale_figures';
+export type QueueKey = 'registrations' | 'approval' | 'growth-inbox' | 'comms' | 'bugs' | 'roster' | 'payouts' | 'email' | 'airtable' | 'deal-cards' | 'stale_figures';
 export interface QueueCount { n: number; oldest?: string | null; overdue?: number; undated?: number; next_due?: string | null }
 export type QueueCounts = Partial<Record<QueueKey, QueueCount>>;
 
@@ -58,6 +58,7 @@ export function needsToday(c: QueueCounts, now = Date.now()): TodayItem[] {
   add('bugs', 'bugs', 'A new fault report', n => `${n} new fault reports`);
   add('registrations', 'registrations', 'An application to decide', n => `${n} applications to decide`);
   add('comms', 'comms', 'A creator is waiting for a reply', n => `${n} creators are waiting for a reply`);
+  add('deal-cards', 'deal-cards', 'A brand proposal is waiting on a creator', n => `${n} brand proposals are waiting on creators`);
   add('approval', 'approval', 'Content to review', n => `${n} pieces of content to review`);
   add('roster', 'roster', 'Screenshots to check', n => `${n} screenshots to check`);
   add('growth-inbox', 'growth-inbox', 'A growth request to answer', n => `${n} growth requests to answer`);

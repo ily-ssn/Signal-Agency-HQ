@@ -98,6 +98,7 @@ export default function Overview({ user, onNavigate }: Props) {
   const CTA: Record<string, string> = {
     bugs: 'Read the reports', registrations: 'Read the applications', comms: 'Open messages', approval: 'Review content',
     roster: 'Check screenshots', 'growth-inbox': 'Answer requests', payouts: 'Open payouts', email: 'See what failed',
+    'deal-cards': 'Open proposals',
   };
   const first = today[0]
     ? { text: today[0].text, cta: CTA[today[0].page] ?? 'Open', page: today[0].page as AgencyPage }

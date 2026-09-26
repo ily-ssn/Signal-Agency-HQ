@@ -22,6 +22,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ShieldCheck, MapPin, Heart, Play } from 'lucide-react';
 import { kitAccent, safePosts } from '../../lib/kitStyle';
+import { getTrackRecord } from '../../lib/dealCards';
 import { supabase } from '../../lib/supabaseClient';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -146,6 +147,7 @@ export default function PublicMediaKit() {
   const [metrics, setMetrics] = useState<KitMetric[]>([]);
   const [details, setDetails] = useState<Awaited<ReturnType<typeof getKitDetails>>>(null);
   const [rates, setRates] = useState<{ base?: number; story?: number; reel?: number; youtube?: number } | null>(null);
+  const [record, setRecord] = useState<Awaited<ReturnType<typeof getTrackRecord>>>(null);
 
   useEffect(() => {
     let live = true;
@@ -174,12 +176,13 @@ export default function PublicMediaKit() {
           banner_url: (r.banner_url as string) ?? null,
           media_kit: (r.media_kit as MediaKitSettings) ?? null,
         };
-        const [m, d, rr] = await Promise.all([
+        const [m, d, rr, tr] = await Promise.all([
           getKitMetrics(username), getKitDetails(username),
           supabase.rpc('public_media_kit_rates', { p_username: username }).then(x => x.data ?? null, () => null),
+          getTrackRecord(username),
         ]);
         if (!live) return;
-        setProfile(p); setMetrics(m); setDetails(d); setRates((rr as typeof rates) ?? null);
+        setProfile(p); setMetrics(m); setDetails(d); setRates((rr as typeof rates) ?? null); setRecord(tr);
         track('media_kit_viewed');
       } catch {
         if (live) setNotFound(true);
@@ -270,6 +273,8 @@ export default function PublicMediaKit() {
 
   const firstName = view.first || 'this creator';
   const briefUrl = `/brands?creator=${encodeURIComponent(profile.username)}#brief`;
+  const dealUrl = `/kit/${encodeURIComponent(profile.username)}/deal`;
+  const worked = record ? record.completed + record.active : 0;
   const photo = profile.avatar_url || profile.banner_url;
   const year = new Date().getFullYear();
   const rise = (i: number) => (reduce ? {} : {
@@ -462,6 +467,20 @@ export default function PublicMediaKit() {
           </section>
         )}
 
+        {/* ── Track record: what work through Signal has proven ── */}
+        {record && worked > 0 && (
+          <section className="sk-section" aria-label="Track record">
+            <h2 className="sk-h">Track <em>record</em></h2>
+            <div className="sk-services">
+              <div className="sk-service"><h3>Partnerships through Signal</h3><div className="sk-price">{worked}</div></div>
+              {record.brands > 0 && <div className="sk-service"><h3>Brands worked with</h3><div className="sk-price">{record.brands}</div></div>}
+              {record.rehired > 0 && <div className="sk-service"><h3>Brands that came back</h3><div className="sk-price">{record.rehired}</div></div>}
+              {record.member_since && <div className="sk-service"><h3>On Signal since</h3><div className="sk-price">{record.member_since}</div></div>}
+            </div>
+            <p className="sk-note">Counted by Signal from campaigns it managed — not self-reported.</p>
+          </section>
+        )}
+
         {/* ── Worked with ── */}
         {view.brands.length > 0 && (
           <section className="sk-section" aria-label="Brands worked with">
@@ -497,9 +516,12 @@ export default function PublicMediaKit() {
           <div className="sk-close-in">
             <div>
               <h2>Let&rsquo;s make something <em>together.</em></h2>
-              <p>{firstName} is represented by Signal. Tell us about the campaign and Signal will take it from there.</p>
+              <p>{firstName} is represented by Signal. Put the terms on a Deal Card — {firstName} and Signal can accept, adjust any term or decline, and you&rsquo;ll see exactly what changed.</p>
             </div>
-            <a className="sk-cta" href={briefUrl}>Work with {firstName} <ArrowRight size={18} strokeWidth={2.4} aria-hidden /></a>
+            <div style={{ display: 'grid', gap: 12, justifyItems: 'start' }}>
+              <a className="sk-cta" href={dealUrl}>Start a partnership <ArrowRight size={18} strokeWidth={2.4} aria-hidden /></a>
+              <a href={briefUrl} style={{ fontSize: 13, color: 'var(--sk-on-ink-mute)' }}>Or send Signal a general brief</a>
+            </div>
           </div>
           <div className="sk-foot">
             <span>Represented by <a href="/">Signal</a></span>

@@ -24,6 +24,8 @@ const PendingApproval  = React.lazy(lazyRetry(() => import('./components/Pending
 const RegistrationForm = React.lazy(lazyRetry(() => import('./components/RegistrationForm')));
 
 const PublicMediaKit = React.lazy(lazyRetry(() => import('./components/creator/PublicMediaKit')));
+const DealComposer = React.lazy(lazyRetry(() => import('./components/deal/DealPages').then(m => ({ default: m.DealComposer }))));
+const BrandDealPage = React.lazy(lazyRetry(() => import('./components/deal/DealPages').then(m => ({ default: m.BrandDealPage }))));
 const SharedLineup = React.lazy(lazyRetry(() => import('./components/public/SharedLineup')));
 const SharedReview = React.lazy(lazyRetry(() => import('./components/public/SharedReview')));
 const PublicSite     = React.lazy(lazyRetry(() => import('./components/public/PublicSite')));
@@ -685,6 +687,16 @@ export default function App() {
     if (typeof window !== 'undefined') {
       try { localStorage.setItem('signal_new_creator', 'true'); } catch { /* private mode */ }
     }
+  }
+
+  // Deal Cards (048): a brand starts one from a kit, then follows it by link.
+  if (/^\/kit\/[^/]+\/deal\/?$/.test(path) || path.startsWith('/deal/')) {
+    const Page = path.startsWith('/deal/') ? BrandDealPage : DealComposer;
+    return (
+      <React.Suspense fallback={<div style={{ background: '#f3f0ea', minHeight: '100vh' }} />}>
+        <Page />
+      </React.Suspense>
+    );
   }
 
   if (path.startsWith('/kit/')) {

@@ -25,7 +25,7 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 export type AgencyPage =
   | 'overview' | 'registrations' | 'roster' | 'campaigns' | 'approval' | 'comms'
   | 'invoices' | 'payouts' | 'email' | 'documents' | 'team' | 'security' | 'bugs'
-  | 'growth-inbox'
+  | 'growth-inbox' | 'deal-cards'
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
@@ -44,7 +44,7 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
  * place the work is visible to them.
  */
 export type CreatorPage =
-  | 'home' | 'opportunities' | 'deals' | 'content' | 'earnings'
+  | 'home' | 'opportunities' | 'proposals' | 'deals' | 'content' | 'earnings'
   | 'performance' | 'media-kit' | 'profile' | 'growth'
   | 'notifications' | 'support' | 'settings';
 
@@ -67,6 +67,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
 
   // What is waiting on a person, in the order it goes cold.
   { id: 'registrations',   label: 'Applications',     section: 'Inbox' },
+  { id: 'deal-cards',      label: 'Proposals'         },
   { id: 'approval',        label: 'Content Approval'  },
   { id: 'comms',           label: 'Messages'          },
   { id: 'growth-inbox',    label: 'Growth Requests'   },
@@ -116,6 +117,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [
   { id: 'home',          label: 'Home',          section: 'Overview' },
   { id: 'opportunities', label: 'Opportunities', section: 'Work'     },
+  { id: 'proposals',     label: 'Proposals'                          },
   { id: 'deals',         label: 'Campaigns'                          },
   { id: 'content',       label: 'Content'                            },
   { id: 'earnings',      label: 'Money'                              },
