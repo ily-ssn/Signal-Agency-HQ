@@ -189,7 +189,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 {
   const { ctx, page } = await session(null);
   await page.goto(`${BASE}/kit/ada`, { waitUntil: 'networkidle' });
-  await page.getByText('Audience & performance').waitFor({ timeout: 8000 });
+  await page.getByRole('heading', { name: /Platform by/ }).waitFor({ timeout: 8000 });
   const html = await page.content();
   if (process.argv[2]) await page.screenshot({ path: `${process.argv[2]}/verify-kit.png`, fullPage: true });
   check('the kit marks checked figures "Verified by Signal"', (await page.getByText('Verified by Signal').count()) >= 2);
@@ -197,7 +197,11 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   check('the kit shows 78.7K from the verified figure', await page.getByText('78.7K').first().isVisible());
   check('no evidence path, file name or signed URL anywhere in the kit',
     !/creator-evidence|ig-insights|token=|\/storage\/v1/.test(html));
-  check('the kit shows content formats and brands worked with', await page.getByText('Brands worked with').isVisible() && await page.getByText('Glossier, Boots').isVisible());
+  check('the kit shows content formats and brands worked with',
+    await page.getByRole('heading', { name: /Worked/ }).isVisible() && await page.getByRole('listitem').filter({ hasText: /^Glossier$/ }).isVisible()
+    && await page.getByRole('listitem').filter({ hasText: /^Boots$/ }).isVisible());
+  check('the kit shows the handle, never the email',
+    await page.getByText('@ada', { exact: true }).first().isVisible() && !(await page.content()).includes('ada@example.invalid'));
   await ctx.close();
 }
 

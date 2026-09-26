@@ -1,108 +1,35 @@
-import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  Instagram, Music2, Youtube, MapPin, Mail, ExternalLink,
-} from 'lucide-react';
+/**
+ * Signal — the public media kit, /kit/:username.
+ *
+ * An editorial sheet a brand opens from a link: the name set huge beside a
+ * tall portrait, the headline numbers on an ink band, then who the audience
+ * is, what each platform does, who they have worked with, what they offer,
+ * and one way to start. Paper, ink and a single lime, whatever theme the
+ * viewer uses elsewhere (kit.css).
+ *
+ * WHAT A BRAND NEVER SEES HERE: the creator's email or phone, evidence
+ * screenshots, internal notes. Identity is the handle; enquiries go through
+ * Signal's brief form with the creator already named. Every figure carries
+ * its provenance — "Verified by Signal" only where Signal checked it against
+ * the creator's own analytics — and nothing is estimated: a figure the
+ * creator has not given simply does not appear.
+ *
+ * Data: public_media_kit (021/034), public_media_kit_metrics and _details
+ * (041), public_media_kit_rates (045). All anon-callable, fixed column lists,
+ * approved creators only.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ShieldCheck, MapPin } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
-import { SIGNAL_EMAIL } from '../../lib/contacts';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
 import { track } from '../../lib/observability';
-import { ShieldCheck } from 'lucide-react';
 import {
-  getKitMetrics, getKitDetails, platformDef, metricDef, formatValue, PLATFORMS,
+  getKitMetrics, getKitDetails, formatValue, parseGender, parseCountries, countryName, PLATFORMS,
   type KitMetric,
 } from '../../lib/metrics';
-
-// ── Audience & performance ────────────────────────────────────
-/**
- * The figures a brand evaluates a creator on, per platform, each with one
- * quiet line saying where it came from. "Verified by Signal" means Signal
- * checked it against the creator's own analytics; the evidence itself is
- * never on this page. Nothing here is estimated: a platform with no figures
- * simply does not appear.
- */
-const card: React.CSSProperties = {
-  borderRadius: 18, padding: '20px 22px', background: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.07)',
-};
-const kicker: React.CSSProperties = {
-  fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)',
-};
-
-function Provenance({ m }: { m: KitMetric }) {
-  if (m.state === 'verified') {
-    const when = m.verified_on ? new Date(m.verified_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
-    return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--accent-text)' }}>
-        <ShieldCheck size={11} strokeWidth={2.2} aria-hidden />Verified by Signal{when && <span style={{ color: 'rgba(241,245,249,0.4)', fontWeight: 500 }}>· {when}</span>}
-      </span>
-    );
-  }
-  return (
-    <span style={{ fontSize: 11, color: 'rgba(241,245,249,0.38)' }}>
-      {m.state === 'public' ? 'Public profile' : 'Creator-provided'}
-    </span>
-  );
-}
-
-function KitPlatforms({ metrics, handles }: { metrics: KitMetric[]; handles: Record<string, string> }) {
-  const groups = PLATFORMS.filter(p => metrics.some(m => m.platform === p.id));
-  return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      {groups.map((p, gi) => {
-        const rows = p.metrics
-          .map(d => ({ d, m: metrics.find(x => x.platform === p.id && x.metric === d.key) }))
-          .filter((r): r is { d: typeof r.d; m: KitMetric } => !!r.m && (r.m.value_num != null || !!r.m.value_text));
-        const numbers = rows.filter(r => r.d.kind !== 'text');
-        const audience = rows.filter(r => r.d.kind === 'text');
-        return (
-          <motion.section key={p.id} aria-label={`${p.label} figures`}
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 + gi * 0.06 }}
-            style={card}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-              {p.id !== 'all' && <PlatformLogo platform={p.id} size={15} />}
-              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{p.label}</span>
-              {handles[p.id] && <span style={{ fontSize: 12.5, color: 'rgba(241,245,249,0.45)' }}>@{handles[p.id]}</span>}
-            </div>
-            {numbers.length > 0 && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: '16px 12px' }}>
-                {numbers.map(({ d, m }) => (
-                  <div key={d.key} style={{ display: 'grid', gap: 4, alignContent: 'start' }}>
-                    <span style={{ ...kicker, fontSize: 9.5, letterSpacing: '0.14em' }}>{d.label}</span>
-                    <span style={{ fontSize: 22, fontWeight: 900, fontFamily: 'Syne, sans-serif', color: 'var(--text-primary)', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}>
-                      {formatValue(d, m)}
-                    </span>
-                    <Provenance m={m} />
-                  </div>
-                ))}
-              </div>
-            )}
-            {audience.length > 0 && (
-              <dl style={{ margin: numbers.length ? '16px 0 0' : 0, paddingTop: numbers.length ? 14 : 0, borderTop: numbers.length ? '1px solid rgba(255,255,255,0.07)' : 'none', display: 'grid', gap: 10 }}>
-                {audience.map(({ d, m }) => (
-                  <div key={d.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 0.5fr) minmax(0, 1fr)', gap: 12, alignItems: 'baseline' }}>
-                    <dt style={{ fontSize: 12, color: 'rgba(241,245,249,0.45)' }}>{({ audience_gender: 'Gender', audience_age: 'Age', audience_countries: 'Top countries' } as Record<string, string>)[d.key] ?? d.label}</dt>
-                    <dd style={{ margin: 0, display: 'grid', gap: 2 }}>
-                      <span style={{ fontSize: 13.5, color: 'rgba(241,245,249,0.85)' }}>{m.value_text}</span>
-                      <Provenance m={m} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </motion.section>
-        );
-      })}
-      <p style={{ margin: '2px 4px 0', fontSize: 11.5, lineHeight: 1.6, color: 'rgba(241,245,249,0.38)', display: 'flex', gap: 6, alignItems: 'baseline' }}>
-        <ShieldCheck size={11} aria-hidden style={{ flexShrink: 0, color: 'var(--accent-text)', alignSelf: 'center' }} />
-        <span>Verified figures were checked by
-        Signal against the creator&rsquo;s own platform analytics, on the date shown. Other figures were provided by the
-        creator or taken from their public profile.</span>
-      </p>
-    </div>
-  );
-}
+import './kit.css';
 
 interface PublicProfile {
   full_name: string;
@@ -116,695 +43,411 @@ interface PublicProfile {
   instagram_handle: string;
   tiktok_handle: string;
   location: string;
-  avatar_url?: string | null;
-  /** Media kit header (migration 020). Optional — initials and flat acid
-      remain the fallback, so a creator who has uploaded nothing still gets a
-      page that looks deliberate. */
-  banner_url?: string | null;
-  /** What the creator set in their own editor (034). Null until they publish. */
-  media_kit?: MediaKitSettings | null;
+  avatar_url: string | null;
+  banner_url: string | null;
+  media_kit: MediaKitSettings | null;
 }
 
-// ── Helpers ───────────────────────────────────────────────────
-function formatFollowers(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}K`;
-  return String(n);
+type Social = 'instagram' | 'tiktok' | 'youtube';
+const SOCIAL_URL: Record<Social, (h: string) => string> = {
+  instagram: h => `https://instagram.com/${h}`,
+  tiktok: h => `https://www.tiktok.com/@${h}`,
+  youtube: h => `https://www.youtube.com/@${h}`,
+};
+const SOCIAL_LABEL: Record<Social, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+
+export function compact(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 100_000 ? 0 : 1).replace(/\.0$/, '')}K`;
+  return String(Math.round(n));
 }
 
-function nameInitials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0])
-    .join('')
-    .toUpperCase();
+/** First word on one line, the rest on the next — the masthead's two-line name. */
+export function splitName(full: string): [string, string] {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return [parts[0] ?? '', ''];
+  return [parts[0], parts.slice(1).join(' ')];
 }
 
-// ── Rate calculation (micro CPM formula) ─────────────────────
-interface RateCard {
-  igReel: [number, number];
-  ttVideo: [number, number];
-  igStory: [number, number];
-  ytIntegration: [number, number];
+/** The first sentence of the bio, as the italic voice line under the name. */
+export function voiceLine(bio: string): string {
+  const s = bio.trim().split(/(?<=[.!?])\s+/)[0] ?? '';
+  return s.length > 140 ? '' : s;
 }
 
-
-
-function fmtRange([lo, hi]: [number, number]): string {
-  return `£${lo.toLocaleString('en-GB')}–${hi.toLocaleString('en-GB')}`;
+function Provenance({ m }: { m: KitMetric | undefined }) {
+  if (!m) return null;
+  if (m.state === 'verified') {
+    const when = m.verified_on ? new Date(m.verified_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+    return <span className="sk-prov sk-prov--v"><ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} /> Verified by Signal{when ? ` · ${when}` : ''}</span>;
+  }
+  return <span className="sk-prov">{m.state === 'public' ? 'Public profile' : 'Creator-provided'}</span>;
 }
 
-// ── Skeleton loader ───────────────────────────────────────────
-function SkeletonPulse({ width, height, radius = 8 }: { key?: React.Key; width: string | number; height: number; radius?: number }) {
+function Skeleton() {
   return (
-    <div
-      style={{
-        width,
-        height,
-        borderRadius: radius,
-        background: 'rgba(255,255,255,0.07)',
-        animation: 'pulse 1.5s ease-in-out infinite',
-      }}
-    />
-  );
-}
-
-function LoadingSkeleton() {
-  return (
-    <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 20px' }}>
-      <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
-      {/* Header strip */}
-      <div style={{ height: 120, borderRadius: '0 0 24px 24px', background: 'rgba(207,247,35,0.15)', marginBottom: 32 }} />
-      {/* Avatar + name */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-        <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-        <SkeletonPulse width={180} height={24} radius={6} />
-        <SkeletonPulse width={120} height={16} radius={6} />
-      </div>
-      {/* Stat boxes */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 28 }}>
-        {[1, 2, 3].map(i => (
-          <div key={i} style={{ flex: 1 }}>
-            <SkeletonPulse width="100%" height={72} radius={16} />
+    <div className="sk" aria-busy="true">
+      <div className="sk-wrap">
+        <div className="sk-top"><b>Signal.</b><span>Media kit</span></div>
+        <div className="sk-hero">
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div className="sk-skel" style={{ height: 14, width: 180 }} />
+            <div className="sk-skel" style={{ height: 120, width: '80%' }} />
+            <div className="sk-skel" style={{ height: 120, width: '60%' }} />
           </div>
-        ))}
-      </div>
-      {/* Content blocks */}
-      {[1, 2].map(i => (
-        <div key={i} style={{ marginBottom: 12 }}>
-          <SkeletonPulse width="100%" height={120} radius={16} />
+          <div className="sk-skel" style={{ aspectRatio: '4 / 5', width: '100%', maxWidth: 440, justifySelf: 'end' }} />
         </div>
-      ))}
-    </div>
-  );
-}
-
-// ── Stat box ──────────────────────────────────────────────────
-function StatBox({
-  icon, label, value, color,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  color: string;
-}) {
-  return (
-    <div
-      style={{
-        flex: 1,
-        borderRadius: 16,
-        padding: '16px 14px',
-        background: 'rgba(255,255,255,0.04)',
-        border: '1px solid rgba(255,255,255,0.07)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color }}>{icon}</span>
-        <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(241,245,249,0.4)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-          {label}
-        </span>
-      </div>
-      <div style={{ fontSize: 22, fontWeight: 900, color, fontFamily: 'Syne, sans-serif', lineHeight: 1 }}>
-        {value}
       </div>
     </div>
   );
 }
 
-// ── Niche pills ───────────────────────────────────────────────
-function NichePills({ niche }: { niche: string }) {
-  const pills = niche.split(/[,&\/]/).map(s => s.trim()).filter(Boolean);
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      {pills.map(p => (
-        <span
-          key={p}
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            padding: '5px 12px',
-            borderRadius: 20,
-            background: 'rgba(207,247,35,0.12)',
-            border: '1px solid rgba(207,247,35,0.25)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {p}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-// ── Rate row ──────────────────────────────────────────────────
-function RateRow({ label, range }: { label: string; range: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-      <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>{label}</span>
-      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{range}</span>
-    </div>
-  );
-}
-
-// ── Platform badge ────────────────────────────────────────────
-function PlatformBadge({ icon, handle, color }: { icon: React.ReactNode; handle: string; color: string }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '5px 12px',
-        borderRadius: 20,
-        background: `${color}18`,
-        border: `1px solid ${color}40`,
-        fontSize: 12,
-        fontWeight: 600,
-        color,
-      }}
-    >
-      {icon}
-      @{handle}
-    </div>
-  );
-}
-
-// ── Main component ────────────────────────────────────────────
 export default function PublicMediaKit() {
   const username = window.location.pathname.split('/kit/')[1]?.split('/')[0] ?? '';
+  const reduce = useReducedMotion();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [kitMetrics, setKitMetrics] = useState<KitMetric[]>([]);
+  const [metrics, setMetrics] = useState<KitMetric[]>([]);
   const [details, setDetails] = useState<Awaited<ReturnType<typeof getKitDetails>>>(null);
-  const [ownRates, setOwnRates] = useState<{ base?: number; story?: number; reel?: number; youtube?: number } | null>(null);
+  const [rates, setRates] = useState<{ base?: number; story?: number; reel?: number; youtube?: number } | null>(null);
 
   useEffect(() => {
-    async function load() {
+    let live = true;
+    (async () => {
       try {
-        // An RPC, not `from('profiles')`.
-        //
-        // This page is viewed by ANON — that is its whole purpose — and
-        // `profiles` is closed to anon, so the old query returned "permission
-        // denied for table profiles" and every media kit link a creator had
-        // sent rendered the not-found state below. Verified against the real
-        // policies, not inferred.
-        //
-        // Opening `profiles` to anon would have been worse than the bug:
-        // `select('*')` would then have handed an anonymous visitor email,
-        // health_score, manager_id and every column added afterwards.
-        // public_media_kit (021) returns a fixed public list and checks that
-        // the creator is actually approved.
-        const { data, error } = await supabase
-          .rpc('public_media_kit', { p_username: username })
-          .maybeSingle();
+        // An RPC, never `from('profiles')`: this page is viewed by anon, and
+        // public_media_kit returns a fixed public column list (no email) for
+        // approved creators only.
+        const { data, error } = await supabase.rpc('public_media_kit', { p_username: username }).maybeSingle();
         if (error) console.error('[media kit]', error.message);
-        if (data) {
-          // The RPC returns real NULLs where the old `select('*')` happened to
-          // return them too — but this page formats numbers and slices
-          // strings, and `formatFollowers(null)` renders "null" on a page a
-          // brand is looking at. Normalised once, here, rather than guarded at
-          // every use site.
-          const r = data as Record<string, unknown>;
-          setProfile({
-            full_name: (r.full_name as string) ?? '',
-            username: (r.username as string) ?? '',
-            niche: (r.niche as string) ?? '',
-            bio: (r.bio as string) ?? '',
-            location: (r.location as string) ?? '',
-            instagram_handle: (r.instagram_handle as string) ?? '',
-            tiktok_handle: (r.tiktok_handle as string) ?? '',
-            instagram_followers: Number(r.instagram_followers ?? 0),
-            tiktok_followers: Number(r.tiktok_followers ?? 0),
-            youtube_subscribers: Number(r.youtube_subscribers ?? 0),
-            engagement_rate: Number(r.engagement_rate ?? 0),
-            avatar_url: (r.avatar_url as string) ?? null,
-            banner_url: (r.banner_url as string) ?? null,
-            media_kit: (r.media_kit as MediaKitSettings) ?? null,
-          });
-          // Figures with their provenance, and the supporting details. Both
-          // are approved-creator-only functions (041); neither can return
-          // evidence. A failure here leaves the classic stats row in place.
-          const [m, d, rr] = await Promise.all([
-            getKitMetrics(username), getKitDetails(username),
-            // The creator's OWN rates (045). Nothing is derived from followers.
-            supabase.rpc('public_media_kit_rates', { p_username: username }).then(x => x.data ?? null, () => null),
-          ]);
-          setOwnRates((rr as typeof ownRates) ?? null);
-          setKitMetrics(m);
-          setDetails(d);
-          // Counted only for visitors who accepted analytics (see consent).
-          track('media_kit_viewed');
-        } else {
-          setNotFound(true);
-        }
+        if (!data) { if (live) setNotFound(true); return; }
+        const r = data as Record<string, unknown>;
+        const p: PublicProfile = {
+          full_name: (r.full_name as string) ?? '',
+          username: (r.username as string) ?? username,
+          niche: (r.niche as string) ?? '',
+          bio: (r.bio as string) ?? '',
+          location: (r.location as string) ?? '',
+          instagram_handle: (r.instagram_handle as string) ?? '',
+          tiktok_handle: (r.tiktok_handle as string) ?? '',
+          instagram_followers: Number(r.instagram_followers ?? 0),
+          tiktok_followers: Number(r.tiktok_followers ?? 0),
+          youtube_subscribers: Number(r.youtube_subscribers ?? 0),
+          engagement_rate: Number(r.engagement_rate ?? 0),
+          avatar_url: (r.avatar_url as string) ?? null,
+          banner_url: (r.banner_url as string) ?? null,
+          media_kit: (r.media_kit as MediaKitSettings) ?? null,
+        };
+        const [m, d, rr] = await Promise.all([
+          getKitMetrics(username), getKitDetails(username),
+          supabase.rpc('public_media_kit_rates', { p_username: username }).then(x => x.data ?? null, () => null),
+        ]);
+        if (!live) return;
+        setProfile(p); setMetrics(m); setDetails(d); setRates((rr as typeof rates) ?? null);
+        track('media_kit_viewed');
       } catch {
-        setNotFound(true);
+        if (live) setNotFound(true);
       } finally {
-        setLoading(false);
+        if (live) setLoading(false);
       }
-    }
-    load();
+    })();
+    return () => { live = false; };
   }, [username]);
 
-  // ── Render states ────────────────────────────────────────────
+  const view = useMemo(() => {
+    if (!profile) return null;
+    const find = (platform: string, key: string) => metrics.find(x => x.platform === platform && x.metric === key && (x.value_num != null || !!x.value_text));
+    const show = profile.media_kit?.show ?? {};
+    const handles: Partial<Record<Social, string>> = {
+      instagram: profile.instagram_handle || undefined,
+      tiktok: profile.tiktok_handle || undefined,
+      youtube: details?.youtube_handle || undefined,
+    };
+    const socials = (['instagram', 'tiktok', 'youtube'] as Social[]).filter(s => handles[s] && show[s] !== false);
 
-  const pageStyle: React.CSSProperties = {
-    minHeight: '100vh',
-    background: 'var(--bg-base)',
-    color: 'var(--text-primary)',
-    fontFamily: 'Inter, system-ui, sans-serif',
-  };
+    const followers = (s: Social) => {
+      const m = find(s, 'followers');
+      const legacy = s === 'instagram' ? profile.instagram_followers : s === 'tiktok' ? profile.tiktok_followers : profile.youtube_subscribers;
+      return { n: m?.value_num ?? legacy ?? 0, m };
+    };
 
-  const topBarStyle: React.CSSProperties = {
-    position: 'sticky',
-    top: 0,
-    zIndex: 10,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '0 24px',
-    height: 52,
-    background: 'var(--bg-surface)',
-    backdropFilter: 'blur(16px)',
-    borderBottom: '1px solid rgba(255,255,255,0.07)',
-  };
+    // The band: combined reach, each platform, then the best engagement figure.
+    const perPlatform = socials.map(s => ({ s, ...followers(s) })).filter(x => x.n > 0);
+    const total = perPlatform.reduce((a, x) => a + x.n, 0);
+    const eng = (['instagram', 'tiktok', 'youtube'] as Social[]).map(s => find(s, 'engagement_rate')).find(Boolean)
+      ?? (profile.engagement_rate > 0 ? { value_num: profile.engagement_rate, state: 'creator' } as KitMetric : undefined);
+    const stats: { value: string; label: string; verified: boolean }[] = [];
+    if (perPlatform.length > 1) stats.push({ value: compact(total), label: 'Combined audience', verified: perPlatform.every(x => x.m?.state === 'verified') });
+    for (const x of perPlatform) stats.push({ value: compact(x.n), label: `${SOCIAL_LABEL[x.s]} ${x.s === 'youtube' ? 'subscribers' : 'followers'}`, verified: x.m?.state === 'verified' });
+    if (eng?.value_num) stats.push({ value: `${Number(eng.value_num).toFixed(1).replace(/\.0$/, '')}%`, label: 'Engagement rate', verified: eng.state === 'verified' });
 
-  if (loading) {
+    // Audience: the first platform that has each figure, verified preferred.
+    const pick = (key: string) => {
+      const all = metrics.filter(x => x.metric === key && x.value_text);
+      return all.find(x => x.state === 'verified') ?? all[0];
+    };
+    const genderM = pick('audience_gender');
+    const ageM = pick('audience_age');
+    const countriesM = pick('audience_countries');
+    const gender = genderM ? parseGender(genderM.value_text) : null;
+    const countries = countriesM ? (parseCountries(countriesM.value_text) ?? []).slice(0, 4) : [];
+
+    const platformCards = PLATFORMS.filter(p => p.id !== 'all' && socials.includes(p.id as Social)).map(p => ({
+      p,
+      rows: p.metrics.filter(d => d.kind !== 'text' && d.kind !== 'gender' && d.kind !== 'countries')
+        .map(d => ({ d, m: find(p.id, d.key) }))
+        .filter((r): r is { d: typeof r.d; m: KitMetric } => !!r.m),
+    })).filter(c => c.rows.length > 0);
+
+    const services = [
+      { label: 'Instagram Reel', v: rates?.reel },
+      { label: 'TikTok video', v: rates?.base },
+      { label: 'Story set', v: rates?.story },
+      { label: 'YouTube integration', v: rates?.youtube },
+    ].filter(x => x.v && x.v > 0);
+
+    const brands = (details?.previous_brands ?? '').split(/[,;\n·•]+/).map(b => b.trim()).filter(Boolean).slice(0, 12);
+    const [first, rest] = splitName(profile.full_name || profile.username);
+    return { socials, handles, stats: stats.slice(0, 5), total, gender, genderM, ageM, countries, countriesM, platformCards, services, brands, first, rest };
+  }, [profile, metrics, details, rates]);
+
+  if (loading) return <Skeleton />;
+
+  if (notFound || !profile || !view) {
     return (
-      <div style={pageStyle}>
-        <style>{`@keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }`}</style>
-        {/* Top bar */}
-        <div style={topBarStyle}>
-          <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)' }}>
-            Signal.
-          </span>
-          <span style={{ fontSize: 12, color: 'rgba(241,245,249,0.4)' }}>withsignal.agency</span>
-        </div>
-        <div style={{ paddingTop: 40 }}>
-          <LoadingSkeleton />
+      <div className="sk">
+        <div className="sk-wrap">
+          <div className="sk-top"><b>Signal.</b><a href="/">withsignal.agency</a></div>
+          <div style={{ padding: '96px 0' }}>
+            <p className="sk-kicker">Media kit</p>
+            <h1 className="sk-name" style={{ fontSize: 'clamp(56px, 10vw, 120px)' }}>Not found</h1>
+            <p className="sk-voice">There is no published kit for @{username}. The link may be old, or the creator has not published yet.</p>
+            <div className="sk-meta"><a className="sk-chip sk-chip--ink" href="/brands">Find creators through Signal <ArrowRight size={14} aria-hidden /></a></div>
+          </div>
         </div>
       </div>
     );
   }
 
-  if (notFound) {
-    return (
-      <div style={{ ...pageStyle, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-        <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)', marginBottom: 8 }}>
-          Signal.
-        </div>
-        <div style={{ fontSize: 48 }}>🔍</div>
-        <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 24, color: 'var(--text-primary)', margin: 0 }}>
-          Creator not found
-        </h1>
-        <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.5)', margin: 0 }}>
-          No media kit found for @{username}
-        </p>
-        <a
-          href="https://withsignal.agency"
-          style={{ marginTop: 8, fontSize: 13, color: 'var(--accent-text)', textDecoration: 'none' }}
-        >
-          withsignal.agency
-        </a>
-      </div>
-    );
-  }
-
-  if (!profile) return null;
-
-  /**
-   * Only rates the creator set themselves. The kit used to fill gaps with
-   * prices calculated from follower count — figures a brand could take as a
-   * quote that nobody had actually given. A single rate is shown as a narrow
-   * band around itself ("from"), and no rates at all reads "on request".
-   */
-  const band = (v?: number): [number, number] | null =>
-    v && v > 0 ? [Math.round(v * 0.85 / 50) * 50, Math.round(v * 1.25 / 50) * 50] : null;
-  const rateRows = [
-    { label: 'IG Reel', r: band(ownRates?.reel) },
-    { label: 'TikTok Video', r: band(ownRates?.base) },
-    { label: 'IG Story Set', r: band(ownRates?.story) },
-    { label: 'YouTube Integration', r: band(ownRates?.youtube) },
-  ].filter((x): x is { label: string; r: [number, number] } => !!x.r);
-
-  const initials = nameInitials(profile.full_name ?? 'C');
-  // collabs@signal-agency.com was a domain Signal does not own, on the button
-  // a brand presses to start a conversation. Every enquiry went nowhere.
-  // A brand reading a kit is one step from a brief. "Book a Collab" opened a
-  // blank email; it now goes to the /brands brief form with this creator
-  // already named, so the enquiry arrives with its context and a reply-to.
+  const firstName = view.first || 'this creator';
   const briefUrl = `/brands?creator=${encodeURIComponent(profile.username)}#brief`;
-  const firstName = (profile.full_name ?? '').trim().split(/\s+/)[0] || 'this creator';
+  const photo = profile.avatar_url || profile.banner_url;
+  const year = new Date().getFullYear();
+  const rise = (i: number) => (reduce ? {} : {
+    initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.45, delay: 0.05 + i * 0.07, ease: [0.16, 1, 0.3, 1] as const },
+  });
+  const voice = voiceLine(profile.bio);
+  const restOfBio = voice ? profile.bio.trim().slice(voice.length).trim() : profile.bio.trim();
 
   return (
-    <div style={pageStyle}>
-      {/* Top bar */}
-      <div style={topBarStyle}>
-        <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 18, color: 'var(--text-primary)' }}>
-          Signal.
-        </span>
-        <a
-          href="https://withsignal.agency"
-          target="_blank"
-          rel="noreferrer"
-          style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'rgba(241,245,249,0.4)', textDecoration: 'none' }}
-        >
-          withsignal.agency
-          <ExternalLink size={11} strokeWidth={1.8} />
-        </a>
+    <div className="sk">
+      <div className="sk-wrap">
+        <header className="sk-top">
+          <b>Signal.</b>
+          <span>Media kit · {year}</span>
+        </header>
+
+        {/* ── Masthead ── */}
+        <section className="sk-hero" aria-label={`${profile.full_name} media kit`}>
+          <motion.div {...rise(0)}>
+            <p className="sk-kicker">{[profile.niche || 'Content creator', 'Creator'].filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</p>
+            <h1 className="sk-name" style={{ ['--len' as string]: String(Math.max(4, view.first.length, ...view.rest.split(/\s+/).map(w => w.length))) } as React.CSSProperties}><span>{view.first}</span>{view.rest && <span>{view.rest}</span>}</h1>
+            {voice && <p className="sk-voice">{voice}</p>}
+            <div className="sk-meta">
+              <span className="sk-chip sk-chip--ink">@{profile.username}</span>
+              {view.socials.map(s => (
+                <a key={s} className="sk-chip" href={SOCIAL_URL[s](view.handles[s]!)} target="_blank" rel="noreferrer"
+                   aria-label={`${SOCIAL_LABEL[s]}: @${view.handles[s]}`}>
+                  <PlatformLogo platform={s} size={15} /> @{view.handles[s]}
+                </a>
+              ))}
+              {profile.location && <span className="sk-chip"><MapPin size={14} aria-hidden /> {profile.location}</span>}
+            </div>
+          </motion.div>
+
+          <motion.div className="sk-portrait" {...rise(1)}>
+            <div className="sk-photo">
+              {photo
+                ? <img src={photo} alt={`${profile.full_name}`} />
+                : <span className="sk-monogram" aria-hidden>{(view.first[0] ?? '') + (view.rest[0] ?? '')}</span>}
+            </div>
+            {view.total > 0 && (
+              <div className="sk-sticker" aria-label={`${compact(view.total)} combined audience`}>
+                <strong>{compact(view.total)}</strong>
+                <span>{view.socials.length > 1 ? 'Combined audience' : 'Audience'}</span>
+              </div>
+            )}
+          </motion.div>
+        </section>
       </div>
 
-      {/* Centered card wrapper */}
-      <div style={{ maxWidth: 680, margin: '0 auto', padding: '0 16px 64px' }}>
-
-        {/* Gradient hero header */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          style={{
-            // The creator's banner when they have one, behind a dark scrim so
-            // the name stays readable whatever photo they chose.
-            //
-            // THE FALLBACK USED TO BE FLAT LIME, and every piece of text in
-            // this header — the name, the handle, the location — is coloured
-            // for a dark background. So a creator who had not uploaded a
-            // banner got near-white on #cff723, about 1.7:1, on the one page
-            // a brand actually opens. It is now dark with the lime as a glow,
-            // which is what those text colours were written for, and the kit
-            // reads the same whether or not there is a banner.
-            background: profile.banner_url
-              ? `linear-gradient(rgba(10,10,10,0.55), rgba(10,10,10,0.75)), url(${JSON.stringify(profile.banner_url)}) center/cover`
-              : 'radial-gradient(120% 95% at 50% -25%, rgba(207,247,35,0.30), rgba(207,247,35,0) 62%), #0d0e0b',
-            borderRadius: '0 0 28px 28px',
-            padding: '36px 28px 28px',
-            marginBottom: 32,
-            border: '1px solid rgba(207,247,35,0.2)',
-            borderTop: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: 10,
-          }}
-        >
-          {/* Avatar */}
-          <div
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: '50%',
-              background: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 28,
-              fontWeight: 900,
-              color: 'var(--on-accent)',
-              fontFamily: 'Syne, sans-serif',
-              border: '3px solid rgba(255,255,255,0.12)',
-              flexShrink: 0,
-              overflow: 'hidden',
-              marginBottom: 4,
-            }}
-          >
-            {profile.avatar_url
-              ? <img src={profile.avatar_url} alt=""
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : initials}
-          </div>
-
-          {/* Name */}
-          <h1 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 900, fontSize: 26, color: 'var(--text-primary)', margin: 0, lineHeight: 1.15 }}>
-            {profile.full_name}
-          </h1>
-
-          {/* Handle + location */}
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 10, fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>
-            {profile.instagram_handle && <span>@{profile.instagram_handle}</span>}
-            {profile.location && (
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <MapPin size={12} strokeWidth={1.8} />
-                {profile.location}
-              </span>
-            )}
-          </div>
-
-          {/* Niche label */}
-          {profile.niche && (
-            <span style={{
-              fontSize: 12,
-              fontWeight: 700,
-              padding: '4px 14px',
-              borderRadius: 20,
-              background: 'rgba(207,247,35,0.2)',
-              border: '1px solid rgba(207,247,35,0.35)',
-              color: 'var(--text-secondary)',
-              letterSpacing: '0.03em',
-            }}>
-              {profile.niche}
-            </span>
-          )}
-
-          {/* Platform badges */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
-            {profile.instagram_handle && (
-              <PlatformBadge
-                icon={<PlatformLogo platform="instagram" size={14} />}
-                handle={profile.instagram_handle}
-                color="#e1306c"
-              />
-            )}
-            {profile.tiktok_handle && (
-              <PlatformBadge
-                icon={<PlatformLogo platform="tiktok" size={14} />}
-                handle={profile.tiktok_handle}
-                color="#ff0050"
-              />
-            )}
-            {details?.youtube_handle && (
-              <PlatformBadge
-                icon={<PlatformLogo platform="youtube" size={14} />}
-                handle={details.youtube_handle}
-                color="#ff0000"
-              />
-            )}
-          </div>
-        </motion.div>
-
-        {kitMetrics.length > 0 && (
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ ...kicker, margin: '0 4px 10px' }}>Audience &amp; performance</div>
-            <KitPlatforms
-              metrics={kitMetrics}
-              handles={{ instagram: profile.instagram_handle, tiktok: profile.tiktok_handle, youtube: details?.youtube_handle ?? '' }}
-            />
-          </div>
-        )}
-
-        {/* Stats row — the classic view, for a creator with no per-platform figures yet */}
-        {kitMetrics.length === 0 && <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.1 }}
-          style={{ display: 'flex', gap: 12, marginBottom: 24 }}
-        >
-          {(profile.instagram_followers ?? 0) > 0 && (
-            <StatBox
-              icon={<PlatformLogo platform="instagram" size={14} />}
-              label="Instagram"
-              value={formatFollowers(profile.instagram_followers ?? 0)}
-              color="#e1306c"
-            />
-          )}
-          {(profile.engagement_rate ?? 0) > 0 && (
-            <StatBox
-              icon={<span style={{ fontSize: 11, fontWeight: 800 }}>ER</span>}
-              label="Engagement"
-              value={`${profile.engagement_rate}%`}
-              color="var(--accent)"
-            />
-          )}
-          {(profile.tiktok_followers ?? 0) > 0 && (
-            <StatBox
-              icon={<PlatformLogo platform="tiktok" size={14} />}
-              label="TikTok"
-              value={formatFollowers(profile.tiktok_followers ?? 0)}
-              color="#ff0050"
-            />
-          )}
-          {(profile.youtube_subscribers ?? 0) > 0 && (
-            <StatBox
-              icon={<PlatformLogo platform="youtube" size={14} />}
-              label="YouTube"
-              value={formatFollowers(profile.youtube_subscribers ?? 0)}
-              color="#ff0000"
-            />
-          )}
-        </motion.div>}
-
-        {/* About */}
-        {profile.bio && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.15 }}
-            style={{
-              borderRadius: 18,
-              padding: '20px 22px',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              marginBottom: 20,
-            }}
-          >
-            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 10 }}>
-              About
-            </div>
-            <p style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(241,245,249,0.7)', margin: 0 }}>
-              {profile.bio}
-            </p>
-          </motion.div>
-        )}
-
-        {/* Content Niches */}
-        {profile.niche && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.2 }}
-            style={{
-              borderRadius: 18,
-              padding: '20px 22px',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              marginBottom: 20,
-            }}
-          >
-            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 12 }}>
-              Content Niches
-            </div>
-            <NichePills niche={profile.niche} />
-          </motion.div>
-        )}
-
-        {(details?.content_formats?.length || details?.languages?.length || details?.previous_brands) && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.22 }}
-            style={{ ...card, marginBottom: 20, display: 'grid', gap: 16 }}
-          >
-            {details?.content_formats?.length ? (
-              <div>
-                <div style={{ ...kicker, marginBottom: 10 }}>What they make</div>
-                <NichePills niche={details.content_formats.join(', ')} />
-              </div>
-            ) : null}
-            {details?.previous_brands ? (
-              <div>
-                <div style={{ ...kicker, marginBottom: 8 }}>Brands worked with</div>
-                <p style={{ fontSize: 14, lineHeight: 1.6, color: 'rgba(241,245,249,0.75)', margin: 0 }}>{details.previous_brands}</p>
-              </div>
-            ) : null}
-            {details?.languages?.length ? (
-              <div>
-                <div style={{ ...kicker, marginBottom: 8 }}>Languages</div>
-                <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.75)', margin: 0 }}>{details.languages.join(', ')}</p>
-              </div>
-            ) : null}
-          </motion.div>
-        )}
-
-        {/* Rate Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.25 }}
-          style={{
-            borderRadius: 18,
-            padding: '20px 22px',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.07)',
-            marginBottom: 24,
-          }}
-        >
-          <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'rgba(241,245,249,0.35)', marginBottom: 4 }}>
-            Rate Card
-          </div>
-          {rateRows.length > 0 ? (
-            <>
-              <p style={{ fontSize: 12, color: 'rgba(241,245,249,0.35)', margin: '0 0 12px', fontStyle: 'italic' }}>
-                Set by the creator — final pricing depends on the brief
-              </p>
-              {rateRows.map((x, i) => (
-                <div key={x.label} style={{ padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                            borderBottom: i < rateRows.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                  <span style={{ fontSize: 13, color: 'rgba(241,245,249,0.55)' }}>{x.label}</span>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtRange(x.r)}</span>
+      {/* ── The numbers ── */}
+      {view.stats.length > 0 && (
+        <section className="sk-band" aria-label="Headline figures">
+          <div className="sk-wrap">
+            <div className="sk-stats" style={{ ['--n' as string]: String(view.stats.length) } as React.CSSProperties}>
+              {view.stats.map(s => (
+                <div key={s.label} className="sk-stat">
+                  <b>{s.value}</b>
+                  <small>{s.label}</small>
+                  {s.verified && <span className="sk-tick"><ShieldCheck size={12} aria-hidden /> Verified</span>}
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="sk-wrap">
+        {/* ── About + audience ── */}
+        {(restOfBio || voice || view.gender || view.ageM || view.countries.length > 0 || details?.content_formats?.length) && (
+          <section className="sk-section sk-two">
+            <div>
+              <h2 className="sk-h">About <em>{firstName}</em></h2>
+              {(restOfBio || (!voice && profile.bio)) && <p className="sk-lede">{restOfBio || profile.bio}</p>}
+              {details?.content_formats?.length ? (
+                <>
+                  <p className="sk-label">What {firstName} makes</p>
+                  <div className="sk-tags">{details.content_formats.map(f => <span key={f} className="sk-chip">{f}</span>)}</div>
+                </>
+              ) : null}
+              {details?.languages?.length ? (
+                <>
+                  <p className="sk-label">Languages</p>
+                  <div className="sk-tags">{details.languages.map(l => <span key={l} className="sk-chip">{l}</span>)}</div>
+                </>
+              ) : null}
+            </div>
+
+            {(view.gender || view.ageM || view.countries.length > 0) && (
+              <div>
+                <h2 className="sk-h">The <em>audience</em></h2>
+                <div className="sk-aud">
+                  {view.gender && (() => {
+                    const g = view.gender;
+                    const parts = [
+                      { k: 'Women', v: g.women, c: 'var(--sk-ink)' },
+                      { k: 'Men', v: g.men, c: 'var(--sk-lime)' },
+                      { k: 'Other', v: g.other, c: 'rgba(18,18,18,0.3)' },
+                    ].filter(p => p.v != null && p.v > 0) as { k: string; v: number; c: string }[];
+                    return (
+                      <div className="sk-card">
+                        <h3>Gender <Provenance m={view.genderM} /></h3>
+                        <div className="sk-split" role="img" aria-label={parts.map(p => `${p.k} ${p.v}%`).join(', ')}>
+                          {parts.map(p => <i key={p.k} style={{ width: `${p.v}%`, background: p.c }} />)}
+                        </div>
+                        <div className="sk-legend">
+                          {parts.map(p => <span key={p.k}><i style={{ background: p.c }} />{p.k} <b>{p.v}%</b></span>)}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {view.ageM && (
+                    <div className="sk-card">
+                      <h3>Age <Provenance m={view.ageM} /></h3>
+                      <div className="sk-big">{formatValue(undefined, view.ageM)}</div>
+                    </div>
+                  )}
+                  {view.countries.length > 0 && (
+                    <div className="sk-card">
+                      <h3>Top countries <Provenance m={view.countriesM} /></h3>
+                      <ol className="sk-rank">
+                        {view.countries.map(c => (
+                          <li key={c.c}>
+                            <span>{countryName(c.c)}</span>
+                            <span>{c.p != null ? `${c.p}%` : ''}</span>
+                            {c.p != null && <span className="sk-bar" aria-hidden><i style={{ width: `${Math.min(100, c.p)}%` }} /></span>}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── Platform by platform ── */}
+        {view.platformCards.length > 0 && (
+          <section className="sk-section" aria-label="By platform">
+            <h2 className="sk-h">Platform by <em>platform</em></h2>
+            <div className="sk-plats">
+              {view.platformCards.map(({ p, rows }) => (
+                <article key={p.id} className="sk-card">
+                  <div className="sk-plat-head">
+                    <PlatformLogo platform={p.id} size={18} />
+                    <strong>{p.label}</strong>
+                    {view.handles[p.id as Social] && (
+                      <a href={SOCIAL_URL[p.id as Social](view.handles[p.id as Social]!)} target="_blank" rel="noreferrer">@{view.handles[p.id as Social]}</a>
+                    )}
+                  </div>
+                  <dl className="sk-nums">
+                    {rows.map(({ d, m }) => (
+                      <div key={d.key}>
+                        <dt>{d.label}</dt>
+                        <dd><b>{formatValue(d, m)}</b><Provenance m={m} /></dd>
+                      </div>
+                    ))}
+                  </dl>
+                </article>
+              ))}
+            </div>
+            <p className="sk-note">
+              <ShieldCheck size={12} aria-hidden style={{ verticalAlign: '-2px' }} /> Verified figures were checked by Signal against the
+              creator&rsquo;s own platform analytics on the date shown. Other figures were provided by the creator or taken from their public profile.
+            </p>
+          </section>
+        )}
+
+        {/* ── Worked with ── */}
+        {view.brands.length > 0 && (
+          <section className="sk-section" aria-label="Brands worked with">
+            <h2 className="sk-h">Worked <em>with</em></h2>
+            <ul className="sk-brands">{view.brands.map(b => <li key={b}>{b}</li>)}</ul>
+          </section>
+        )}
+
+        {/* ── Services ── */}
+        <section className="sk-section" aria-label="Services and rates" style={{ borderBottom: 'none' }}>
+          <h2 className="sk-h">Services <em>&amp; rates</em></h2>
+          {view.services.length > 0 ? (
+            <>
+              <div className="sk-services">
+                {view.services.map(s => (
+                  <div key={s.label} className="sk-service">
+                    <h3>{s.label}</h3>
+                    <div className="sk-price"><small>From</small>£{Math.round(s.v!).toLocaleString('en-GB')}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="sk-note">Set by {firstName}. Final pricing depends on the brief, usage and exclusivity.</p>
             </>
           ) : (
-            <p style={{ fontSize: 14, color: 'rgba(241,245,249,0.7)', margin: '4px 0 0', lineHeight: 1.6 }}>
-              Rates on request — send a brief and Signal will come back with pricing for exactly what you need.
-            </p>
+            <p className="sk-lede">Rates on request. Send a brief and Signal will come back with pricing for exactly what you need.</p>
           )}
-        </motion.div>
-
-        {/* Book a Collab CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.3 }}
-          style={{ marginBottom: 40 }}
-        >
-          <a
-            href={briefUrl}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              width: '100%',
-              padding: '16px 24px',
-              borderRadius: 16,
-              background: 'var(--accent)',
-              color: 'var(--on-accent)',
-              fontSize: 15,
-              fontWeight: 800,
-              fontFamily: 'Syne, sans-serif',
-              textDecoration: 'none',
-              boxShadow: 'none',
-              transition: 'opacity 0.15s',
-            }}
-            onMouseOver={e => (e.currentTarget.style.opacity = '0.88')}
-            onMouseOut={e => (e.currentTarget.style.opacity = '1')}
-          >
-            <Mail size={17} strokeWidth={2} />
-            Work with {firstName} →
-          </a>
-        </motion.div>
-
-        {/* Footer */}
-        <div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(241,245,249,0.3)' }}>
-          <span>Powered by </span>
-          <a
-            href="https://withsignal.agency"
-            target="_blank"
-            rel="noreferrer"
-            style={{ color: 'var(--accent-text)', textDecoration: 'none', fontWeight: 700 }}
-          >
-            Signal Agency
-          </a>
-        </div>
+        </section>
       </div>
+
+      {/* ── One way in ── */}
+      <section className="sk-close" aria-label="Work together">
+        <div className="sk-wrap">
+          <div className="sk-close-in">
+            <div>
+              <h2>Let&rsquo;s make something <em>together.</em></h2>
+              <p>{firstName} is represented by Signal. Tell us about the campaign and Signal will take it from there.</p>
+            </div>
+            <a className="sk-cta" href={briefUrl}>Work with {firstName} <ArrowRight size={18} strokeWidth={2.4} aria-hidden /></a>
+          </div>
+          <div className="sk-foot">
+            <span>Represented by <a href="/">Signal</a></span>
+            <span>withsignal.agency/kit/{profile.username}</span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

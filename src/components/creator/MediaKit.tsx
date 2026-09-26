@@ -760,7 +760,8 @@ export default function MediaKit({ user }: Props) {
       title: [niche, 'Creator'].filter(Boolean).join(' · '),
       bio,
       location,
-      email: user.email,
+      // No email on the kit: it is shared with anyone, and enquiries go
+      // through Signal (the kit link) — the handle is the identity.
       avatarUrl: user.avatar_url ?? null,
       bannerUrl: user.banner_url ?? null,
       stats: stats.slice(0, 4),

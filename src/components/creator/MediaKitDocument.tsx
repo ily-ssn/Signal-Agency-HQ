@@ -23,7 +23,7 @@
  */
 
 import React from 'react';
-import { Instagram, Music2, Youtube, Mail, MapPin, Globe } from 'lucide-react';
+import { Instagram, Music2, Youtube, AtSign, MapPin, Globe } from 'lucide-react';
 
 export interface MediaKitData {
   name: string;
@@ -31,7 +31,6 @@ export interface MediaKitData {
   title: string;
   bio: string;
   location?: string | null;
-  email?: string | null;
   avatarUrl?: string | null;
   bannerUrl?: string | null;
   stats: { value: string; label: string }[];
@@ -45,11 +44,18 @@ export interface MediaKitData {
 /** Everything in mm: an A4 sheet is 210 × 297 and this is drawn at that size. */
 const PAGE = { w: 210, h: 297 };
 
-const INK = '#141418';
-const PAPER = '#f6f6f3';
+// The same editorial language as the public kit (kit.css): paper and ink,
+// lime only as a fill, a condensed display face for the name and numbers,
+// an italic serif for headings. The sheet is paper; the stats sit on ink.
+const PAPER = '#f3f0ea';
+const INK = '#121212';
 const LIME = '#cff723';
-const MUTED = 'rgba(246,246,243,0.62)';
-const FAINT = 'rgba(246,246,243,0.38)';
+const MUTED = 'rgba(18,18,18,0.66)';
+const FAINT = 'rgba(18,18,18,0.46)';
+const RULE = 'rgba(18,18,18,0.14)';
+const DISPLAY = "'Big Shoulders Display', 'Arial Narrow', 'Syne', sans-serif";
+const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
+const BODY = "'Montserrat', system-ui, sans-serif";
 
 const PLATFORM_ICON = { instagram: Instagram, tiktok: Music2, youtube: Youtube };
 
@@ -83,8 +89,9 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       style={{
         width: `${PAGE.w}mm`,
         height: `${PAGE.h}mm`,
-        background: INK,
-        color: PAPER,
+        background: PAPER,
+        color: INK,
+        fontFamily: BODY,
         padding: '16mm 14mm',
         boxSizing: 'border-box',
         display: 'flex',
@@ -106,8 +113,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       <header style={{ display: 'flex', gap: '8mm', alignItems: 'flex-start' }}>
         {(data.avatarUrl || data.bannerUrl) && (
           <div style={{
-            width: '46mm', height: '58mm', flexShrink: 0, overflow: 'hidden',
-            borderRadius: '3mm', background: '#1f1f26',
+            width: '52mm', height: '66mm', flexShrink: 0, overflow: 'hidden',
+            borderRadius: '5mm', background: INK,
           }}>
             <img
               src={data.avatarUrl ?? data.bannerUrl ?? ''}
@@ -121,15 +128,15 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
           <h1 style={{
             // Serif, and big. The references all do this and they are right:
             // a name set in the same sans as the body reads as a form field.
-            fontFamily: 'Georgia, "Times New Roman", serif',
-            fontSize: '13mm', lineHeight: 1.02, fontWeight: 400,
-            letterSpacing: '-0.02em', margin: 0,
+            fontFamily: DISPLAY,
+            fontSize: '17mm', lineHeight: 0.86, fontWeight: 900, textTransform: 'uppercase',
+            letterSpacing: '-0.01em', margin: 0,
           }}>
             {data.name}
           </h1>
           <p style={{
-            fontSize: '3.6mm', letterSpacing: '0.12em', textTransform: 'uppercase',
-            color: LIME, margin: '3mm 0 0', fontWeight: 600,
+            fontSize: '3mm', letterSpacing: '0.18em', textTransform: 'uppercase',
+            color: FAINT, margin: '4mm 0 0', fontWeight: 700,
           }}>
             {data.title}
           </p>
@@ -149,25 +156,23 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       {data.stats.length > 0 && (
         <section style={{
           display: 'grid', gridTemplateColumns: `repeat(${data.stats.length}, 1fr)`,
-          borderTop: '0.3mm solid rgba(246,246,243,0.16)',
-          borderBottom: '0.3mm solid rgba(246,246,243,0.16)',
-          padding: '5mm 0',
+          background: INK, color: PAPER, borderRadius: '4mm', padding: '6mm 0',
         }}>
           {data.stats.map((s, i) => (
             <div key={s.label} style={{
               textAlign: 'center',
-              borderLeft: i === 0 ? 'none' : '0.3mm solid rgba(246,246,243,0.16)',
+              borderLeft: i === 0 ? 'none' : '0.3mm solid rgba(243,240,234,0.16)',
             }}>
               <div style={{
-                fontFamily: 'Georgia, "Times New Roman", serif',
-                fontSize: '8mm', lineHeight: 1, fontWeight: 400,
+                fontFamily: DISPLAY,
+                fontSize: '10mm', lineHeight: 1, fontWeight: 800,
                 fontVariantNumeric: 'tabular-nums',
               }}>
                 {s.value}
               </div>
               <div style={{
-                fontSize: '2.6mm', letterSpacing: '0.1em', textTransform: 'uppercase',
-                color: FAINT, marginTop: '2mm',
+                fontSize: '2.4mm', letterSpacing: '0.14em', textTransform: 'uppercase',
+                color: 'rgba(243,240,234,0.6)', marginTop: '2mm', fontWeight: 700,
               }}>
                 {s.label}
               </div>
@@ -183,7 +188,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
             const Icon = PLATFORM_ICON[p.kind];
             return (
               <span key={p.kind} style={{ display: 'inline-flex', alignItems: 'center', gap: '2mm' }}>
-                <Icon size={14} strokeWidth={2} style={{ color: LIME }} aria-hidden />
+                <Icon size={14} strokeWidth={2} style={{ color: INK }} aria-hidden />
                 <span style={{ fontSize: '3.2mm', fontWeight: 600 }}>@{p.handle}</span>
                 {p.followers && (
                   <span style={{ fontSize: '3.2mm', color: FAINT, fontVariantNumeric: 'tabular-nums' }}>
@@ -200,8 +205,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       <section style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '10mm', flex: 1 }}>
         <div>
           <h2 style={{
-            fontFamily: 'Georgia, "Times New Roman", serif',
-            fontSize: '6mm', fontWeight: 400, margin: '0 0 4mm',
+            fontFamily: SERIF, fontStyle: 'italic',
+            fontSize: '8mm', fontWeight: 400, margin: '0 0 4mm', lineHeight: 1,
           }}>
             Services &amp; rates
           </h2>
@@ -212,7 +217,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
               {data.rates.map(r => (
                 <li key={r.label} style={{
                   display: 'flex', justifyContent: 'space-between', gap: '4mm',
-                  fontSize: '3.4mm', borderBottom: '0.2mm dotted rgba(246,246,243,0.18)',
+                  fontSize: '3.4mm', borderBottom: `0.2mm solid ${RULE}`,
                   paddingBottom: '2mm',
                 }}>
                   <span>{r.label}</span>
@@ -225,8 +230,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
           {data.brands.length > 0 && (
             <>
               <h2 style={{
-                fontFamily: 'Georgia, "Times New Roman", serif',
-                fontSize: '6mm', fontWeight: 400, margin: '8mm 0 3mm',
+                fontFamily: SERIF, fontStyle: 'italic',
+                fontSize: '8mm', fontWeight: 400, margin: '8mm 0 3mm', lineHeight: 1,
               }}>
                 Worked with
               </h2>
@@ -239,27 +244,27 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
 
         <div>
           <h2 style={{
-            fontFamily: 'Georgia, "Times New Roman", serif',
-            fontSize: '6mm', fontWeight: 400, margin: '0 0 4mm',
+            fontFamily: SERIF, fontStyle: 'italic',
+            fontSize: '8mm', fontWeight: 400, margin: '0 0 4mm', lineHeight: 1,
           }}>
             Contact
           </h2>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '3mm', fontSize: '3.3mm' }}>
-            {data.email && (
-              <li style={{ display: 'flex', alignItems: 'center', gap: '2.5mm' }}>
-                <Mail size={13} strokeWidth={2} style={{ color: LIME, flexShrink: 0 }} aria-hidden />
-                <span style={{ wordBreak: 'break-all' }}>{data.email}</span>
-              </li>
-            )}
+            {/* The handle, never an email: this sheet is sent to anyone, and
+                enquiries go through Signal via the kit link below. */}
+            <li style={{ display: 'flex', alignItems: 'center', gap: '2.5mm' }}>
+              <AtSign size={13} strokeWidth={2} style={{ color: INK, flexShrink: 0 }} aria-hidden />
+              <span style={{ fontWeight: 700 }}>{data.handleLine.replace(/^@/, '')}</span>
+            </li>
             {data.location && (
               <li style={{ display: 'flex', alignItems: 'center', gap: '2.5mm' }}>
-                <MapPin size={13} strokeWidth={2} style={{ color: LIME, flexShrink: 0 }} aria-hidden />
+                <MapPin size={13} strokeWidth={2} style={{ color: INK, flexShrink: 0 }} aria-hidden />
                 <span>{data.location}</span>
               </li>
             )}
             {data.link && (
               <li style={{ display: 'flex', alignItems: 'center', gap: '2.5mm' }}>
-                <Globe size={13} strokeWidth={2} style={{ color: LIME, flexShrink: 0 }} aria-hidden />
+                <Globe size={13} strokeWidth={2} style={{ color: INK, flexShrink: 0 }} aria-hidden />
                 <span style={{ wordBreak: 'break-all' }}>{data.link.replace(/^https?:\/\//, '')}</span>
               </li>
             )}
@@ -269,14 +274,14 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
 
       {/* ── Foot ── */}
       <footer style={{
-        borderTop: '0.3mm solid rgba(246,246,243,0.16)', paddingTop: '4mm',
+        borderTop: `0.3mm solid ${RULE}`, paddingTop: '4mm',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         fontSize: '2.8mm', color: FAINT, letterSpacing: '0.04em',
       }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2mm' }}>
           <img src="/brand/generated/signal-mark.webp" alt="" aria-hidden
             style={{ height: '3.4mm', width: 'auto', display: 'block' }} />
-          Represented by Signal
+          Represented by Signal · enquiries through the kit link
         </span>
         <span>{data.handleLine}</span>
       </footer>
