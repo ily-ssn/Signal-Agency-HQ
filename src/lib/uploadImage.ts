@@ -42,7 +42,7 @@ export interface UploadResult {
 export async function uploadProfileImage(
   userId: string,
   file: File,
-  kind: 'avatar' | 'banner',
+  kind: 'avatar' | 'banner' | 'post',
 ): Promise<UploadResult> {
   if (!ALLOWED.includes(file.type as typeof ALLOWED[number])) {
     return { ok: false, error: 'Use a JPG, PNG, WebP or GIF.' };

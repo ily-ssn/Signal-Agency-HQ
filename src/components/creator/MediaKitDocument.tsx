@@ -39,7 +39,13 @@ export interface MediaKitData {
   brands: string[];
   /** The public page, printed as a URL so a paper copy still leads back. */
   link?: string | null;
+  /** The creator's accent (a KIT_ACCENTS hex); Signal lime when unset. */
+  accent?: string;
+  /** Up to three posts from the kit grid, already validated. */
+  posts?: { image: string; likes?: number | null; views?: number | null }[];
 }
+
+const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '')}K` : String(n));
 
 /** Everything in mm: an A4 sheet is 210 × 297 and this is drawn at that size. */
 const PAGE = { w: 210, h: 297 };
@@ -49,7 +55,7 @@ const PAGE = { w: 210, h: 297 };
 // an italic serif for headings. The sheet is paper; the stats sit on ink.
 const PAPER = '#f3f0ea';
 const INK = '#121212';
-const LIME = '#cff723';
+const DEFAULT_LIME = '#cff723';
 const MUTED = 'rgba(18,18,18,0.66)';
 const FAINT = 'rgba(18,18,18,0.46)';
 const RULE = 'rgba(18,18,18,0.14)';
@@ -83,6 +89,7 @@ export const MEDIA_KIT_PRINT_CSS = `
 `;
 
 export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitData; scale?: number }) {
+  const LIME = data.accent ?? DEFAULT_LIME;
   return (
     <div
       className="kit-sheet"
@@ -198,6 +205,25 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
               </span>
             );
           })}
+        </section>
+      )}
+
+      {/* ── On the feed ── */}
+      {data.posts && data.posts.length > 0 && (
+        <section style={{ display: 'grid', gridTemplateColumns: `repeat(${data.posts.length}, 1fr)`, gap: '4mm' }}>
+          {data.posts.map((p, i) => (
+            <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: '3mm', overflow: 'hidden', background: INK }}>
+              <img src={p.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              {(p.likes || p.views) ? (
+                <span style={{
+                  position: 'absolute', left: '2mm', bottom: '2mm', padding: '1mm 2.4mm', borderRadius: '99mm',
+                  background: LIME, color: INK, fontSize: '2.6mm', fontWeight: 700,
+                }}>
+                  {[p.views ? `${short(p.views)} views` : '', p.likes ? `${short(p.likes)} likes` : ''].filter(Boolean).join(' · ')}
+                </span>
+              ) : null}
+            </div>
+          ))}
         </section>
       )}
 

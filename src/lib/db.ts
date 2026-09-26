@@ -69,6 +69,10 @@ export interface MediaKitSettings {
   show?: { instagram?: boolean; tiktok?: boolean; youtube?: boolean };
   /** Past campaigns the creator wants listed. Ids, resolved when rendering. */
   brandIds?: string[];
+  /** Accent colour id from KIT_ACCENTS (lib/kitStyle). */
+  accent?: string;
+  /** Up to six posts for the kit's grid, validated again when shown. */
+  posts?: import('./kitStyle').KitPost[];
   updated_at?: string;
 }
 

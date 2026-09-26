@@ -48,6 +48,8 @@ function KitStrength({ user }: { user: Profile }) {
 }
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
+import KitLookEditor from './KitLookEditor';
+import { DEFAULT_ACCENT, kitAccent, safePosts, type KitPost } from '../../lib/kitStyle';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
 
 interface Props {
@@ -554,12 +556,16 @@ export default function MediaKit({ user }: Props) {
       if (kit.show?.tiktok    != null) setShowTikTok(kit.show.tiktok);
       if (kit.show?.youtube   != null) setShowYouTube(kit.show.youtube);
       if (kit.brandIds) { brandsChosen.current = true; setVisibleBrandIds(new Set(kit.brandIds)); }
+      if (kit.accent) setAccent(kitAccent(kit.accent).id);
+      if (Array.isArray(kit.posts)) setPosts(kit.posts.slice(0, 6));
     });
     return () => { live = false; };
   }, [user.id]);
 
   // Brand visibility — updated when deals load
   const [visibleBrandIds, setVisibleBrandIds] = useState<Set<string>>(new Set());
+  const [accent, setAccent] = useState<string>(DEFAULT_ACCENT.id);
+  const [posts, setPosts] = useState<KitPost[]>([]);
 
   // Share / export UI
   const [toast, setToast]             = useState<string | null>(null);
@@ -683,6 +689,8 @@ export default function MediaKit({ user }: Props) {
         rates: { base: baseRate, story: storyRate, reel: reelRate, youtube: ytRate },
         show: { instagram: showInstagram, tiktok: showTikTok, youtube: showYouTube },
         brandIds: [...visibleBrandIds],
+        accent,
+        posts: posts.filter(p => p.url && p.image),
       }),
     ]);
 
@@ -769,6 +777,8 @@ export default function MediaKit({ user }: Props) {
       rates,
       brands,
       link: typeof window !== 'undefined' ? `${window.location.origin}/kit/${user.username}` : null,
+      accent: kitAccent(accent).hex,
+      posts: safePosts(posts, import.meta.env.VITE_SUPABASE_URL as string | undefined).slice(0, 3),
     };
   })();
 
@@ -1019,6 +1029,8 @@ export default function MediaKit({ user }: Props) {
               </div>
             </div>
           </div>
+
+          <KitLookEditor userId={user.id} accent={accent} onAccent={setAccent} posts={posts} onPosts={setPosts} />
 
           {/* Platforms section */}
           <div

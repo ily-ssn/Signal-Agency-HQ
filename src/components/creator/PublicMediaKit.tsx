@@ -18,9 +18,10 @@
  * (041), public_media_kit_rates (045). All anon-callable, fixed column lists,
  * approved creators only.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, ShieldCheck, MapPin } from 'lucide-react';
+import { ArrowRight, ShieldCheck, MapPin, Heart, Play } from 'lucide-react';
+import { kitAccent, safePosts } from '../../lib/kitStyle';
 import { supabase } from '../../lib/supabaseClient';
 import type { MediaKitSettings } from '../../lib/db';
 import PlatformLogo from '../shared/PlatformLogo';
@@ -82,6 +83,39 @@ function Provenance({ m }: { m: KitMetric | undefined }) {
     return <span className="sk-prov sk-prov--v"><ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} /> Verified by Signal{when ? ` · ${when}` : ''}</span>;
   }
   return <span className="sk-prov">{m.state === 'public' ? 'Public profile' : 'Creator-provided'}</span>;
+}
+
+/**
+ * The masthead name, as large as its column allows and never broken
+ * mid-word. It starts at the CSS size and steps down until the widest word
+ * fits, re-measured once web fonts load (the condensed face is far narrower
+ * than any fallback) and whenever the column changes width.
+ */
+function FitName({ first, rest }: { first: string; rest: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      const words: HTMLElement[] = Array.prototype.slice.call(el.querySelectorAll('[data-word]'));
+      const widest = () => Math.max(...words.map(w => w.scrollWidth));
+      for (let i = 0; i < 40 && widest() > el.clientWidth && size > 36; i++) {
+        size -= 4;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el.parentElement ?? el);
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, [first, rest]);
+  const line = (text: string) => (
+    <span>{text.split(/\s+/).map((w, i) => <React.Fragment key={i}>{i > 0 && ' '}<span data-word style={{ display: 'inline-block' }}>{w}</span></React.Fragment>)}</span>
+  );
+  return <h1 ref={ref} className="sk-name">{line(first)}{rest && line(rest)}</h1>;
 }
 
 function Skeleton() {
@@ -210,7 +244,10 @@ export default function PublicMediaKit() {
 
     const brands = (details?.previous_brands ?? '').split(/[,;\n·•]+/).map(b => b.trim()).filter(Boolean).slice(0, 12);
     const [first, rest] = splitName(profile.full_name || profile.username);
-    return { socials, handles, stats: stats.slice(0, 5), total, gender, genderM, ageM, countries, countriesM, platformCards, services, brands, first, rest };
+    // The creator's own touch, validated: a palette colour and safe posts only.
+    const accent = kitAccent(profile.media_kit?.accent).hex;
+    const posts = safePosts(profile.media_kit?.posts, import.meta.env.VITE_SUPABASE_URL as string | undefined);
+    return { socials, handles, stats: stats.slice(0, 5), total, gender, genderM, ageM, countries, countriesM, platformCards, services, brands, first, rest, accent, posts };
   }, [profile, metrics, details, rates]);
 
   if (loading) return <Skeleton />;
@@ -243,7 +280,7 @@ export default function PublicMediaKit() {
   const restOfBio = voice ? profile.bio.trim().slice(voice.length).trim() : profile.bio.trim();
 
   return (
-    <div className="sk">
+    <div className="sk" style={{ ['--sk-lime' as string]: view.accent } as React.CSSProperties}>
       <div className="sk-wrap">
         <header className="sk-top">
           <b>Signal.</b>
@@ -254,7 +291,7 @@ export default function PublicMediaKit() {
         <section className="sk-hero" aria-label={`${profile.full_name} media kit`}>
           <motion.div {...rise(0)}>
             <p className="sk-kicker">{[profile.niche || 'Content creator', 'Creator'].filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</p>
-            <h1 className="sk-name" style={{ ['--len' as string]: String(Math.max(4, view.first.length, ...view.rest.split(/\s+/).map(w => w.length))) } as React.CSSProperties}><span>{view.first}</span>{view.rest && <span>{view.rest}</span>}</h1>
+            <FitName first={view.first} rest={view.rest} />
             {voice && <p className="sk-voice">{voice}</p>}
             <div className="sk-meta">
               <span className="sk-chip sk-chip--ink">@{profile.username}</span>
@@ -368,6 +405,28 @@ export default function PublicMediaKit() {
                 </div>
               </div>
             )}
+          </section>
+        )}
+
+        {/* ── On the feed ── */}
+        {view.posts.length > 0 && (
+          <section className="sk-section" aria-label="Recent posts">
+            <h2 className="sk-h">On the <em>feed</em></h2>
+            <div className="sk-feed">
+              {view.posts.map((p, i) => (
+                <a key={i} className="sk-post" href={p.url} target="_blank" rel="noreferrer"
+                   aria-label={`Open ${firstName}'s ${p.platform === 'youtube' ? 'YouTube' : p.platform === 'tiktok' ? 'TikTok' : 'Instagram'} post${p.views ? `, ${compact(p.views)} views` : ''}${p.likes ? `, ${compact(p.likes)} likes` : ''}`}>
+                  <img src={p.image} alt="" loading="lazy" />
+                  <span className="sk-post-plat" aria-hidden><PlatformLogo platform={p.platform} size={15} /></span>
+                  {(p.views || p.likes) ? (
+                    <span className="sk-post-stats" aria-hidden>
+                      {p.views ? <span><Play size={11} fill="currentColor" /> {compact(p.views)}</span> : null}
+                      {p.likes ? <span><Heart size={11} fill="currentColor" /> {compact(p.likes)}</span> : null}
+                    </span>
+                  ) : null}
+                </a>
+              ))}
+            </div>
           </section>
         )}
 
