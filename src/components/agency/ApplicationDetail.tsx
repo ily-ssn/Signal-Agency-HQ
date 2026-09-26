@@ -22,6 +22,8 @@
  * manager away from a half-finished review.
  */
 
+import CreatorNeedsCard from './CreatorNeedsCard';
+import { interestLabels } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, Check, ExternalLink, Info, Mail, MapPin, MessageSquareWarning,
@@ -222,6 +224,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
    */
   const aiFacts = useMemo(() => ({
     name: a.display_name || a.full_name, bio: a.bio,
+    what_they_need_from_signal: a.signal_need, support_interests: interestLabels(a.support_interests, a.support_other).join(', '),
     city: a.city, country: a.country,
     creator_type: a.creator_type ? CREATOR_TYPE_LABEL[a.creator_type] : null,
     instagram: a.instagram_handle, instagram_followers: a.instagram_followers,
@@ -339,6 +342,14 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
           </p>
         )}
       </Card>
+
+      {/* ── What they need from Signal: their words first, before any figures ── */}
+      <div style={{ marginBottom: 'var(--s-4)' }}>
+        <CreatorNeedsCard creatorId={a.user_id ?? null} name={a.display_name || a.full_name || ''} need={a.signal_need}
+          interests={a.support_interests} other={a.support_other}
+          context={{ instagram_followers: a.instagram_followers, tiktok_followers: a.tiktok_followers, youtube_subscribers: a.youtube_subscribers,
+                     average_views: a.average_views, niches: (a.niches ?? []).join(', '), rate_card: a.rate_card }} />
+      </div>
 
       {/* ── AI read-out: a reading aid, never a verdict ── */}
       <div style={{ marginBottom: 'var(--s-4)' }}>

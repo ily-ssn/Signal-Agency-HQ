@@ -81,3 +81,30 @@ describe('safety', () => {
     expect((await runStaffTask('approve_everyone', {}, ctx())).ok).toBe(false);
   });
 });
+
+describe('what the creator needs (055)', () => {
+  it('the working summary starts from their words, with evidence winning', async () => {
+    reply = JSON.stringify({ goal: 'First fashion deal', pain_point: 'Engagement is the blocker', focus: 'Hooks first' });
+    const { runStaffTask } = await import('../api/staff-ai');
+    const r = await runStaffTask('support_summary', { need: 'I mainly want brand deals', interests: ['Brand deals / paid opportunities'], context: { engagement_rate: '0.8%' } }, ctx()) as any;
+    expect(r.ok).toBe(true);
+    const prompt = JSON.stringify(sent[0]);
+    expect(prompt).toContain('I mainly want brand deals');
+    expect(prompt).toMatch(/evidence wins/i);
+    expect(prompt).toContain('0.8%');
+  });
+  it('no stated need: no summary is invented', async () => {
+    const { runStaffTask } = await import('../api/staff-ai');
+    expect((await runStaffTask('support_summary', { need: '', interests: [] }, ctx())).ok).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+  it('creator suggestions take it as quiet context', async () => {
+    reply = JSON.stringify({ ideas: [{ hook: 'Try this', angle: 'x' }] });
+    const { runCreatorTask } = await import('../api/creator-ai');
+    await runCreatorTask('hook_ideas', { niche: 'Fashion', brief: { title: 'x' }, priority: { need: 'I struggle with engagement', interests: ['Improving engagement'] } });
+    const prompt = JSON.stringify(sent[0]);
+    expect(prompt).toContain('I struggle with engagement');
+    expect(prompt).toMatch(/don't quote it back/);
+  });
+});
+

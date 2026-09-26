@@ -63,6 +63,19 @@ Never: suggest a rate, fee or price; invent a figure, date, brand name or term; 
 If the information you are given does not say something, say so — do not guess.
 Reply with ONLY the JSON object asked for.`;
 
+/**
+ * The creator's own stated priority (055), as a personalisation signal:
+ * shapes suggestions when relevant, never repeated back at them, never
+ * allowed to override their real figures.
+ */
+function priorityNote(p: unknown): string {
+  const r = (p ?? {}) as Record<string, unknown>;
+  const need = str(r.need, 500);
+  const interests = strList(r.interests, 16, 80);
+  if (!need && !interests.length) return '';
+  return `\n\nWHAT THIS CREATOR SAID THEY WANT FROM SIGNAL (use it to choose what's most useful; don't quote it back or mention it; their figures win where they disagree):\n${need ? `Need: ${need}\n` : ''}${interests.length ? `Interested in: ${interests.join(', ')}` : ''}`;
+}
+
 async function ask<T>(system: string, user: string, maxTokens = 700, images?: AIImage[]): Promise<{ json: T | null; provider: string }> {
   const r = await complete({ system: `${HOUSE}\n\n${system}`, messages: [{ role: 'user', content: user }], maxTokens, images });
   return { json: extractJson<T>(r.text), provider: r.provider };
@@ -151,7 +164,7 @@ export async function kitFeedback(input: Record<string, unknown>): Promise<TaskR
     `Give 2–3 concrete suggestions that would make this creator's media kit clearer to a brand.
 Suggestions only: never rewrite the bio for them. Refer to what is missing or unclear (audience, location, category, platforms, photo).
 JSON: {"tips": ["...", "..."]}`,
-    `Bio: ${str(input.bio, 400) || '(none)'}\nCategory: ${str(input.niche) || '(none)'}\nOther categories: ${strList(input.niches, 8).join(', ')}\nBased in: ${str(input.location) || '(none)'}\nPlatforms: ${strList(input.platforms, 5).join(', ') || '(none)'}\nHas a photo: ${input.has_photo ? 'yes' : 'no'}\nHas figures: ${input.has_figures ? 'yes' : 'no'}`, 400);
+    `Bio: ${str(input.bio, 400) || '(none)'}\nCategory: ${str(input.niche) || '(none)'}\nOther categories: ${strList(input.niches, 8).join(', ')}\nBased in: ${str(input.location) || '(none)'}\nPlatforms: ${strList(input.platforms, 5).join(', ') || '(none)'}\nHas a photo: ${input.has_photo ? 'yes' : 'no'}\nHas figures: ${input.has_figures ? 'yes' : 'no'}${priorityNote(input.priority)}`, 400);
   const tips = outList(json?.tips, 3, 200);
   return tips.length ? { ok: true, provider, data: { tips } } : NONE;
 }
@@ -270,7 +283,7 @@ export async function hookIdeas(input: Record<string, unknown>): Promise<TaskRes
   const { json, provider } = await ask<{ ideas?: unknown }>(
     `Suggest 4 opening hooks for a short-form video, as starting points the creator will rewrite in their own voice. Each is under 12 words, fits the brief, and makes no claim the brief doesn't support.
 JSON: {"ideas": [{"hook": "<the first line>", "angle": "<why it works, 6-10 words>"}]}`,
-    `Category: ${str(input.niche) || 'unknown'}\nPlatform: ${str(input.platform) || 'unknown'}\nBrief:\n${briefText((input.brief ?? {}) as Record<string, unknown>)}`, 500);
+    `Category: ${str(input.niche) || 'unknown'}\nPlatform: ${str(input.platform) || 'unknown'}\nBrief:\n${briefText((input.brief ?? {}) as Record<string, unknown>)}${priorityNote(input.priority)}`, 500);
   const ideas = Array.isArray(json?.ideas) ? (json!.ideas as Record<string, unknown>[])
     .map(i => ({ hook: outStr(i?.hook, 120), angle: outStr(i?.angle, 120) })).filter(i => i.hook).slice(0, 4) : [];
   return ideas.length ? { ok: true, provider, data: { ideas } } : NONE;
@@ -284,7 +297,7 @@ export async function slotIdeas(input: Record<string, unknown>): Promise<TaskRes
   const { json, provider } = await ask<{ ideas?: unknown }>(
     `Suggest 3 content concepts a creator could plan as future posts that a brand might partner on. Build on what has worked for them before (given below) and their category. Concepts only — no forecasts, no brands named.
 JSON: {"ideas": [{"concept": "<under 12 words>", "why": "<under 14 words>"}]}`,
-    `Category: ${str(input.niche) || 'unknown'}\nPlatform: ${str(input.platform) || 'unknown'}\nPast posts:\n${recent || '(none yet)'}`, 400);
+    `Category: ${str(input.niche) || 'unknown'}\nPlatform: ${str(input.platform) || 'unknown'}\nPast posts:\n${recent || '(none yet)'}${priorityNote(input.priority)}`, 400);
   const ideas = Array.isArray(json?.ideas) ? (json!.ideas as Record<string, unknown>[])
     .map(i => ({ concept: outStr(i?.concept, 120), why: outStr(i?.why, 140) })).filter(i => i.concept).slice(0, 3) : [];
   return ideas.length ? { ok: true, provider, data: { ideas } } : NONE;
@@ -298,7 +311,7 @@ Figures are verified by Signal from screenshots. Payouts are sent by Signal afte
 
 const PAGES = ['home', 'opportunities', 'proposals', 'schedule', 'slots', 'deals', 'content', 'earnings', 'performance', 'media-kit', 'profile', 'growth', 'notifications', 'support', 'settings'];
 
-export async function askSignal(question: string, snapshot: Record<string, unknown>): Promise<TaskResult<{ answer: string; page: string | null; handoff: boolean }>> {
+export async function askSignal(question: string, snapshot: Record<string, unknown>, priority?: unknown): Promise<TaskResult<{ answer: string; page: string | null; handoff: boolean }>> {
   const q = str(question, 400);
   if (q.length < 3) return { ok: false, error: 'Ask a question first.' };
   const facts = Object.entries(snapshot ?? {}).map(([k, v]) => `${k}: ${str(v, 600)}`).join('\n').slice(0, 5000);
@@ -307,7 +320,7 @@ export async function askSignal(question: string, snapshot: Record<string, unkno
 If it needs a person (a decision, money not shown, anything about a specific brand's intentions, a complaint), set handoff to true and say their manager can help in Support.
 If a page is where they'd do it, name its id in "page" (one of: ${PAGES.join(', ')}), else null.
 JSON: {"answer": "...", "page": "<id or null>", "handoff": true|false}`,
-    `HELP:\n${HELP}\n\nTHEIR FACTS:\n${facts || '(none)'}\n\nQUESTION: ${q}`, 400);
+    `HELP:\n${HELP}\n\nTHEIR FACTS:\n${facts || '(none)'}${priorityNote(priority)}\n\nQUESTION: ${q}`, 400);
   if (!json) return NONE;
   const page = PAGES.includes(String(json.page)) ? String(json.page) : null;
   const answer = outStr(json.answer, 600);
@@ -330,7 +343,7 @@ export async function runCreatorTask(task: string, input: Record<string, unknown
     case 'revision_checklist': return revisionChecklist(Array.isArray(input.feedback) ? input.feedback.map(String) : []);
     case 'hook_ideas': return hookIdeas(input);
     case 'slot_ideas': return slotIdeas(input);
-    case 'ask_signal': return askSignal(String(input.question ?? ''), (input.snapshot ?? {}) as Record<string, unknown>);
+    case 'ask_signal': return askSignal(String(input.question ?? ''), (input.snapshot ?? {}) as Record<string, unknown>, input.priority);
     default: return { ok: false, error: 'Unknown task.' };
   }
 }

@@ -14,6 +14,7 @@
  * happened, and closing it silently is worse.
  */
 
+import { getCreatorPriority } from '../../lib/creatorNeeds';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -99,7 +100,8 @@ export default function GrowthInbox({ user }: Props) {
         membership: r.creator_membership ? MEMBERSHIP_LABEL[r.creator_membership] : null,
         request_kind: GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind,
       };
-      const res = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'growth', messages, context });
+      const priority = await getCreatorPriority(r.creator_id);
+      const res = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'growth', messages, context: { ...context, priority } });
       if (openRef.current !== r.id) return;
       if (res.ok && res.data?.reply) {
         setDraft(res.data.reply);

@@ -699,3 +699,8 @@ button, a, [role="button"] {
   background: rgba(244,243,239,0.86);
   border-bottom-color: rgba(10,10,10,0.08);
 }
+
+/* Stepper: on narrow screens name only the current step (formKit Stepper). */
+@media (max-width: 560px) {
+  .stepper-label:not([data-now]) { display: none; }
+}

@@ -17,6 +17,7 @@
  * rates, the categories somebody refuses, brands they have worked with.
  */
 
+import CreatorNeedsCard from './CreatorNeedsCard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -495,6 +496,12 @@ export default function Roster({ user }: Props) {
                     </span>
                   )}
                 </div>
+                {/* Why they came to Signal, in their words — so the roster never forgets. */}
+                {c.signal_need && (
+                  <div title={c.signal_need} style={{ fontSize: 12.5, color: F.dim, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ color: F.faint }}>Needs: </span>“{c.signal_need}”
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div className="syne" style={{ fontSize: 16, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
@@ -604,6 +611,13 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
         {c.bio && (
           <p style={{ fontSize: 14.5, color: F.dim, lineHeight: 1.65, margin: `0 0 ${S[5]}px` }}>{c.bio}</p>
         )}
+
+        {/* What they want from Signal, and what the team is doing about it. */}
+        <div style={{ margin: `0 0 ${S[5]}px` }}>
+          <CreatorNeedsCard creatorId={c.id} name={c.full_name} need={c.signal_need} interests={c.support_interests} other={c.support_other}
+            context={{ category: c.niche, categories: (c.niches ?? []).join(', '), instagram_followers: c.instagram_followers, tiktok_followers: c.tiktok_followers,
+                       youtube_subscribers: c.youtube_subscribers, campaigns_total: c.total_campaigns, campaigns_live: c.live_campaigns, rate_card: c.rate_card }} />
+        </div>
 
         {socials.length > 0 && (
           <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap', marginBottom: S[5] }}>

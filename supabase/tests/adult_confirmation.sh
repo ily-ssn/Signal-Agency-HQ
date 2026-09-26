@@ -29,7 +29,7 @@ psql -q -d "$DB" -c "INSERT INTO auth.users(id,email) VALUES ('$N','n@example.in
   DELETE FROM pending_registrations WHERE user_id IN ('$N','$N2');" >/dev/null
 # Creator A has a draft application.
 psql -q -d "$DB" -c "DELETE FROM pending_registrations WHERE user_id='$A';
-  INSERT INTO pending_registrations(user_id,email,full_name,status) VALUES ('$A','a@example.invalid','A','draft')"
+  INSERT INTO pending_registrations(user_id,email,full_name,status,signal_need) VALUES ('$A','a@example.invalid','A','draft','Help landing my first brand deals.')"
 
 q() { # role user sql — as that user, with the JWT role claim Supabase sets
   psql -d "$DB" -tA -c "BEGIN; SET LOCAL ROLE $1;

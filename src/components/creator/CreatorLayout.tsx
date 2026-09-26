@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
+import { priorityContext } from '../../lib/creatorNeeds';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
 import { getMyPayouts } from '../../lib/db';
 import { listDealCards } from '../../lib/dealCards';
@@ -286,7 +287,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       proposals_waiting_on_you: cards.filter(c => c.turn === 'creator' && ['proposed', 'countered'].includes(c.status)).map(c => c.title),
       kit_link: user.username ? `/kit/${user.username}` : 'not set',
     };
-    return creatorAi<{ answer: string; page: string | null; handoff: boolean }>('ask_signal', { question, snapshot });
+    return creatorAi<{ answer: string; page: string | null; handoff: boolean }>('ask_signal', { question, snapshot, priority: priorityContext(user) });
   }, [user]);
 
   const navigate = useCallback((page: CreatorPage, id?: string | null) => {

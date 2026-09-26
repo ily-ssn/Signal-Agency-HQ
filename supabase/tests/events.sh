@@ -26,7 +26,7 @@ psql -q -d "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures_view_access.sql >
 psql -q -d "$DB" -c "DELETE FROM notifications;
   INSERT INTO opportunities (id, brand_name, title, deadline) VALUES ('$O', 'Fixture Brand', 'Spring Launch', CURRENT_DATE + 30);
   DELETE FROM pending_registrations WHERE user_id='$B';
-  INSERT INTO pending_registrations(user_id,email,full_name,display_name,status) VALUES ('$B','b@example.invalid','Creator B','Bee','draft');" >/dev/null
+  INSERT INTO pending_registrations(user_id,email,full_name,display_name,status,signal_need) VALUES ('$B','b@example.invalid','Creator B','Bee','draft','Help landing my first brand deals.');" >/dev/null
 
 q() { psql -d "$DB" -tA -c "BEGIN; SET LOCAL ROLE $1; SELECT set_config('request.jwt.claim.sub', '$2', true);
     SELECT set_config('request.jwt.claim.role', '$1', true); $3; COMMIT;" 2>&1 | grep -vE "^(BEGIN|SET|COMMIT|$2|$1)$" | head -1; }

@@ -14,6 +14,7 @@
  * was reading them.
  */
 
+import { getCreatorPriority } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { MessageCircle, SendHorizonal, Sparkles, Loader2 } from 'lucide-react';
@@ -178,8 +179,8 @@ export default function SupportInbox({ user }: Props) {
     const forId = openId;
     setSuggesting(true); setSuggestNote(''); setNeedsOwner(false);
     try {
-      const context = await creatorFacts(forId);
-      const r = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'support', messages: aiMessages(), context });
+      const [context, priority] = await Promise.all([creatorFacts(forId), getCreatorPriority(forId)]);
+      const r = await staffAi<{ reply: string; needs_owner: boolean }>('suggest_reply', { kind: 'support', messages: aiMessages(), context: { ...context, priority } });
       if (forId !== openRef.current) return;
       if (r.ok && r.data?.reply) {
         setDraft(r.data.reply);

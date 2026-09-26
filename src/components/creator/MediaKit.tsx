@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { priorityContext } from '../../lib/creatorNeeds';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Instagram, Music2, Youtube, MapPin, Link2, Download,
@@ -872,6 +873,7 @@ export default function MediaKit({ user }: Props) {
                     user.instagram_handle ? 'instagram' : '', user.tiktok_handle ? 'tiktok' : '', user.youtube_handle ? 'youtube' : '',
                   ].filter(Boolean),
                   has_photo: Boolean(user.avatar_url),
+                  priority: priorityContext(user),
                   ...(hasFigures === undefined ? {} : { has_figures: hasFigures }),
                 });
               }}

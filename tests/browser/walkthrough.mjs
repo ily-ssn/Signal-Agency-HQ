@@ -25,19 +25,23 @@ const pad = n => String(n).padStart(2, '0');
 const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return key(d); };
 const ts = n => new Date(Date.now() + n * 86400000).toISOString();
+const APPL = '00000000-0000-4000-a000-0000000000a7';
 const PX = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#c96"/></svg>');
 
 const ada = { id: C, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved',
   welcomed_at: ts(-30), instagram_handle: 'ada.makes', tiktok_handle: 'adamakes', niche: 'Beauty', niches: ['Beauty', 'Lifestyle'], location: 'United Kingdom',
   bio: 'Honest skincare for sensitive skin.', avatar_url: PX, instagram_followers: 48200, tiktok_followers: 120500, joined_at: ts(-90),
-  membership: 'managed', signal_stage: 'core', media_kit: { rates: { instagram_reel: 90000 } } };
+  membership: 'managed', signal_stage: 'core', media_kit: { rates: { instagram_reel: 90000 } },
+  signal_need: 'I get views but not much engagement, and I want my first fashion brand deal.', support_interests: ['brand_deals', 'engagement'], support_other: null, signal_need_updated_at: ts(-5) };
 const bea = { id: C2, full_name: 'Bea Busy', username: 'bea', email: 'bea@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: ts(-10),
   instagram_handle: 'bea.moves', niche: 'Fitness', niches: ['Fitness'], location: 'Ireland', joined_at: ts(-40), signal_stage: 'trial' };
 const shayne = { id: STAFF, full_name: 'Shayne Lewis', email: 'shayne@example.invalid', role: 'owner', approval_status: 'approved', welcomed_at: ts(-100), avatar_url: PX, staff_title: 'Manager' };
 const eirine = { id: EI, full_name: 'Eirine Colleague', email: 'eirine@example.invalid', role: 'admin', approval_status: 'approved', welcomed_at: ts(-100) };
 
 const DB = {
-  profiles: [ada, bea, shayne, eirine],
+  profiles: [ada, bea, shayne, eirine,
+    { id: APPL, full_name: 'Ana Applicant', username: 'ana', email: 'ana@example.invalid', role: 'creator', approval_status: 'pending', instagram_handle: 'ana.films', niche: 'Fashion', niches: ['Fashion'] }],
+  creator_support: [],
   opportunities: [
     { id: O1, brand_name: 'Glow Co', title: 'Spring Serum', status: 'published', visibility: 'roster', stage: 'production', deadline: day(20), campaign_start: day(-2), campaign_end: day(10), content_deadline: day(0), expected_live_date: day(2), budget_pence: 500000, description: 'Launch of a gentle serum.', deliverables: [{ type: 'IG Reel', quantity: 1 }], categories: ['Beauty'], created_at: ts(-10), published_at: ts(-9) },
     { id: O2, brand_name: 'Stride', title: 'Autumn Run Club', status: 'published', visibility: 'roster', stage: 'matching', deadline: day(14), campaign_start: day(15), campaign_end: day(30), created_at: ts(-3), published_at: ts(-3), categories: ['Fitness'] },
@@ -58,7 +62,10 @@ const DB = {
     { id: 'm2', thread_id: C, sender_id: STAFF, recipient_id: C, body: 'It goes out Friday.', is_read: false, created_at: ts(-0.5) },
   ],
   pending_registrations: [
-    { id: 'pr1', user_id: 'fe000000-0000-4000-a000-000000000001', email: 'cara@example.invalid', full_name: 'Cara Candidate', display_name: 'Cara', status: 'pending', instagram_handle: 'cara.cooks', primary_platform: 'Instagram', oauth_provider: 'google', created_at: ts(-3), submitted_at: ts(-3) },
+    { id: 'pr1', user_id: 'fe000000-0000-4000-a000-000000000001', email: 'cara@example.invalid', full_name: 'Cara Candidate', display_name: 'Cara', status: 'pending', signal_need: 'I struggle with editing and want help presenting myself professionally.', support_interests: ['video_editing', 'portfolio', 'other'], support_other: 'Podcast help', instagram_handle: 'cara.cooks', primary_platform: 'Instagram', oauth_provider: 'google', created_at: ts(-3), submitted_at: ts(-3) },
+    { id: 'pr3', user_id: APPL, email: 'ana@example.invalid', full_name: 'Ana Applicant', display_name: 'Ana', status: 'draft', country: 'United Kingdom',
+      bio: 'Everyday fashion on a budget.', primary_niche: 'Fashion', niches: ['Fashion'], instagram_handle: 'ana.films', primary_platform: 'Instagram',
+      adult_confirmed_at: ts(-1), terms_accepted_at: ts(-1), review_consent_at: ts(-1), support_interests: [], created_at: ts(-1) },
     { id: 'pr2', user_id: C, email: 'ada@example.invalid', full_name: 'Ada Creator', status: 'approved', reviewed_by: STAFF, created_at: ts(-90) },
   ],
   content_slots: [
@@ -182,6 +189,7 @@ function aiReply(path, body) {
     case 'chase_draft': return { ok: true, data: { subject: 'Your payment', message: 'Hi Ada, £720.00 is on its way.' } };
     case 'report_writeup': return { ok: true, data: { summary: 'The campaign went live.', highlights: [] } };
     case 'briefing': return { ok: true, data: { headline: 'One application waiting.', first: ['Review Cara'], also: [] } };
+    case 'support_summary': return { ok: true, data: { goal: 'A polished portfolio and steady brand work', pain_point: 'Editing takes her too long', focus: 'Editing support and a portfolio page' } };
     default: return { ok: false, error: 'Unknown task.' };
   }
   if (path === '/api/ai/task') return { ok: true, data: { rationale: 'Beauty audience in the UK.' } };
@@ -243,9 +251,11 @@ async function session(uid, viewport) {
     if (m) return json(rpc(m[1], req.postDataJSON() ?? {}));
     const table = url.pathname.split('/').pop();
     if (req.method() === 'POST') { const b = req.postDataJSON(); const rows = (Array.isArray(b) ? b : [b]).map((x, i) => ({ id: `new-${Date.now()}-${i}`, created_at: new Date().toISOString(), ...x })); (DB[table] ??= []).push(...rows); return json(single ? rows[0] : rows, 201); }
-    if (req.method() === 'PATCH') { const rows = filterRows(DB[table] ?? [], url); const b = req.postDataJSON(); rows.forEach(x => Object.assign(x, b)); return single ? json(rows[0] ?? null) : r.fulfill({ status: 204, body: '' }); }
+    if (req.method() === 'PATCH') { const rows = filterRows(DB[table] ?? [], url); const b = req.postDataJSON(); rows.forEach(x => Object.assign(x, b)); if (single) return json(rows[0] ?? null); return /return=representation/.test(req.headers()['prefer'] ?? '') ? json(rows) : r.fulfill({ status: 204, body: '' }); }
     if (req.method() === 'DELETE') { const rows = new Set(filterRows(DB[table] ?? [], url)); DB[table] = (DB[table] ?? []).filter(x => !rows.has(x)); return r.fulfill({ status: 204, body: '' }); }
-    const src = view[table] ? view[table]() : DB[table];
+    // Row security, where it changes what a page sees: an applicant reads only their own application.
+    const own = table === 'pending_registrations' && ![STAFF, EI].includes(uid) ? (DB[table] ?? []).filter(r => r.user_id === uid) : null;
+    const src = own ?? (view[table] ? view[table]() : DB[table]);
     if (!src) { return json(single ? null : []); }
     let rows = embed(table, filterRows(src, url), url.searchParams.get('select'));
     if (table === 'profiles' && single) return json(rows.find(x => x.id === (url.searchParams.get('id') ?? '').replace('eq.', '')) ?? DB.profiles.find(p => p.id === uid));
@@ -291,6 +301,85 @@ async function monkey(page, state, who, url) {
 }
 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+
+// ── What a creator needs from Signal, end to end (NEEDS=1) ──────────────────
+if (process.env.NEEDS) {
+  const out = []; const check = (n, ok, d = '') => out.push([n, ok, d]);
+  const appRow = () => DB.pending_registrations.find(r => r.user_id === APPL);
+
+  // 1. The applicant reaches the last step
+  { const { ctx, page } = await session(APPL, { width: 390, height: 844 });
+    await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
+    for (let i = 0; i < 6 && !(await page.getByText('What you need', { exact: false }).count() && await page.getByRole('button', { name: /Submit application/ }).count()); i++) {
+      await page.getByRole('button', { name: /^Continue/ }).click().catch(() => {}); await page.waitForTimeout(600);
+    }
+    check('the application ends with “what you need”', (await page.getByText('Before you finish — tell us what would genuinely make Signal useful to you.').count()) === 1);
+    check('…financial support is never promised', (await page.getByText('Financial / production support where eligible').count()) === 1);
+    await page.getByRole('button', { name: /Submit application/ }).click(); await page.waitForTimeout(500);
+    check('submitting without the answer is stopped, with a reason', (await page.getByText('Tell us, in a sentence, the one thing you need most from Signal.').count()) >= 1 && appRow().status === 'draft');
+    await page.locator('[data-field="signal_need"], textarea').last().fill('I need help improving engagement and landing fashion brand deals.');
+    for (const l of ['Brand deals / paid opportunities', 'Improving engagement', 'Other']) await page.getByRole('checkbox', { name: l, exact: true }).click();
+    await page.getByRole('button', { name: /Submit application/ }).click(); await page.waitForTimeout(500);
+    check('ticking Other asks what it is', (await page.getByText('You ticked Other — tell us briefly what it is.').count()) >= 1);
+    await page.getByLabel(/Other — what is it/).fill('Help with a podcast');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/needs-apply-phone.png`, fullPage: true });
+    check('phone: no sideways scroll on the last step', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.getByRole('button', { name: /Submit application/ }).click(); await page.waitForTimeout(900);
+    const r = appRow();
+    check('submitted, with the answer, the interests and Other saved', r.status === 'pending' && /engagement and landing fashion/.test(r.signal_need ?? '')
+      && JSON.stringify(r.support_interests) === JSON.stringify(['brand_deals', 'engagement', 'other']) && r.support_other === 'Help with a podcast', JSON.stringify({ s: r.status, n: r.signal_need, i: r.support_interests, o: r.support_other }));
+    await ctx.close(); }
+
+  // 2. Management: application, then the roster
+  { const { ctx, page } = await session(STAFF, { width: 1280, height: 900 });
+    await page.goto(`${BASE}/dashboard/applications`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1000);
+    await page.getByRole('button', { name: 'Review application' }).first().click(); await page.waitForTimeout(900);
+    const card = page.getByRole('region', { name: 'Working relationship' });
+    check('the application opens with their need, in their words', (await card.getByText('“I struggle with editing and want help presenting myself professionally.”').count()) === 1);
+    check('…and their support interests, Other included', (await card.getByText('Video editing').count()) === 1 && (await card.getByText('Other: Podcast help').count()) === 1);
+    await card.getByRole('button', { name: /Draft summary/ }).click(); await page.waitForTimeout(600);
+    check('the AI drafts the team’s summary from their words and figures', (await card.getByLabel('What we focus on first').inputValue()) === 'Editing support and a portfolio page');
+    const sent = AI_CALLS.find(c => c[1] === 'support_summary')?.[2]?.input ?? {};
+    check('…sending their need and interests, plus evidence', /editing/.test(sent.need) && sent.interests?.includes('Video editing') && typeof sent.context === 'object' && 'niches' in sent.context);
+    await card.getByRole('button', { name: /^Save/ }).click(); await page.waitForTimeout(600);
+    check('the team saves it to the creator’s record', DB.creator_support.some(x => x.focus === 'Editing support and a portfolio page'));
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/needs-application.png`, fullPage: true });
+    await page.getByRole('button', { name: /Read this application/ }).click(); await page.waitForTimeout(500);
+    const ro = AI_CALLS.find(c => c[1] === 'application_readout')?.[2]?.input?.application ?? {};
+    check('the application read-out sees what they need', /editing/.test(ro.what_they_need_from_signal ?? ''));
+
+    await page.goto(`${BASE}/dashboard/roster`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1000);
+    check('the roster row says what they came for', (await page.getByText(/Needs:/).count()) >= 1);
+    await page.getByText('Ada Creator').first().click(); await page.waitForTimeout(600);
+    check('their roster record opens on it', (await page.getByRole('region', { name: 'Working relationship' }).getByText(/fashion brand deal/).count()) === 1);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/needs-roster.png` });
+    await page.goto(`${BASE}/dashboard/roster`, { waitUntil: 'networkidle' }); await page.waitForTimeout(800);
+    await page.getByText('Bea Busy').first().click(); await page.waitForTimeout(600);
+    check('a creator who joined before we asked degrades gracefully', (await page.getByText(/haven’t said yet/).count()) === 1);
+    await ctx.close(); }
+
+  // 3. The creator updates it; the AI takes it as context
+  { const { ctx, page } = await session(C, { width: 1280, height: 900 });
+    await page.goto(`${BASE}/dashboard/profile`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1000);
+    const ed = page.getByRole('region', { name: 'What you need from Signal' });
+    check('their profile shows their answer', (await ed.locator('textarea').inputValue()).includes('fashion brand deal'));
+    await ed.getByRole('button', { name: 'Negotiation and rates' }).click();
+    await ed.getByRole('button', { name: /^Save/ }).click(); await page.waitForTimeout(600);
+    check('they can update it', JSON.stringify(ada.support_interests) === JSON.stringify(['brand_deals', 'engagement', 'negotiation']));
+    check('no internal notes on the creator side', (await page.getByText(/team only|What we focus on first/).count()) === 0);
+    await page.goto(`${BASE}/dashboard/campaigns/${CC1}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(900);
+    await page.getByRole('button', { name: /Suggest hooks/ }).click(); await page.waitForTimeout(400);
+    const hp = AI_CALLS.find(c => c[1] === 'hook_ideas')?.[2]?.input?.priority;
+    check('creator AI gets their priority as context', hp && /engagement/.test(hp.need) && hp.interests.includes('Improving engagement'));
+    await ctx.close(); }
+
+  let fails = 0;
+  for (const [n, ok, d] of out) { if (!ok) fails++; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${n}${!ok && d ? ` — ${d}` : ''}`); }
+  for (const f of findings) console.log(`  FINDING ${f}`);
+  console.log(`\n  ${out.length - fails}/${out.length}`);
+  await browser.close();
+  process.exit(fails || findings.length ? 1 : 0);
+}
 
 // ── The creator AI features, used end to end (AI=1) ─────────────────────────
 if (process.env.AI) {

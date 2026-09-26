@@ -10,7 +10,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { post, type AiResult } from './creatorAi';
 
 export type StaffTask = 'ask_staff' | 'application_readout' | 'draft_decision' | 'suggest_reply' | 'catch_up' | 'brief_check'
-  | 'content_review' | 'roster_search' | 'explain_deal_staff' | 'chase_draft' | 'report_writeup' | 'briefing';
+  | 'content_review' | 'roster_search' | 'explain_deal_staff' | 'chase_draft' | 'report_writeup' | 'briefing' | 'support_summary';
 
 export function staffAi<T>(task: StaffTask, input: Record<string, unknown>): Promise<AiResult<T>> {
   return post<T>('/api/ai/staff', { task, input });

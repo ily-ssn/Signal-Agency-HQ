@@ -41,6 +41,11 @@ export interface Profile {
   staff_title?: string | null;
   /** 053: when this account saw its welcome. NULL shows it (once per account). */
   welcomed_at?: string | null;
+  /** 055: what they need from Signal (their words), updatable from their profile. */
+  signal_need?: string | null;
+  support_interests?: string[] | null;
+  support_other?: string | null;
+  signal_need_updated_at?: string | null;
   website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;
@@ -148,6 +153,10 @@ export interface PendingRegistration {
   terms_accepted_at?: string | null;
   /** When the applicant confirmed they are 18 or over (migration 040). */
   adult_confirmed_at?: string | null;
+  /** 055: the one thing they need most from Signal, and the support they want. */
+  signal_need?: string | null;
+  support_interests?: string[] | null;
+  support_other?: string | null;
   review_consent_at?: string | null;
   agreement_signed_at?: string | null;
   // Review

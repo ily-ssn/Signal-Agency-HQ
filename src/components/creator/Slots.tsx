@@ -4,6 +4,7 @@
  * (they arrive as Deal Cards in Proposals). After going live you add the
  * link; at 7 days, the views. Forecast accuracy builds on your track record.
  */
+import { priorityContext } from '../../lib/creatorNeeds';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { CalendarClock, Plus, Link2, Trash2, Loader2, ShieldCheck } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -226,6 +227,7 @@ export default function Slots({ user }: { user: Profile }) {
       .map(s => ({ concept: s.concept, views: s.actual_views }));
     return creatorAi<{ ideas: { concept: string; why: string }[] }>('slot_ideas', {
       ...(user.niche ? { niche: user.niche } : {}), ...(platform ? { platform } : {}), recent,
+      priority: priorityContext(user),
     });
   }
 

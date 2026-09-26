@@ -222,7 +222,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   await page.getByRole('button', { name: 'Reject' }).click();
   await page.getByRole('button', { name: 'Reject evidence' }).click();
   check('rejecting without a reason is refused', await page.getByText('Tell the creator why').isVisible());
-  await page.fill('textarea', 'Cropped — please include the whole Audience tab');
+  await page.locator('textarea').last().fill('Cropped — please include the whole Audience tab');
   await page.getByRole('button', { name: 'Reject evidence' }).click();
   // Nothing is sent for five seconds, so Undo genuinely undoes.
   check('rejecting offers Undo before anything is sent',

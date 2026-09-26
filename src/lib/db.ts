@@ -2779,12 +2779,24 @@ export const WRITABLE_APPLICATION_FIELDS = [
   'media_kit_url', 'niches', 'other_social_urls', 'phone', 'portfolio_url',
   'preferred_brand_categories', 'preferred_campaign_types', 'preferred_currency',
   'previous_brands', 'primary_niche', 'primary_platform', 'rate_card',
+  'signal_need', 'support_interests', 'support_other',
   'review_consent_at', 'status', 'submitted_at', 'terms_accepted_at',
   'tiktok_followers', 'tiktok_handle', 'tiktok_url', 'timezone',
   'youtube_handle', 'youtube_subscribers', 'youtube_url',
 ] as const;
 
 const WRITABLE = new Set<string>(WRITABLE_APPLICATION_FIELDS);
+
+/** Whether migration 055 (what a creator needs) has run. Checked once. */
+let needsReady: Promise<boolean> | null = null;
+function needsColumnsReady(): Promise<boolean> {
+  if (!isSupabaseConfigured) return Promise.resolve(true);
+  needsReady ??= (async () => {
+    const { error } = await supabase.from('my_application').select('signal_need').limit(1);
+    return !(error && /signal_need|column/i.test(error.message));
+  })();
+  return needsReady;
+}
 
 /** Drop anything the database will not accept, rather than being refused. */
 function onlyWritable(draft: Record<string, unknown>): Record<string, unknown> {
@@ -2825,6 +2837,9 @@ export async function saveApplication(
   // a forbidden column — which is exactly how this broke: the form handed
   // over the row it had loaded, ungrantable columns and all.
   const patch: Record<string, unknown> = onlyWritable(draft as Record<string, unknown>);
+  // 055's columns, only once the database has them — a deploy that lands
+  // before the migration must not stop every applicant saving.
+  if (!(await needsColumnsReady())) { delete patch.signal_need; delete patch.support_interests; delete patch.support_other; }
   if (submit) {
     patch.status = 'pending';
     patch.submitted_at = new Date().toISOString();
@@ -2900,6 +2915,11 @@ export async function saveApplication(
   }
   if (updateErr && /confirm_adult/i.test(updateErr.message)) {
     return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
+  }
+  if (updateErr && /signal_need:|support_other:/i.test(updateErr.message)) {
+    return { ok: false, error: /support_other:/i.test(updateErr.message)
+      ? 'You ticked Other — tell us briefly what it is, then submit again.'
+      : 'Tell us the one thing you need most from Signal, then submit again.' };
   }
 
   if (!updateErr && updated && updated.length > 0) { if (submit) kickEmail(); return { ok: true }; }
@@ -3208,6 +3228,10 @@ export interface RosterEntry {
   bio?: string | null;
   /** 'inactive' = taken off the roster but kept, because they are on a campaign. */
   signal_stage?: string | null;
+  /** 055: what they need from Signal, in their words, and the support they want. */
+  signal_need?: string | null;
+  support_interests?: string[] | null;
+  support_other?: string | null;
   location?: string | null;
   phone?: string | null;
   city?: string | null;
@@ -3237,7 +3261,7 @@ export async function getRoster(): Promise<RosterEntry[]> {
   const [profRes, appRes, workRes] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at, signal_stage')
+      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at, signal_stage, signal_need, support_interests, support_other')
       .eq('role', 'creator')
       .order('full_name'),
     // staff_applications, not the table: 025 removed internal_notes from the
@@ -3251,7 +3275,15 @@ export async function getRoster(): Promise<RosterEntry[]> {
       .select('creator_id, state'),
   ]);
 
-  if (profRes.error) { console.error('[db] getRoster:', profRes.error.message); return []; }
+  // Before 055 runs, its columns don't exist yet: ask again without them
+  // rather than showing an empty roster.
+  let profResOk = profRes;
+  if (profRes.error && /signal_need|support_/i.test(profRes.error.message)) {
+    profResOk = await supabase.from('profiles')
+      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at, signal_stage')
+      .eq('role', 'creator').order('full_name') as typeof profRes;
+  }
+  if (profResOk.error) { console.error('[db] getRoster:', profResOk.error.message); return []; }
 
   const apps = new Map<string, Record<string, unknown>>();
   for (const a of (appRes.data ?? []) as Record<string, unknown>[]) {
@@ -3267,7 +3299,7 @@ export async function getRoster(): Promise<RosterEntry[]> {
     }
   }
 
-  return ((profRes.data ?? []) as Record<string, unknown>[]).map(p => {
+  return ((profResOk.data ?? []) as Record<string, unknown>[]).map(p => {
     const a = apps.get(String(p.id)) ?? {};
     return {
       ...(p as unknown as RosterEntry),

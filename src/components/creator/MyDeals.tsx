@@ -20,6 +20,7 @@
  * conversation Signal has with them, not something they find by refreshing.
  */
 
+import { priorityContext } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -404,7 +405,7 @@ function CampaignAi({ c, user, onNavigate }: {
       <AiPanel<{ ideas: { hook: string; angle: string }[] }>
         title="Hook ideas" action="Suggest hooks"
         note="Starting points — rewrite them in your own voice."
-        run={() => creatorAi('hook_ideas', { brief, niche, platform })}
+        run={() => creatorAi('hook_ideas', { brief, niche, platform, priority: priorityContext(user) })}
       >
         {d => (
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>

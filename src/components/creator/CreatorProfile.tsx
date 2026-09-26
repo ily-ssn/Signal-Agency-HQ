@@ -36,6 +36,7 @@ import {
   D, S, R, Card, Grid, Pill, SectionTitle, Page, PageHead, rise,
 } from '../shared/dashKit';
 import AnalyticsPanel from './AnalyticsPanel';
+import NeedsEditor from './NeedsEditor';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -319,6 +320,11 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
             </button>
           )}
         </Card>
+      </motion.div>
+
+      {/* ── What they need from Signal (055): their words, theirs to update ── */}
+      <motion.div variants={rise}>
+        <NeedsEditor user={user} />
       </motion.div>
 
       <Grid min={340}>

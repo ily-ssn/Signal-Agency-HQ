@@ -681,7 +681,9 @@ export function Stepper({ steps, current, onJump, accent = F.accent }: {
               >
                 {done ? <Check size={15} strokeWidth={3} aria-hidden /> : i + 1}
               </button>
-              <span style={{
+              {/* On a phone only the current step is named (index.css), so six
+                  steps fit without the current one scrolling out of sight. */}
+              <span className="stepper-label" data-now={now ? '' : undefined} style={{
                 fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap',
                 color: now ? F.text : F.faint,
               }}>

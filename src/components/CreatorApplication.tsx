@@ -36,6 +36,7 @@ import {
 } from './shared/formKit';
 import { splitPhone, joinPhone } from '../lib/geo';
 import { Button, EASE_OUT } from './shared/ui';
+import { SUPPORT_INTERESTS, interestLabels, NEED_MIN, NEED_MAX, OTHER_MAX } from '../lib/creatorNeeds';
 import AiPanel from './shared/AiPanel';
 import { applicationCoach } from '../lib/creatorAi';
 
@@ -68,7 +69,7 @@ const LANGUAGES = [
 
 const AGE_RANGES = ['13–17', '18–24', '25–34', '35–44', '45–54', '55+'];
 
-const STEPS = ['You', 'Your work', 'Where to find you', 'How you work', 'Your audience'] as const;
+const STEPS = ['You', 'Your work', 'Where to find you', 'How you work', 'Your audience', 'What you need'] as const;
 
 // ── Field primitives ──────────────────────────────────────────
 //
@@ -298,6 +299,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     ],
     3: [],
     4: [],
+    5: [
+      { field: 'signal_need', ok: () => (a.signal_need ?? '').trim().length >= NEED_MIN,
+        say: 'Tell us, in a sentence, the one thing you need most from Signal.' },
+      { field: 'support_other', ok: () => !(a.support_interests ?? []).includes('other') || Boolean((a.support_other ?? '').trim()),
+        say: 'You ticked Other — tell us briefly what it is.' },
+    ],
   };
 
   /** Stops on the FIRST thing missing, so one fix at a time. */
@@ -611,42 +618,42 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
             </>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <>
+              <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px', letterSpacing: '-0.01em' }}>
+                Before you finish — tell us what would genuinely make Signal useful to you.
+              </h3>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-                Your own figures are fine here. We check them against your
-                accounts before putting you forward, so approximate is better
-                than blank and better than flattering.
+                Not your stats — what you actually want help with. There are no right answers;
+                it&rsquo;s how we work out where to start with you.
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--s-3)' }}>
-                <Field id="igf" label="Instagram followers" inputMode="numeric"
-                  value={a.instagram_followers != null ? String(a.instagram_followers) : ''}
-                  onChange={v => set('instagram_followers', toCount(v) ?? null)} placeholder="24800" />
-                <Field id="ttf" label="TikTok followers" inputMode="numeric"
-                  value={a.tiktok_followers != null ? String(a.tiktok_followers) : ''}
-                  onChange={v => set('tiktok_followers', toCount(v) ?? null)} placeholder="51200" />
-                <Field id="yts" label="YouTube subscribers" inputMode="numeric"
-                  value={a.youtube_subscribers != null ? String(a.youtube_subscribers) : ''}
-                  onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8900" />
-                <Field id="avgv" label="Average views" inputMode="numeric"
-                  value={a.average_views != null ? String(a.average_views) : ''}
-                  onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32000" />
-              </div>
+              <Area id="signal_need" label="What is the one thing you need most from Signal right now?" required
+                invalid={invalid === 'signal_need'}
+                hint="In your own words. For example: more brand opportunities, help with editing, making sense of your analytics, better engagement, or someone to talk to brands for you."
+                value={a.signal_need ?? ''} onChange={v => set('signal_need', v.slice(0, NEED_MAX))}
+                placeholder="e.g. I get views but not much engagement, and I'd love my first proper fashion brand deal." />
 
-              <Chips label="Main audience age" options={AGE_RANGES} single
-                selected={a.audience_age_range ? [a.audience_age_range] : []}
-                onToggle={v => set('audience_age_range', a.audience_age_range === v ? null : v)} />
-
-              <Field id="gender" label="Audience gender split (optional)"
-                value={a.audience_gender_split ?? ''} onChange={v => set('audience_gender_split', v)}
-                placeholder="70% women, 30% men" />
-              <Field id="countries" label="Main audience countries (optional)"
-                hint="Comma separated."
-                value={(a.audience_countries ?? []).join(', ')}
-                onChange={v => set('audience_countries', v.split(',').map(s => s.trim()).filter(Boolean))}
-                placeholder="United Kingdom, Ireland" />
-
+              <Chips label="What would you most like Signal to help you with?" hint="Pick as many as you like."
+                options={SUPPORT_INTERESTS.map(i => i.label)}
+                selected={interestLabels(a.support_interests).map(l => l.replace(/^Other: .*/, 'Other'))}
+                onToggle={label => {
+                  const key = SUPPORT_INTERESTS.find(i => i.label === label)?.key;
+                  if (!key) return;
+                  const cur = a.support_interests ?? [];
+                  set('support_interests', cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key]);
+                }} />
+              {(a.support_interests ?? []).includes('other') && (
+                <Field id="support_other" label="Other — what is it?" required invalid={invalid === 'support_other'}
+                  value={a.support_other ?? ''} onChange={v => set('support_other', v.slice(0, OTHER_MAX))}
+                  placeholder="e.g. Help starting a podcast" />
+              )}
+              {(a.support_interests ?? []).includes('production_support') && (
+                <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '-8px 0 var(--s-4)', lineHeight: 1.55 }}>
+                  Signal sometimes supports production or costs for specific projects, where we think it&rsquo;s
+                  right for both of us. It isn&rsquo;t guaranteed and isn&rsquo;t a fund, salary or loan.
+                </p>
+              )}
               <div style={{
                 marginTop: 'var(--s-5)', paddingTop: 'var(--s-4)',
                 borderTop: '1px solid var(--border)', display: 'grid', gap: 'var(--s-3)',
@@ -685,6 +692,45 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   together. Nothing here signs it.
                 </p>
               </div>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
+                Your own figures are fine here. We check them against your
+                accounts before putting you forward, so approximate is better
+                than blank and better than flattering.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--s-3)' }}>
+                <Field id="igf" label="Instagram followers" inputMode="numeric"
+                  value={a.instagram_followers != null ? String(a.instagram_followers) : ''}
+                  onChange={v => set('instagram_followers', toCount(v) ?? null)} placeholder="24800" />
+                <Field id="ttf" label="TikTok followers" inputMode="numeric"
+                  value={a.tiktok_followers != null ? String(a.tiktok_followers) : ''}
+                  onChange={v => set('tiktok_followers', toCount(v) ?? null)} placeholder="51200" />
+                <Field id="yts" label="YouTube subscribers" inputMode="numeric"
+                  value={a.youtube_subscribers != null ? String(a.youtube_subscribers) : ''}
+                  onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8900" />
+                <Field id="avgv" label="Average views" inputMode="numeric"
+                  value={a.average_views != null ? String(a.average_views) : ''}
+                  onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32000" />
+              </div>
+
+              <Chips label="Main audience age" options={AGE_RANGES} single
+                selected={a.audience_age_range ? [a.audience_age_range] : []}
+                onToggle={v => set('audience_age_range', a.audience_age_range === v ? null : v)} />
+
+              <Field id="gender" label="Audience gender split (optional)"
+                value={a.audience_gender_split ?? ''} onChange={v => set('audience_gender_split', v)}
+                placeholder="70% women, 30% men" />
+              <Field id="countries" label="Main audience countries (optional)"
+                hint="Comma separated."
+                value={(a.audience_countries ?? []).join(', ')}
+                onChange={v => set('audience_countries', v.split(',').map(s => s.trim()).filter(Boolean))}
+                placeholder="United Kingdom, Ireland" />
+
             </>
           )}
         </motion.div>
