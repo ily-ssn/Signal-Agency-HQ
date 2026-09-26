@@ -27,7 +27,7 @@ import {
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void }
 
-interface Event {
+export interface Event {
   id: string;
   kind: 'creator' | 'brand';
   who: string;
@@ -43,7 +43,7 @@ function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function toEvents(creators: CrmRecord[], brands: CrmRecord[]): Event[] {
+export function toEvents(creators: CrmRecord[], brands: CrmRecord[]): Event[] {
   const out: Event[] = [];
 
   for (const r of creators) {

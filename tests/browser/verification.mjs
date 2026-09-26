@@ -18,11 +18,11 @@ const BASE = 'http://localhost:5199';
 const A = '00000000-0000-4000-a000-00000000000a';
 const STAFF = '00000000-0000-4000-a000-00000000005f';
 const PROFILES = {
-  [A]: { id: A, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved',
+  [A]: { id: A, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z',
          instagram_handle: 'ada.makes', tiktok_handle: 'ada', youtube_handle: null, niche: 'Beauty', niches: ['Beauty'],
          content_formats: ['Reels', 'Tutorials'], languages: ['English'], previous_brands: 'Glossier, Boots', bio: 'Skincare, honestly.',
          instagram_followers: 78000, tiktok_followers: 0, youtube_subscribers: 0, engagement_rate: null },
-  [STAFF]: { id: STAFF, full_name: 'Eirine Staff', username: 'eirine', email: 'eirine@example.invalid', role: 'admin', approval_status: 'approved' },
+  [STAFF]: { id: STAFF, full_name: 'Eirine Staff', username: 'eirine', email: 'eirine@example.invalid', role: 'admin', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z' },
 };
 
 const db = { metrics: [], evidence: [], objects: new Set(), signed: 0, calls: [] };

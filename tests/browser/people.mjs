@@ -63,8 +63,8 @@ async function session(uid, me, viewport = { width: 1280, height: 900 }) {
     if (table === 'profiles') {
       if (single) return json(me);
       if (url.searchParams.get('select')?.includes('signal_stage')) return json([
-        { id: REJ, full_name: 'Rita Declined', username: 'rita', email: 'rita@example.invalid', approval_status: 'approved', joined_at: days(40) },
-        { id: BUSY, full_name: 'Bea Busy', username: 'bea', email: 'bea@example.invalid', approval_status: 'approved', joined_at: days(90) }]);
+        { id: REJ, full_name: 'Rita Declined', username: 'rita', email: 'rita@example.invalid', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z', joined_at: days(40) },
+        { id: BUSY, full_name: 'Bea Busy', username: 'bea', email: 'bea@example.invalid', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z', joined_at: days(90) }]);
       return json([]);
     }
     if (table === 'staff_campaign_creators') return json([{ creator_id: BUSY, state: 'live' }, { creator_id: BUSY, state: 'paid' }]);
@@ -84,7 +84,7 @@ async function session(uid, me, viewport = { width: 1280, height: 900 }) {
 
 // ── The creator sees who answered ──
 {
-  const me = { id: C, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved', instagram_handle: 'ada.makes', niche: 'Beauty', niches: ['Beauty'] };
+  const me = { id: C, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z', instagram_handle: 'ada.makes', niche: 'Beauty', niches: ['Beauty'] };
   const { ctx, page } = await session(C, me);
   await page.goto(`${BASE}/dashboard/support`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
@@ -104,7 +104,7 @@ async function session(uid, me, viewport = { width: 1280, height: 900 }) {
   await p2.ctx.close();
 }
 
-const staffMe = { id: STAFF, full_name: 'Shayne Lewis', email: 'staff@example.invalid', role: 'owner', approval_status: 'approved', avatar_url: PX };
+const staffMe = { id: STAFF, full_name: 'Shayne Lewis', email: 'staff@example.invalid', role: 'owner', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z', avatar_url: PX };
 
 // ── Deleting old applications ──
 {

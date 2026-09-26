@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -45,6 +45,7 @@ const CrmCreators            = React.lazy(lazyRetry(() => import('./crm/Creators
 const CrmBrands              = React.lazy(lazyRetry(() => import('./crm/Brands')));
 const CrmGeneric             = React.lazy(lazyRetry(() => import('./crm/GenericTable')));
 const FollowUps              = React.lazy(lazyRetry(() => import('./crm/FollowUps')));
+const Schedule               = React.lazy(lazyRetry(() => import('./Schedule')));
 const CrmCalendar            = React.lazy(lazyRetry(() => import('./crm/Calendar')));
 const Proposals              = React.lazy(lazyRetry(() => import('../deal/Proposals')));
 const MyProfile              = React.lazy(lazyRetry(() => import('./MyProfile')));
@@ -68,6 +69,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'growth-inbox': Sparkles,
   'deal-cards':   Handshake,
   'slot-inventory': CalendarDays,
+  schedule:        CalendarRange,
   'my-profile':   UserRound,
   // Signal Management — the Airtable CRM
   'crm-creators':     Users,
@@ -366,6 +368,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       case 'approval':      return <S fallback={F}><ContentApproval user={user} /></S>;
       case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
       case 'deal-cards':    return <S fallback={F}><Proposals viewer="signal" openId={route.id} /></S>;
+      case 'schedule':      return <S fallback={F}><Schedule onNavigate={(p, id) => { if (isAppPage(p)) navigate(p as AgencyPage, id); }} /></S>;
       case 'slot-inventory': return <S fallback={F}><SlotInventory user={user} /></S>;
       case 'my-profile':    return <S fallback={F}><MyProfile user={user} onSaved={setUser} /></S>;
       case 'crm-creators':  return <S fallback={F}><CrmCreators onNavigate={navigate} openId={route.id} /></S>;

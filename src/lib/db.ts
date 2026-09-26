@@ -1164,7 +1164,7 @@ export interface SupportMessage {
   sender_id?: string | null;
 }
 
-/** Who welcomes this account: the manager who approved it (054). */
+/** Who welcomes this account: the manager who approved it (053). */
 export interface MyWelcome { approver_name: string | null; approver_avatar: string | null; approver_title: string | null; approved_at: string | null }
 
 export async function getMyWelcome(): Promise<MyWelcome | null> {

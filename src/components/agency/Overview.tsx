@@ -31,6 +31,7 @@ import {
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
 import { lazyRetry } from '../../lib/lazyWithRetry';
+import TodayList from '../shared/TodayList';
 import { getQueueCounts, needsToday, getIntegrationHealth, type QueueCounts, type HealthCheck } from '../../lib/admin';
 import { writeStored } from '../../lib/useStoredState';
 import { AirtableSyncPanel } from './adminKit';
@@ -178,6 +179,11 @@ export default function Overview({ user, onNavigate }: Props) {
           </p>
         )}
       </motion.header>
+
+      {/* ── Dated work today: deadlines, go-lives, payouts — and your own list ── */}
+      <motion.div variants={rise}>
+        <TodayList userId={user.id} staff onNavigate={p => onNavigate?.(p as AgencyPage)} />
+      </motion.div>
 
       {/* ── Needs you today ── */}
       {today.length > 1 && (

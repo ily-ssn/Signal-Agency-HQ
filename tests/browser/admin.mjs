@@ -80,7 +80,7 @@ async function session(viewport = { width: 1280, height: 900 }) {
     if (rpcM) return json(rpc(rpcM[1], req.postDataJSON() ?? {}));
     const table = url.pathname.split('/').pop();
     if (table === 'profiles') {
-      if (single) return json({ id: STAFF, full_name: 'Sam Staff', email: 'staff@example.invalid', role: 'admin', approval_status: 'approved' });
+      if (single) return json({ id: STAFF, full_name: 'Sam Staff', email: 'staff@example.invalid', role: 'admin', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z' });
       return json([]);
     }
     if (table === 'staff_applications') return json([APP]);

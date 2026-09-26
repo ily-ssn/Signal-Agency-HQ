@@ -31,12 +31,13 @@ import type { PendingRegistration, Profile } from '../../types';
 import { APPLICATION_STATUS_LABEL, CREATOR_TYPE_LABEL } from '../../types';
 import {
   approveApplication, reviewApplication, addApplicationNote, ensureApplicationId,
-  staffResetApplication, staffDeleteApplication, removeCreatorAccount,
+  staffResetApplication, staffDeleteApplication, removeCreatorAccount, sendSupportMessage,
 } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
 import { SavedReplyPicker, TypeToConfirm, confirmMatches, LastChanged, CreatorTimeline } from './adminKit';
 import { AlsoHere, usePresenceRecord } from './presence';
-import { withUndo } from '../shared/Toaster';
+import { withUndo, toast } from '../shared/Toaster';
+import { getSavedReplies, fillReply } from '../../lib/admin';
 import { queuesChanged } from '../../lib/admin';
 
 interface Props {
@@ -47,6 +48,11 @@ interface Props {
 }
 
 type Pending = 'approve' | 'decline' | 'info' | 'note' | 'reset' | 'remove' | 'purge' | null;
+
+/** Used until the team saves its own reply titled "Welcome". Editable every time. */
+const DEFAULT_WELCOME =
+  'Hi {first_name}, welcome to Signal! I’m {me} — I approved your application, and I’m here if you need anything. '
+  + 'Your media kit is already live: the link is on your Media Kit page. Any questions at all, just reply here.';
 
 const AREA: React.CSSProperties = {
   width: '100%', minHeight: 84, boxSizing: 'border-box', resize: 'vertical',
@@ -141,6 +147,16 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
   const [error, setError] = useState('');
   const [typed, setTyped] = useState('');
   const who = a.display_name || a.full_name || a.email;
+  // The welcome that lands in their Support thread, from whoever approves.
+  // Pre-filled from a saved reply titled "Welcome…" if the team has one.
+  const [welcome, setWelcome] = useState('');
+  const [sendWelcome, setSendWelcome] = useState(true);
+  const openApprove = useCallback(async () => {
+    setPending('approve');
+    const saved = (await getSavedReplies().catch(() => [])).find(r => /^welcome/i.test(r.title.trim()));
+    setWelcome(fillReply(saved?.body ?? DEFAULT_WELCOME, a.display_name || a.full_name)
+      .replace(/\{me\}/g, (user.full_name || '').split(' ')[0] || 'the Signal team'));
+  }, [a.display_name, a.full_name, user.full_name]);
   const realId = a.id.startsWith('profile-') ? null : a.id;
   usePresenceRecord(a.id);
 
@@ -430,7 +446,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         <Card style={{ padding: 'var(--s-5)' }}>
           {pending === null && (
             <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
-              <Button onClick={() => setPending('approve')} disabled={busy}>
+              <Button onClick={() => void openApprove()} disabled={busy}>
                 <Check size={15} strokeWidth={2.4} aria-hidden /> Approve
               </Button>
               <Button tone="secondary" onClick={() => setPending('info')} disabled={busy}>
@@ -451,9 +467,32 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               </p>
               <textarea value={note} onChange={e => setNote(e.target.value)}
                 placeholder="An internal note about why, optional." aria-label="Internal note" style={AREA} />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 'var(--s-4) 0 var(--s-2)', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={sendWelcome} onChange={e => setSendWelcome(e.target.checked)} />
+                Send {a.display_name || a.full_name || 'them'} a welcome in Support, from you
+              </label>
+              {sendWelcome && (
+                <>
+                  <textarea value={welcome} onChange={e => setWelcome(e.target.value)} aria-label="Welcome message" style={{ ...AREA, minHeight: 110 }} />
+                  <div style={{ marginTop: 'var(--s-2)' }}>
+                    <SavedReplyPicker current={welcome} name={who} onInsert={setWelcome} />
+                  </div>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: 'var(--s-2) 0 0' }}>
+                    It’s the first message in their Support chat, with your photo and title. Save your own as a reply titled “Welcome” to make it the default.
+                  </p>
+                </>
+              )}
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
-                <Button onClick={() => void run(id => approveApplication(id, note.trim() || undefined))} disabled={busy}>
-                  {busy ? 'Approving…' : 'Approve and activate'}
+                <Button onClick={() => void run(async id => {
+                  const r = await approveApplication(id, note.trim() || undefined);
+                  if (r.ok && sendWelcome && welcome.trim() && a.user_id) {
+                    // Approval stands even if this fails; say so rather than undo it.
+                    const sent = await sendSupportMessage(a.user_id, user.id, welcome.trim());
+                    if (!sent) toast('Approved — but the welcome message did not send. Send it from Messages.', 'error');
+                  }
+                  return r;
+                })} disabled={busy || (sendWelcome && !welcome.trim())}>
+                  {busy ? 'Approving…' : sendWelcome ? 'Approve and send welcome' : 'Approve and activate'}
                 </Button>
                 <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
               </div>

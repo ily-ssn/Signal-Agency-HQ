@@ -14,9 +14,9 @@ const A = '00000000-0000-4000-a000-00000000000a';
 const S = '00000000-0000-4000-a000-00000000005f';
 const SHOTS = process.argv[2];
 const day = n => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-const CREATOR = { id: A, full_name: 'Amara Okafor', username: 'amara', email: 'a@example.invalid', role: 'creator', approval_status: 'approved',
+const CREATOR = { id: A, full_name: 'Amara Okafor', username: 'amara', email: 'a@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z',
   instagram_handle: 'amara.okafor', tiktok_handle: 'amaraokafor', niche: 'Beauty', niches: ['Beauty'], bio: 'Skincare, honestly.', instagram_followers: 128000 };
-const STAFF = { id: S, full_name: 'Sam Staff', email: 's@example.invalid', role: 'admin', approval_status: 'approved' };
+const STAFF = { id: S, full_name: 'Sam Staff', email: 's@example.invalid', role: 'admin', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z' };
 const db = {
   slots: [{ id: 's-past', creator_id: A, format: 'instagram_reel', goes_live_on: day(-9), concept: 'Morning routine', forecast_low: 20000, forecast_high: 30000,
     open_to_partner: false, price_pence: null, currency: 'GBP', status: 'posted', deal_card_id: null, post_url: 'https://www.instagram.com/p/x', actual_views: null, actual_source: null, measured_at: null }],

@@ -19,6 +19,7 @@
  * feel like a demo.
  */
 
+import TodayList from '../shared/TodayList';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -108,6 +109,8 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
   }), [data, user]);
 
   const next = useMemo(() => input && deriveNextAction(input), [input]);
+  // What Today counts, so the headline never says "caught up" above a to-do list.
+  const [todayCount, setTodayCount] = useState(0);
   const upcoming = useMemo(() => (input ? deriveUpcoming(input, 4) : []), [input]);
   const purse = useMemo(() => (data ? deriveMoney(data.deals) : null), [data]);
   const pending = useMemo(() => (input ? pendingActionCount(input) : 0), [input]);
@@ -201,7 +204,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
           color: D.text, margin: `${S[1]}px 0 0`, lineHeight: 1.1, maxWidth: '22ch',
         }}>
-          {next ? next.headline : 'You are all caught up'}
+          {next ? next.headline : todayCount > 0 ? `${todayCount} thing${todayCount === 1 ? '' : 's'} on today` : 'You are all caught up'}
         </h1>
         {next ? (
           <>
@@ -233,10 +236,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </>
         ) : (
           <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '46ch' }}>
-            Nothing needs you right now. New work lands on this page first.
+            {todayCount > 0 ? 'Your list for today is just below.' : 'Nothing needs you right now. New work lands on this page first.'}
           </p>
         )}
       </motion.header>
+
+      {/* ── Today: what's due, what's waiting on you, and your own list ── */}
+      <TodayList userId={user.id} staff={false} onNavigate={(p, id) => go(p as CreatorPage, id)} onCount={setTodayCount} />
 
       {/* ── Getting set up, only while something is missing ── */}
       <SetupChecklist user={user} go={go} />

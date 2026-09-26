@@ -5,7 +5,7 @@ import {
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
   ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
-import { Handshake as HandshakeIcon, CalendarClock } from 'lucide-react';
+import { Handshake as HandshakeIcon, CalendarClock, CalendarRange } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { rememberPage } from '../../lib/sessionCache';
@@ -23,6 +23,7 @@ const MyEarnings             = React.lazy(lazyRetry(() => import('./MyEarnings')
 const MediaKit               = React.lazy(lazyRetry(() => import('./MediaKit')));
 const Proposals              = React.lazy(lazyRetry(() => import('../deal/Proposals')));
 const Slots                  = React.lazy(lazyRetry(() => import('./Slots')));
+const SignalCalendar         = React.lazy(lazyRetry(() => import('../shared/SignalCalendar')));
 const NotificationCentre     = React.lazy(lazyRetry(() => import('../shared/NotificationCentre')));
 const CommandPalette         = React.lazy(lazyRetry(() => import('../shared/CommandPalette')));
 const PushNotificationSetup  = React.lazy(lazyRetry(() => import('../shared/PushNotificationSetup')));
@@ -49,6 +50,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   opportunities: Zap,
   proposals:     HandshakeIcon,
   slots:         CalendarClock,
+  schedule:      CalendarRange,
   deals:         Briefcase,
   content:       FileVideo,
   earnings:      Wallet,
@@ -65,7 +67,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
 // glyphs; the rest are one tap away behind More.
 const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'content', 'earnings'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
-  home: 'Home', notifications: 'Alerts', opportunities: 'Opps', proposals: 'Deals', slots: 'Slots',
+  home: 'Home', notifications: 'Alerts', opportunities: 'Opps', proposals: 'Deals', slots: 'Slots', schedule: 'Calendar',
   deals: 'Campaigns', content: 'Content', earnings: 'Money',
   performance: 'Stats', 'media-kit': 'Kit', profile: 'Profile',
   growth: 'Growth', support: 'Support', settings: 'Settings',
@@ -257,6 +259,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
       case 'proposals':     return <S fallback={F}><Proposals viewer="creator" openId={route.id} /></S>;
       case 'slots':         return <S fallback={F}><Slots user={user} /></S>;
+      case 'schedule':      return <S fallback={F}><SignalCalendar staff={false} onNavigate={(p, id) => navigate(p as CreatorPage, id)} /></S>;
       case 'deals':         return <MyDeals user={user} onNavigate={navigate} openId={route.id} />;
       case 'opportunities': return <Opportunities user={user} onNavigate={navigate} openId={route.id} />;
       case 'content':       return <S fallback={F}><Content user={user} onNavigate={navigate} /></S>;

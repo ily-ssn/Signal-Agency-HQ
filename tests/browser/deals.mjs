@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core';
 const BASE = 'http://localhost:5199';
 const A = '00000000-0000-4000-a000-00000000000a';
 const SHOTS = process.argv[2];
-const PROFILE = { id: A, full_name: 'Amara Okafor', username: 'amara', email: 'amara@example.invalid', role: 'creator', approval_status: 'approved',
+const PROFILE = { id: A, full_name: 'Amara Okafor', username: 'amara', email: 'amara@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z',
   instagram_handle: 'amara.okafor', tiktok_handle: 'amaraokafor', niche: 'Beauty', niches: ['Beauty'], bio: 'Skincare, honestly.', instagram_followers: 128000 };
 let card = null; const TOKEN = 'tok_browsertest_0123456789abcdefghijklmnop';
 const now = () => new Date().toISOString();

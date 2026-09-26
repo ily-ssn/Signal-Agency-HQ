@@ -9,7 +9,7 @@
 import { chromium } from 'playwright-core';
 const BASE = 'http://localhost:5199';
 const A = '00000000-0000-4000-a000-00000000000a';
-const me = { id: A, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved',
+const me = { id: A, full_name: 'Ada Creator', username: 'ada', email: 'ada@example.invalid', role: 'creator', approval_status: 'approved', welcomed_at: '2026-01-01T00:00:00Z',
   instagram_handle: 'ada.makes', niche: 'Beauty', niches: ['Beauty'] };
 const notifs = [
   { id: 'n1', user_id: A, type: 'success', title: 'Your Instagram analytics are verified', message: 'Your media kit now shows them.', is_read: false,

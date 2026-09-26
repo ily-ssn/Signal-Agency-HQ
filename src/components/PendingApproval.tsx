@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { LogOut, Clock, CheckCircle, XCircle, Mail, RefreshCw } from 'lucide-react';
 import type { Profile, PendingRegistration, ApplicationStatus } from '../types';
 import { getMyApplication, getMyApplicationStatus, reapplyToSignal } from '../lib/db';
+import { addBusinessDays } from '../lib/relTime';
 
 const CreatorApplication = React.lazy(lazyRetry(() => import('./CreatorApplication')));
 
@@ -11,6 +12,31 @@ const CreatorApplication = React.lazy(lazyRetry(() => import('./CreatorApplicati
 // was writing to nobody.
 import { SIGNAL_EMAIL as SIGNAL_CONTACT_EMAIL } from '../lib/contacts';
 import { lazyRetry } from '../lib/lazyWithRetry';
+
+/** Applications are answered within this many working days (weekends excluded). */
+export const REPLY_WITHIN_WORKING_DAYS = 2;
+
+/**
+ * When a submitted application should have its answer, and whether that has
+ * already passed.
+ *
+ * `addBusinessDays` counts in UTC, so the label is formatted in UTC too —
+ * otherwise a late-evening submission could name a different day from the
+ * one that was counted. "Overdue" means the whole of that day has gone, not
+ * the same time of day: "by Tuesday" is still true on Tuesday afternoon.
+ */
+export function replyExpectation(
+  submittedIso: string | null | undefined,
+  now: number = Date.now(),
+): { label: string; overdue: boolean } | null {
+  if (!submittedIso || Number.isNaN(new Date(submittedIso).getTime())) return null;
+  const by = new Date(addBusinessDays(submittedIso, REPLY_WITHIN_WORKING_DAYS));
+  const label = by.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  });
+  const endOfDay = Date.UTC(by.getUTCFullYear(), by.getUTCMonth(), by.getUTCDate() + 1);
+  return { label, overdue: now >= endOfDay };
+}
 
 interface Props {
   user: Profile;
@@ -99,6 +125,11 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
   // so an approved-but-unreadable application fell through to neither branch.
   const stuck = !isRejected && checked && decided;
 
+  // Submitted and waiting on Signal — the only state the reply date and the
+  // "what happens next" list are about.
+  const waiting = !isRejected && !stuck;
+  const expectation = replyExpectation(application?.submitted_at ?? application?.created_at);
+
   if (needsAction) {
     return (
       <React.Suspense fallback={<div style={{ background: 'var(--bg-base)', minHeight: '100vh' }} />}>
@@ -143,7 +174,10 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
           */
           onSubmitted={() => {
             setStatus('pending');
-            setApplication(a => (a ? { ...a, status: 'pending' } : a));
+            // Stamp submitted_at locally too: without it the waiting screen
+            // would fall back to created_at — possibly days old for a draft —
+            // and tell someone who has just submitted that it is running late.
+            setApplication(a => (a ? { ...a, status: 'pending', submitted_at: a.submitted_at ?? new Date().toISOString() } : a));
             void onRefresh?.();
           }}
         />
@@ -244,11 +278,88 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         >
           {isRejected
             ? "Unfortunately your registration wasn't approved at this time. If you think this is a mistake, reach out to our team."
-            : 'Your registration has been received. Our team reviews every application personally — we\'ll send you an email once you\'re approved and ready to go!'}
+            : waiting
+              ? 'Your application is in.'
+              : 'Your registration has been received. Our team reviews every application personally — we\'ll send you an email once you\'re approved and ready to go!'}
         </motion.p>
 
+        {/*
+          When to expect an answer, and what happens after it. The rule is
+          2 working days from submission; the old copy said "24–48 hours",
+          which a Friday applicant would read as Sunday.
+        */}
+        {waiting && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            style={{ textAlign: 'left', marginBottom: 28, display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            <div
+              role={expectation?.overdue ? 'status' : undefined}
+              style={{
+                padding: '14px 16px', borderRadius: 12,
+                background: 'var(--surface-card)',
+                border: `1px solid ${expectation?.overdue ? 'var(--border)' : 'rgba(207,247,35,0.2)'}`,
+              }}
+            >
+              {expectation?.overdue ? (
+                <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)', margin: 0 }}>
+                  This is taking longer than usual. You don't need to do anything — we'll
+                  email <span style={{ overflowWrap: 'anywhere' }}>{user.email}</span> as soon as it's decided.
+                </p>
+              ) : (
+                <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--text-primary)', margin: 0, fontWeight: 600 }}>
+                  {expectation
+                    ? <>We reply within 2 working days — by <span style={{ color: 'var(--accent-text)' }}>{expectation.label}</span>.</>
+                    : 'We reply within 2 working days.'}
+                </p>
+              )}
+            </div>
+
+            <div style={{
+              padding: '14px 16px', borderRadius: 12,
+              background: 'var(--surface-card)', border: '1px solid var(--border)',
+            }}>
+              <p style={{
+                fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase',
+                color: 'var(--text-faint)', margin: 0,
+              }}>
+                What happens next
+              </p>
+              <ol style={{
+                margin: '10px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8,
+                fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)',
+              }}>
+                <li>A Signal manager reads your application personally.</li>
+                <li>
+                  You get an email at <span style={{ overflowWrap: 'anywhere' }}>{user.email}</span> with
+                  the decision.
+                </li>
+                <li>
+                  If you're approved, you sign in and are welcomed by the manager who approved
+                  you.{' '}
+                  {user.username ? (
+                    <>
+                      Your media kit goes live at{' '}
+                      <span style={{ color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>/kit/{user.username}</span>,
+                      and you can finish it in a few questions.
+                    </>
+                  ) : (
+                    'You can finish your media kit in a few questions.'
+                  )}
+                </li>
+              </ol>
+              <p style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-faint)', margin: '12px 0 0' }}>
+                If the manager needs more information, they'll ask by email and your
+                application reopens here so you can answer.
+              </p>
+            </div>
+          </motion.div>
+        )}
+
         {/* Status cards */}
-        {!isRejected && (
+        {stuck && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -292,6 +403,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         )}
 
         {/* Info card */}
+        {!waiting && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -306,9 +418,10 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', lineHeight: 1.6 }}>
             {isRejected
               ? `This is about fit right now, not the quality of your work. You can apply again whenever something changes — a new focus, a bigger audience, work you are prouder of. Or reach out at ${SIGNAL_CONTACT_EMAIL}.`
-              : `We'll notify ${user.email} as soon as your account is activated. Most reviews take 24–48 hours.`}
+              : `We'll notify ${user.email} as soon as your account is activated.`}
           </div>
         </motion.div>
+        )}
 
         {/*
           The decline email promises "you're welcome to apply again". This is

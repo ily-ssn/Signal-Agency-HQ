@@ -29,7 +29,7 @@ export type AgencyPage =
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
-  | 'followups' | 'calendar';
+  | 'followups' | 'calendar' | 'schedule';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -46,7 +46,7 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
 export type CreatorPage =
   | 'home' | 'opportunities' | 'proposals' | 'slots' | 'deals' | 'content' | 'earnings'
   | 'performance' | 'media-kit' | 'profile' | 'growth'
-  | 'notifications' | 'support' | 'settings';
+  | 'notifications' | 'support' | 'settings' | 'schedule';
 
 /**
  * Signal Management, grouped the way the team actually works.
@@ -75,6 +75,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   // Signal's own records: accounts, live campaigns and money.
   { id: 'roster',          label: 'Roster',           section: 'Signal' },
   { id: 'campaigns',       label: 'Campaign Workspace' },
+  { id: 'schedule',        label: 'Calendar'          },
   { id: 'slot-inventory',  label: 'Slot Inventory'    },
   { id: 'payouts',         label: 'Payouts'           },
   { id: 'invoices',        label: 'Invoices'          },
@@ -89,7 +90,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'crm-deals',       label: 'Deals',            system: 'airtable' },
   { id: 'crm-finance',     label: 'Finance',          system: 'airtable' },
   { id: 'followups',       label: 'Follow-ups',       system: 'airtable' },
-  { id: 'calendar',        label: 'Calendar',         system: 'airtable' },
+  { id: 'calendar',        label: 'CRM calendar',     system: 'airtable' },
 
   { id: 'email',           label: 'Email',            section: 'Studio' },
   { id: 'documents',       label: 'Documents'         },
@@ -120,6 +121,7 @@ export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: stri
   { id: 'home',          label: 'Home',          section: 'Overview' },
   { id: 'opportunities', label: 'Opportunities', section: 'Work'     },
   { id: 'proposals',     label: 'Proposals'                          },
+  { id: 'schedule',      label: 'Calendar'                           },
   { id: 'slots',         label: 'Slots'                              },
   { id: 'deals',         label: 'Campaigns'                          },
   { id: 'content',       label: 'Content'                            },

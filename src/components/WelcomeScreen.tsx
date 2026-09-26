@@ -13,7 +13,7 @@
  *     words, a category and where they are. Every question is skippable.
  *   · Staff get one screen pointing at their profile, which is what creators
  *     will see beside their replies.
- *   · "Seen" is written to the account (054: profiles.welcomed_at). Deleting
+ *   · "Seen" is written to the account (053: profiles.welcomed_at). Deleting
  *     or resetting the account clears it, so it shows again only then.
  */
 import React, { useEffect, useRef, useState } from 'react';

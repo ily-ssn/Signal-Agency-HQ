@@ -1,0 +1,185 @@
+/**
+ * Today — what needs doing, for creators and staff alike.
+ *
+ * Most of it is DERIVED (lib/calendar buildToday): content due today or
+ * overdue, go-live days, booked posts, deal deadlines, payouts due; for a
+ * creator also changes a brand asked for, deals waiting on their reply, and
+ * posts ready to measure. Those tick themselves off when the work is done.
+ * Below them, a few lines of your own — saved to your account, so the phone
+ * and the laptop show the same list.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { CalendarCheck, Check, Plus, X } from 'lucide-react';
+import {
+  addDays, addTodo, buildToday, dayKey, deleteTodo, getCalendar, listTodos, setTodoDone,
+  type TodayItem, type Todo,
+} from '../../lib/calendar';
+import { getCreatorCampaigns, flattenDeliverables } from '../../lib/db';
+import { listDealCards } from '../../lib/dealCards';
+import { listMySlots, measurableFrom } from '../../lib/slots';
+import AliveIcon from './AliveIcon';
+
+const TONE: Record<TodayItem['when'], { label: string; color: string }> = {
+  overdue: { label: 'Overdue', color: 'var(--danger)' },
+  today: { label: 'Today', color: 'var(--accent-text)' },
+  soon: { label: 'Tomorrow', color: 'var(--text-faint)' },
+};
+
+export default function TodayList({ userId, staff, onNavigate, onCount }: {
+  userId: string;
+  staff: boolean;
+  onNavigate: (page: string, id?: string | null) => void;
+  /** How many things are open — so a headline above can agree with the list. */
+  onCount?: (n: number) => void;
+}) {
+  const reduce = useReducedMotion();
+  const today = dayKey(new Date());
+  const [items, setItems] = useState<TodayItem[] | null>(null);
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [draft, setDraft] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const [events, mine] = await Promise.all([
+        getCalendar(addDays(today, -45), addDays(today, 1)),
+        listTodos(),
+      ]);
+      let revisions: { id: string; campaign: string }[] = [];
+      let dealsWaiting: { id: string; title: string }[] = [];
+      let toMeasure: { id: string; concept: string }[] = [];
+      if (!staff) {
+        const [campaigns, cards, slots] = await Promise.all([
+          getCreatorCampaigns(userId).catch(() => []),
+          listDealCards().catch(() => []),
+          listMySlots(userId).catch(() => []),
+        ]);
+        revisions = flattenDeliverables(campaigns).filter(d => d.state === 'changes_requested')
+          .map(d => ({ id: d.campaignCreatorId, campaign: `${d.brand} — ${d.campaignTitle}` }));
+        dealsWaiting = cards.filter(c => c.turn === 'creator' && (c.status === 'proposed' || c.status === 'countered'))
+          .map(c => ({ id: c.id, title: c.title }));
+        toMeasure = slots.filter(s => s.status === 'posted' && !s.measured_at && measurableFrom(s.goes_live_on) <= today)
+          .map(s => ({ id: s.id, concept: s.concept }));
+      }
+      setItems(buildToday({ today, staff, events, revisions, dealsWaiting, toMeasure }));
+      setTodos(mine);
+    } catch {
+      setFailed(true);
+      setItems([]);
+    }
+  }, [today, staff, userId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function add() {
+    const body = draft.trim();
+    if (!body) return;
+    setDraft('');
+    const t = await addTodo(body, today);
+    if (t) setTodos(x => [...x, t]); else setDraft(body);
+  }
+  async function toggle(t: Todo) {
+    const done = !t.done_at;
+    setTodos(x => x.map(y => y.id === t.id ? { ...y, done_at: done ? new Date().toISOString() : null } : y));
+    if (!(await setTodoDone(t.id, done))) void load();
+  }
+  async function remove(t: Todo) {
+    setTodos(x => x.filter(y => y.id !== t.id));
+    if (!(await deleteTodo(t.id))) void load();
+  }
+
+  // Yours: anything not done, plus what you ticked off today (so it can be undone).
+  const mine = todos.filter(t => !t.done_at || dayKey(new Date(t.done_at)) === today);
+  const open = (items?.length ?? 0) + mine.filter(t => !t.done_at).length;
+  useEffect(() => { if (items !== null) onCount?.(open); }, [items, open, onCount]);
+  const dateText = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  return (
+    <section aria-label="Today" style={{ borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
+      <header style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Today</h2>
+          <div style={{ fontSize: 12.5, color: 'var(--text-faint)', marginTop: 2 }}>{dateText}</div>
+        </div>
+        {items !== null && open > 0 && (
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)' }}>{open} to do</span>
+        )}
+      </header>
+
+      {items === null ? (
+        <div style={{ display: 'grid', gap: 8 }}>{[0, 1].map(k => <div key={k} className="skeleton" style={{ height: 40, borderRadius: 10 }} />)}</div>
+      ) : (
+        <>
+          {failed && <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-faint)' }}>Dates didn’t load — your own list is below. <button type="button" onClick={() => void load()} style={{ background: 'none', border: 'none', color: 'var(--accent-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 13 }}>Retry</button></p>}
+
+          {items.length === 0 && mine.length === 0 && !failed && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 2px 12px', color: 'var(--text-faint)' }}>
+              <AliveIcon icon={CalendarCheck} size={22} />
+              <span style={{ fontSize: 13.5 }}>Nothing due today. Add something below if you like.</span>
+            </div>
+          )}
+
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+            {items.map(it => (
+              <li key={it.key}>
+                <button type="button" onClick={() => onNavigate(it.page, it.id)}
+                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 10px',
+                           borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, flexShrink: 0, background: TONE[it.when].color }} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 13.5, color: 'var(--text-primary)', fontWeight: 600, lineHeight: 1.4 }}>{it.text}</span>
+                    {it.who && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>{it.who}</span>}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: TONE[it.when].color, flexShrink: 0 }}>
+                    {TONE[it.when].label}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {/* Your own */}
+          <ul style={{ listStyle: 'none', margin: items.length ? '12px 0 0' : 0, padding: 0, display: 'grid', gap: 4 }}>
+            <AnimatePresence initial={false}>
+              {mine.map(t => (
+                <motion.li key={t.id} layout={!reduce}
+                  initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, height: 0 }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
+                  <button type="button" role="checkbox" aria-checked={!!t.done_at} aria-label={t.done_at ? `Not done: ${t.body}` : `Done: ${t.body}`}
+                    onClick={() => void toggle(t)}
+                    style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
+                             border: `1.5px solid ${t.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
+                             background: t.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
+                    {t.done_at && <Check size={14} strokeWidth={3} />}
+                  </button>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: t.done_at ? 'var(--text-faint)' : 'var(--text-primary)',
+                                 textDecoration: t.done_at ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>
+                    {t.body}
+                    {t.due_on && t.due_on < today && !t.done_at && <span style={{ color: 'var(--text-faint)', fontSize: 12 }}> · from {new Date(t.due_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>}
+                  </span>
+                  <button type="button" aria-label={`Remove: ${t.body}`} onClick={() => void remove(t)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
+                    <X size={14} />
+                  </button>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+
+          <form onSubmit={e => { e.preventDefault(); void add(); }} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <label htmlFor={`todo-${userId}`} className="sr-only">Add a to-do</label>
+            <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="Add a to-do…"
+              style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
+            <button type="submit" aria-label="Add to-do" disabled={!draft.trim()}
+              style={{ width: 40, minHeight: 40, borderRadius: 10, border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',
+                       background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)', color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)' }}>
+              <Plus size={16} />
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}

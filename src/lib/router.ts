@@ -62,6 +62,7 @@ const SLUGS: Record<AppPage, string> = {
   'crm-applications': 'crm-applications',
   followups:          'follow-ups',
   calendar:           'calendar',
+  schedule:           'schedule',
   comms:           'messages',
   invoices:        'invoices',
   payouts:         'payouts',

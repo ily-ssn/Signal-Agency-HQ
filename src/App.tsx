@@ -279,11 +279,13 @@ function AuthenticatedApp() {
           setUser(null);
         } else {
           setPendingAuthUser(null);
-          // Once per ACCOUNT (054: profiles.welcomed_at), not per device —
+          // Once per ACCOUNT (053: profiles.welcomed_at), not per device —
           // it used to live in localStorage and came back on every new
           // browser. Only approved accounts: an applicant waiting on a
           // decision, or a declined one, has nothing to be welcomed into.
-          if (!profile.welcomed_at && profile.approval_status === 'approved') {
+          // `in`: until migration 053 runs the column does not exist, and a
+          // missing value must not read as "never welcomed" for everyone.
+          if ('welcomed_at' in profile && !profile.welcomed_at && profile.approval_status === 'approved') {
             setShowWelcome(true);
           }
           // A pending or rejected account must not leave a pre-paint hint
