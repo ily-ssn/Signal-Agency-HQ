@@ -160,6 +160,25 @@ function embed(table, rows, select) {
   });
 }
 
+const AI_CALLS = [];
+function aiReply(path, body) {
+  if (path === '/api/ai/vision') return { ok: true, provider: 'gemini', data: { platform: 'instagram', followers: 51200, avg_views: 18300, avg_reach: 22000, engagement_rate: 4.3,
+    audience_gender: { female: 71, male: 28, other: 1 }, audience_age: '18–24 38%, 25–34 41%', audience_countries: [{ country: 'United Kingdom', pct: 62 }, { country: 'Ireland', pct: 9 }], unsure: ['Reach was partly cropped'] } };
+  if (path === '/api/ai/apply-coach') return { ok: true, data: { tips: [{ field: 'rate_card', tip: 'Add a rate card so a manager can see where you start.' }] } };
+  switch (body.task) {
+    case 'explain_brief': return { ok: true, provider: 'openrouter', data: { summary: 'Glow Co wants one Instagram Reel about their serum.', make: ['1 Instagram Reel'], due: 'Content today; live in 2 days', must_include: ['Mention it is fragrance-free'], avoid: ['Medical claims'], rights: 'Organic use only.' } };
+    case 'ask_campaign': return { ok: true, data: body.input.question.includes('hotel') ? { answer: 'The brief doesn’t say — your manager can answer.', found: false } : { answer: 'Content is due today.', found: true } };
+    case 'hook_ideas': return { ok: true, data: { ideas: [{ hook: 'My skin hated every serum. Until this.', angle: 'Relatable problem first' }] } };
+    case 'check_submission': return { ok: true, data: { checks: [{ label: 'Marked as an ad', ok: /#ad/i.test(body.input.caption ?? ''), note: 'UK rules need paid posts labelled.' }, { label: 'Mentions fragrance-free', ok: false, note: 'Not in the caption yet.' }] } };
+    case 'revision_checklist': return { ok: true, data: { items: ['Film the texture closer', 'Keep the product label in shot'] } };
+    case 'explain_deal': return { ok: true, data: { plain: ['£1,200 for one Instagram Reel.', 'They can use it organically for 3 months.'], changed: [], watch: body.input.clashes ?? [] } };
+    case 'slot_ideas': return { ok: true, data: { ideas: [{ concept: 'Sensitive-skin morning routine', why: 'Your routines outperform' }] } };
+    case 'kit_feedback': return { ok: true, data: { tips: ['Say who your audience is — age and where they are.'] } };
+    case 'ask_signal': return { ok: true, data: { answer: 'Your £720 for Spring Serum is due in 3 days.', page: 'earnings', handoff: false } };
+    default: return { ok: false, error: 'Unknown task.' };
+  }
+}
+
 const findings = [];
 const note = (who, page, what) => { findings.push(`[${who}] ${page}: ${what}`); };
 
@@ -181,6 +200,12 @@ async function session(uid, viewport) {
     const u = new URL(r.request().url());
     if (u.pathname === '/api/admin/health') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ airtable: { ok: true, note: 'ok' }, email: { ok: true, note: 'ok' }, crons: { ok: true, note: 'ok' }, ai: { ok: true, note: 'ok' } }) });
     if (u.pathname.startsWith('/api/crm/')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ records: [], offset: null }) });
+    if (u.pathname.startsWith('/api/ai/')) {
+      const body = r.request().postDataJSON() ?? {};
+      AI_CALLS.push([u.pathname, body.task ?? null, body]);
+      const out = aiReply(u.pathname, body);
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
+    }
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
   await page.route('**/auth/v1/**', r => {
@@ -245,6 +270,116 @@ async function monkey(page, state, who, url) {
 }
 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+
+// ── The creator AI features, used end to end (AI=1) ─────────────────────────
+if (process.env.AI) {
+  const out = []; const check = (n, ok, d = '') => out.push([n, ok, d]);
+  const { ctx, page, state } = await session(C, { width: 1280, height: 900 });
+  state.page = 'ai';
+  const go = async slug => { await page.goto(`${BASE}/dashboard/${slug}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(900); };
+  const region = name => page.getByRole('region', { name });
+
+  // Campaign: explain, ask, hooks, check before submit
+  await go(`campaigns/${CC1}`);
+  await region('Explain this brief').getByRole('button', { name: /Explain/ }).click(); await page.waitForTimeout(500);
+  check('explain this brief shows the summary', (await page.getByText('Glow Co wants one Instagram Reel about their serum.').count()) === 1);
+  const briefSent = AI_CALLS.find(c => c[1] === 'explain_brief')?.[2]?.input?.brief ?? {};
+  check('…built from the real campaign', briefSent.title === 'Spring Serum' && briefSent.brand === 'Glow Co', JSON.stringify(briefSent).slice(0, 160));
+  const askBox = region('Ask about this campaign').locator('input').first();
+  await askBox.fill('Can I film at a hotel?');
+  await region('Ask about this campaign').getByRole('button', { name: /^Ask/ }).first().click().catch(() => {}); await page.waitForTimeout(500);
+  check('an unanswerable question offers the manager', (await page.getByRole('button', { name: 'Ask my manager' }).count()) >= 1);
+  await region('Hook ideas').getByRole('button', { name: /Suggest hooks/ }).click(); await page.waitForTimeout(400);
+  check('hook ideas appear', (await page.getByText('My skin hated every serum. Until this.').count()) === 1);
+  const cap = page.getByLabel(/caption/i).first();
+  if (await cap.count()) {
+    await cap.fill('Loving this serum');
+    const sendBtn = page.getByRole('button', { name: /Send for review/ }).first();
+    const disabledBefore = await sendBtn.isDisabled().catch(() => null);
+    await region('Check before I submit').getByRole('button', { name: /Check/ }).click(); await page.waitForTimeout(500);
+    check('check before submit flags the missing #ad', (await page.getByText('Not in the caption yet.').count()) === 1 && (await page.getByText('UK rules need paid posts labelled.').count()) === 1);
+    check('…and never changes whether you can send', disabledBefore !== null && (await sendBtn.isDisabled()) === disabledBefore, `before=${disabledBefore}`);
+  } else check('check before submit: caption field found', false, 'no caption field on campaign page');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-campaign.png`, fullPage: true });
+
+  // Content: revision checklist
+  await go('content');
+  await page.getByRole('button', { name: /Make checklist/ }).first().click(); await page.waitForTimeout(400);
+  check('feedback becomes a checklist', (await page.getByText('Film the texture closer').count()) === 1);
+  check('…built from the brand’s feedback', JSON.stringify(AI_CALLS.find(c => c[1] === 'revision_checklist')?.[2] ?? {}).includes('texture closer'));
+
+  // Proposals: explain the deal (creator only)
+  await go('proposals');
+  await page.getByRole('button', { name: /^Explain$/ }).first().click(); await page.waitForTimeout(500);
+  check('explain this deal, in plain words', (await page.getByText('£1,200 for one Instagram Reel.').count()) === 1);
+  check('…without advice to accept', (await page.getByText(/doesn’t tell you whether to accept/).count()) === 1);
+
+  // Slots: ideas → Use this fills the planner
+  await go('slots');
+  await page.getByRole('button', { name: /Suggest ideas/ }).click(); await page.waitForTimeout(400);
+  await page.getByRole('button', { name: /Use this/ }).first().click(); await page.waitForTimeout(400);
+  check('"Use this" starts a slot with that concept', (await page.locator('input, textarea').evaluateAll(els => els.some(e => e.value === 'Sensitive-skin morning routine'))));
+
+  // Money: when do I get paid, and no forecast
+  await go('money');
+  check('when do I get paid, from the payout record', (await page.getByText(/£720\.00 .*is due by/).count()) === 1);
+  check('the AI earnings forecast is gone', (await page.getByText(/forecast/i).count()) === 0);
+
+  // Performance: in plain words (no AI)
+  await go('performance');
+  check('results in plain English', (await page.getByText('In plain words').count()) >= 1);
+
+  // Media kit: suggestions
+  await go('media-kit');
+  await page.getByRole('button', { name: /Get suggestions/ }).click(); await page.waitForTimeout(400);
+  check('kit suggestions appear', (await page.getByText('Say who your audience is — age and where they are.').count()) === 1);
+
+  // Analytics: fill from a screenshot (fills, doesn't save)
+  await go('profile');
+  const fileInput = page.locator('input[type="file"][accept*="image/png"]').first();
+  if (await fileInput.count()) {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const writesBefore = JSON.stringify(DB.creator_metrics);
+    await fileInput.setInputFiles({ name: 'insights.png', mimeType: 'image/png', buffer: png }); await page.waitForTimeout(1200);
+    check('screenshot figures are filled in', await page.locator('input').evaluateAll(els => els.some(e => /51[,.]?200|51\.2k/i.test(e.value))));
+    check('…with a "check, then save" note and what was unsure', (await page.getByText(/check each figure, then save/).count()) === 1 && (await page.getByText(/partly cropped/).count()) === 1);
+    check('…and nothing saved yet', JSON.stringify(DB.creator_metrics) === writesBefore);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-screenshot.png` });
+  } else check('screenshot button present', false, 'no image file input on profile');
+
+  // Ask Signal from the search box
+  await go('');
+  await page.keyboard.press('Control+k'); await page.waitForTimeout(300);
+  if (!(await page.getByPlaceholder(/ask a question/i).count())) { await page.getByRole('button', { name: /Search/ }).first().click(); await page.waitForTimeout(300); }
+  await page.getByPlaceholder(/ask a question/i).fill('when do I get paid?'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  check('Ask Signal answers from their data', (await page.getByText('Your £720 for Spring Serum is due in 3 days.').count()) === 1);
+  const snap = AI_CALLS.find(c => c[1] === 'ask_signal')?.[2]?.input?.snapshot ?? {};
+  check('…with a snapshot of their bookings and money', Array.isArray(snap.money) && snap.money.some(m => /£720/.test(m)) && Array.isArray(snap.next_two_weeks));
+  check('…and a button to the right page', (await page.getByRole('button', { name: 'Open Money' }).count()) === 1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-ask.png` });
+  await page.keyboard.press('Escape');
+
+  // To-dos understand dates
+  await go('');
+  await page.getByLabel('Add a to-do').fill('film serum video tomorrow'); await page.getByRole('button', { name: 'Add to-do' }).click(); await page.waitForTimeout(500);
+  const t = DB.todos.at(-1);
+  check('a to-do "…tomorrow" is dated tomorrow', t && t.body === 'film serum video' && t.due_on === day(1), JSON.stringify(t));
+  await ctx.close();
+
+  // Staff never get the creator-only deal explainer
+  const s2 = await session(STAFF, { width: 1280, height: 900 });
+  await s2.page.goto(`${BASE}/dashboard/proposals-all`, { waitUntil: 'networkidle' }); await s2.page.waitForTimeout(900);
+  check('staff don’t see "Explain this deal"', (await s2.page.getByRole('region', { name: 'Explain this deal' }).count()) === 0);
+  await s2.ctx.close();
+
+  let fails = 0;
+  for (const [n, ok, d] of out) { if (!ok) fails++; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${n}${!ok && d ? ` — ${d}` : ''}`); }
+  for (const f of findings) console.log(`  FINDING ${f}`);
+  console.log(`\n  ${out.length - fails}/${out.length}`);
+  await browser.close();
+  process.exit(fails || findings.length ? 1 : 0);
+}
+
 for (const [who, uid, list] of [['creator', C, ids('CREATOR_NAV')], ['admin', STAFF, ids('AGENCY_NAV')]]) {
   if (ONLY && ONLY !== who) continue;
   for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {

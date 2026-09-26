@@ -1932,7 +1932,9 @@ export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCam
       title, brand_name, stage, deadline,
       usage_organic, usage_paid_media, usage_whitelisting,
       usage_duration, usage_territory,
-      exclusivity_category, exclusivity_duration
+      exclusivity_category, exclusivity_duration,
+      description, objective, required_messages, prohibited_claims,
+      campaign_start, campaign_end
     )`)
     .eq('creator_id', creatorId)
     .order('created_at', { ascending: false });
@@ -1960,6 +1962,13 @@ export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCam
     return {
       ...(r as unknown as CampaignCreator),
       campaign_title:    String(o?.title ?? 'Campaign'),
+      // The brief's own words, for "Explain this brief" and the pre-submit
+      // check (must include / avoid). Readable by the creator (031 grants).
+      description:       (o?.description as string) ?? null,
+      objective:         (o?.objective as string) ?? null,
+      required_messages: (o?.required_messages as string) ?? null,
+      prohibited_claims: (o?.prohibited_claims as string) ?? null,
+      campaign_end:      (o?.campaign_end as string) ?? null,
       campaign_brand:    String(o?.brand_name ?? ''),
       campaign_stage:    (o?.stage as CampaignStage) ?? 'production',
       campaign_deadline: (o?.deadline as string) ?? null,

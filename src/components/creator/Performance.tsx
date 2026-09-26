@@ -29,6 +29,7 @@ import {
   D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Empty,
   Page, PageHead, PageSkeleton, rise,
 } from '../shared/dashKit';
+import { resultLine } from '../../lib/creatorAi';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -124,6 +125,14 @@ export default function Performance({ user, onNavigate }: Props) {
 
   const p = useMemo(() => rollUpPerformance(campaigns), [campaigns]);
   const currency = campaigns[0]?.currency ?? 'GBP';
+  // One sentence per campaign, every number straight from the record
+  // (resultLine is a plain function — no AI). Same campaigns the totals count.
+  const plainLines = useMemo(() => campaigns
+    .filter(c => ['in_production', 'delivered', 'live', 'complete'].includes(String(c.state)))
+    .map(c => ({ id: c.id, line: resultLine({
+      brand: c.campaign_brand, title: c.campaign_title,
+      views: c.metric_views ?? null, engagements: c.metric_engagements ?? null,
+    }) })), [campaigns]);
   const hasAnything = p.campaignsTotal > 0;
 
   if (loading) return <PageSkeleton />;
@@ -167,6 +176,18 @@ export default function Performance({ user, onNavigate }: Props) {
         <Stat label="Earned" value={Math.round(p.earnedPence / 100)} format="money"
               onOpen={() => onNavigate?.('earnings')} />
       </Grid>
+
+      {plainLines.length > 0 && (
+        <motion.div variants={rise}>
+          <Card>
+            <SectionTitle>In plain words</SectionTitle>
+            <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: S[2],
+                         fontSize: 14, lineHeight: 1.6, color: D.dim }}>
+              {plainLines.map(l => <li key={l.id}>{l.line}</li>)}
+            </ul>
+          </Card>
+        </motion.div>
+      )}
 
       <Grid min={300}>
         <motion.div variants={rise}>

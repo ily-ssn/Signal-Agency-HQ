@@ -36,6 +36,8 @@ import { formatPence, splitCommission } from '../../lib/commission';
 import {
   Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT,
 } from '../shared/ui';
+import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
+import { creatorAi, type BriefExplained, type SubmissionCheck } from '../../lib/creatorAi';
 
 interface MyDealsProps {
   user: Profile;
@@ -234,12 +236,229 @@ function Submissions({ items }: { items: ContentApproval[] }) {
   );
 }
 
+// ── AI help ────────────────────────────────────────────────────
+// Explains, checks and suggests — never submits, never blocks, never prices.
+// Everything below sits beside the real page; if the assistant fails, the
+// page is exactly what it was.
+
+/** A campaign field the view may or may not carry yet (brief copy, rules). */
+function extra(c: CreatorCampaignView, ...keys: string[]): unknown {
+  const rec = c as unknown as Record<string, unknown>;
+  for (const k of keys) {
+    const v = rec[k];
+    if (v != null && v !== '' && !(Array.isArray(v) && v.length === 0)) return v;
+  }
+  return null;
+}
+
+function textList(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => (typeof x === 'string' ? x : '')).map(s => s.trim()).filter(Boolean);
+  if (typeof v === 'string') return v.split(/\n|;/).map(s => s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+  return [];
+}
+
+function deliverableLines(c: CreatorCampaignView): string[] {
+  const raw = Array.isArray(c.deliverables_json) ? (c.deliverables_json as Record<string, unknown>[]) : [];
+  return raw.map(d => {
+    const label = String(d?.label ?? d?.type ?? d?.name ?? '').trim();
+    if (!label) return '';
+    const qty = Number(d?.quantity ?? d?.qty ?? 1) || 1;
+    const due = (d?.due ?? d?.due_date) as string | undefined;
+    return `${qty > 1 ? `${qty} × ` : ''}${label}${due ? ` (due ${due})` : ''}`;
+  }).filter(Boolean);
+}
+
+/** The platform, only when the brief makes it unambiguous. */
+function campaignPlatform(c: CreatorCampaignView): string {
+  const stated = extra(c, 'platform', 'primary_platform');
+  if (typeof stated === 'string' && stated.trim()) return stated.trim().toLowerCase();
+  const text = deliverableLines(c).join(' ').toLowerCase();
+  const hits = [
+    /tiktok/.test(text) ? 'tiktok' : '',
+    /instagram|\big\b|reel|story|stories/.test(text) ? 'instagram' : '',
+    /youtube|\byt\b/.test(text) ? 'youtube' : '',
+  ].filter(Boolean);
+  return hits.length === 1 ? hits[0] : '';
+}
+
+const mustInclude = (c: CreatorCampaignView) => textList(extra(c, 'required_messages', 'key_messages', 'must_include'));
+const avoidList = (c: CreatorCampaignView) => textList(extra(c, 'prohibited_claims', 'avoid', 'dos_and_donts'));
+
+function buildBrief(c: CreatorCampaignView): Record<string, unknown> {
+  const yn = (v: boolean | null | undefined) => (v == null ? null : v ? 'yes' : 'no');
+  const b: Record<string, unknown> = {
+    title: c.campaign_title,
+    brand: c.campaign_brand,
+    description: extra(c, 'description', 'brief', 'campaign_description'),
+    objective: extra(c, 'objective', 'campaign_objective'),
+    platform: campaignPlatform(c) || null,
+    deliverables: deliverableLines(c).join('; ') || null,
+    content_deadline: c.content_deadline ?? null,
+    live_date: c.live_date ?? null,
+    campaign_deadline: c.campaign_deadline ?? null,
+    usage_organic: yn(c.usage_organic),
+    usage_paid_media: yn(c.usage_paid_media),
+    usage_whitelisting: yn(c.usage_whitelisting),
+    usage_duration: c.usage_duration ?? null,
+    usage_territory: c.usage_territory ?? null,
+    exclusivity_category: c.exclusivity_category ?? null,
+    exclusivity_duration: c.exclusivity_duration ?? null,
+    required_messages: mustInclude(c).join('; ') || null,
+    prohibited_claims: avoidList(c).join('; ') || null,
+  };
+  return Object.fromEntries(Object.entries(b).filter(([, v]) => v != null && v !== ''));
+}
+
+function AiRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ ...LABEL, marginBottom: 2 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function AskCampaign({ brief, onNavigate }: {
+  brief: Record<string, unknown>; onNavigate?: (page: CreatorPage, id?: string | null) => void;
+}) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ answer: string; found: boolean } | null>(null);
+  const [err, setErr] = useState('');
+
+  async function ask() {
+    if (q.trim().length < 3 || busy) return;
+    setBusy(true); setErr(''); setAnswer(null);
+    const r = await creatorAi<{ answer: string; found: boolean }>('ask_campaign', { question: q.trim(), brief });
+    setBusy(false);
+    if (r.ok && r.data) setAnswer(r.data);
+    else setErr(r.error ?? 'No answer this time.');
+  }
+
+  return (
+    <section aria-label="Ask about this campaign" style={{
+      borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 14,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <AiBadge />
+        <label htmlFor="ask-campaign" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+          Ask about this campaign
+        </label>
+      </div>
+      <form
+        onSubmit={e => { e.preventDefault(); void ask(); }}
+        style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+      >
+        <input
+          id="ask-campaign" value={q} onChange={e => setQ(e.target.value)} maxLength={400}
+          placeholder="e.g. Can I post it as a Story too?" style={{ ...FIELD, flex: '1 1 200px', width: 'auto' }}
+        />
+        <Button type="submit" tone="secondary" disabled={busy || q.trim().length < 3}>
+          {busy ? 'Asking…' : 'Ask'}
+        </Button>
+      </form>
+      {answer && (
+        <div role="status" style={{ marginTop: 10, fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <p style={{ margin: 0 }}>{answer.answer}</p>
+          {!answer.found && (
+            <Button tone="secondary" onClick={() => onNavigate?.('support')} style={{ marginTop: 10 }}>
+              Ask my manager
+            </Button>
+          )}
+          <p style={{ margin: '10px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>
+            AI can get things wrong — check it against the brief, or ask your manager.
+          </p>
+        </div>
+      )}
+      {err && <p role="alert" style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--text-faint)' }}>{err}</p>}
+    </section>
+  );
+}
+
+function CampaignAi({ c, user, onNavigate }: {
+  c: CreatorCampaignView; user: Profile; onNavigate?: (page: CreatorPage, id?: string | null) => void;
+}) {
+  const brief = buildBrief(c);
+  const niche = user.niche || user.niches?.[0] || '';
+  const platform = campaignPlatform(c);
+  return (
+    <div style={{ display: 'grid', gap: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
+      <AiPanel<BriefExplained>
+        title="Explain this brief" action="Explain"
+        run={() => creatorAi<BriefExplained>('explain_brief', { brief })}
+      >
+        {d => (
+          <>
+            <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)' }}>{d.summary}</p>
+            {d.make.length > 0 && <AiRow label="Make"><AiList items={d.make} /></AiRow>}
+            {d.due && <AiRow label="Due"><p style={{ margin: 0 }}>{d.due}</p></AiRow>}
+            {d.must_include.length > 0 && <AiRow label="Must include"><AiList items={d.must_include} /></AiRow>}
+            {d.avoid.length > 0 && <AiRow label="Avoid"><AiList items={d.avoid} tone="warn" /></AiRow>}
+            {d.rights && <AiRow label="Rights"><p style={{ margin: 0 }}>{d.rights}</p></AiRow>}
+          </>
+        )}
+      </AiPanel>
+
+      <AskCampaign brief={brief} onNavigate={onNavigate} />
+
+      <AiPanel<{ ideas: { hook: string; angle: string }[] }>
+        title="Hook ideas" action="Suggest hooks"
+        note="Starting points — rewrite them in your own voice."
+        run={() => creatorAi('hook_ideas', { brief, niche, platform })}
+      >
+        {d => (
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
+            {d.ideas.map((i, n) => (
+              <li key={n}>
+                <strong style={{ color: 'var(--text-primary)' }}>{i.hook}</strong>
+                {i.angle && <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-faint)' }}>{i.angle}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </AiPanel>
+    </div>
+  );
+}
+
+/** "Check before I submit" — advice only; the send button never waits on it. */
+function SubmissionCheckPanel({ c, caption, url }: { c: CreatorCampaignView; caption: string; url: string }) {
+  return (
+    <AiPanel<{ checks: SubmissionCheck[] }>
+      title="Check before I submit" action="Check" compact
+      note="A check, not a gate — you can send whatever you decide."
+      run={() => creatorAi('check_submission', {
+        caption, url: url.trim(), platform: campaignPlatform(c),
+        must_include: mustInclude(c), avoid: avoidList(c),
+      })}
+    >
+      {d => (
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
+          {d.checks.map((k, n) => (
+            <li key={n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+              <span aria-label={k.ok ? 'OK' : 'Check this'} style={{
+                flexShrink: 0, width: 20, textAlign: 'center', fontWeight: 900,
+                color: k.ok ? 'var(--success)' : 'var(--warning)',
+              }}>{k.ok ? '✓' : '!'}</span>
+              <span style={{ minWidth: 0 }}>
+                <strong style={{ color: 'var(--text-primary)' }}>{k.label}</strong>
+                {k.note && <span style={{ display: 'block', fontSize: 12.5 }}>{k.note}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </AiPanel>
+  );
+}
+
 // ── Detail ─────────────────────────────────────────────────────
 
 function CampaignDetail({
-  c, user, onBack, onChanged,
+  c, user, onBack, onChanged, onNavigate,
 }: {
   c: CreatorCampaignView; user: Profile; onBack: () => void; onChanged: () => void;
+  onNavigate?: (page: CreatorPage, id?: string | null) => void;
 }) {
   const [url, setUrl] = useState('');
   const [caption, setCaption] = useState('');
@@ -339,6 +558,8 @@ function CampaignDetail({
         <Submissions items={c.submissions} />
       </Card>
 
+      <CampaignAi c={c} user={user} onNavigate={onNavigate} />
+
       {/* Submit work. Available until something is approved — after that a
           new submission would be trying to replace a signed-off asset. */}
       {!approved && (
@@ -366,6 +587,7 @@ function CampaignDetail({
                 style={{ ...FIELD, minHeight: 84, padding: '11px 13px', resize: 'vertical', lineHeight: 1.55 }}
               />
             </div>
+            <SubmissionCheckPanel c={c} caption={caption} url={url} />
             <Button onClick={() => void submit()} disabled={busy || !url.trim()}>
               <Upload size={15} strokeWidth={2} aria-hidden />
               {busy ? 'Sending…' : 'Send for review'}
@@ -444,6 +666,7 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
           user={user}
           onBack={() => onNavigate?.('deals')}
           onChanged={() => void load()}
+          onNavigate={onNavigate}
         />
       </Page>
     );

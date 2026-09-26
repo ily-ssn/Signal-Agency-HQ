@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { globalSearch, str, CREATOR_FIELDS, BRAND_FIELDS } from '../../lib/crm';
+import type { AiResult } from '../../lib/creatorAi';
+import { AiBadge } from './AiPanel';
 
 interface Props {
   onClose: () => void;
@@ -28,7 +30,15 @@ interface Props {
    * server refuses it regardless, but there is no reason to ask.
    */
   searchCrm?: boolean;
+  /**
+   * Creators: answer a question about their dashboard (creator-ai ask_signal).
+   * A question — anything ending in "?" or starting how/what/when/why… —
+   * shows an "Ask Signal" row above the results; Enter on it asks.
+   */
+  askSignal?: (question: string) => Promise<AiResult<{ answer: string; page: string | null; handoff: boolean }>>;
 }
+
+const QUESTION = /\?\s*$|^(how|what|when|why|where|who|can|do|does|is|are|will|should|which)\b/i;
 
 interface ResultItem {
   id: string;
@@ -73,8 +83,17 @@ const QUICK_ACTIONS = [
   { id: 'generate-pitch', label: 'Generate Pitch', icon: Presentation },
 ];
 
-export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }: Props) {
+export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, askSignal }: Props) {
   const [query, setQuery] = useState('');
+  const [asked, setAsked] = useState<{ q: string; busy: boolean; answer?: string; page?: string | null; handoff?: boolean; error?: string } | null>(null);
+  const isQuestion = !!askSignal && query.trim().length >= 3 && QUESTION.test(query.trim());
+  const ask = useCallback(async () => {
+    if (!askSignal) return;
+    const q = query.trim();
+    setAsked({ q, busy: true });
+    const r = await askSignal(q);
+    setAsked(r.ok && r.data ? { q, busy: false, ...r.data } : { q, busy: false, error: r.error ?? 'No answer this time.' });
+  }, [askSignal, query]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -191,6 +210,8 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
         );
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        // A question goes to Ask Signal unless the person arrowed onto a result.
+        if (isQuestion && selectedIndex === 0 && !(asked && asked.q === query.trim())) { void ask(); return; }
         const item = allResults[selectedIndex];
         if (item) handleSelect(item);
       }
@@ -198,7 +219,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [allResults, selectedIndex, handleSelect, onClose]);
+  }, [allResults, selectedIndex, handleSelect, onClose, isQuestion, ask, asked, query]);
 
   const hasResults = allResults.length > 0;
 
@@ -266,7 +287,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search pages, creators, deals…"
+              placeholder={askSignal ? 'Search, or ask a question — “when do I get paid?”' : 'Search pages, creators, deals…'}
               style={{
                 flex: 1,
                 background: 'transparent',
@@ -297,7 +318,45 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
 
           {/* Results */}
           <div style={{ maxHeight: '60vh', overflowY: 'auto', padding: '0.5rem' }}>
-            {!hasResults ? (
+            {isQuestion && (
+              <div style={{ padding: '0.5rem', marginBottom: 4 }}>
+                {!asked || asked.q !== query.trim() ? (
+                  <button type="button" onClick={() => void ask()}
+                    style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '0.625rem 0.75rem', borderRadius: 10,
+                             border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
+                    <AiBadge /> <span style={{ flex: 1, minWidth: 0 }}>Ask Signal: “{query.trim()}”</span>
+                    <kbd style={{ fontSize: 11, color: 'var(--text-faint)' }}>Enter</kbd>
+                  </button>
+                ) : (
+                  <div role="status" style={{ padding: '0.75rem', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}><AiBadge /><span style={{ fontSize: 12, color: 'var(--text-faint)' }}>Ask Signal</span></div>
+                    {asked.busy ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>Thinking…</p>
+                      : asked.error ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>{asked.error}</p>
+                      : (
+                        <>
+                          <p style={{ margin: 0, fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.55 }}>{asked.answer}</p>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                            {asked.page && pages.some(p => p.id === asked.page) && (
+                              <button type="button" onClick={() => onNavigate(asked.page!)}
+                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                Open {pages.find(p => p.id === asked.page)?.label}
+                              </button>
+                            )}
+                            {asked.handoff && (
+                              <button type="button" onClick={() => onNavigate('support')}
+                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                Message my manager
+                              </button>
+                            )}
+                          </div>
+                          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>AI can get things wrong — your manager has the final word.</p>
+                        </>
+                      )}
+                  </div>
+                )}
+              </div>
+            )}
+            {!hasResults ? (isQuestion ? null : (
               <div
                 style={{
                   display: 'flex',
@@ -314,7 +373,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
                   No results for &ldquo;{query}&rdquo;
                 </p>
               </div>
-            ) : (
+            )) : (
               <>
                 {filteredPages.length > 0 && (
                   <Section

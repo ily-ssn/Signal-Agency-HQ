@@ -19,6 +19,8 @@ import TermsEditor from './TermsEditor';
 import { slotDate, forecastText, commercialLabel } from '../../lib/slots';
 import { CalendarClock } from 'lucide-react';
 import { relTime } from '../../lib/relTime';
+import AiPanel, { AiList } from '../shared/AiPanel';
+import { creatorAi, type DealExplained } from '../../lib/creatorAi';
 import './deal.css';
 
 type Viewer = 'brand' | 'creator' | 'signal';
@@ -30,11 +32,33 @@ const ACTION_TEXT: Record<string, string> = {
   proposed: 'proposed', countered: 'countered', accepted: 'accepted', declined: 'declined', withdrawn: 'withdrew',
 };
 
-export default function DealCardView({ card, viewer, onRespond }: {
+/** Their other live work, when the caller has it — used only to spot exclusivity clashes, in code. */
+export type ActiveCampaign = { brand: string; category?: string | null; until?: string | null };
+
+/**
+ * Exclusivity clashes, worked out without AI: this card asks for exclusivity
+ * in a category, and one of their live campaigns is with another brand in it.
+ */
+function exclusivityClashes(terms: DealTerms, brand: string, active: ActiveCampaign[]): string[] {
+  const cat = terms.exclusivity_category?.trim().toLowerCase();
+  if (!cat || !(terms.exclusivity_days > 0)) return [];
+  return active
+    .filter(a => a.category && a.category.trim().toLowerCase() === cat && a.brand.trim().toLowerCase() !== brand.trim().toLowerCase())
+    .slice(0, 6)
+    .map(a => `This asks for ${terms.exclusivity_days} days' exclusivity in ${terms.exclusivity_category}, and you're working with ${a.brand} in that category${a.until ? ` until ${deadlineTextSafe(a.until)}` : ''}.`);
+}
+const deadlineTextSafe = (iso: string) => {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+};
+
+export default function DealCardView({ card, viewer, onRespond, activeCampaigns }: {
   key?: string;
   card: DealCard;
   viewer: Viewer;
   onRespond: (action: DealAction, terms?: DealTerms, note?: string) => Promise<void>;
+  /** Optional: the creator's other live campaigns, for exclusivity clashes. Absent → none computed. */
+  activeCampaigns?: ActiveCampaign[];
 }) {
   const side = viewer === 'brand' ? 'brand' : 'creator';
   const myMove = card.turn === side;
@@ -54,6 +78,21 @@ export default function DealCardView({ card, viewer, onRespond }: {
   const moved = previous && lastCounter?.terms ? diffTerms(previous, lastCounter.terms) : [];
   const changedKeys = new Set(moved.map(m => m.key));
   const pending = diffTerms(card.terms, draft);
+
+  // For "Explain this deal" (creator only): the previous version's terms vs now.
+  const priorTerms = useMemo(() => {
+    const earlier = card.events.filter(e => e.terms && e.version < card.version);
+    return earlier.length ? earlier[earlier.length - 1].terms : null;
+  }, [card.events, card.version]);
+
+  function explainDeal() {
+    const changes = priorTerms ? diffTerms(priorTerms, card.terms).map(m => ({ label: m.label, from: m.from, to: m.to })) : [];
+    const clashes = activeCampaigns ? exclusivityClashes(card.terms, card.brand_company, activeCampaigns) : [];
+    return creatorAi<DealExplained>('explain_deal', {
+      terms: termRows(card.terms).map(r => ({ label: r.label, value: r.value })),
+      changes, clashes,
+    });
+  }
 
   async function go(action: DealAction, terms?: DealTerms) {
     setBusy(action); setError('');
@@ -126,6 +165,21 @@ export default function DealCardView({ card, viewer, onRespond }: {
             </p>
           )}
         </div>
+
+        {viewer === 'creator' && (
+          <div style={{ padding: '0 24px 18px' }}>
+            <AiPanel<DealExplained> title="Explain this deal" action="Explain" run={explainDeal}
+              note="AI can get things wrong — check it against the terms above. This explains the terms — it doesn’t tell you whether to accept.">
+              {d => (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {d.plain.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>In plain words</strong><AiList items={d.plain} /></div>}
+                  {d.changed.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>What changed</strong><AiList items={d.changed} /></div>}
+                  {d.watch.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Worth a second look</strong><AiList items={d.watch} tone="warn" /></div>}
+                </div>
+              )}
+            </AiPanel>
+          </div>
+        )}
 
         {mode === 'counter' && (
           <>

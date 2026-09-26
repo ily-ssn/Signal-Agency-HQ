@@ -203,6 +203,15 @@ export const PRIVACY: LegalDocument = {
             a search query to Tavily. Do not put information into the assistant that you
             would not want processed by those providers.
           </p>
+          <p>
+            The assistant explains, checks and suggests; it does not make decisions, send
+            anything, or change your account. Before a request leaves our server, email
+            addresses, phone numbers and card or bank numbers are removed from it. If you
+            choose &ldquo;Fill from a screenshot&rdquo;, the screenshot you pick is sent to a
+            provider that can read images (Google&rsquo;s Gemini API, or Anthropic) so the
+            figures can be typed in for you; the assistant does not store it. Figures are only
+            saved when you save them, and Signal still verifies them.
+          </p>
 
           <h3>Product analytics — only if you agree</h3>
           <p>

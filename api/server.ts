@@ -7,6 +7,7 @@ import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
 import { TEMPLATES as EMAIL_TEMPLATES, esc } from './emails.js';
 import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
+import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './creator-ai.js';
 import { applySync, type SyncRow } from './airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
@@ -58,7 +59,11 @@ const app = express();
  */
 app.set('trust proxy', 1);
 
-app.use(express.json({ limit: '64kb' }));
+// Screenshots for /api/ai/vision are bigger than any form; everything else
+// keeps the tight limit. (The client downsizes images before sending.)
+const jsonSmall = express.json({ limit: '64kb' });
+const jsonImage = express.json({ limit: '3mb' });
+app.use((req, res, next) => (req.path === '/api/ai/vision' ? jsonImage : jsonSmall)(req, res, next));
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || 'http://localhost:5173,http://localhost:3000')
@@ -499,6 +504,49 @@ app.post('/api/ai/task', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, asy
     // failure must read to the client as "no draft this time", never as the
     // underlying form being broken.
     return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
+  }
+});
+
+// ── AI for creators ──────────────────────────────────────────────────────────
+/**
+ * Named tasks with server-owned instructions (creator-ai.ts). Explain, check,
+ * suggest — never write, send or price. A failure is 200 with ok:false: every
+ * one is optional help on a page that works without it.
+ */
+app.post('/api/ai/creator', aiLimiter, verifyAuth, approvedMember, aiAccountLimiter, async (req, res) => {
+  const { task, input } = req.body ?? {};
+  if (task === 'application_coach') return res.status(400).json({ ok: false, error: 'Use /api/ai/apply-coach.' });
+  try {
+    return res.json(await runCreatorTask(String(task ?? ''), (input && typeof input === 'object') ? input : {}));
+  } catch (err) {
+    console.error('[ai/creator]', task, (err as Error).message);
+    return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
+  }
+});
+
+// Applicants are not approved yet, so this one needs only a signed-in account.
+app.post('/api/ai/apply-coach', aiLimiter, verifyAuth, aiAccountLimiter, async (req, res) => {
+  try {
+    return res.json(await applicationCoach((req.body?.fields && typeof req.body.fields === 'object') ? req.body.fields : {}));
+  } catch (err) {
+    console.error('[ai/apply-coach]', (err as Error).message);
+    return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
+  }
+});
+
+// Reading an analytics screenshot. The image is read and discarded — never
+// stored here; the creator's own evidence upload is a separate, private step.
+app.post('/api/ai/vision', aiLimiter, verifyAuth, approvedMember, aiAccountLimiter, async (req, res) => {
+  const { image, mime, platform } = req.body ?? {};
+  if (typeof image !== 'string' || !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
+    return res.status(400).json({ ok: false, error: 'Use a PNG, JPG or WebP screenshot.' });
+  }
+  if (image.length > 2_800_000) return res.status(413).json({ ok: false, error: 'That image is too large — try a smaller screenshot.' });
+  try {
+    return res.json(await readAnalyticsScreenshot({ mime, base64: image }, String(platform ?? '')));
+  } catch (err) {
+    console.error('[ai/vision]', (err as Error).message);
+    return res.json({ ok: false, error: 'Couldn’t read that screenshot right now — type the figures in instead.' });
   }
 });
 

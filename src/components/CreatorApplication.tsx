@@ -36,6 +36,8 @@ import {
 } from './shared/formKit';
 import { splitPhone, joinPhone } from '../lib/geo';
 import { Button, EASE_OUT } from './shared/ui';
+import AiPanel from './shared/AiPanel';
+import { applicationCoach } from '../lib/creatorAi';
 
 interface Props {
   userId: string;
@@ -151,6 +153,12 @@ function Chips({
       />
     </div>
   );
+}
+
+/** "rate_card" → "Rate card", for the coach's tips. */
+function humanField(k: string): string {
+  const t = k.replace(/_/g, ' ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
 function toggle(list: string[], v: string): string[] {
@@ -330,6 +338,22 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
       return;
     }
     if (await persist(true)) onSubmitted();
+  }
+
+  /**
+   * What the application coach reads. Only the answers it judges — never the
+   * email or phone, which say nothing about the application's strength.
+   */
+  function coachFields(): Record<string, unknown> {
+    const niches = [a.primary_niche, ...(a.niches ?? [])].filter((x): x is string => Boolean(x));
+    return {
+      display_name: a.display_name ?? '', bio: a.bio ?? '', primary_platform: a.primary_platform ?? '',
+      instagram_handle: a.instagram_handle ?? '', tiktok_handle: a.tiktok_handle ?? '', youtube_handle: a.youtube_handle ?? '',
+      niches: niches.join(', '), creator_type: a.creator_type ?? '',
+      rate_card: a.rate_card ?? '', previous_brands: a.previous_brands ?? '', dream_brands: a.dream_brands ?? '',
+      excluded_categories: (a.excluded_categories ?? []).join(', '), city: a.city ?? '', country: a.country ?? '',
+      available_for_paid: a.available_for_paid ? 'yes' : 'no',
+    };
   }
 
   async function pickAvatar(file: File) {
@@ -664,6 +688,30 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
             </>
           )}
         </motion.div>
+
+        {/* A second reader before the real one. It only points at what is thin
+            or missing; it never writes answers or suggests rates, and the form
+            submits exactly the same whether or not it is used. */}
+        {step === STEPS.length - 1 && (
+          <div style={{ marginTop: S[5] }}>
+            <AiPanel<{ tips: { field: string; tip: string }[] }>
+              title="How strong is your application?"
+              action="Check my application"
+              run={() => applicationCoach(coachFields())}
+            >
+              {d => (
+                <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 6 }}>
+                  {d.tips.map((t, i) => (
+                    <li key={i}>
+                      {t.field && <strong style={{ color: 'var(--text-primary)' }}>{humanField(t.field)}: </strong>}
+                      {t.tip}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AiPanel>
+          </div>
+        )}
 
         {/* ── Navigation ── */}
         <div style={{

@@ -9,12 +9,25 @@ import { Inbox } from 'lucide-react';
 import { listDealCards, respondDealCard, money, turnText, type DealCard } from '../../lib/dealCards';
 import { queuesChanged } from '../../lib/admin';
 import { relTime } from '../../lib/relTime';
-import DealCardView from './DealCardView';
+import DealCardView, { type ActiveCampaign } from './DealCardView';
+import { getCreatorCampaigns } from '../../lib/db';
 import { toast } from '../shared/Toaster';
 import AliveIcon from '../shared/AliveIcon';
 
-export default function Proposals({ viewer, openId }: { viewer: 'creator' | 'signal'; openId?: string | null }) {
+export default function Proposals({ viewer, openId, creatorId }: { viewer: 'creator' | 'signal'; openId?: string | null; creatorId?: string }) {
   const [cards, setCards] = useState<DealCard[] | null>(null);
+  // A creator's live work, so a proposal asking for exclusivity can say what
+  // it clashes with. Worked out in code; the AI only puts it into words.
+  const [active, setActive] = useState<ActiveCampaign[] | undefined>(undefined);
+  useEffect(() => {
+    if (viewer !== 'creator' || !creatorId) return;
+    void getCreatorCampaigns(creatorId).then(cs => setActive(cs
+      .filter(c => ['selected', 'in_production', 'delivered', 'live'].includes(c.state))
+      .map(c => {
+        const r = c as unknown as Record<string, unknown>;
+        return { brand: c.campaign_brand, category: c.exclusivity_category ?? null, until: (r.campaign_end as string | null) ?? c.live_date ?? null };
+      }))).catch(() => setActive(undefined));
+  }, [viewer, creatorId]);
   const [sel, setSel] = useState<string | null>(openId ?? null);
 
   useEffect(() => { void listDealCards().then(c => { setCards(c); setSel(s => s ?? c.find(x => x.turn === 'creator')?.id ?? c[0]?.id ?? null); }); }, []);
@@ -76,7 +89,7 @@ export default function Proposals({ viewer, openId }: { viewer: 'creator' | 'sig
             })}
           </ul>
           {card && (
-            <DealCardView key={`${card.id}:${card.version}:${card.status}`} card={card} viewer={viewer}
+            <DealCardView key={`${card.id}:${card.version}:${card.status}`} card={card} viewer={viewer} activeCampaigns={active}
               onRespond={async (action, terms, note) => {
                 const next = await respondDealCard(card.id, card.version, action, terms, note);
                 setCards(prev => (prev ?? []).map(x => (x.id === next.id ? { ...x, ...next, brand_email: x.brand_email } : x)));

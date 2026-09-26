@@ -144,7 +144,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   check('the figures reached the database as creator values',
     db.metrics.length === 3 && db.metrics.find(m => m.metric === 'followers')?.value_num === 78700 && db.metrics.every(m => m.status === 'unverified'));
 
-  await page.locator('input[type=file]').setInputFiles({ name: 'ig-insights.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+  await page.locator('input[type=file][accept*="pdf"]').setInputFiles({ name: 'ig-insights.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
   await page.getByRole('button', { name: 'Audience gender' }).click(); // leave gender for later: evidence covers followers + engagement
   await page.getByRole('button', { name: /Send to Signal/ }).click();
   await page.getByRole('list', { name: /Instagram evidence/ }).getByText('ig-insights.png').waitFor({ timeout: 5000 });
@@ -210,7 +210,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   const { ctx, page } = await session(A);
   await page.goto(`${BASE}/dashboard/profile`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Your analytics' }).waitFor({ timeout: 8000 });
-  await page.locator('input[type=file]').setInputFiles({ name: 'cropped.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+  await page.locator('input[type=file][accept*="pdf"]').setInputFiles({ name: 'cropped.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
   await page.getByRole('button', { name: /Send to Signal/ }).click();
   await page.getByRole('list', { name: /Instagram evidence/ }).getByText('cropped.png').waitFor({ timeout: 5000 });
   await ctx.close();

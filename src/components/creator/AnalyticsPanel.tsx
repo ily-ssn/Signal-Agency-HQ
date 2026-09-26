@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Lock, Upload, Loader2, Check, FileText, AlertCircle } from 'lucide-react';
+import { Lock, Upload, Loader2, Check, FileText, AlertCircle, ImageUp } from 'lucide-react';
 import { D, S, R, Card, rise } from '../shared/dashKit';
 import { MetricState } from '../shared/MetricState';
 import { GenderInput, CountriesInput } from '../shared/AudienceInputs';
@@ -23,6 +23,52 @@ import {
   EVIDENCE_TYPES, parseGender, parseCountries, validateGender, validateCountries, type CreatorMetric, type CreatorEvidence, type MetricKey, type Platform,
 } from '../../lib/metrics';
 import type { Profile } from '../../types';
+import { AiBadge } from '../shared/AiPanel';
+import { readScreenshot, type ScreenshotFigures } from '../../lib/creatorAi';
+import { COUNTRIES, findCountryByName } from '../../lib/countries';
+
+/** Names a screenshot tends to use that are not the list's own. */
+const COUNTRY_ALIAS: Record<string, string> = {
+  uk: 'GB', 'u.k.': 'GB', england: 'GB', scotland: 'GB', wales: 'GB', 'great britain': 'GB', britain: 'GB',
+  us: 'US', usa: 'US', 'u.s.': 'US', 'u.s.a.': 'US', 'united states of america': 'US', america: 'US', uae: 'AE',
+};
+function countryCode(name: string): string | null {
+  const t = name.trim();
+  const l = t.toLowerCase();
+  if (COUNTRY_ALIAS[l]) return COUNTRY_ALIAS[l];
+  if (/^[a-z]{2}$/i.test(t) && COUNTRIES.some(c => c.code === t.toUpperCase())) return t.toUpperCase();
+  return findCountryByName(t)?.code ?? null;
+}
+
+/**
+ * What a read screenshot puts in each box, in the form the box already
+ * takes: plain numbers for counts and percentages, the same JSON the gender
+ * and countries inputs write. Only figures the screenshot showed, and only
+ * boxes this platform has. Countries that cannot be matched are named back.
+ */
+function screenshotToDraft(f: ScreenshotFigures, keys: MetricKey[]): { fill: Partial<Record<MetricKey, string>>; unmatched: string[] } {
+  const fill: Partial<Record<MetricKey, string>> = {};
+  const unmatched: string[] = [];
+  const has = (k: MetricKey) => keys.includes(k);
+  if (f.followers != null && has('followers')) fill.followers = String(f.followers);
+  if (f.avg_views != null && has('avg_views')) fill.avg_views = String(f.avg_views);
+  if (f.avg_reach != null && has('avg_reach')) fill.avg_reach = String(f.avg_reach);
+  if (f.engagement_rate != null && has('engagement_rate')) fill.engagement_rate = String(f.engagement_rate);
+  if (f.audience_gender && has('audience_gender')) {
+    fill.audience_gender = JSON.stringify({ women: f.audience_gender.female, men: f.audience_gender.male, other: f.audience_gender.other });
+  }
+  if (f.audience_age && has('audience_age')) fill.audience_age = f.audience_age;
+  if (f.audience_countries.length && has('audience_countries')) {
+    const list: { c: string; p: number | null }[] = [];
+    for (const x of f.audience_countries) {
+      const c = countryCode(x.country);
+      if (c && !list.some(y => y.c === c)) list.push({ c, p: x.pct });
+      else if (!c) unmatched.push(x.country);
+    }
+    if (list.length) fill.audience_countries = JSON.stringify(list.slice(0, 5));
+  }
+  return { fill, unmatched };
+}
 
 const EVIDENCE_LABEL: Record<CreatorEvidence['status'], { text: string; colour: string }> = {
   submitted: { text: 'Waiting for review', colour: D.warn },
@@ -45,6 +91,10 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Screenshot → figures. Fills the boxes only; saving is still the creator's.
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<{ ok: boolean; lines: string[] } | null>(null);
+  const shotRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +127,27 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
   const val = (k: MetricKey) => draft[`${platform}:${k}`] ?? toInput(def.metrics.find(d => d.key === k)!, byKey.get(`${platform}:${k}`));
   const changed = def.metrics.filter(d => draft[`${platform}:${d.key}`] !== undefined
     && draft[`${platform}:${d.key}`] !== toInput(d, byKey.get(`${platform}:${d.key}`)));
+
+  async function fillFromScreenshot(file: File) {
+    const on = platform;
+    const onDef = platformDef(on);
+    setReading(true); setReadNote(null); setMessage(null);
+    const r = await readScreenshot(file, on);
+    setReading(false);
+    if (!r.ok || !r.data) { setReadNote({ ok: false, lines: [r.error ?? 'That screenshot couldn’t be read.'] }); return; }
+    const { fill, unmatched } = screenshotToDraft(r.data, onDef.metrics.map(d => d.key));
+    const entries = Object.entries(fill);
+    if (!entries.length) { setReadNote({ ok: false, lines: ['No figures could be read from that screenshot. Try one that shows the numbers clearly.'] }); return; }
+    setDraft(x => ({ ...x, ...Object.fromEntries(entries.map(([k, v]) => [`${on}:${k}`, v as string])) }));
+    const lines = ['Filled from your screenshot — check each figure, then save. Signal still verifies figures.'];
+    if (r.data.platform && r.data.platform !== on) {
+      lines.push(`This looks like a ${platformDef(r.data.platform).label} screenshot, but these are your ${onDef.label} figures — check you’re on the right tab.`);
+    }
+    const unsure = [...r.data.unsure, ...unmatched.map(c => `Couldn’t match the country “${c}” — add it yourself`)];
+    if (unsure.length) lines.push(`Worth double-checking: ${unsure.join('; ')}.`);
+    lines.push('You can also send the same screenshot as evidence below.');
+    setReadNote({ ok: true, lines });
+  }
 
   async function save() {
     const bad = changed.map(d => {
@@ -135,7 +206,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
               {/* Platform tabs */}
               <div role="tablist" aria-label="Platform" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${D.line}`, overflowX: 'auto' }}>
                 {tabs.map(t => (
-                  <button key={t.id} role="tab" aria-selected={platform === t.id} onClick={() => { setPlatform(t.id); setMessage(null); }}
+                  <button key={t.id} role="tab" aria-selected={platform === t.id} onClick={() => { setPlatform(t.id); setMessage(null); setReadNote(null); }}
                     style={{ position: 'relative', background: 'none', border: 'none', padding: '10px 12px', cursor: 'pointer',
                              fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap',
                              color: platform === t.id ? D.text : D.faint }}>
@@ -146,6 +217,32 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                   </button>
                 ))}
               </div>
+
+              {platform !== 'all' && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: S[3], flexWrap: 'wrap' }}>
+                    <button type="button" onClick={() => shotRef.current?.click()} disabled={reading}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '0 14px', borderRadius: R.pill,
+                               border: `1px solid ${D.lineHi}`, background: 'transparent', color: D.text, fontSize: 13, fontWeight: 700,
+                               fontFamily: 'inherit', cursor: reading ? 'default' : 'pointer' }}>
+                      {reading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImageUp size={14} aria-hidden />}
+                      {reading ? 'Reading your screenshot…' : 'Fill from a screenshot'}
+                    </button>
+                    <AiBadge />
+                    <input ref={shotRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Screenshot of your ${def.label} analytics`}
+                      style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }}
+                      onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fillFromScreenshot(f); }} />
+                  </div>
+                  {readNote && (
+                    <div role={readNote.ok ? 'status' : 'alert'}
+                      style={{ fontSize: 12.5, lineHeight: 1.55, padding: '10px 12px', borderRadius: 14, background: D.inset,
+                               border: `1px solid ${D.line}`, color: readNote.ok ? D.dim : D.bad, display: 'grid', gap: 4 }}>
+                      {readNote.lines.map((l, i) => <p key={i} style={{ margin: 0 }}>{l}</p>)}
+                      {readNote.ok && <p style={{ margin: 0, color: D.faint, fontSize: 11.5 }}>AI can get things wrong — check it against the real thing.</p>}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div style={{ display: 'grid', gap: 2 }}>
                 {def.metrics.map(d => {

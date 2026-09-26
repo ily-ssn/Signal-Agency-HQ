@@ -1,4 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
+import { getCalendar, dayKey, addDays } from '../../lib/calendar';
+import { getMyPayouts } from '../../lib/db';
+import { listDealCards } from '../../lib/dealCards';
+import { creatorAi, whenPaid } from '../../lib/creatorAi';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X, MessageSquarePlus,
@@ -244,6 +248,30 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   }
   openNotificationRef.current = openNotification;
 
+  /**
+   * Ask Signal, answered from THEIR facts: what's booked in the next two
+   * weeks, what they're owed, proposals waiting — gathered at ask time so the
+   * answer is current, and nothing is fetched until someone asks.
+   */
+  const askSignal = useCallback(async (question: string) => {
+    const today = dayKey(new Date());
+    const [events, payouts, cards] = await Promise.all([
+      getCalendar(today, addDays(today, 14)).catch(() => []),
+      getMyPayouts(user.id).catch(() => []),
+      listDealCards().catch(() => []),
+    ]);
+    const snapshot = {
+      name: (user.full_name || '').split(' ')[0],
+      category: user.niche ?? '',
+      today,
+      next_two_weeks: events.map(e => `${e.starts_on}${e.ends_on !== e.starts_on ? `→${e.ends_on}` : ''}: ${e.detail} — ${e.title}`).slice(0, 20),
+      money: whenPaid(payouts.map(p => ({ status: p.status, net_pence: p.net_pence, currency: p.currency, due_on: (p as { due_on?: string | null }).due_on ?? null, sent_at: p.sent_at ?? null }))),
+      proposals_waiting_on_you: cards.filter(c => c.turn === 'creator' && ['proposed', 'countered'].includes(c.status)).map(c => c.title),
+      kit_link: user.username ? `/kit/${user.username}` : 'not set',
+    };
+    return creatorAi<{ answer: string; page: string | null; handoff: boolean }>('ask_signal', { question, snapshot });
+  }, [user]);
+
   const navigate = useCallback((page: CreatorPage, id?: string | null) => {
     go(page, id);
     setNotifOpen(false);
@@ -257,7 +285,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const F = <div className="flex items-center justify-center h-64"><div className="skeleton w-48 h-6 rounded" /></div>;
     switch (activePage) {
       case 'home':          return <CreatorHome user={user} runAI={runAI} onNavigate={navigate} />;
-      case 'proposals':     return <S fallback={F}><Proposals viewer="creator" openId={route.id} /></S>;
+      case 'proposals':     return <S fallback={F}><Proposals viewer="creator" openId={route.id} creatorId={user.id} /></S>;
       case 'slots':         return <S fallback={F}><Slots user={user} /></S>;
       case 'schedule':      return <S fallback={F}><SignalCalendar staff={false} onNavigate={(p, id) => navigate(p as CreatorPage, id)} /></S>;
       case 'deals':         return <MyDeals user={user} onNavigate={navigate} openId={route.id} />;
@@ -491,6 +519,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </div>
 
             <div className="flex items-center gap-2">
+              {/* Search and Ask Signal — phones had no way into the palette. */}
+              <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Search or ask Signal"
+                className="pressable w-10 h-10 flex items-center justify-center rounded-xl"
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                <Search size={19} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+              </button>
               {/* Notification bell — navigates to notifications page on mobile */}
               <motion.button
                 onClick={() => navigate('notifications')}
@@ -808,6 +842,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             onClose={() => setPaletteOpen(false)}
             onNavigate={(page: string) => { navigate(page as CreatorPage); setPaletteOpen(false); }}
             pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
+            askSignal={askSignal}
           />
         </React.Suspense>
       )}

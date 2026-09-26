@@ -15,6 +15,7 @@ import {
   addDays, addTodo, buildToday, dayKey, deleteTodo, getCalendar, listTodos, setTodoDone,
   type TodayItem, type Todo,
 } from '../../lib/calendar';
+import { parseTodo } from '../../lib/creatorAi';
 import { getCreatorCampaigns, flattenDeliverables } from '../../lib/db';
 import { listDealCards } from '../../lib/dealCards';
 import { listMySlots, measurableFrom } from '../../lib/slots';
@@ -77,7 +78,10 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
     const body = draft.trim();
     if (!body) return;
     setDraft('');
-    const t = await addTodo(body, today);
+    // "Film the reel thursday" → dated Thursday. A rule, not a model: it is
+    // instant and never guesses wrong silently — unknown words stay in the text.
+    const parsed = parseTodo(body);
+    const t = await addTodo(parsed.body, parsed.due_on);
     if (t) setTodos(x => [...x, t]); else setDraft(body);
   }
   async function toggle(t: Todo) {
@@ -91,8 +95,11 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   }
 
   // Yours: anything not done, plus what you ticked off today (so it can be undone).
-  const mine = todos.filter(t => !t.done_at || dayKey(new Date(t.done_at)) === today);
-  const open = (items?.length ?? 0) + mine.filter(t => !t.done_at).length;
+  const mine = todos.filter(t => !t.done_at || dayKey(new Date(t.done_at)) === today)
+    // Soonest first; undated (legacy) rows count as today.
+    .sort((a, b) => (a.due_on ?? today).localeCompare(b.due_on ?? today));
+  // Only what is due by today counts — a to-do for Thursday is not "on today".
+  const open = (items?.filter(i => i.when !== 'soon').length ?? 0) + mine.filter(t => !t.done_at && (t.due_on ?? today) <= today).length;
   useEffect(() => { if (items !== null) onCount?.(open); }, [items, open, onCount]);
   const dateText = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -157,7 +164,11 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: t.done_at ? 'var(--text-faint)' : 'var(--text-primary)',
                                  textDecoration: t.done_at ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>
                     {t.body}
-                    {t.due_on && t.due_on < today && !t.done_at && <span style={{ color: 'var(--text-faint)', fontSize: 12 }}> · from {new Date(t.due_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>}
+                    {t.due_on && t.due_on !== today && !t.done_at && (
+                      <span style={{ color: t.due_on < today ? 'var(--warning)' : 'var(--text-faint)', fontSize: 12 }}>
+                        {' · '}{t.due_on < today ? 'from ' : ''}{new Date(`${t.due_on}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </span>
+                    )}
                   </span>
                   <button type="button" aria-label={`Remove: ${t.body}`} onClick={() => void remove(t)}
                     style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
@@ -170,7 +181,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
 
           <form onSubmit={e => { e.preventDefault(); void add(); }} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <label htmlFor={`todo-${userId}`} className="sr-only">Add a to-do</label>
-            <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="Add a to-do…"
+            <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="Add a to-do — e.g. “film the reel thursday”"
               style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
             <button type="submit" aria-label="Add to-do" disabled={!draft.trim()}
               style={{ width: 40, minHeight: 40, borderRadius: 10, border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',

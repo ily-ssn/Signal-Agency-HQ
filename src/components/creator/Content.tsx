@@ -24,6 +24,8 @@ import {
 import {
   D, S, R, Card, Grid, Pill, Empty, SectionTitle, Page, PageHead, PageSkeleton, rise,
 } from '../shared/dashKit';
+import AiPanel from '../shared/AiPanel';
+import { creatorAi } from '../../lib/creatorAi';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -138,6 +140,50 @@ function DeliverableCard({ item, onOpen }: { key?: React.Key; item: DeliverableI
   );
 }
 
+/** Every piece of "changes asked for" feedback on a campaign, oldest round first. */
+function revisionFeedback(c: CreatorCampaignView): string[] {
+  const out: string[] = [];
+  for (const s of [...c.submissions].reverse()) {
+    if (s.status !== 'revision_requested') continue;
+    const rec = s as unknown as Record<string, unknown>;
+    if (typeof s.feedback === 'string' && s.feedback.trim()) out.push(s.feedback.trim());
+    if (typeof rec.brand_feedback === 'string' && rec.brand_feedback.trim()) out.push(`From the brand: ${rec.brand_feedback.trim()}`);
+  }
+  return out;
+}
+
+/** Ticks are local only — nothing here is saved or sent. */
+function RevisionChecklist({ c }: { key?: React.Key; c: CreatorCampaignView }) {
+  const feedback = revisionFeedback(c);
+  const [done, setDone] = useState<Record<number, boolean>>({});
+  return (
+    <AiPanel<{ items: string[] }>
+      title={`Turn feedback into a checklist · ${c.campaign_brand || c.campaign_title}`}
+      action="Make checklist"
+      run={() => { setDone({}); return creatorAi('revision_checklist', { feedback }); }}
+    >
+      {d => (
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 6 }}>
+          {d.items.map((item, n) => (
+            <li key={n}>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', minHeight: 32 }}>
+                <input
+                  type="checkbox" checked={!!done[n]}
+                  onChange={e => setDone(m => ({ ...m, [n]: e.target.checked }))}
+                  style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: D.accent }}
+                />
+                <span style={{ textDecoration: done[n] ? 'line-through' : 'none', color: done[n] ? D.faint : undefined }}>
+                  {item}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </AiPanel>
+  );
+}
+
 export default function Content({ user, onNavigate }: Props) {
   const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -158,6 +204,11 @@ export default function Content({ user, onNavigate }: Props) {
 
   const overdue = open.filter(i => (daysUntil(i.dueDate) ?? 99) < 0).length;
   const needsWork = open.filter(i => i.state === 'changes_requested').length;
+
+  const withFeedback = useMemo(
+    () => campaigns.filter(c => !c.live_url && revisionFeedback(c).length > 0),
+    [campaigns],
+  );
 
   if (loading) return <PageSkeleton tiles={3} />;
 
@@ -194,6 +245,12 @@ export default function Content({ user, onNavigate }: Props) {
           ) : undefined
         }
       />
+
+      {withFeedback.length > 0 && (
+        <motion.section variants={rise} style={{ display: 'grid', gap: S[3], marginBottom: S[5] }}>
+          {withFeedback.map(c => <RevisionChecklist key={c.id} c={c} />)}
+        </motion.section>
+      )}
 
       {shown.length === 0 ? (
         <motion.div variants={rise}>

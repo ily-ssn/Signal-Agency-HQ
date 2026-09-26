@@ -14,6 +14,8 @@ import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile } from '../
 import { track } from '../../lib/observability';
 import { setupSteps, strength, markKitShared } from '../../lib/setup';
 import { getCreatorMetrics, type CreatorMetric } from '../../lib/metrics';
+import AiPanel, { AiList } from '../shared/AiPanel';
+import { creatorAi } from '../../lib/creatorAi';
 
 /**
  * How ready this kit is to send, and what would make it stronger — the same
@@ -853,6 +855,30 @@ export default function MediaKit({ user }: Props) {
           />
 
           <KitStrength user={user} />
+
+          {/* Suggestions only — the bio stays the creator's to write. Reads
+              what is in the editor now, so unsaved edits count. */}
+          <div className="mt-4">
+            <AiPanel<{ tips: string[] }>
+              title="Make your kit clearer"
+              action="Get suggestions"
+              compact
+              run={async () => {
+                let hasFigures: boolean | undefined;
+                try { hasFigures = (await getCreatorMetrics(user.id)).metrics.length > 0; } catch { hasFigures = undefined; }
+                return creatorAi<{ tips: string[] }>('kit_feedback', {
+                  bio, niche, niches: user.niches ?? [], location,
+                  platforms: [
+                    user.instagram_handle ? 'instagram' : '', user.tiktok_handle ? 'tiktok' : '', user.youtube_handle ? 'youtube' : '',
+                  ].filter(Boolean),
+                  has_photo: Boolean(user.avatar_url),
+                  ...(hasFigures === undefined ? {} : { has_figures: hasFigures }),
+                });
+              }}
+            >
+              {d => <AiList items={d.tips} />}
+            </AiPanel>
+          </div>
 
           {/* Share / export actions */}
           <div className="mt-4 space-y-2">

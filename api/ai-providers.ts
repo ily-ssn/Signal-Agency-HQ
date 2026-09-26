@@ -29,15 +29,21 @@
 
 export interface AIMessage { role: 'user' | 'assistant'; content: string }
 
+/** A picture sent with the LAST user message: a screenshot to read, say. */
+export interface AIImage { mime: 'image/jpeg' | 'image/png' | 'image/webp'; base64: string }
+
 export interface AIProvider {
   name: string;
   /** Present and non-empty means usable. */
   configured: boolean;
+  /** Can read images. Text-only models are skipped for image tasks. */
+  vision: boolean;
   complete(opts: {
     system: string;
     messages: AIMessage[];
     maxTokens: number;
     signal: AbortSignal;
+    images?: AIImage[];
   }): Promise<string>;
 }
 
@@ -96,11 +102,20 @@ function openAICompatible(cfg: {
   model: string;
   /** OpenRouter asks for these for attribution; harmless elsewhere. */
   extraHeaders?: Record<string, string>;
+  /** A model that reads images; used instead of `model` when images are sent. */
+  visionModel?: string;
 }): AIProvider {
   return {
     name: cfg.name,
     configured: Boolean(cfg.apiKey && cfg.model),
-    async complete({ system, messages, maxTokens, signal }) {
+    vision: Boolean(cfg.visionModel),
+    async complete({ system, messages, maxTokens, signal, images }) {
+      const withImages = images?.length
+        ? messages.map((m, i) => i === messages.length - 1 && m.role === 'user'
+          ? { role: m.role, content: [{ type: 'text', text: m.content },
+              ...images.map(im => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.base64}` } }))] }
+          : m)
+        : messages;
       const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
         signal,
@@ -110,9 +125,9 @@ function openAICompatible(cfg: {
           ...cfg.extraHeaders,
         },
         body: JSON.stringify({
-          model: cfg.model,
+          model: images?.length ? cfg.visionModel : cfg.model,
           max_tokens: maxTokens,
-          messages: [{ role: 'system', content: system }, ...messages],
+          messages: [{ role: 'system', content: system }, ...withImages],
         }),
       });
 
@@ -143,7 +158,15 @@ function anthropicProvider(): AIProvider {
   return {
     name: 'anthropic',
     configured: Boolean(apiKey),
-    async complete({ system, messages, maxTokens, signal }) {
+    vision: true,
+    async complete({ system, messages, maxTokens, signal, images }) {
+      const withImages = images?.length
+        ? messages.map((m, i) => i === messages.length - 1 && m.role === 'user'
+          ? { role: m.role, content: [
+              ...images.map(im => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } })),
+              { type: 'text', text: m.content }] }
+          : m)
+        : messages;
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         signal,
@@ -156,7 +179,7 @@ function anthropicProvider(): AIProvider {
           model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6',
           max_tokens: maxTokens,
           system,
-          messages,
+          messages: withImages,
         }),
       });
 
@@ -196,6 +219,9 @@ export function buildChain(): AIProvider[] {
       // default is a free model; `:free` is what makes it free, and dropping
       // that suffix silently starts charging.
       model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free',
+      // The default model is text-only. Screenshots go to Gemini unless a
+      // vision model is named here.
+      visionModel: process.env.OPENROUTER_VISION_MODEL || undefined,
       extraHeaders: {
         'HTTP-Referer': 'https://withsignal.agency',
         'X-Title': 'Signal Agency',
@@ -210,6 +236,8 @@ export function buildChain(): AIProvider[] {
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
       apiKey: process.env.GEMINI_API_KEY,
       model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      // Flash reads images, so it doubles as the vision model.
+      visionModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     }),
     // Any other OpenAI-compatible endpoint, if configured:
     // NVIDIA NIM (https://integrate.api.nvidia.com/v1), Groq, Together.
@@ -243,10 +271,12 @@ export async function complete(opts: {
   system: string;
   messages: AIMessage[];
   maxTokens?: number;
+  /** Images for the last user message. Only vision-capable providers are tried. */
+  images?: AIImage[];
 }): Promise<CompletionResult> {
-  const chain = buildChain();
+  const chain = buildChain().filter(p => !opts.images?.length || p.vision);
   if (chain.length === 0) {
-    throw Object.assign(new Error('No AI provider is configured.'), { status: 503 });
+    throw Object.assign(new Error(opts.images?.length ? 'No AI provider that reads images is configured.' : 'No AI provider is configured.'), { status: 503 });
   }
 
   const attempted: string[] = [];
@@ -265,6 +295,7 @@ export async function complete(opts: {
         messages: opts.messages,
         maxTokens: opts.maxTokens ?? 1500,
         signal: controller.signal,
+        images: opts.images,
       });
       clearTimeout(timer);
       if (attempted.length > 1) {

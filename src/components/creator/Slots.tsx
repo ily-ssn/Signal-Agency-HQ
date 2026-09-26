@@ -13,6 +13,8 @@ import {
   listMySlots, saveSlot, cancelSlot, measureSlot, SLOT_FORMATS, formatLabel, platformOf, forecastText, slotDate,
   measurableFrom, outcome, views, COMMERCIAL_FORMATS, commercialLabel, type Slot, type SlotFormat, type CommercialFormat,
 } from '../../lib/slots';
+import AiPanel from '../shared/AiPanel';
+import { creatorAi } from '../../lib/creatorAi';
 
 const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 18 };
 const input: CSSProperties = {
@@ -29,8 +31,15 @@ const today = () => new Date().toISOString().slice(0, 10);
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/[^0-9]/g, '')) || 0));
 
-function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
-  const [f, setF] = useState({ format: 'tiktok_video' as SlotFormat, date: '', concept: '', category: '', commercial: 'open' as CommercialFormat, low: '', high: '', open: true, price: '' });
+function Planner({ onSaved, seed, pastViews }: {
+  onSaved: (s: Slot) => void;
+  /** A concept picked from the ideas panel; each pick carries a fresh n. */
+  seed?: { concept: string; n: number } | null;
+  /** Their real measured views, for the forecast — from data, never AI. */
+  pastViews?: { n: number; low: number; high: number } | null;
+}) {
+  const [f, setF] = useState({ format: 'tiktok_video' as SlotFormat, date: '', concept: seed?.concept ?? '', category: '', commercial: 'open' as CommercialFormat, low: '', high: '', open: true, price: '' });
+  useEffect(() => { if (seed) setF(prev => ({ ...prev, concept: seed.concept.slice(0, 140) })); }, [seed]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e: FormEvent) {
@@ -76,6 +85,11 @@ function Planner({ onSaved }: { onSaved: (s: Slot) => void }) {
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
         Views you expect at 7 days. Honest beats high: your track record shows how often you land inside your own range.
       </p>
+      {pastViews && (
+        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+          Your last {pastViews.n} measured posts: {views(pastViews.low)}–{views(pastViews.high)} views
+        </p>
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 14, color: 'var(--text-primary)', cursor: 'pointer' }}>
           <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> Open to a brand partner
@@ -176,6 +190,7 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
 export default function Slots({ user }: { user: Profile }) {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [seed, setSeed] = useState<{ concept: string; n: number } | null>(null);
   useEffect(() => { void listMySlots(user.id).then(setSlots); }, [user.id]);
 
   const groups = useMemo(() => {
@@ -191,6 +206,28 @@ export default function Slots({ user }: { user: Profile }) {
     const m = groups.measured;
     return m.length ? { n: m.length, hit: m.filter(s => outcome(s) === 'in_range').length } : null;
   }, [groups.measured]);
+
+  // Real past views (not AI): the range of their most recent measured posts.
+  const pastViews = useMemo(() => {
+    const m = (slots ?? []).filter(s => s.status === 'measured' && s.actual_views != null)
+      .sort((a, b) => b.goes_live_on.localeCompare(a.goes_live_on)).slice(0, 10);
+    if (m.length < 2) return null;
+    const v = m.map(s => s.actual_views as number);
+    return { n: m.length, low: Math.min(...v), high: Math.max(...v) };
+  }, [slots]);
+
+  function suggestIdeas() {
+    const all = slots ?? [];
+    const counts = new Map<string, number>();
+    for (const s of all) counts.set(platformOf(s.format), (counts.get(platformOf(s.format)) ?? 0) + 1);
+    const platform = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const recent = all.filter(s => s.status === 'posted' || s.status === 'measured')
+      .sort((a, b) => b.goes_live_on.localeCompare(a.goes_live_on)).slice(0, 10)
+      .map(s => ({ concept: s.concept, views: s.actual_views }));
+    return creatorAi<{ ideas: { concept: string; why: string }[] }>('slot_ideas', {
+      ...(user.niche ? { niche: user.niche } : {}), ...(platform ? { platform } : {}), recent,
+    });
+  }
 
   const replace = (s: Slot) => setSlots(prev => {
     const list = prev ?? [];
@@ -223,8 +260,32 @@ export default function Slots({ user }: { user: Profile }) {
         )}
       </header>
 
-      {planning ? <Planner onSaved={s => { replace(s); setPlanning(false); }} />
+      {planning ? <Planner seed={seed} pastViews={pastViews} onSaved={s => { replace(s); setPlanning(false); setSeed(null); }} />
         : <div><button type="button" style={btn(true)} onClick={() => setPlanning(true)}><CalendarClock size={15} /> Plan a slot</button></div>}
+
+      {slots !== null && (
+        <AiPanel<{ ideas: { concept: string; why: string }[] }> title="Ideas for your next slots" action="Suggest ideas" run={suggestIdeas}
+          note="AI can get things wrong — ideas only. Your forecast is yours to set.">
+          {d => (
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
+              {d.ideas.map((idea, i) => (
+                <li key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{idea.concept}</strong>
+                    {idea.why && <><br /><span style={{ fontSize: 13 }}>{idea.why}</span></>}
+                  </span>
+                  <button type="button" onClick={() => { setSeed({ concept: idea.concept, n: Date.now() }); setPlanning(true); }}
+                    aria-label={`Use this idea: ${idea.concept}`}
+                    style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent',
+                             color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Use this
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AiPanel>
+      )}
 
       {slots === null && <div className="skeleton" style={{ height: 160, borderRadius: 18 }} />}
       {slots?.length === 0 && !planning && (

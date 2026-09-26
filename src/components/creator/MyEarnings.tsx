@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  DollarSign, TrendingUp, Clock, BarChart2, Filter, Sparkles,
+  DollarSign, TrendingUp, Clock, BarChart2, Filter, CalendarClock,
 } from 'lucide-react';
-import { generateWithBrain, OFFLINE_NOTE } from '../../lib/brain';
+import { whenPaid } from '../../lib/creatorAi';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
@@ -198,8 +198,6 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
 // ── Main component ────────────────────────────────────────────
 export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
-  const [forecastText, setForecastText] = useState('');
-  const [forecastLoading, setForecastLoading] = useState(false);
   const [allDeals, setAllDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   // The actual payment records (022). The figures above are what the deals
@@ -216,24 +214,6 @@ export default function MyEarnings({ user }: Props) {
     getMyPayouts(user.id).then(p => { if (!cancelled) setPayouts(p); });
     return () => { cancelled = true; };
   }, [user.id]);
-
-  async function handleForecast(earned: number, pending: number, pipeline: number, avg: number, closed: number, total: number) {
-    setForecastLoading(true);
-    setForecastText('');
-    try {
-      const res = await generateWithBrain(
-        `Creator earnings summary: Total earned £${earned.toLocaleString()}, pending £${pending.toLocaleString()}, pipeline £${pipeline.toLocaleString()}, avg deal £${avg.toLocaleString()}, ${closed} closed deals, ${total} total deals. Niche: ${user.niche ?? 'lifestyle'}. Forecast earnings for the next 3 months and give 2 specific actions to increase deal value.`,
-        user
-      );
-      // A forecast of somebody's money must not be a pre-written paragraph
-      // wearing the same clothes as live analysis.
-      setForecastText(res.offline ? `${OFFLINE_NOTE}\n\n${res.text}` : res.text);
-    } catch {
-      setForecastText('Unable to load forecast right now.');
-    } finally {
-      setForecastLoading(false);
-    }
-  }
 
   // Sort by created_at desc
   const sortedDeals = [...allDeals].sort(
@@ -275,6 +255,12 @@ export default function MyEarnings({ user }: Props) {
     monthMap.set(key, (monthMap.get(key) ?? 0) + deal.creator_payout);
   }
   const chartData = Array.from(monthMap.entries()).map(([month, total]) => ({ month, total }));
+
+  // "When do I get paid?" — whenPaid is a plain function over the records.
+  const paidLines = whenPaid(payouts.map(p => ({
+    status: p.status, net_pence: p.net_pence, currency: p.currency, due_on: p.due_on ?? null, sent_at: p.sent_at,
+    campaign: allDeals.find(d => d.id === p.campaign_creator_id)?.brand_name ?? null,
+  })));
 
   // Agency commission — use first deal's pct as representative (all demo deals are 20%)
   const commissionPct = allDeals[0]?.agency_commission_pct ?? 20;
@@ -558,41 +544,22 @@ export default function MyEarnings({ user }: Props) {
         of deal value
       </div>
 
-      {/* AI Earnings Forecast */}
+      {/* When do I get paid? — read straight off the payout records, never
+          guessed. (An AI earnings forecast used to sit here; it invented
+          figures about the creator's money, so it was removed.) */}
       <div className="card-border p-4 rounded-2xl">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles size={14} style={{ color: 'var(--accent-text)' }} />
-            <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-faint)' }}>
-              Earnings Forecast
-            </span>
-          </div>
-          <button
-            onClick={() => handleForecast(totalEarned, totalPending, totalPipeline, avgDealValue, closedDeals.length, allDeals.length)}
-            disabled={forecastLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-opacity disabled:opacity-50"
-            style={{ background: 'rgba(207,247,35,0.15)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.25)' }}
-          >
-            <span>✦</span> {forecastLoading ? 'Thinking…' : forecastText ? 'Refresh' : 'Forecast'}
-          </button>
+        <div className="flex items-center gap-2 mb-3">
+          <CalendarClock size={14} aria-hidden style={{ color: 'var(--text-faint)' }} />
+          <h2 className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-faint)', margin: 0 }}>
+            When do I get paid?
+          </h2>
         </div>
-        {forecastLoading && !forecastText && (
-          <div className="space-y-2">
-            {[1,2,3].map(i => <div key={i} className="h-3 rounded-full animate-pulse" style={{ background: 'var(--bg-elevated)', width: `${90-i*10}%` }} />)}
-          </div>
-        )}
-        {forecastText && (
-          <div className="rounded-xl p-3" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold" style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
-              <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Signal AI</span>
-            </div>
-            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>{forecastText}</p>
-          </div>
-        )}
-        {!forecastLoading && !forecastText && (
-          <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Get a 3-month earnings forecast based on your pipeline data.</p>
-        )}
+        <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
+          {paidLines.map((line, i) => <li key={i}>{line}</li>)}
+        </ul>
+        <p className="text-xs" style={{ color: 'var(--text-faint)', margin: '10px 0 0' }}>
+          From Signal&rsquo;s payment records. Due dates come from your agreement.
+        </p>
       </div>
 
       <div className="mobile-nav-pad" />
