@@ -238,7 +238,7 @@ export default function Performance({ user, onNavigate }: Props) {
                 {p.best.url && (
                   <a href={p.best.url} target="_blank" rel="noreferrer" style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: S[3],
-                    fontSize: 13, fontWeight: 600, color: D.accent, textDecoration: 'none',
+                    fontSize: 13, fontWeight: 600, color: D.accentText, textDecoration: 'none',
                   }}>
                     <ExternalLink size={13} strokeWidth={2} aria-hidden /> Open it
                   </a>

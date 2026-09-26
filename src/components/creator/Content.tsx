@@ -128,7 +128,7 @@ function DeliverableCard({ item, onOpen }: { key?: React.Key; item: DeliverableI
             href={item.liveUrl} target="_blank" rel="noreferrer"
             onClick={e => e.stopPropagation()}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5,
-                     fontSize: 12.5, color: D.accent, fontWeight: 600, textDecoration: 'none' }}
+                     fontSize: 12.5, color: D.accentText, fontWeight: 600, textDecoration: 'none' }}
           >
             <ExternalLink size={13} strokeWidth={2} aria-hidden /> See it live
           </a>

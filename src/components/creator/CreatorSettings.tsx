@@ -691,7 +691,7 @@ function ProfileStrengthCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
       className="glass-card rounded-2xl overflow-hidden mb-6"
-      style={{ border: `1px solid ${barColor}33` }}
+      style={{ border: `1px solid color-mix(in srgb, ${barColor} 20%, transparent)` }}
     >
       {/* Animated progress bar */}
       <div style={{ height: 4, background: 'rgba(255,255,255,0.06)' }}>

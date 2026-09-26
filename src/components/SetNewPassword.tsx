@@ -88,7 +88,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
       aria-modal="true"
       aria-label="Set a new password"
       style={{
-        position: 'fixed', inset: 0, zIndex: 200, isolation: 'isolate',
+        position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', isolation: 'isolate',
         background: 'var(--bg-base)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 'var(--s-6)',

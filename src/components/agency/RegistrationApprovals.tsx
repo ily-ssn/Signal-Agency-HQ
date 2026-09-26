@@ -323,7 +323,7 @@ export default function RegistrationApprovals({ user }: Props) {
                     {/* Still waiting on Signal: how long, amber after two days. */}
                     {(reg.status === 'pending' || reg.status === 'under_review') && (() => {
                       const w = waitingLabel((reg as { submitted_at?: string | null }).submitted_at ?? reg.created_at);
-                      return <div className="text-[10px] font-bold" style={{ color: w.late ? '#f5a524' : 'var(--text-faint)' }}>{w.text}</div>;
+                      return <div className="text-[10px] font-bold" style={{ color: w.late ? 'var(--warning)' : 'var(--text-faint)' }}>{w.text}</div>;
                     })()}
                     <div
                       className="text-[10px] font-semibold mt-0.5 px-1.5 py-0.5 rounded"
@@ -394,7 +394,7 @@ export default function RegistrationApprovals({ user }: Props) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 50 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 'var(--z-dialog)' }}
               onClick={() => setRejectId(null)}
             />
             <motion.div
@@ -404,7 +404,7 @@ export default function RegistrationApprovals({ user }: Props) {
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               style={{
                 position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)',
-                width: 'min(90vw, 440px)', zIndex: 51,
+                width: 'min(90vw, 440px)', zIndex: 'var(--z-dialog)',
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-hi)',
                 borderRadius: 20, padding: 24,

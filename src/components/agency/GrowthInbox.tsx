@@ -34,9 +34,9 @@ import { usePresenceRecord } from './presence';
 interface Props { user: Profile }
 
 const STATUS_TONE: Record<GrowthRequest['status'], string> = {
-  open: '#f5a524',
+  open: 'var(--warning)',
   in_progress: '#3987e5',
-  answered: '#3ecf8e',
+  answered: 'var(--success)',
   closed: 'rgba(255,255,255,0.38)',
 };
 
@@ -57,7 +57,7 @@ function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
   return (
     <span style={{
       fontSize: 11, fontWeight: 700, letterSpacing: '0.03em', color: tone,
-      background: 'rgba(255,255,255,0.04)', border: `1px solid ${tone}44`,
+      background: 'rgba(255,255,255,0.04)', border: `1px solid color-mix(in srgb, ${tone} 27%, transparent)`,
       padding: '3px 9px', borderRadius: R.pill, whiteSpace: 'nowrap',
     }}>
       {children}
@@ -179,7 +179,7 @@ export default function GrowthInbox({ user }: Props) {
       </header>
 
       {error && (
-        <p role="alert" style={{ fontSize: 13.5, color: '#f0685e', margin: `0 0 ${S[4]}px` }}>{error}</p>
+        <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: `0 0 ${S[4]}px` }}>{error}</p>
       )}
 
       {loading ? (

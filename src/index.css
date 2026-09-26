@@ -59,6 +59,28 @@
      colour has to clear the bar on the surface it actually sits on. */
   --danger:  #fa7268;
 
+  /* Surfaces the form and dashboard kits (formKit F, dashKit D) are built
+     on. They were hard-coded dark hex in those files, so every page built
+     with them ignored light mode. One palette now, defined here only. */
+  --surface-card:  #17171c;
+  --surface-inset: #101014;
+  --surface-hover: #1c1c22;
+  --page:          #0b0b0e;
+  --text-dim:      rgba(244,244,242,0.62);
+  --line:          rgba(255,255,255,0.08);
+  --line-hi:       rgba(255,255,255,0.18);
+
+  /* One stacking scale, lowest to highest. Components used seventeen
+     different numbers, and the feedback dialog (70) opened underneath the
+     notification dropdown (100). */
+  --z-sticky:   30;   /* headers, bulk bars */
+  --z-popover:  100;  /* menus, dropdowns, pickers */
+  --z-drawer:   200;  /* side panels over a page */
+  --z-banner:   890;  /* connection status */
+  --z-dialog:   950;  /* modal dialogs, command palette */
+  --z-auth:     980;  /* lock screen, MFA, password reset */
+  --z-toast:    1000; /* always readable, even over a dialog */
+
   /* ── Radius ── the site is editorial: tight corners, hairline rules.
      A 20px radius on a data card reads consumer-app, not agency. */
   --r-xs: 2px;
@@ -206,6 +228,27 @@ button, a, [role="button"] {
   --success: #12805c;
   --warning: #a35c00;
   --danger:  #b42318;
+
+  --surface-card:  #ffffff;
+  --surface-inset: #f7f6f2;
+  --surface-hover: #efeee9;
+  --page:          #f4f3ef;
+  --text-dim:      rgba(10,10,10,0.66);
+  --line:          rgba(10,10,10,0.09);
+  --line-hi:       rgba(10,10,10,0.18);
+}
+
+/* Screens designed dark on purpose (the application flow) keep the dark
+   palette whatever theme the person last picked in the dashboard. */
+[data-theme="light"] .force-dark {
+  --bg-base: #0a0a0a; --bg-surface: rgba(255,255,255,0.04); --bg-elevated: rgba(255,255,255,0.07);
+  --border: rgba(255,255,255,0.08); --border-hi: rgba(255,255,255,0.14);
+  --text-primary: #f7f7f5; --text-secondary: rgba(247,247,245,0.72); --text-faint: rgba(247,247,245,0.55);
+  --accent-dim: rgba(207,247,35,0.12); --accent-text: #cff723;
+  --success: #3ecf8e; --warning: #f5a524; --danger: #fa7268;
+  --surface-card: #17171c; --surface-inset: #101014; --surface-hover: #1c1c22; --page: #0b0b0e;
+  --text-dim: rgba(244,244,242,0.62); --line: rgba(255,255,255,0.08); --line-hi: rgba(255,255,255,0.18);
+  color-scheme: dark;
 }
 
 [data-theme="light"] body,
@@ -269,7 +312,7 @@ button, a, [role="button"] {
   border-radius: 2px;
   pointer-events: none;
   animation: confetti-fall linear forwards;
-  z-index: 9999;
+  z-index: var(--z-toast);
 }
 
 /* ── Activity ticker ────────────────────────────────────────── */
@@ -343,7 +386,7 @@ button, a, [role="button"] {
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 50;
+  z-index: var(--z-sticky);
   /* Paired with `md:hidden`, so display is deliberately left to the utility
      — see the note on .ios-header. */
   align-items: center;
@@ -386,7 +429,7 @@ button, a, [role="button"] {
 .ios-header {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: var(--z-sticky);
   /* NO `display` here. This class is always paired with Tailwind's
      `md:hidden`, and because index.css is imported after the utilities, a
      `display: flex` on this selector wins the cascade at equal specificity —
@@ -432,7 +475,7 @@ button, a, [role="button"] {
 .bottom-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-dialog);
   background: rgba(0,0,0,0.6);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -443,7 +486,7 @@ button, a, [role="button"] {
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 61;
+  z-index: calc(var(--z-dialog) + 1);
   background: #111118;
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
@@ -644,4 +687,15 @@ button, a, [role="button"] {
   .support-inbox {
     grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
   }
+}
+
+/* The tab bar and mobile header were ink in both themes, so on paper they
+   read as a dark slab with the page showing through. */
+[data-theme="light"] .tab-bar {
+  background: rgba(244,243,239,0.92) !important;
+  border-top-color: rgba(10,10,10,0.08);
+}
+[data-theme="light"] .ios-header {
+  background: rgba(244,243,239,0.86);
+  border-bottom-color: rgba(10,10,10,0.08);
 }

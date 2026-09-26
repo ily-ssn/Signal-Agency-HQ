@@ -487,7 +487,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
                 fontSize: 13, fontWeight: isActive ? 700 : 500,
                 display: 'flex', alignItems: 'center', gap: 6,
-                transition: 'all 0.15s',
+                transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
               }}
             >
               {tab.label}
@@ -512,7 +512,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             color: unreadOnly ? 'var(--on-accent)' : 'var(--text-secondary)',
             border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
             fontSize: 13, fontWeight: unreadOnly ? 700 : 500,
-            display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.15s',
+            display: 'flex', alignItems: 'center', gap: 6, transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
           }}
         >
           Unread
@@ -593,7 +593,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 fontWeight: 500,
                 color: 'var(--text-secondary)',
                 cursor: 'pointer',
-                transition: 'all 0.15s',
+                transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
               }}
               onMouseEnter={(e) => {
                 (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';

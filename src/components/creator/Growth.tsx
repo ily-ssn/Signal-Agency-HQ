@@ -281,7 +281,7 @@ export default function Growth({ user, onNavigate }: Props) {
               <button
                 onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}
                 style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                         fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accent }}
+                         fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accentText }}
               >
                 Try again
               </button>
@@ -317,7 +317,7 @@ export default function Growth({ user, onNavigate }: Props) {
                     }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6,
                                      fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
-                                     textTransform: 'uppercase', color: D.accent }}>
+                                     textTransform: 'uppercase', color: D.accentText }}>
                         <MessageSquare size={11} strokeWidth={2.4} aria-hidden /> Signal
                       </span>
                       <p style={{ fontSize: 14, color: D.dim, margin: '7px 0 0', lineHeight: 1.65 }}>
@@ -337,7 +337,7 @@ export default function Growth({ user, onNavigate }: Props) {
         <button
           onClick={() => onNavigate?.('support')}
           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-                   fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accent }}
+                   fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accentText }}
         >
           Support handles that
         </button>.

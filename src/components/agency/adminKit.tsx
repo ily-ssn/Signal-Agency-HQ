@@ -78,7 +78,7 @@ export function SavedReplyPicker({ current, name, onInsert }: { current: string;
       )}
       {open && (
         <div role="listbox" aria-label="Saved replies" style={{
-          position: 'absolute', top: 38, left: 0, zIndex: 60, width: 'min(360px, 85vw)', maxHeight: 320, overflowY: 'auto',
+          position: 'absolute', top: 38, left: 0, zIndex: 'var(--z-popover)', width: 'min(360px, 85vw)', maxHeight: 320, overflowY: 'auto',
           borderRadius: 16, background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', boxShadow: '0 16px 40px rgba(0,0,0,0.35)', padding: 6,
         }}>
           {replies === null && <p style={{ margin: 0, padding: 12, fontSize: 13, color: 'var(--text-faint)' }}>Loading…</p>}
@@ -323,7 +323,7 @@ export function BulkBar({ count, onClear, children }: { count: number; onClear: 
   if (count === 0) return null;
   return (
     <div role="region" aria-label="Bulk actions" style={{
-      position: 'sticky', bottom: 16, zIndex: 40, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+      position: 'sticky', bottom: 16, zIndex: 'var(--z-sticky)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
       margin: 'var(--s-3) 0', padding: '10px 14px', borderRadius: 16, background: 'var(--bg-elevated)',
       border: '1px solid var(--border-hi)', boxShadow: '0 12px 32px rgba(0,0,0,0.35)',
     }}>

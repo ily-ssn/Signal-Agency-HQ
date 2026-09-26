@@ -165,7 +165,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         // Above the app's own layers (tab bar 50, notification panel 100) and
         // a documented number rather than an arms race. `isolation` keeps
         // every z-index inside this overlay local to it.
-        zIndex: 200, isolation: 'isolate',
+        zIndex: 'var(--z-auth)', isolation: 'isolate',
         background: 'var(--bg-base)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 'var(--s-6)',

@@ -233,7 +233,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     // taller than its container overflows above the start edge as well as
     // below it, and that half cannot be scrolled to. That is why the heading
     // was cut off — at every window height where the form did not fit.
-    <div style={{
+    <div className="force-dark" style={{
       height: '100svh', maxHeight: '100svh', width: '100%',
       background: C.page, color: C.text,
       display: 'flex', flexDirection: 'column', alignItems: 'center',

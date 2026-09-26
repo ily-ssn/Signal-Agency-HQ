@@ -71,14 +71,14 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
           <span style={{ fontSize: 12.5, color: F.faint }}>
             {counts.verified} verified · {counts.unverified} unchecked · {counts.needs} need updating
             {counts.last && <> · last checked {formatDay(counts.last)}</>}
-            {counts.stale > 0 && <span style={{ color: '#f5a524' }}> · {counts.stale} due a refresh</span>}
+            {counts.stale > 0 && <span style={{ color: 'var(--warning)' }}> · {counts.stale} due a refresh</span>}
           </span>
         )}
       </div>
 
       {state === 'loading' && <p style={{ fontSize: 13, color: F.faint }}>Loading…</p>}
       {state === 'error' && (
-        <p role="alert" style={{ fontSize: 13, color: '#f0685e' }}>
+        <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>
           Could not load analytics. <button onClick={() => { setState('loading'); void load(); }} style={{ ...btn(), minHeight: 28 }}>Try again</button>
         </p>
       )}
@@ -87,7 +87,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
         <div style={{ display: 'grid', gap: S[4] }}>
           {open.length > 0 && (
             <div style={{ display: 'grid', gap: S[3] }}>
-              <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#f5a524', margin: 0 }}>
+              <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--warning)', margin: 0 }}>
                 Waiting for review · {open.length}
               </p>
               {open.map(e => (
@@ -118,7 +118,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
                 {past.map(e => (
                   <li key={e.id} style={{ fontSize: 12.5, color: F.dim, display: 'flex', gap: S[2], flexWrap: 'wrap', alignItems: 'center' }}>
                     <span title={formatDay(e.created_at)}>{platformDef(e.platform).label} · {relTime(e.created_at)}</span>
-                    <span style={{ color: e.status === 'accepted' ? '#3ecf8e' : '#f0685e', fontWeight: 700 }}>
+                    <span style={{ color: e.status === 'accepted' ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
                       {e.status === 'accepted' ? 'Accepted' : e.status === 'rejected' ? 'Rejected' : 'More requested'}
                     </span>
                     {e.reviewed_by && names[e.reviewed_by] && <span style={{ color: F.faint }}>by {names[e.reviewed_by]}</span>}
@@ -143,7 +143,7 @@ function OpenFile({ path, label = 'Open file' }: { path: string; label?: string 
       const url = await evidenceUrl(path);
       setBusy(false);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    }} style={{ background: 'none', border: 'none', padding: 0, color: F.accent, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+    }} style={{ background: 'none', border: 'none', padding: 0, color: F.accentText, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
       {label} <ExternalLink size={12} aria-hidden />
     </button>
   );
@@ -208,7 +208,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
             {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }} title={formatDay(ev.created_at)}>· sent {relTime(ev.created_at)}</span>
           </p>
           {(() => { const w = waitingLabel(ev.created_at); return w.late
-            ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: '#f5a524', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 99 }}>{w.text}</span>
+            ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: 'var(--warning)', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 99 }}>{w.text}</span>
             : null; })()}
           {ev.note && <p style={{ margin: 0, fontSize: 12.5, color: F.dim }}>“{ev.note}”</p>}
           <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>Confirm each figure matches the screenshot — correct it if not.</p>
@@ -235,7 +235,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
           </motion.div>
         )}
       </AnimatePresence>
-      {error && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: '#f0685e' }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: 'var(--danger)' }}>{error}</p>}
 
       <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap' }}>
         {mode ? (
@@ -291,7 +291,7 @@ function FigureRow({ m, name, onDone }: { key?: React.Key; m: CreatorMetric; nam
           {name ? `by ${name}` : ''}{m.verified_evidence_id ? ' · from submitted evidence' : ' · checked without evidence'}
         </span>
       )}
-      {m.status === 'needs_update' && m.review_note && <span style={{ fontSize: 12, color: '#f0685e' }}>{m.review_note}</span>}
+      {m.status === 'needs_update' && m.review_note && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{m.review_note}</span>}
       {flagging ? (
         <div style={{ display: 'flex', gap: S[2] }}>
           <input style={box} autoFocus value={note} onChange={e => setNote(e.target.value)} placeholder="What needs updating?" />

@@ -300,7 +300,7 @@ export default function CrmTable(p: Props) {
             border: `1px solid rgba(240,104,94,0.28)`, borderRadius: R.card,
             background: 'rgba(240,104,94,0.06)', padding: S[5], textAlign: 'center',
           }}>
-            <AlertCircle size={20} strokeWidth={1.8} aria-hidden style={{ color: '#f0685e' }} />
+            <AlertCircle size={20} strokeWidth={1.8} aria-hidden style={{ color: 'var(--danger)' }} />
             <p style={{ fontSize: 14.5, fontWeight: 600, color: F.text, margin: `${S[2]}px 0 0` }}>
               {p.error}
             </p>
@@ -472,9 +472,9 @@ export function Chip({ children, tone = 'quiet' }: {
 }) {
   const c = {
     quiet:   { fg: F.faint, bg: 'transparent',            br: F.line },
-    waiting: { fg: '#f5a524', bg: 'rgba(245,165,36,0.10)', br: 'rgba(245,165,36,0.24)' },
-    live:    { fg: '#3ecf8e', bg: 'rgba(62,207,142,0.10)', br: 'rgba(62,207,142,0.24)' },
-    late:    { fg: '#f0685e', bg: 'rgba(240,104,94,0.10)', br: 'rgba(240,104,94,0.26)' },
+    waiting: { fg: 'var(--warning)', bg: 'rgba(245,165,36,0.10)', br: 'rgba(245,165,36,0.24)' },
+    live:    { fg: 'var(--success)', bg: 'rgba(62,207,142,0.10)', br: 'rgba(62,207,142,0.24)' },
+    late:    { fg: 'var(--danger)', bg: 'rgba(240,104,94,0.10)', br: 'rgba(240,104,94,0.26)' },
   }[tone];
   return (
     <span style={{

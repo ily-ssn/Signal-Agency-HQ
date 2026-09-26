@@ -66,7 +66,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-labelledby="feedback-title" onClick={onClose}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 16 }}>
+          style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 16 }}>
           <motion.div onClick={e => e.stopPropagation()}
             initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}

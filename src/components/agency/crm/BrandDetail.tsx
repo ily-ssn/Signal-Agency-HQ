@@ -235,7 +235,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
             style={{
               height: 38, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
               background: saved ? 'rgba(62,207,142,0.18)' : dirty ? F.accent : F.raised,
-              color: saved ? '#3ecf8e' : dirty ? F.onAccent : F.faint,
+              color: saved ? 'var(--success)' : dirty ? F.onAccent : F.faint,
               fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
               cursor: dirty && !saving ? 'pointer' : 'default',
               display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -249,7 +249,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
         </div>
       </header>
 
-      {error && <p role="alert" style={{ fontSize: 13.5, color: '#f0685e', margin: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: 0 }}>{error}</p>}
 
       <Card title="Where this stands">
         <div>
@@ -298,7 +298,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
         </div>
         <Read label="Website" value={site && (
           <a href={site.startsWith('http') ? site : `https://${site}`} target="_blank" rel="noreferrer"
-             style={{ color: F.accent, textDecoration: 'none' }}>
+             style={{ color: F.accentText, textDecoration: 'none' }}>
             {site.replace(/^https?:\/\//, '')}
           </a>
         )} />

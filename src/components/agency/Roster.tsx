@@ -215,7 +215,7 @@ export default function Roster({ user }: Props) {
             <button
               onClick={() => { setQuery(''); setFilter('all'); setNiche(''); }}
               style={{
-                background: 'none', border: 'none', color: F.accent, cursor: 'pointer',
+                background: 'none', border: 'none', color: F.accentText, cursor: 'pointer',
                 fontFamily: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3,
               }}
             >
@@ -249,7 +249,7 @@ export default function Roster({ user }: Props) {
                   {toReview[c.id] > 0 && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
-                      color: '#f5a524', background: 'rgba(245,165,36,0.12)',
+                      color: 'var(--warning)', background: 'rgba(245,165,36,0.12)',
                       border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
                       {toReview[c.id]} to review
@@ -266,7 +266,7 @@ export default function Roster({ user }: Props) {
                   {c.approval_status !== 'approved' && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-                      color: '#f5a524', background: 'rgba(245,165,36,0.12)',
+                      color: 'var(--warning)', background: 'rgba(245,165,36,0.12)',
                       border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
                       {c.approval_status === 'rejected' ? 'Declined' : 'Pending'}
@@ -366,7 +366,7 @@ function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void
       aria-label={`${c.full_name} on the roster`}
       onClick={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.62)',
+        position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'rgba(0,0,0,0.62)',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: S[4],
       }}
     >
@@ -422,9 +422,9 @@ function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void
           </div>
         )}
 
-        <Row label="Email"><a href={`mailto:${c.email}`} style={{ color: F.accent }}>{c.email}</a></Row>
+        <Row label="Email"><a href={`mailto:${c.email}`} style={{ color: F.accentText }}>{c.email}</a></Row>
         <Row label="Phone">
-          {c.phone ? <a href={`tel:${c.phone}`} style={{ color: F.accent }}>{c.phone}</a> : <Val v={null} />}
+          {c.phone ? <a href={`tel:${c.phone}`} style={{ color: F.accentText }}>{c.phone}</a> : <Val v={null} />}
         </Row>
         <Row label="Based">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: S[2] }}>

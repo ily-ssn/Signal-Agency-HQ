@@ -207,7 +207,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           <>
             <p style={{
               fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-              color: D.accent, margin: `${S[2]}px 0 0`,
+              color: D.accentText, margin: `${S[2]}px 0 0`,
             }}>
               {next.eyebrow}{next.dueLabel ? ` · ${next.dueLabel}` : ''}
             </p>
@@ -467,7 +467,7 @@ function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => v
             background: 'rgba(207,247,35,0.10)', border: `1px solid rgba(207,247,35,0.25)`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accent }} />
+            <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accentText }} />
           </span>
           <div style={{ flex: 1, minWidth: 200 }}>
             <p style={{ fontSize: 15, fontWeight: 600, color: D.text, margin: 0 }}>Getting set up · {pct}%</p>

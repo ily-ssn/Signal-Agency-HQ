@@ -215,7 +215,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 50,
+          zIndex: 'var(--z-dialog)',
           background: 'rgba(0,0,0,0.7)',
           backdropFilter: 'blur(6px)',
           WebkitBackdropFilter: 'blur(6px)',
@@ -355,7 +355,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm }
           position: 'fixed',
           bottom: '1.5rem',
           right: '1.5rem',
-          zIndex: 60,
+          zIndex: 'var(--z-dialog)',
           display: 'flex',
           flexDirection: 'column',
           gap: '0.5rem',

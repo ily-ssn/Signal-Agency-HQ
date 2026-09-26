@@ -75,17 +75,6 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
             className="relative mb-7"
           >
             {/* Outer glow ring */}
-            <motion.div
-              animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.7, 0.4] }}
-              transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-              style={{
-                position: 'absolute',
-                inset: -12,
-                borderRadius: 36,
-                background: 'radial-gradient(circle, rgba(207,247,35,0.35) 0%, transparent 70%)',
-                pointerEvents: 'none',
-              }}
-            />
             <div
               className="w-24 h-24 rounded-3xl flex items-center justify-center relative"
               style={{ background: 'var(--accent)' }}
@@ -182,12 +171,6 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                   backdropFilter: 'blur(12px)',
                 }}
               >
-                {/* subtle corner glow */}
-                <div style={{
-                  position: 'absolute', top: 0, right: 0, width: 48, height: 48,
-                  background: `radial-gradient(circle at top right, ${f.bg}, transparent 70%)`,
-                  pointerEvents: 'none',
-                }} />
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center mb-3"
                   style={{ background: f.bg }}
@@ -209,33 +192,10 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
   ];
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)', zIndex: 100 }}>
+    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)', zIndex: 'var(--z-dialog)' }}>
 
       {/* Aurora background */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <motion.div
-          animate={{ scale: [1, 1.1, 1], opacity: [0.5, 0.8, 0.5] }}
-          transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-          style={{
-            position: 'absolute',
-            top: '-20%', left: '-10%',
-            width: '70%', height: '60%',
-            background: 'radial-gradient(ellipse, rgba(207,247,35,0.22) 0%, transparent 70%)',
-            borderRadius: '50%',
-          }}
-        />
-        <motion.div
-          animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.65, 0.4] }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
-          style={{
-            position: 'absolute',
-            bottom: '-20%', right: '-10%',
-            width: '60%', height: '60%',
-            // Acid, not sky blue — the wash was left over from the indigo palette.
-            background: 'radial-gradient(ellipse, rgba(207,247,35,0.10) 0%, transparent 70%)',
-            borderRadius: '50%',
-          }}
-        />
         {/* Particles */}
         {PARTICLES.map(p => (
           <motion.div

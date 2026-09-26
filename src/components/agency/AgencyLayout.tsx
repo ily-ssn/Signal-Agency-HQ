@@ -670,7 +670,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                       backdropFilter: 'blur(24px)',
                       WebkitBackdropFilter: 'blur(24px)',
                       boxShadow: '0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2)',
-                      zIndex: 100,
+                      zIndex: 'var(--z-popover)',
                     }}
                   >
                     {/* Header */}

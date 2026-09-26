@@ -437,7 +437,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
               href={mediaKitUrl(user.username)} target="_blank" rel="noreferrer"
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: S[4],
-                fontSize: 13.5, fontWeight: 600, color: D.accent, textDecoration: 'none',
+                fontSize: 13.5, fontWeight: 600, color: D.accentText, textDecoration: 'none',
               }}
             >
               <ExternalLink size={14} strokeWidth={2} aria-hidden />

@@ -120,7 +120,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
       aria-modal="true"
       aria-label="Two-factor authentication"
       style={{
-        position: 'fixed', inset: 0, zIndex: 190, isolation: 'isolate',
+        position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', isolation: 'isolate',
         background: 'var(--bg-base)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 'var(--s-6)',

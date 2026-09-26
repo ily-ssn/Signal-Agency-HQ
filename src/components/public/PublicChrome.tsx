@@ -177,7 +177,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
       // bar with left:0 AND translateX(-50%) and shifted it half a viewport
       // off-screen.
       style={{
-        zIndex: 50,
+        zIndex: 'var(--z-popover)',
         borderBottom: `1px solid ${scrolled ? 'var(--pub-ink-line-soft)' : 'transparent'}`,
         background: scrolled ? 'rgba(10,10,10,0.82)' : 'transparent',
         backdropFilter: scrolled ? 'blur(14px)' : 'none',
@@ -301,7 +301,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
               position: 'fixed',
               inset: 0,
               background: 'var(--pub-ink)',
-              zIndex: 60,
+              zIndex: 'var(--z-popover)',
               display: 'flex',
               flexDirection: 'column',
             }}

@@ -296,7 +296,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
             style={{
               height: 38, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
               background: saved ? 'rgba(62,207,142,0.18)' : dirty ? F.accent : F.raised,
-              color: saved ? '#3ecf8e' : dirty ? F.onAccent : F.faint,
+              color: saved ? 'var(--success)' : dirty ? F.onAccent : F.faint,
               fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
               cursor: dirty && !saving ? 'pointer' : 'default',
               display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -311,7 +311,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
       </header>
 
       {error && (
-        <p role="alert" style={{ fontSize: 13.5, color: '#f0685e', margin: 0 }}>{error}</p>
+        <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: 0 }}>{error}</p>
       )}
 
       {/* Whether this person actually has a Signal account. Said plainly,
@@ -367,7 +367,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
               </button>
             </>
           )}
-          {invite?.status === 'failed' && invite.last_error && <span style={{ fontSize: 12, color: '#f0685e' }}>Last attempt: {invite.last_error}</span>}
+          {invite?.status === 'failed' && invite.last_error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>Last attempt: {invite.last_error}</span>}
         </div>
       )}
 
@@ -441,7 +441,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
           str(rec, C.profileUrls).split(/[\s,]+/).filter(Boolean).map((u, i) => (
             <a key={i} href={u.startsWith('http') ? u : `https://${u}`}
                target="_blank" rel="noreferrer"
-               style={{ display: 'block', color: F.accent, textDecoration: 'none', fontSize: 13.5 }}>
+               style={{ display: 'block', color: F.accentText, textDecoration: 'none', fontSize: 13.5 }}>
               {u.replace(/^https?:\/\//, '')}
             </a>
           ))

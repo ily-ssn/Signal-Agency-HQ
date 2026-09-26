@@ -409,7 +409,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           <div role="status" aria-live="polite" style={{
             position: 'fixed', left: '50%', transform: 'translateX(-50%)',
             bottom: 'calc(var(--tab-bar-height, 64px) + env(safe-area-inset-bottom, 0px) + 16px)',
-            zIndex: 60, display: 'flex', alignItems: 'center', gap: 8,
+            zIndex: 'var(--z-drawer)', display: 'flex', alignItems: 'center', gap: 8,
             padding: '11px 18px', borderRadius: 999,
             background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
             boxShadow: '0 8px 30px rgba(0,0,0,0.25)',

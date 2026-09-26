@@ -128,7 +128,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
           {loadError ? (
             <p role="alert" style={{ fontSize: 13.5, color: D.bad, margin: 0 }}>
               Your analytics could not be loaded. <button onClick={() => { setLoading(true); void load(); }}
-                style={{ background: 'none', border: 'none', color: D.accent, cursor: 'pointer', fontWeight: 700, padding: 0, fontFamily: 'inherit' }}>Try again</button>
+                style={{ background: 'none', border: 'none', color: D.accentText, cursor: 'pointer', fontWeight: 700, padding: 0, fontFamily: 'inherit' }}>Try again</button>
             </p>
           ) : (
             <>
@@ -260,7 +260,7 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
         <>
           <label style={{ display: 'flex', alignItems: 'center', gap: S[3], padding: '14px 16px', borderRadius: 16, cursor: 'pointer',
                           border: `1px dashed ${file ? D.accent : D.lineHi}`, background: D.inset, transition: 'border-color 200ms' }}>
-            {file ? <FileText size={18} aria-hidden style={{ color: D.accent }} /> : <Upload size={18} aria-hidden style={{ color: D.faint }} />}
+            {file ? <FileText size={18} aria-hidden style={{ color: D.accentText }} /> : <Upload size={18} aria-hidden style={{ color: D.faint }} />}
             <span style={{ fontSize: 13.5, color: file ? D.text : D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {file ? file.name : 'Choose a screenshot or PDF (up to 10 MB)'}
             </span>

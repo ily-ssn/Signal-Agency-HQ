@@ -650,7 +650,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
   return (
     <div
       style={{
-        position: 'fixed', inset: 0, zIndex: 100, isolation: 'isolate',
+        position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', isolation: 'isolate',
         background: 'var(--bg-base)',
         display: 'flex', flexDirection: 'column', alignItems: 'center',
         padding: '28px 16px 56px', overflowY: 'auto',

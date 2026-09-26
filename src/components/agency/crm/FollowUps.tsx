@@ -213,7 +213,7 @@ export default function FollowUps({ onNavigate }: Props) {
       </header>
 
       {error && (
-        <p role="alert" style={{ fontSize: 13.5, color: '#f0685e', margin: `0 0 ${S[4]}px` }}>
+        <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: `0 0 ${S[4]}px` }}>
           {error}
         </p>
       )}

@@ -15,7 +15,7 @@
   --c-signal: #cff723;
 
   position: fixed;
-  z-index: 900;
+  z-index: var(--z-banner);
   inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px;
   isolation: isolate;
   box-sizing: border-box;

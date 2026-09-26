@@ -158,6 +158,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
 
   return (
     <div
+      className="force-dark"
       style={{
         minHeight: '100svh',
         background: 'var(--bg-base)',
@@ -170,15 +171,6 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
         overflow: 'hidden',
       }}
     >
-      {/* Ambient glow */}
-      <div style={{
-        position: 'fixed', top: -200, left: '50%', transform: 'translateX(-50%)',
-        width: 700, height: 500,
-        background: isRejected
-          ? 'radial-gradient(circle, rgba(240,68,56,0.12) 0%, transparent 70%)'
-          : 'radial-gradient(circle, rgba(207,247,35,0.15) 0%, transparent 70%)',
-        pointerEvents: 'none',
-      }} />
 
       <motion.div
         initial={{ opacity: 0, y: 28 }}

@@ -44,7 +44,7 @@ export default function Toaster() {
   const Icon = msg ? ICON[msg.tone] : Check;
   return (
     <div aria-live={msg?.tone === 'error' ? 'assertive' : 'polite'} role="status"
-      style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', zIndex: 880,
+      style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))', zIndex: 'var(--z-toast)',
                display: 'flex', justifyContent: 'center', pointerEvents: 'none', padding: '0 16px' }}>
       <AnimatePresence>
         {msg && (

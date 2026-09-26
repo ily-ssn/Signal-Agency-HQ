@@ -43,19 +43,20 @@ export const D = {
   /** The page behind everything. */
   canvas: F.page,
   /** A card. */
-  card: '#17171c',
+  card: F.surface,
   /** Something inside a card. */
-  inset: '#101014',
-  line: 'rgba(255,255,255,0.07)',
-  lineHi: 'rgba(255,255,255,0.14)',
+  inset: F.raised,
+  line: F.line,
+  lineHi: F.lineHi,
   text: F.text,
   dim: F.dim,
   faint: F.faint,
   accent: F.accent,
+  accentText: F.accentText,
   onAccent: F.onAccent,
-  ok: '#3ecf8e',
-  warn: '#f5a524',
-  bad: '#f0685e',
+  ok: F.ok,
+  warn: F.warn,
+  bad: F.danger,
 } as const;
 
 /**
@@ -588,7 +589,7 @@ export function PageHead({ eyebrow, title, lede, action }: {
         {eyebrow && (
           <p style={{
             fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-            color: D.accent, margin: 0,
+            color: D.accentText, margin: 0,
           }}>
             {eyebrow}
           </p>

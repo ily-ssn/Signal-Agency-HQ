@@ -38,9 +38,9 @@ const KIND_LABEL: Record<BugReport['kind'], string> = {
 };
 
 const KIND_TONE: Record<BugReport['kind'], string> = {
-  crash: '#f0685e',
-  error: '#f5a524',
-  feedback: '#3ecf8e',
+  crash: 'var(--danger)',
+  error: 'var(--warning)',
+  feedback: 'var(--success)',
 };
 
 function when(iso: string): string {
@@ -256,7 +256,7 @@ export default function Bugs({ user }: Props) {
             {rows.length === 0 ? 'Nothing has broken. Long may it last.' : filter === 'open' ? 'Every report has been dealt with.' : 'Nothing in that state.'}
           </p>
           {rows.length > 0 && filter !== 'all' && (
-            <button onClick={() => setFilter('all')} style={{ ...bulkButton, color: F.accent }}>Show all {rows.length} reports</button>
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, color: F.accentText }}>Show all {rows.length} reports</button>
           )}
         </div>
       ) : (
@@ -293,13 +293,13 @@ export default function Bugs({ user }: Props) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap', marginBottom: 3 }}>
                       <span style={{
                         fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-                        color: KIND_TONE[r.kind], border: `1px solid ${KIND_TONE[r.kind]}33`,
-                        background: `${KIND_TONE[r.kind]}14`, padding: '2px 7px', borderRadius: R.pill,
+                        color: KIND_TONE[r.kind], border: `1px solid color-mix(in srgb, ${KIND_TONE[r.kind]} 20%, transparent)`,
+                        background: `color-mix(in srgb, ${KIND_TONE[r.kind]} 8%, transparent)`, padding: '2px 7px', borderRadius: R.pill,
                       }}>
                         {KIND_LABEL[r.kind]}
                       </span>
                       {r.status === 'new' && (
-                        <span style={{ fontSize: 10.5, fontWeight: 700, color: F.accent, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        <span style={{ fontSize: 10.5, fontWeight: 700, color: F.accentText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                           New
                         </span>
                       )}

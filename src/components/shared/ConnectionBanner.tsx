@@ -63,7 +63,7 @@ export default function ConnectionBanner() {
         <motion.div role="status" aria-live="polite"
           initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -40, opacity: 0 }}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          style={{ position: 'fixed', top: 'calc(8px + env(safe-area-inset-top, 0px))', left: 0, right: 0, zIndex: 890,
+          style={{ position: 'fixed', top: 'calc(8px + env(safe-area-inset-top, 0px))', left: 0, right: 0, zIndex: 'var(--z-banner)',
                    display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 560, padding: '9px 14px',
                         borderRadius: 14, background: '#17171c', border: '1px solid rgba(245,165,36,0.35)', color: '#f4f4f5',

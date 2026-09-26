@@ -31,20 +31,26 @@ import { COUNTRIES, DIAL_CODES, dialCode, flagUrl, citiesForCountryName, isoForC
 
 // ── Tokens ────────────────────────────────────────────────────
 
+// Every value is a theme variable from index.css — the one palette. These
+// were dark hex literals, which is why kit-built pages ignored light mode.
+// `accent` is a FILL; for accent-coloured text use `accentText`, which
+// stays legible on paper.
 export const F = {
-  page:     '#0b0b0e',
-  surface:  '#17171c',
-  raised:   '#101014',
-  hover:    '#1c1c22',
-  line:     'rgba(255,255,255,0.08)',
-  lineHi:   'rgba(255,255,255,0.18)',
-  text:     '#f4f4f2',
-  dim:      'rgba(244,244,242,0.62)',
-  faint:    'rgba(244,244,242,0.38)',
-  accent:   '#cff723',
-  onAccent: '#14140a',
-  danger:   '#f0685e',
-  ok:       '#3ecf8e',
+  page:       'var(--page)',
+  surface:    'var(--surface-card)',
+  raised:     'var(--surface-inset)',
+  hover:      'var(--surface-hover)',
+  line:       'var(--line)',
+  lineHi:     'var(--line-hi)',
+  text:       'var(--text-primary)',
+  dim:        'var(--text-dim)',
+  faint:      'var(--text-faint)',
+  accent:     'var(--accent)',
+  accentText: 'var(--accent-text)',
+  onAccent:   'var(--on-accent)',
+  danger:     'var(--danger)',
+  ok:         'var(--success)',
+  warn:       'var(--warning)',
 } as const;
 
 export const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48 } as const;
@@ -116,7 +122,7 @@ function Label({ htmlFor, children, hint, required }: {
         {required && (
           // A dot, not an asterisk: it reads as a mark rather than a footnote,
           // and the legend below says what it means in words.
-          <span aria-hidden style={{ color: F.accent, marginLeft: 6, fontSize: 15, lineHeight: 1 }}>•</span>
+          <span aria-hidden style={{ color: F.accentText, marginLeft: 6, fontSize: 15, lineHeight: 1 }}>•</span>
         )}
       </label>
       {hint && (
@@ -129,7 +135,7 @@ function Label({ htmlFor, children, hint, required }: {
 export function RequiredLegend() {
   return (
     <p style={{ fontSize: 12.5, color: F.faint, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-      <span aria-hidden style={{ color: F.accent, fontSize: 15, lineHeight: 1 }}>•</span>
+      <span aria-hidden style={{ color: F.accentText, fontSize: 15, lineHeight: 1 }}>•</span>
       Needed before this can go in.
     </p>
   );
