@@ -18,6 +18,7 @@ const notifs = [
     action_label: 'View opportunity', action_page: 'opportunities', action_id: '00000000-0000-4000-a000-0000000000f1', created_at: new Date(Date.now() - 60000).toISOString() },
 ];
 const writes = [];
+const deletes = [];
 const out = []; const check = (n, ok, d = '') => out.push([n, ok, d]);
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
@@ -38,6 +39,12 @@ async function open(path, viewport = { width: 1280, height: 860 }) {
     const req = r.request(); const url = new URL(req.url());
     const single = req.headers()['accept']?.includes('vnd.pgrst.object');
     const table = url.pathname.split('/').pop();
+    if (req.method() === 'DELETE' && table === 'notifications') {
+      const ids = (url.searchParams.get('id') ?? '').replace(/^in\.\(|\)$/g, '').split(',').filter(Boolean);
+      deletes.push(ids);
+      for (const id of ids) { const i = notifs.findIndex(n => n.id === id); if (i >= 0) notifs.splice(i, 1); }
+      return r.fulfill({ status: 204, body: '' });
+    }
     if (req.method() === 'PATCH' && table === 'notifications') {
       const ids = (url.searchParams.get('id') ?? '').replace(/^in\.\(|\)$/g, '').split(',').filter(Boolean);
       writes.push({ ids });
@@ -77,6 +84,40 @@ async function open(path, viewport = { width: 1280, height: 860 }) {
 {
   const { ctx, page } = await open('/dashboard/notifications', { width: 390, height: 844 });
   check('phone: no sideways scroll on notifications', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await ctx.close();
+}
+
+{
+  // Clear all, from the bell: Undo puts them back and nothing is deleted…
+  const U = '00000000-0000-4000-a000-0000000000a1', V = '00000000-0000-4000-a000-0000000000a2';
+  notifs.push({ id: U, user_id: A, type: 'info', title: 'Old one', message: 'x', is_read: true, created_at: new Date().toISOString() },
+              { id: V, user_id: A, type: 'info', title: 'Another', message: 'y', is_read: false, created_at: new Date().toISOString() });
+  const { ctx, page } = await open('/dashboard/home');
+  // The bell in the top bar (aria-label "Notifications, N unread"), not the sidebar link.
+  await page.locator('button[aria-label^="Notifications"]:visible').first().click();
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Clear all' }).first().click();
+  await page.waitForTimeout(900); // rows animate out
+  // In the dropdown (Home's own activity list refreshes on its next load).
+  const left = await page.getByText('Another', { exact: true }).evaluateAll(els => els.filter(e => e.getBoundingClientRect().top < 600 && e.offsetParent !== null).length);
+  check('clear all empties the list at once', left === 0 && (await page.getByText('All caught up').count()) >= 1, `still visible: ${left}`);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.waitForTimeout(5600);
+  check('undo puts them back, and nothing is deleted', deletes.length === 0 && (await page.getByText('Another', { exact: true }).count()) >= 1);
+  // …and without Undo they are deleted for real, so a refresh doesn't bring them back.
+  // (Clicking Undo in the toast closes the dropdown, so open it again.)
+  if (!(await page.getByRole('button', { name: 'Clear all' }).count())) {
+    await page.locator('button[aria-label^="Notifications"]:visible').first().click();
+    await page.waitForTimeout(400);
+  }
+  await page.getByRole('button', { name: 'Clear all' }).first().click();
+  await page.waitForTimeout(5800);
+  check('after five seconds they are deleted for real', deletes.length === 1 && deletes[0].includes(U) && deletes[0].includes(V));
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open('/dashboard/notifications');
+  check('the notifications page has Clear all too', (await page.getByRole('button', { name: 'Clear all' }).count()) === 1);
   await ctx.close();
 }
 

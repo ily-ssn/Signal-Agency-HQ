@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { withUndo } from './Toaster';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Bell,
@@ -398,12 +399,23 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
     void markNotificationsRead(user.id, unread).then(() => onChanged?.());
   }
 
-  function clearAllRead() {
-    setNotifications((prev) => prev.filter((n) => !n.is_read));
+  /**
+   * Clear all — DELETED, after five seconds to undo. It used to only hide the
+   * read ones on screen, so they all came back on the next visit.
+   */
+  function clearAll() {
+    const snapshot = notifications;
+    if (snapshot.length === 0) return;
+    setNotifications([]);
+    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+      const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+      if (ids.length && !(await deleteNotifications(user.id, ids))) setNotifications(snapshot);
+      else onChanged?.();
+    }, () => setNotifications(snapshot));
   }
 
   const hasMore = filteredNotifications.length > visibleCount;
-  const hasRead = notifications.some((n) => n.is_read);
+  const hasAny = notifications.length > 0;
 
   return (
     <div
@@ -450,16 +462,16 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             Mark all as read
           </button>
           <button
-            onClick={clearAllRead}
-            disabled={!hasRead}
+            onClick={clearAll}
+            disabled={!hasAny}
             style={{
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
-              borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 500,
-              color: !hasRead ? 'var(--text-faint)' : 'var(--text-secondary)',
-              cursor: !hasRead ? 'default' : 'pointer',
+              borderRadius: 999, minHeight: 36, padding: '0 14px', fontSize: 13, fontWeight: 600,
+              color: !hasAny ? 'var(--text-faint)' : 'var(--text-secondary)',
+              cursor: !hasAny ? 'default' : 'pointer',
             }}
           >
-            Clear read
+            Clear all
           </button>
         </div>
       </div>

@@ -14,10 +14,10 @@ import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { rememberPage } from '../../lib/sessionCache';
 import { useRoute, isAppPage } from '../../lib/router';
-import { toast } from '../shared/Toaster';
+import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
-import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification } from '../../lib/db';
+import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification, deleteNotifications } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
 import MyDeals        from './MyDeals';
@@ -230,6 +230,23 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     // Persisted: a read that only lived in this component came back unread
     // on the next refresh.
     void markNotificationsRead(user.id);
+  }
+
+  /**
+   * Clear every notification — deleted for real, after five seconds to undo.
+   * (Local-only rows, like a welcome that never saved, just disappear.)
+   */
+  function clearAll() {
+    const snapshot = notifications;
+    if (snapshot.length === 0) return;
+    setNotifications([]);
+    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+      const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+      if (ids.length && !(await deleteNotifications(user.id, ids))) {
+        setNotifications(snapshot);
+        toast('Those didn’t clear. Try again.', 'error');
+      }
+    }, () => setNotifications(snapshot));
   }
 
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
@@ -690,6 +707,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)' }}
                             >
                               Mark all as read
+                            </button>
+                          )}
+                          {notifications.length > 0 && (
+                            <button
+                              onClick={clearAll}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}
+                            >
+                              Clear all
                             </button>
                           )}
                           <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--text-faint)' }}>

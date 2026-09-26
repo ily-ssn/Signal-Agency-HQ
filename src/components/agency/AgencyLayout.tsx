@@ -11,13 +11,13 @@ import {
   AGENCY_NAV, getRoleLabel,
   type AgencyPage,
 } from '../../lib/permissions';
-import { getNotifications, subscribeToNotifications, markNotificationsRead } from '../../lib/db';
+import { getNotifications, subscribeToNotifications, markNotificationsRead, deleteNotifications } from '../../lib/db';
 import { getQueueCounts, needsToday, type QueueCounts, type QueueKey } from '../../lib/admin';
 import { PresenceProvider, usePresenceHeartbeat, initials } from './presence';
 import ShortcutHelp, { useShortcuts } from './Shortcuts';
 import FeedbackDialog from '../shared/FeedbackDialog';
 import { useRoute, isAppPage } from '../../lib/router';
-import { toast } from '../shared/Toaster';
+import { toast, withUndo } from '../shared/Toaster';
 import { groupNotifications } from '../../lib/groupNotifications';
 import { relTime } from '../../lib/relTime';
 import BottomSheet from '../shared/BottomSheet';
@@ -289,6 +289,23 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     // Persisted: a read that only lived in this component came back unread
     // on the next refresh.
     void markNotificationsRead(user.id);
+  }
+
+  /**
+   * Clear every notification — deleted for real, after five seconds to undo.
+   * (Local-only rows, like a welcome that never saved, just disappear.)
+   */
+  function clearAll() {
+    const snapshot = notifications;
+    if (snapshot.length === 0) return;
+    setNotifications([]);
+    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+      const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+      if (ids.length && !(await deleteNotifications(user.id, ids))) {
+        setNotifications(snapshot);
+        toast('Those didn’t clear. Try again.', 'error');
+      }
+    }, () => setNotifications(snapshot));
   }
 
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
@@ -708,6 +725,14 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                             Mark all as read
                           </button>
                         )}
+                        {notifications.length > 0 && (
+                          <button
+                            onClick={clearAll}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}
+                          >
+                            Clear all
+                          </button>
+                        )}
                         <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--text-faint)' }}>
                           <X size={14} />
                         </button>
@@ -959,12 +984,19 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
         title="Notifications"
       >
         <div className="flex flex-col" style={{ overflowY: 'auto', flex: 1 }}>
-          {unreadCount > 0 && (
+          {notifications.length > 0 && (
             <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount} unread</span>
-              <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent-text)' }}>
-                Mark all read
-              </button>
+              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount > 0 ? `${unreadCount} unread` : 'All read'}</span>
+              <span className="flex items-center gap-4">
+                {unreadCount > 0 && (
+                  <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent-text)', minHeight: 36 }}>
+                    Mark all read
+                  </button>
+                )}
+                <button onClick={clearAll} className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', minHeight: 36 }}>
+                  Clear all
+                </button>
+              </span>
             </div>
           )}
           {notifications.length === 0 ? (
