@@ -8,6 +8,7 @@ import ConnectionBanner from './components/shared/ConnectionBanner.tsx';
 import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
 import { watchForCrashes } from './lib/crashWatch.ts';
+import { reloadOnceForNewBuild } from './lib/lazyWithRetry';
 
 // Before render, so an error thrown during the first paint is still caught.
 // Both are no-ops when their key is absent, which is how local dev runs
@@ -18,6 +19,13 @@ initAnalytics();
 // The faults a render boundary never sees: click handlers, late fetches,
 // promises nobody awaited. Most of them, in other words.
 watchForCrashes();
+
+// Vite's own signal that a preloaded chunk or stylesheet from the previous
+// build is gone (a deploy happened while the tab was open). Reload once onto
+// the new build instead of letting it surface as a crash.
+window.addEventListener('vite:preloadError', event => {
+  if (reloadOnceForNewBuild()) event.preventDefault();
+});
 
 // Apply the stored theme before the first paint. The layouts set this on
 // mount, which is too late for the pre-hydration shell — a light-theme user

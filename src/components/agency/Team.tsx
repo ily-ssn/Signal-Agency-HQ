@@ -150,8 +150,15 @@ export default function Team({ user }: Props) {
                         <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>You</span>
                       )}
                     </span>
+                    {m.bio && (
+                      <span style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>{m.bio}</span>
+                    )}
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 2 }}>
                       {m.email} · {lastSeen(m.last_active)}
+                      {m.linkedin_handle && (
+                        <> · <a href={`https://www.linkedin.com/in/${encodeURIComponent(m.linkedin_handle)}`} target="_blank" rel="noreferrer"
+                          style={{ color: 'var(--accent-text)' }}>LinkedIn</a></>
+                      )}
                     </span>
                   </span>
 

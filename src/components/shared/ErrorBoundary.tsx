@@ -22,6 +22,7 @@ import React from 'react';
 import { reportBug } from '../../lib/db';
 import { SIGNAL_CONTACTS, supportMailto } from '../../lib/contacts';
 import { captureError } from '../../lib/observability';
+import { isStaleChunkError, reloadOnceForNewBuild } from '../../lib/lazyWithRetry';
 
 interface Props { children: React.ReactNode; fallback?: React.ReactNode }
 interface State {
@@ -66,6 +67,14 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(err: Error, info: React.ErrorInfo) {
+    // A new version was deployed while this page was open, and the code it
+    // asked for no longer exists. That is not a fault: reload once onto the
+    // new build, or ask the person to — and file nothing. These were reaching
+    // every admin as "Signal crashed for a creator", repeatedly.
+    if (isStaleChunkError(err)) {
+      if (!reloadOnceForNewBuild()) this.setState({ staleBuild: true } as Partial<State>);
+      return;
+    }
     const componentStack = info?.componentStack ?? '';
     this.setState({ componentStack, filing: true });
     console.error('[Signal] Render error:', err, componentStack);
@@ -100,6 +109,20 @@ export default class ErrorBoundary extends React.Component<Props, State> {
 
   render() {
     if (!this.state.hasError) return this.props.children;
+    if ((this.state as State & { staleBuild?: boolean }).staleBuild) {
+      return (
+        <div role="alert" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
+          <div>
+            <p style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px', color: 'var(--text-primary)' }}>Signal was just updated</p>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 18px' }}>Reload to get the new version. Nothing you saved is lost.</p>
+            <button type="button" onClick={() => window.location.reload()}
+              style={{ minHeight: 44, padding: '0 22px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
+              Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
     if (this.props.fallback) return this.props.fallback;
 
     const mailtoPayload = {

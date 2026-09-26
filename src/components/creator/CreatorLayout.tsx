@@ -628,7 +628,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       style={{
                         position: 'absolute', right: 0, top: 48, width: 380,
                         borderRadius: 20, overflow: 'hidden',
-                        background: 'var(--bg-elevated)',
+                        background: 'var(--surface-card)', // solid: the tint let the page read through
                         border: '1px solid var(--border-hi)',
                         backdropFilter: 'blur(24px)',
                         WebkitBackdropFilter: 'blur(24px)',

@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { WifiOff, CloudOff } from 'lucide-react';
+import { timeoutSignal } from '../../lib/timeoutSignal';
 
 type State = 'ok' | 'offline' | 'degraded';
 
@@ -21,7 +22,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefine
 
 async function reachable(): Promise<boolean> {
   const t = (url: string, init?: RequestInit) =>
-    fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(r => r.status < 500).catch(() => false);
+    fetch(url, { ...init, cache: 'no-store', signal: timeoutSignal(8000) }).then(r => r.status < 500).catch(() => false);
   const checks = [t('/api/health')];
   if (SUPABASE_URL && SUPABASE_KEY && !SUPABASE_URL.includes('placeholder')) {
     checks.push(t(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY } }));

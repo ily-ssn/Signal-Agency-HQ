@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
@@ -47,6 +47,7 @@ const CrmGeneric             = React.lazy(lazyRetry(() => import('./crm/GenericT
 const FollowUps              = React.lazy(lazyRetry(() => import('./crm/FollowUps')));
 const CrmCalendar            = React.lazy(lazyRetry(() => import('./crm/Calendar')));
 const Proposals              = React.lazy(lazyRetry(() => import('../deal/Proposals')));
+const MyProfile              = React.lazy(lazyRetry(() => import('./MyProfile')));
 const SlotInventory          = React.lazy(lazyRetry(() => import('./SlotInventory')));
 
 // ── Icon map ──────────────────────────────────────────────────
@@ -67,6 +68,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'growth-inbox': Sparkles,
   'deal-cards':   Handshake,
   'slot-inventory': CalendarDays,
+  'my-profile':   UserRound,
   // Signal Management — the Airtable CRM
   'crm-creators':     Users,
   'crm-brands':       Building2,
@@ -168,7 +170,9 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
 const TAB_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38 };
 
 // ── Main component ────────────────────────────────────────────
-export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProps) {
+export default function AgencyLayout({ user: signedIn, onLogout, runAI }: AgencyLayoutProps) {
+  // Local copy so a new photo or name from My profile shows everywhere at once.
+  const [user, setUser] = useState(signedIn);
   // The URL decides the page. The old default was 'command', a surface that
   // no longer exists — staff now land on Applications, which is the thing
   // that actually needs a human every day.
@@ -363,6 +367,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       case 'growth-inbox':  return <S fallback={F}><GrowthInbox user={user} /></S>;
       case 'deal-cards':    return <S fallback={F}><Proposals viewer="signal" openId={route.id} /></S>;
       case 'slot-inventory': return <S fallback={F}><SlotInventory user={user} /></S>;
+      case 'my-profile':    return <S fallback={F}><MyProfile user={user} onSaved={setUser} /></S>;
       case 'crm-creators':  return <S fallback={F}><CrmCreators onNavigate={navigate} openId={route.id} /></S>;
       case 'crm-brands':    return <S fallback={F}><CrmBrands onNavigate={navigate} openId={route.id} /></S>;
       case 'followups':     return <S fallback={F}><FollowUps onNavigate={navigate} /></S>;
@@ -478,7 +483,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
               style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
             >
-              {avatarInitial(user.full_name)}
+              {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </div>
             <div className="flex-1 min-w-0">
               <div
@@ -590,9 +595,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             <button
               onClick={() => setProfileOpen(true)}
               className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', overflow: 'hidden' }}
             >
-              {avatarInitial(user.full_name)}
+              {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </button>
           </div>
         </header>
@@ -671,7 +676,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                     style={{
                       position: 'absolute', right: 0, top: 48, width: 380,
                       borderRadius: 20, overflow: 'hidden',
-                      background: 'var(--bg-elevated)',
+                      // SOLID. --bg-elevated is a translucent tint, so the page
+                      // behind read straight through the list.
+                      background: 'var(--surface-card)',
                       border: '1px solid var(--border-hi)',
                       backdropFilter: 'blur(24px)',
                       WebkitBackdropFilter: 'blur(24px)',
@@ -740,14 +747,21 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
                             onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)')}
                           >
-                            <div style={{
-                              width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
-                              background: GRADS[n.type] ?? GRADS.info,
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              color: '#fff', fontSize: 14, fontWeight: 800,
-                            }}>
-                              {n.title.trim().charAt(0).toUpperCase()}
-                            </div>
+                            {(() => {
+                              // The icon of the page it opens — a bug for Bugs,
+                              // a handshake for Proposals — not the letter "S".
+                              const NIcon = (n.action_page && PAGE_ICONS[n.action_page as AgencyPage]) || Bell;
+                              const tint = GRADS[n.type] ?? GRADS.info;
+                              return (
+                                <div aria-hidden style={{
+                                  width: 38, height: 38, borderRadius: 12, flexShrink: 0,
+                                  background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint,
+                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                  <NIcon size={17} strokeWidth={2} />
+                                </div>
+                              );
+                            })()}
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                                 <p style={{
@@ -815,13 +829,17 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               {darkMode ? <Sun size={14} strokeWidth={2} /> : <Moon size={14} strokeWidth={2} />}
             </button>
 
-            {/* User avatar */}
-            <div
+            {/* User avatar — opens My profile */}
+            <button
+              type="button"
+              onClick={() => navigate('my-profile')}
+              aria-label="My profile"
+              title="My profile"
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', padding: 0, cursor: 'pointer', overflow: 'hidden' }}
             >
-              {avatarInitial(user.full_name)}
-            </div>
+              {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
+            </button>
           </div>
         </header>
 
@@ -976,7 +994,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
               style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
-              {avatarInitial(user.full_name)}
+              {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </div>
             <div>
               <div className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>{user.full_name}</div>
@@ -997,6 +1015,14 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               </div>
             ))}
           </div>
+          <button
+            onClick={() => { setProfileOpen(false); navigate('my-profile'); }}
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
+            style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
+          >
+            <UserRound size={14} strokeWidth={1.8} />
+            Edit my profile
+          </button>
           <button
             onClick={() => { setProfileOpen(false); onLogout(); }}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
@@ -1023,7 +1049,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
             style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
           >
-            {avatarInitial(user.full_name)}
+            {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
           </div>
           <div className="flex-1 min-w-0">
             <div

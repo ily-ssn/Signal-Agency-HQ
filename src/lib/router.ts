@@ -52,6 +52,7 @@ const SLUGS: Record<AppPage, string> = {
   'growth-inbox':  'growth-requests',
   'deal-cards':    'proposals-all',
   'slot-inventory': 'slot-inventory',
+  'my-profile':    'my-profile',
   'crm-creators':     'creators',
   'crm-brands':       'brands',
   'crm-candidates':   'candidates',

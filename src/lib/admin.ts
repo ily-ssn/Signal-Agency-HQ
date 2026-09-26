@@ -8,6 +8,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { kickEmail } from './db';
 import { businessDaysSince, addBusinessDays } from './relTime';
+import { timeoutSignal } from './timeoutSignal';
 export { businessDaysSince, addBusinessDays };
 
 // ── Queue counts ─────────────────────────────────────────────────────────────
@@ -226,7 +227,7 @@ export async function getIntegrationHealth(): Promise<Record<string, HealthCheck
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return null;
-    const res = await fetch('/api/admin/health', { headers: { Authorization: `Bearer ${session.access_token}` }, signal: AbortSignal.timeout(15_000) });
+    const res = await fetch('/api/admin/health', { headers: { Authorization: `Bearer ${session.access_token}` }, signal: timeoutSignal(15_000) });
     if (!res.ok) return null;
     return await res.json() as Record<string, HealthCheck>;
   } catch {

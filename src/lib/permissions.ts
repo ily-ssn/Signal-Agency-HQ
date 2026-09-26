@@ -25,7 +25,7 @@ export const canManageCreators  = (u: Profile | null): boolean => isStaff(u);
 export type AgencyPage =
   | 'overview' | 'registrations' | 'roster' | 'campaigns' | 'approval' | 'comms'
   | 'invoices' | 'payouts' | 'email' | 'documents' | 'team' | 'security' | 'bugs'
-  | 'growth-inbox' | 'deal-cards' | 'slot-inventory'
+  | 'growth-inbox' | 'deal-cards' | 'slot-inventory' | 'my-profile'
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
@@ -95,6 +95,7 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
   { id: 'documents',       label: 'Documents'         },
 
   { id: 'team',            label: 'Team',             section: 'System' },
+  { id: 'my-profile',      label: 'My profile'        },
   { id: 'security',        label: 'Security'          },
   { id: 'bugs',            label: 'Bugs & Errors'     },
 ];

@@ -1308,6 +1308,8 @@ export interface TeamMember {
   avatar_url: string | null;
   last_active: string | null;
   joined_at: string | null;
+  bio?: string | null;
+  linkedin_handle?: string | null;
 }
 
 /** Everyone with a staff role. */
@@ -1315,7 +1317,7 @@ export async function getTeam(): Promise<TeamMember[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, email, role, avatar_url, last_active, joined_at')
+    .select('id, full_name, email, role, avatar_url, last_active, joined_at, bio, linkedin_handle')
     .in('role', ['owner', 'admin', 'ops'])
     .order('role', { ascending: true });
   if (error) { console.error('[db] getTeam:', error.message); return []; }

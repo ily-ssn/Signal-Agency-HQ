@@ -51,7 +51,7 @@ export function isStaleChunkError(e: unknown): boolean {
  * allowed to recover from a LATER deploy too, and a plain flag would refuse
  * for ever after the first one.
  */
-function reloadOnceForNewBuild(): boolean {
+export function reloadOnceForNewBuild(): boolean {
   // Guarded rather than assumed: this runs during a module load, which is
   // also where a server-side render or a worker would run it, and neither
   // has a window.
