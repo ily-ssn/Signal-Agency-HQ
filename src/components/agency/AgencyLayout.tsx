@@ -19,6 +19,7 @@ import FeedbackDialog from '../shared/FeedbackDialog';
 import { useRoute, isAppPage } from '../../lib/router';
 import { toast } from '../shared/Toaster';
 import { groupNotifications } from '../../lib/groupNotifications';
+import { relTime } from '../../lib/relTime';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -75,7 +76,13 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
 };
 
 // ── Mobile bottom-nav pages ───────────────────────────────────
-const MOBILE_TABS: AgencyPage[] = ['campaigns', 'registrations', 'approval', 'comms'];
+// The four queues a manager clears from a phone, led by Overview. Short
+// labels of their own: splitting "Campaign Workspace" on a space gave a
+// tab called "Campaign".
+const MOBILE_TABS: AgencyPage[] = ['overview', 'registrations', 'approval', 'comms'];
+const MOBILE_TAB_LABEL: Partial<Record<AgencyPage, string>> = {
+  overview: 'Today', registrations: 'Applications', approval: 'Content', comms: 'Messages',
+};
 
 // ── Props ─────────────────────────────────────────────────────
 interface AgencyLayoutProps {
@@ -118,6 +125,18 @@ function notifAccent(type: string): string {
     case 'deal':    return 'var(--accent)';
     default:        return 'var(--text-secondary)';
   }
+}
+
+/** Marks a page backed by the Airtable CRM rather than Signal's own data. */
+function AirtableTag() {
+  return (
+    <span title="This page reads and writes the Airtable CRM" style={{
+      fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
+      padding: '2px 7px', borderRadius: 999, border: '1px solid var(--border-hi)', color: 'var(--text-secondary)',
+    }}>
+      Airtable
+    </span>
+  );
 }
 
 // ── Queue badge ───────────────────────────────────────────────
@@ -320,11 +339,13 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
   function navigate(page: AgencyPage, id?: string | null) {
     go(page, id);
     setNotifOpen(false);
+    setMobileNotifOpen(false);
     setNavSheetOpen(false);
   }
 
   // Page label for top bar
   const currentLabel = AGENCY_NAV.find(n => n.id === activePage)?.label ?? '';
+  const currentIsAirtable = AGENCY_NAV.find(n => n.id === activePage)?.system === 'airtable';
 
   function renderPage() {
     const S = React.Suspense;
@@ -362,15 +383,20 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
       style={{ background: 'var(--bg-base)' }}
     >
       {/* ── Desktop sidebar ─────────────────────────────────── */}
+      {/* The same shell as the creator side: a floating panel, left-aligned
+          rows of one height, quiet section labels and one active pill that
+          travels between rows. The two layouts had drifted into two
+          products. */}
       <aside
-        className="hidden md:flex flex-col w-56 shrink-0 border-r h-full overflow-y-auto"
+        className="hidden md:flex flex-col w-60 shrink-0"
         style={{
-          background: 'var(--bg-base)',
-          borderColor: 'var(--border)',
+          margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 20,
+          background: darkMode ? 'var(--bg-base)' : 'var(--bg-surface)', border: '1px solid var(--border)',
+          overflow: 'hidden',
         }}
       >
         {/* Logo */}
-        <div className="px-5 pt-6 pb-4">
+        <div className="px-4 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/generated/signal-mark.webp"
@@ -380,68 +406,60 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               height={217}
               style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
             />
-            <span
-              className="syne text-xl font-black"
-              style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}
-            >
+            <span className="syne font-black" style={{ fontSize: 17, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
               Signal
             </span>
           </div>
-          <div
-            className="text-[10px] font-black uppercase tracking-[0.2em] mt-0.5"
-            style={{ color: 'var(--text-faint)' }}
-          >
+          <div className="text-[10px] font-black uppercase tracking-[0.2em] mt-1" style={{ color: 'var(--text-faint)' }}>
             Management
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-2 space-y-5">
-          {navGroups.map(({ section, items }, i) => {
-            return (
-              <div
-                key={section || i}
-                style={i > 0 ? { borderTop: '1px solid var(--border)', paddingTop: 'var(--s-4)' } : undefined}
-              >
-                {section && (
-                  <div
-                    className="text-[10px] font-black uppercase tracking-[0.2em] px-2 mb-2"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {section}
-                  </div>
-                )}
-                <div className="space-y-0.5">
-                  {items.map(item => {
-                    const Icon = PAGE_ICONS[item.id];
-                    const isActive = activePage === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => navigate(item.id)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors duration-150"
-                        style={{
-                          background: isActive ? 'var(--accent-dim)' : 'transparent',
-                          color: isActive ? 'var(--text-primary)' : 'var(--text-faint)',
-                          borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                        }}
-                        onMouseEnter={e => {
-                          if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)';
-                        }}
-                        onMouseLeave={e => {
-                          if (!isActive) (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)';
-                        }}
-                      >
-                        <Icon size={15} strokeWidth={1.8} />
-                        <span className="flex-1">{item.label}</span>
-                        <NavBadge badge={badges[item.id]} />
-                      </button>
-                    );
-                  })}
+        <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px 8px' }} aria-label="Management">
+          {navGroups.map(({ section, items }, i) => (
+            <div key={section || i}>
+              {section && (
+                <div style={{
+                  padding: '14px 12px 5px', fontSize: 10, fontWeight: 700,
+                  letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)',
+                }}>
+                  {section}
                 </div>
-              </div>
-            );
-          })}
+              )}
+              {items.map(item => {
+                const Icon = PAGE_ICONS[item.id];
+                const isActive = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => navigate(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className="nav-item w-full flex items-center gap-2.5 rounded-xl text-sm text-left"
+                    style={{
+                      position: 'relative', height: 40, padding: '0 12px',
+                      background: 'transparent', border: 'none', cursor: 'pointer',
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      fontWeight: isActive ? 600 : 500,
+                    }}
+                  >
+                    {isActive && (
+                      <motion.span
+                        aria-hidden
+                        layoutId="agency-nav-active"
+                        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+                        style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r-lg)', background: 'var(--accent-dim)', zIndex: 0 }}
+                      />
+                    )}
+                    <Icon size={15} strokeWidth={isActive ? 2.2 : 1.8}
+                      style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
+                    <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                    <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* User footer */}
@@ -572,6 +590,9 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
             </button>
           </div>
         </header>
+        {/* The mobile header is fixed; this keeps every page from starting
+            underneath it (the page title used to sit behind the bar). */}
+        <div className="ios-header-pad md:hidden" />
 
         {/* ── Desktop top bar (hidden on mobile) ───────────── */}
         <header
@@ -586,11 +607,11 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           }}
         >
           {/* Page title */}
-          <span
-            className="syne text-sm font-bold"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {currentLabel}
+          <span className="flex items-center gap-2">
+            <span className="syne text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+              {currentLabel}
+            </span>
+            {currentIsAirtable && <AirtableTag />}
           </span>
 
           {/* Right side */}
@@ -834,7 +855,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
               navigate(page as AgencyPage, id);
               setPaletteOpen(false);
             }}
-            pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.label }))}
+            pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.system === 'airtable' ? `${n.label} (Airtable)` : n.label }))}
             // Staff only. The server refuses a creator regardless, but there
             // is no reason to make the request.
             searchCrm
@@ -897,7 +918,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
                   zIndex: 1,
                 }}
               >
-                {item?.label.split(' ')[0]}
+                {MOBILE_TAB_LABEL[tab] ?? item?.label}
               </span>
             </button>
           );
@@ -922,15 +943,19 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           {notifications.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-faint)' }}>No notifications</div>
           ) : (
-            notifications.map(n => (
-              <div key={n.id} className="flex items-start gap-3 px-5 py-3.5" style={{ borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.04)' }}>
+            // The same list as the desktop bell: grouped, tappable, and
+            // with a readable time instead of a raw timestamp.
+            groupNotifications(notifications).map(n => (
+              <button key={n.id} type="button" onClick={() => openNotification(n)}
+                className="flex items-start gap-3 px-5 py-3.5 w-full text-left"
+                style={{ border: 'none', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.04)', cursor: 'pointer', fontFamily: 'inherit' }}>
                 <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
                   <div className="text-xs mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{n.message}</div>
-                  <div className="text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>{n.created_at}</div>
+                  <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString('en-GB')} className="text-[11px] mt-1 block" style={{ color: 'var(--text-faint)' }}>{relTime(n.created_at)}</time>
                 </div>
-              </div>
+              </button>
             ))
           )}
         </div>
@@ -957,7 +982,7 @@ export default function AgencyLayout({ user, onLogout, runAI }: AgencyLayoutProp
           </div>
           <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
             {[
-              { label: 'Location', val: user.location ?? 'London, UK' },
+              { label: 'Location', val: user.location || '—' },
               { label: 'Joined', val: user.joined_at ? new Date(user.joined_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—' },
             ].map((row, i, arr) => (
               <div key={row.label} className="flex items-center justify-between px-4 py-3" style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : undefined }}>

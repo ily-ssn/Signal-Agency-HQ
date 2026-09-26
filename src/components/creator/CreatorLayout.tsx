@@ -528,7 +528,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
           {/* Desktop: spacer + right actions */}
           <div className="hidden md:flex items-center justify-between w-full">
-            {/* Search bar — wide, centered feel */}
+            {/* Page title left, search and actions right — the same bar as
+                the management side, so the two read as one product. */}
+            <span className="syne text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+              {CREATOR_NAV.find(n => n.id === activePage)?.label ?? ''}
+            </span>
+            <div className="flex items-center gap-3">
+            {/* Search */}
             <button
               onClick={() => setPaletteOpen(true)}
               className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-colors"
@@ -753,6 +759,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               >
                 {avatarInitial(user.full_name)}
               </div>
+            </div>
             </div>
           </div>
         </header>

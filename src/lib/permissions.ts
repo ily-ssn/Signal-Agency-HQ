@@ -62,29 +62,34 @@ export type CreatorPage =
  * appear in the same sidebar because a manager does not care which system a
  * screen is backed by.
  */
-export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string }> = [
+export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string; system?: 'airtable' }> = [
   { id: 'overview',        label: 'Overview',         section: 'Overview' },
 
-  { id: 'crm-creators',    label: 'Creators',         section: 'Creator Management' },
-  { id: 'registrations',   label: 'Applications'      },
-  { id: 'crm-candidates',  label: 'Campaign Candidates' },
-  { id: 'roster',          label: 'Signal Roster'     },
-
-  { id: 'crm-brands',      label: 'Brands',           section: 'Partnerships' },
-  { id: 'crm-campaigns',   label: 'Campaigns'         },
-  { id: 'crm-deals',       label: 'Deals'             },
-
-  { id: 'followups',       label: 'Follow-ups',       section: 'Operations' },
+  // What is waiting on a person, in the order it goes cold.
+  { id: 'registrations',   label: 'Applications',     section: 'Inbox' },
   { id: 'approval',        label: 'Content Approval'  },
-  { id: 'crm-finance',     label: 'Finance'           },
-  { id: 'calendar',        label: 'Calendar'          },
-  { id: 'growth-inbox',    label: 'Growth Requests'   },
   { id: 'comms',           label: 'Messages'          },
+  { id: 'growth-inbox',    label: 'Growth Requests'   },
 
-  { id: 'campaigns',       label: 'Campaign Workspace', section: 'Studio' },
-  { id: 'email',           label: 'Email'             },
-  { id: 'invoices',        label: 'Invoices'          },
+  // Signal's own records: accounts, live campaigns and money.
+  { id: 'roster',          label: 'Roster',           section: 'Signal' },
+  { id: 'campaigns',       label: 'Campaign Workspace' },
   { id: 'payouts',         label: 'Payouts'           },
+  { id: 'invoices',        label: 'Invoices'          },
+
+  // The Airtable CRM. Its own section, and marked as Airtable wherever a
+  // page title or search result names it, so nobody edits one system
+  // believing it is the other.
+  { id: 'crm-creators',    label: 'Creators',         section: 'Airtable CRM', system: 'airtable' },
+  { id: 'crm-brands',      label: 'Brands',           system: 'airtable' },
+  { id: 'crm-candidates',  label: 'Candidates',       system: 'airtable' },
+  { id: 'crm-campaigns',   label: 'Campaigns',        system: 'airtable' },
+  { id: 'crm-deals',       label: 'Deals',            system: 'airtable' },
+  { id: 'crm-finance',     label: 'Finance',          system: 'airtable' },
+  { id: 'followups',       label: 'Follow-ups',       system: 'airtable' },
+  { id: 'calendar',        label: 'Calendar',         system: 'airtable' },
+
+  { id: 'email',           label: 'Email',            section: 'Studio' },
   { id: 'documents',       label: 'Documents'         },
 
   { id: 'team',            label: 'Team',             section: 'System' },

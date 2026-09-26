@@ -177,7 +177,7 @@ export default function Creators({ onNavigate, openId }: Props) {
   return (
     <CrmTable
       title="Creators"
-      lede="The operational roster, live from the CRM. Signal Roster is the separate list of creators who have a Signal account."
+      lede="The operational roster, live from the CRM. The Roster, under Signal, is the separate list of creators who have a Signal account."
       columns={columns}
       records={records}
       loading={loading}

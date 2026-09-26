@@ -11,7 +11,7 @@ import { X } from 'lucide-react';
 export const GO_KEYS: Record<string, { page: string; label: string }> = {
   o: { page: 'overview', label: 'Overview' },
   a: { page: 'registrations', label: 'Applications' },
-  r: { page: 'roster', label: 'Signal Roster' },
+  r: { page: 'roster', label: 'Roster' },
   c: { page: 'approval', label: 'Content Approval' },
   m: { page: 'comms', label: 'Messages' },
   g: { page: 'growth-inbox', label: 'Growth Requests' },
