@@ -12,7 +12,6 @@ import type { Profile } from '../../types';
 import { updateProfile } from '../../lib/db';
 import { uploadProfileImage } from '../../lib/uploadImage';
 import { toast } from '../shared/Toaster';
-import { getRoleLabel } from '../../lib/permissions';
 
 /** Accepts a full URL, "linkedin.com/in/x", "in/x" or just "x"; stores "x". */
 export function linkedinHandle(input: string): string {
@@ -33,7 +32,7 @@ function initials(name: string): string {
 
 export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (p: Profile) => void }) {
   const [f, setF] = useState({
-    full_name: user.full_name ?? '', bio: user.bio ?? '', location: user.location ?? '',
+    full_name: user.full_name ?? '', title: user.staff_title ?? '', bio: user.bio ?? '', location: user.location ?? '',
     linkedin: user.linkedin_handle ? `linkedin.com/in/${user.linkedin_handle}` : '',
   });
   const [avatar, setAvatar] = useState<string | null>(user.avatar_url ?? null);
@@ -61,10 +60,11 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
 
   async function save() {
     if (!f.full_name.trim()) { setError('Your name, please.'); return; }
+    if (f.title.trim().length === 1) { setError('A title needs at least two letters, or leave it blank for “Manager”.'); return; }
     if (badLinkedIn) { setError('That doesn’t look like a LinkedIn profile link.'); return; }
     setBusy('save'); setError('');
     const patch = {
-      full_name: f.full_name.trim(), bio: f.bio.trim() || null, location: f.location.trim() || null,
+      full_name: f.full_name.trim(), staff_title: f.title.trim() || null, bio: f.bio.trim() || null, location: f.location.trim() || null,
       linkedin_handle: handle || null,
     } as Partial<Profile>;
     const ok = await updateProfile(user.id, patch);
@@ -79,7 +79,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
       <header>
         <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>My profile</h1>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.6 }}>
-          How you appear to the team. This is the card on the Team page.
+          How you appear to the team, and to creators when you reply in Support.
         </p>
       </header>
 
@@ -107,7 +107,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>{f.full_name || 'Your name'}</span>
             <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
-              {getRoleLabel(user.role)}
+              {f.title.trim() || 'Manager'}
             </span>
           </div>
           {f.bio && <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{f.bio}</p>}
@@ -122,6 +122,9 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
       <section style={{ display: 'grid', gap: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 20 }}>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>Name</span>
           <input style={input} value={f.full_name} maxLength={120} autoComplete="name" onChange={e => setF({ ...f, full_name: e.target.value })} /></label>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Title creators see</span>
+          <input style={input} value={f.title} maxLength={40} placeholder="Manager" onChange={e => setF({ ...f, title: e.target.value })} />
+          <span style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>Shown with your photo when you reply in a creator’s Support chat. Blank shows “Manager”.</span></label>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>What you do at Signal</span>
           <input style={input} value={f.bio} maxLength={160} placeholder="e.g. Talent partnerships · brand deals for beauty and lifestyle" onChange={e => setF({ ...f, bio: e.target.value })} /></label>
         <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>

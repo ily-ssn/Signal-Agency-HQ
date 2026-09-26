@@ -1,9 +1,10 @@
 /**
  * Signal — creator support.
  *
- * One conversation, with Signal. A creator does not pick a recipient, does
- * not see who is on shift, and does not get a roster of other creators to
- * message — they write to Support and someone answers. The database enforces
+ * One conversation, with Signal. A creator does not pick a recipient and
+ * does not get a roster of other creators to message — they write to Support
+ * and someone answers. Replies carry that manager's photo, name and title
+ * (052), so a creator knows who they are talking to. The database enforces
  * that too: migration 012 only permits a creator to send TO staff, so this is
  * not merely a UI without a recipient picker.
  *
@@ -17,7 +18,7 @@ import { LifeBuoy, SendHorizonal } from 'lucide-react';
 import type { Profile } from '../../types';
 import {
   getSupportThread, sendSupportMessage, markSupportThreadRead,
-  subscribeToSupportThread, type SupportMessage,
+  subscribeToSupportThread, getSupportStaffCards, type SupportMessage, type SupportStaffCard,
 } from '../../lib/db';
 import { Page, PageHeader, Card, Skeleton, EASE_OUT } from '../shared/ui';
 import FeedbackDialog from '../shared/FeedbackDialog';
@@ -35,10 +36,24 @@ function timeLabel(iso: string): string {
       ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** The manager's photo, or their initials on the accent when they have none. */
+function StaffFace({ card }: { card?: SupportStaffCard }) {
+  const name = card?.name ?? 'Signal';
+  const initials = name.trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  return card?.avatar_url
+    ? <img src={card.avatar_url} alt="" width={34} height={34}
+        style={{ width: 34, height: 34, borderRadius: 999, objectFit: 'cover', display: 'block', border: '1px solid var(--border)' }} />
+    : <span style={{
+        width: 34, height: 34, borderRadius: 999, display: 'grid', placeItems: 'center',
+        background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 12, fontWeight: 800,
+      }}>{initials}</span>;
+}
+
 export default function Support({ user }: Props) {
   const reduce = useReducedMotion();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
+  const [staff, setStaff] = useState<Record<string, SupportStaffCard>>({});
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -46,8 +61,9 @@ export default function Support({ user }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const rows = await getSupportThread(user.id);
+    const [rows, cards] = await Promise.all([getSupportThread(user.id), getSupportStaffCards(user.id)]);
     setMessages(rows);
+    setStaff(cards);
     setLoading(false);
     void markSupportThreadRead(user.id, user.id);
   }, [user.id]);
@@ -102,7 +118,7 @@ export default function Support({ user }: Props) {
     <Page>
       <PageHeader
         title="Support"
-        subtitle="Message Signal directly. Someone on the team will pick it up — you do not need to know who."
+        subtitle="Message Signal directly. Your manager will pick it up, and you will see who replied."
       />
 
       {/* Feedback is not a support conversation: a bug or an idea goes to the
@@ -153,7 +169,12 @@ export default function Support({ user }: Props) {
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
-              {messages.map((m, i) => (
+              {messages.map((m, i) => {
+                const card = m.from_support && m.sender_id ? staff[m.sender_id] : undefined;
+                const prev = messages[i - 1];
+                // Name and photo on the first of a run of replies from the same person.
+                const firstOfRun = m.from_support && !(prev && prev.from_support && prev.sender_id === m.sender_id);
+                return (
                 <motion.div
                   key={m.id}
                   initial={reduce ? false : { opacity: 0, y: 6 }}
@@ -161,9 +182,27 @@ export default function Support({ user }: Props) {
                   transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.02 }}
                   style={{
                     justifySelf: m.from_support ? 'start' : 'end',
-                    maxWidth: 'min(78%, 520px)',
+                    maxWidth: 'min(82%, 560px)',
+                    display: 'flex', gap: 10, alignItems: 'flex-start',
                   }}
                 >
+                  {m.from_support && (
+                    <span aria-hidden style={{ width: 34, flexShrink: 0 }}>
+                      {firstOfRun && <StaffFace card={card} />}
+                    </span>
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                  {firstOfRun && (
+                    <p style={{ margin: '0 2px 5px', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{card?.name ?? 'Signal'}</strong>
+                      <span style={{
+                        fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
+                        padding: '2px 7px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)',
+                      }}>
+                        Signal · {card?.title ?? 'Manager'}
+                      </span>
+                    </p>
+                  )}
                   <div style={{
                     padding: '10px 13px',
                     borderRadius: 'var(--r-lg)',
@@ -173,7 +212,7 @@ export default function Support({ user }: Props) {
                     background: m.from_support ? 'var(--bg-elevated)' : 'var(--accent)',
                     color: m.from_support ? 'var(--text-primary)' : 'var(--on-accent)',
                     border: m.from_support ? '1px solid var(--border)' : '1px solid transparent',
-                    fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap',
+                    fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
                   }}>
                     {m.body}
                   </div>
@@ -181,10 +220,12 @@ export default function Support({ user }: Props) {
                     fontSize: 10.5, color: 'var(--text-faint)', margin: '5px 2px 0',
                     textAlign: m.from_support ? 'left' : 'right',
                   }}>
-                    {m.from_support ? 'Signal Support · ' : ''}{timeLabel(m.created_at)}
+                    {timeLabel(m.created_at)}
                   </p>
+                  </div>
                 </motion.div>
-              ))}
+                );
+              })}
               <div ref={endRef} />
             </div>
           )}

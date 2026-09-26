@@ -21,10 +21,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
-  Mail, X, Ban, Sparkles,
+  Mail, X, Ban, Sparkles, UserMinus, Undo2,
 } from 'lucide-react';
 import type { Profile } from '../../types';
-import { getRoster, type RosterEntry } from '../../lib/db';
+import { getRoster, setSignalStage, type RosterEntry } from '../../lib/db';
+import { toast } from '../shared/Toaster';
 import { F, S, R, Flag, Picker } from '../shared/formKit';
 import { isoForCountryName } from '../../lib/geo';
 import { getOpenEvidenceCounts } from '../../lib/metrics';
@@ -34,6 +35,7 @@ import { getFigureAges, staleFor } from '../../lib/admin';
 import { CreatorTimeline } from './adminKit';
 import { usePresenceRecord, AlsoHere } from './presence';
 import AliveIcon from '../shared/AliveIcon';
+import RemoveCreator from './RemoveCreator';
 
 interface Props { user: Profile }
 
@@ -43,6 +45,7 @@ const FILTERS = [
   { value: 'free', label: 'Free to book' },
   { value: 'pending', label: 'Waiting on a decision' },
   { value: 'stale', label: 'Figures out of date' },
+  { value: 'inactive', label: 'Inactive' },
 ] as const;
 
 function compact(n: number | null | undefined): string {
@@ -57,7 +60,6 @@ function reach(c: RosterEntry): number {
 }
 
 export default function Roster({ user }: Props) {
-  void user;
   const [rows, setRows] = useState<RosterEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -93,6 +95,9 @@ export default function Roster({ user }: Props) {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter(r => {
+      // Removed-but-kept (on a campaign, so not deletable) creators live under
+      // their own filter, out of the working roster.
+      if ((filter === 'inactive') !== (r.signal_stage === 'inactive')) return false;
       if (filter === 'live' && r.live_campaigns === 0) return false;
       if (filter === 'free' && r.live_campaigns > 0) return false;
       if (filter === 'pending' && r.approval_status === 'approved') return false;
@@ -109,7 +114,7 @@ export default function Roster({ user }: Props) {
   }, [rows, query, filter, niche, ages]);
 
   const totals = useMemo(() => ({
-    people: rows.length,
+    people: rows.filter(r => r.signal_stage !== 'inactive').length,
     live: rows.filter(r => r.live_campaigns > 0).length,
     reach: rows.reduce((n, r) => n + reach(r), 0),
   }), [rows]);
@@ -273,6 +278,12 @@ export default function Roster({ user }: Props) {
                       {c.approval_status === 'rejected' ? 'Declined' : 'Pending'}
                     </span>
                   )}
+                  {c.signal_stage === 'inactive' && (
+                    <span style={{
+                      fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
+                      color: F.faint, border: `1px solid ${F.line}`, padding: '2px 7px', borderRadius: R.pill,
+                    }}>Inactive</span>
+                  )}
                   {c.live_campaigns > 0 && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
@@ -306,7 +317,7 @@ export default function Roster({ user }: Props) {
         </div>
       )}
 
-      {open && <Detail entry={open} onClose={() => setOpen(null)} />}
+      {open && <Detail entry={open} staffId={user.id} onClose={() => setOpen(null)} onRemoved={() => { setOpen(null); void load(); }} />}
     </div>
   );
 }
@@ -347,7 +358,8 @@ function Val({ v }: { v?: string | number | null }) {
 }
 
 /** Everything about one creator, without leaving the roster. */
-function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void }) {
+function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry; staffId: string; onClose: () => void; onRemoved: () => void }) {
+  const [removing, setRemoving] = useState(false);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);
@@ -469,6 +481,25 @@ function Detail({ entry: c, onClose }: { entry: RosterEntry; onClose: () => void
 
         <div style={{ marginTop: S[5] }}>
           <CreatorTimeline creatorId={c.id} limit={20} />
+        </div>
+
+        <div style={{ marginTop: S[5] }}>
+          {c.signal_stage === 'inactive'
+            ? <button type="button" onClick={() => void setSignalStage(c.id, null, staffId).then(r => {
+                  if (r.ok) { toast(`${c.full_name} is back on the roster`); onRemoved(); } else toast(r.error ?? 'That did not save.', 'error');
+                })}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
+                         border: `1px solid ${F.line}`, background: 'transparent', color: F.text, fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                <Undo2 size={14} aria-hidden /> Put back on the roster
+              </button>
+            : removing
+            ? <RemoveCreator name={c.full_name} userId={c.id} campaigns={c.total_campaigns} staffId={staffId}
+                onRemoved={onRemoved} onCancel={() => setRemoving(false)} />
+            : <button type="button" onClick={() => setRemoving(true)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
+                         border: `1px solid ${F.line}`, background: 'transparent', color: 'var(--danger)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                <UserMinus size={14} aria-hidden /> Remove from roster
+              </button>}
         </div>
 
         <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[5]}px 0 0`, lineHeight: 1.6 }}>

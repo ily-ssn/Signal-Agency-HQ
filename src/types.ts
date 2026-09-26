@@ -37,6 +37,8 @@ export interface Profile {
   twitter_handle?: string | null;
   threads_handle?: string | null;
   linkedin_handle?: string | null;
+  /** Staff only (052): the title creators see beside replies. NULL shows "Manager". */
+  staff_title?: string | null;
   website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;

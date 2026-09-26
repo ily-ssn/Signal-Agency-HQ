@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw } from 'lucide-react';
+import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw, Trash2 } from 'lucide-react';
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
 import ApplicationDetail from './ApplicationDetail';
@@ -10,6 +10,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { queuesChanged } from '../../lib/admin';
 import { bulkButton } from './adminKit';
 import AliveIcon from '../shared/AliveIcon';
+import RemoveCreator from './RemoveCreator';
 
 interface Props {
   user: Profile;
@@ -48,6 +49,7 @@ export default function RegistrationApprovals({ user }: Props) {
   // The row that is open in full. The list alone was never enough to decide
   // on somebody — see ApplicationDetail's header.
   const [openId, setOpenId]               = useState<string | null>(null);
+  const [removingId, setRemovingId]       = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -369,9 +371,34 @@ export default function RegistrationApprovals({ user }: Props) {
                       minHeight: 44,
                     }}
                   >
-                    {isDecided ? 'Open, or remove them' : 'Review application'}
+                    {!reg.user_id ? 'No account — nothing to open' : isDecided ? 'Open' : 'Review application'}
+                  </motion.button>
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setRemovingId(removingId === reg.id ? null : reg.id)}
+                    aria-label={`Delete ${reg.full_name}`}
+                    aria-expanded={removingId === reg.id}
+                    className="flex items-center justify-center gap-2 text-sm font-bold rounded-xl"
+                    style={{
+                      background: 'transparent', color: 'var(--danger)', border: '1px solid var(--border)',
+                      cursor: 'pointer', minHeight: 44, padding: '0 14px',
+                    }}
+                  >
+                    <Trash2 size={14} aria-hidden /> Delete
                   </motion.button>
                 </div>
+                {removingId === reg.id && (
+                  <div className="px-4 pb-4">
+                    <RemoveCreator
+                      name={reg.full_name}
+                      userId={reg.user_id ?? null}
+                      applicationId={reg.id.startsWith('profile-') ? null : reg.id}
+                      staffId={user.id}
+                      onRemoved={() => { setRemovingId(null); void load(); }}
+                      onCancel={() => setRemovingId(null)}
+                    />
+                  </div>
+                )}
 
                 {/* Rejection notes */}
                 {reg.review_notes && (

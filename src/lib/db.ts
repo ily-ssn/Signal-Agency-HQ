@@ -1160,6 +1160,21 @@ export interface SupportMessage {
   /** True when Signal sent it; false when the creator did. */
   from_support: boolean;
   is_read: boolean;
+  /** Who wrote it. Lets a creator's thread show which manager answered. */
+  sender_id?: string | null;
+}
+
+/** A manager as a creator sees them in support: photo, name, title. Nothing else. */
+export interface SupportStaffCard { id: string; name: string; avatar_url: string | null; title: string }
+
+/** The staff who have written in this thread (052: creators cannot read staff profiles directly). */
+export async function getSupportStaffCards(threadId: string): Promise<Record<string, SupportStaffCard>> {
+  if (!isSupabaseConfigured) return {};
+  const { data, error } = await supabase.rpc('support_staff_cards', { p_thread: threadId });
+  if (error) { console.error('[db] getSupportStaffCards:', error.message); return {}; }
+  const out: Record<string, SupportStaffCard> = {};
+  for (const c of (data ?? []) as SupportStaffCard[]) out[c.id] = c;
+  return out;
 }
 
 export interface SupportThread {
@@ -1204,6 +1219,7 @@ export async function getSupportThread(creatorId: string): Promise<SupportMessag
       created_at: m.created_at,
       is_read: m.is_read,
       from_support: m.sender_id !== creatorId,
+      sender_id: m.sender_id,
     }));
 }
 
@@ -1823,14 +1839,14 @@ export async function setPaymentState(
 /** Where a creator sits with Signal. Moved, never deleted. */
 export async function setSignalStage(
   creatorId: string,
-  stage: SignalStage,
+  stage: SignalStage | null,
   staffId: string,
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
   const { error } = await supabase.from('profiles').update({ signal_stage: stage }).eq('id', creatorId);
   if (error) { console.error('[db] setSignalStage:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
   await writeAudit({
-    actor_id: staffId, action: `creator.stage.${stage}`,
+    actor_id: staffId, action: `creator.stage.${stage ?? 'cleared'}`,
     entity_type: 'profile', entity_id: creatorId, new_value: { signal_stage: stage },
   });
   return { ok: true };
@@ -3126,6 +3142,14 @@ export async function removeCreatorAccount(userId: string): Promise<ReviewResult
   return staffApi('/api/creators/remove', { userId });
 }
 
+/** An old application with no account behind it: nothing to open, so delete the row itself (052). */
+export async function staffDeleteOrphanApplication(id: string): Promise<ReviewResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const { data, error } = await supabase.rpc('staff_delete_orphan_application', { p_id: id });
+  if (error) { console.error('[db] staffDeleteOrphanApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
+  return data ? { ok: true } : { ok: false, reason: 'That application was already gone.' };
+}
+
 /**
  * The roster: every creator Signal has, as they are TODAY.
  *
@@ -3150,6 +3174,8 @@ export interface RosterEntry {
   niche?: string | null;
   niches?: string[] | null;
   bio?: string | null;
+  /** 'inactive' = taken off the roster but kept, because they are on a campaign. */
+  signal_stage?: string | null;
   location?: string | null;
   phone?: string | null;
   city?: string | null;
@@ -3179,7 +3205,7 @@ export async function getRoster(): Promise<RosterEntry[]> {
   const [profRes, appRes, workRes] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at')
+      .select('id, full_name, username, email, avatar_url, approval_status, niche, niches, bio, location, instagram_handle, tiktok_handle, youtube_handle, instagram_followers, tiktok_followers, youtube_subscribers, joined_at, signal_stage')
       .eq('role', 'creator')
       .order('full_name'),
     // staff_applications, not the table: 025 removed internal_notes from the

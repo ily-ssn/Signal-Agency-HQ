@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 51;
+const TO = 52;
 /**
  * 022 (the money tables) never landed on the live database. It is NOT in
  * RUN_NEXT: it goes in APPLY_022_MONEY.sql, behind a pre-flight that stops
@@ -53,6 +53,7 @@ const SUMMARY = {
   '049': 'Slots: forecast, bookable future content; booked by Deal Cards; forecast accuracy',
   '050': 'Slots describe, Deal Cards price: category and partnership fit public, rate private',
   '051': 'one staff alert per fault per day (every report still stored)',
+  '052': 'support replies show the manager (photo, name, title); delete old applications with no account',
 };
 
 const files = readdirSync(DIR)
