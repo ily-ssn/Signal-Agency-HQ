@@ -21,6 +21,7 @@ import { TypeToConfirm, confirmMatches } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
 import WhyTip from './WhyTip';
+import { t } from '../../lib/i18n';
 
 export default function RemoveCreator({ name, userId, applicationId, campaigns, staffId, onRemoved, onCancel }: {
   name: string;
@@ -43,11 +44,11 @@ export default function RemoveCreator({ name, userId, applicationId, campaigns, 
     setBusy(true); setError('');
     const res = userId
       ? await removeCreatorAccount(userId)
-      : applicationId ? await staffDeleteOrphanApplication(applicationId) : { ok: false, reason: 'Nothing to delete.' };
+      : applicationId ? await staffDeleteOrphanApplication(applicationId) : { ok: false, reason: t('Nothing to delete.') };
     setBusy(false);
-    if (!res.ok) { setError(res.reason ?? 'That was not deleted.'); return; }
+    if (!res.ok) { setError(res.reason ?? t('That was not deleted.')); return; }
     queuesChanged();
-    toast(`${name || 'Application'} removed`);
+    toast(t('{name} removed', { name: name || t('Application') }));
     onRemoved();
   }
 
@@ -56,46 +57,46 @@ export default function RemoveCreator({ name, userId, applicationId, campaigns, 
     setBusy(true); setError('');
     const res = await setSignalStage(userId, 'inactive', staffId);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
-    toast(`${name} marked inactive`);
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
+    toast(t('{name} marked inactive', { name }));
     onRemoved();
   }
 
   const p = { fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-3)', lineHeight: 1.6 } as const;
 
   return (
-    <div role="group" aria-label={`Remove ${name}`} style={{
+    <div role="group" aria-label={t('Remove {name}', { name })} style={{
       padding: 'var(--s-4)', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--danger) 30%, transparent)',
       background: 'color-mix(in srgb, var(--danger) 6%, var(--bg-surface))',
     }}>
       {onCampaigns ? (
         <>
           <p style={p}>
-            {name} is on {campaigns} campaign{campaigns === 1 ? '' : 's'}, so their account can’t be deleted —
-            their fees, payouts and content belong to it. Mark them inactive instead: their history stays,
-            and they drop out of the active roster. <WhyTip topic="cant_delete" />
+            {campaigns === 1
+              ? t('{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.', { name, n: campaigns })
+              : t('{name} is on {n} campaigns, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.', { name, n: campaigns })} <WhyTip topic="cant_delete" />
           </p>
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Button onClick={() => void inactive()} disabled={busy}>
-              <UserMinus size={14} strokeWidth={2} aria-hidden /> {busy ? 'Saving…' : 'Mark inactive'}
+              <UserMinus size={14} strokeWidth={2} aria-hidden /> {busy ? t('Saving…') : t('Mark inactive')}
             </Button>
-            <Button tone="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button tone="ghost" onClick={onCancel} disabled={busy}>{t('Cancel')}</Button>
           </div>
         </>
       ) : (
         <>
           <p style={p}>
             {userId
-              ? <>Deletes {name}’s sign-in, profile and application. They won’t be able to log in; they can apply again from scratch.</>
-              : <>Deletes this application. There is no account behind it.</>}
-            <strong style={{ color: 'var(--text-primary)' }}> This can’t be undone.</strong>
+              ? <>{t('Deletes {name}’s sign-in, profile and application. They won’t be able to log in; they can apply again from scratch.', { name })}</>
+              : <>{t('Deletes this application. There is no account behind it.')}</>}
+            <strong style={{ color: 'var(--text-primary)' }}> {t('This can’t be undone.')}</strong>
           </p>
           <TypeToConfirm phrase={phrase} value={typed} onChange={setTyped} />
           <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
             <Button onClick={() => void remove()} disabled={busy || !confirmMatches(typed, phrase)}>
-              <Trash2 size={14} strokeWidth={2} aria-hidden /> {busy ? 'Deleting…' : `Delete ${name || 'application'}`}
+              <Trash2 size={14} strokeWidth={2} aria-hidden /> {busy ? t('Deleting…') : t('Delete {name}', { name: name || t('application') })}
             </Button>
-            <Button tone="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button tone="ghost" onClick={onCancel} disabled={busy}>{t('Cancel')}</Button>
           </div>
         </>
       )}

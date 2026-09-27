@@ -59,7 +59,7 @@ export default function BottomSheet({ open, onClose, title, children, snapPoints
             {title && (
               <div
                 className="flex items-center justify-between px-5 py-4"
-                style={{ borderBottom: '1px solid rgba(255,255,255,0.07)', flexShrink: 0 }}
+                style={{ borderBottom: '1px solid var(--lt-line, rgba(255,255,255,0.07))', flexShrink: 0 }}
               >
                 <span className="syne text-base font-black" style={{ color: 'var(--text-primary)' }}>
                   {title}

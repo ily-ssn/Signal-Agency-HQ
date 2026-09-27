@@ -24,7 +24,9 @@ import { getMyWelcome, markWelcomed, updateProfile, type MyWelcome } from '../li
 import { uploadProfileImage } from '../lib/uploadImage';
 import { COUNTRIES } from '../lib/countries';
 import { Picker } from './shared/formKit';
+import LanguagePicker from './shared/LanguagePicker';
 import { EASE_OUT } from './shared/ui';
+import { t, tk } from '../lib/i18n';
 
 interface Props {
   user: Profile;
@@ -33,8 +35,8 @@ interface Props {
 }
 
 const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
-  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+  tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
+  tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ];
 
 type Step = 'hello' | 'photo' | 'bio' | 'where' | 'done';
@@ -71,7 +73,7 @@ const lead: React.CSSProperties = { fontSize: 15.5, color: 'var(--text-secondary
 export default function WelcomeScreen({ user, onDismiss }: Props) {
   const reduce = useReducedMotion();
   const isCreator = user.role === 'creator';
-  const first = (user.full_name || '').trim().split(/\s+/)[0] || 'there';
+  const first = (user.full_name || '').trim().split(/\s+/)[0] || t('there');
   const [w, setW] = useState<MyWelcome | null>(null);
   const [steps] = useState<Step[]>(() => ['hello', ...(isCreator ? kitQuestions(user) : []), 'done']);
   const [i, setI] = useState(0);
@@ -103,7 +105,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
     setBusy(true); setError('');
     const ok = await updateProfile(user.id, p);
     setBusy(false);
-    if (!ok) { setError('That didn’t save. Try again, or skip for now.'); return false; }
+    if (!ok) { setError(t('That didn’t save. Try again, or skip for now.')); return false; }
     setPatch(x => ({ ...x, ...p }));
     return true;
   }
@@ -113,7 +115,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
     setBusy(true); setError('');
     const r = await uploadProfileImage(user.id, f, 'avatar');
     setBusy(false);
-    if (!r.ok || !r.url) { setError(r.error ?? 'That image didn’t upload.'); return; }
+    if (!r.ok || !r.url) { setError(r.error ?? t('That image didn’t upload.')); return; }
     if (await save({ avatar_url: r.url })) next();
   }
 
@@ -122,18 +124,23 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
     try { await navigator.clipboard.writeText(kitUrl); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* the link is on screen to select */ }
   }
 
-  const skip = <button type="button" onClick={next} disabled={busy} style={{ ...btn(false), border: 'none', color: 'var(--text-faint)' }}>Skip for now</button>;
+  const skip = <button type="button" onClick={next} disabled={busy} style={{ ...btn(false), border: 'none', color: 'var(--text-faint)' }}>{t('Skip for now')}</button>;
   const qNum = i; // questions start at index 1
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Welcome to Signal" style={{
+    <div role="dialog" aria-modal="true" aria-label={t('Welcome to Signal')} style={{
       position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', background: 'var(--page)', overflowY: 'auto',
       display: 'grid', placeItems: 'center', padding: '32px 16px',
     }}>
       <div style={{ width: '100%', maxWidth: 520 }}>
+        {step === 'hello' && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+            <LanguagePicker compact userId={user.id} id="welcome-language" />
+          </div>
+        )}
         {asked > 0 && step !== 'hello' && step !== 'done' && (
           <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)', margin: '0 0 14px' }}>
-            Your kit · {qNum} of {asked}
+            {t('Your kit · {n} of {total}', { n: qNum, total: asked })}
           </p>
         )}
         <AnimatePresence mode="wait">
@@ -149,61 +156,61 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                     <div style={{ marginLeft: 14 }}>
                       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{approver}</div>
                       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-text)', marginTop: 3 }}>
-                        Signal · {w?.approver_title ?? 'Manager'}
+                        Signal · {w?.approver_title ?? t('Manager')}
                       </div>
                     </div>
                   )}
                 </div>
-                <h1 style={h1}>Welcome to Signal, {first}.</h1>
+                <h1 style={h1}>{t('Welcome to Signal, {name}.', { name: first })}</h1>
                 <p style={lead}>
-                  {approver ? `${approver.split(' ')[0]} approved your application` : 'Your application was approved'}
-                  {' '}— you’re on the roster. Anything you need, message us in Support and{approver ? ` ${approver.split(' ')[0]}` : ' your manager'} will pick it up.
+                  {approver
+                    ? t('{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.', { name: approver.split(' ')[0] })
+                    : t('Your application was approved — you’re on the roster. Anything you need, message us in Support and your manager will pick it up.')}
                 </p>
                 {kitUrl && (
                   <div style={{ marginTop: 22, padding: 16, borderRadius: 16, background: 'var(--surface-card)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Your media kit is live</div>
+                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t('Your media kit is live')}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
                       <code style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14, color: 'var(--text-primary)' }}>{kitUrl.replace(/^https?:\/\//, '')}</code>
-                      <button type="button" onClick={() => void copy()} aria-label="Copy your kit link"
+                      <button type="button" onClick={() => void copy()} aria-label={t('Copy your kit link')}
                         style={{ ...btn(false), minHeight: 38, padding: '0 14px', fontSize: 13 }}>
-                        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t('Copied') : t('Copy')}
                       </button>
                     </div>
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
                   <button type="button" style={btn(true)} disabled={busy} onClick={() => asked > 0 ? next() : void finish()}>
-                    {asked > 0 ? 'Complete my kit' : 'Take me in'} <ArrowRight size={16} />
+                    {asked > 0 ? t('Complete my kit') : t('Take me in')} <ArrowRight size={16} />
                   </button>
                   <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish('support')}>
-                    <MessageCircle size={16} /> Say hi
+                    <MessageCircle size={16} /> {t('Say hi')}
                   </button>
                 </div>
-                {asked > 0 && <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '14px 0 0' }}>{asked} quick question{asked === 1 ? '' : 's'} to finish your kit. Skip any of them.</p>}
+                {asked > 0 && <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '14px 0 0' }}>{asked === 1 ? t('{n} quick question to finish your kit. Skip any of them.', { n: asked }) : t('{n} quick questions to finish your kit. Skip any of them.', { n: asked })}</p>}
               </>
             ) : (
               <>
                 <div style={{ marginBottom: 22 }}><Face src={user.avatar_url} name={user.full_name || 'Signal'} size={76} /></div>
-                <h1 style={h1}>Welcome to Signal, {first}.</h1>
+                <h1 style={h1}>{t('Welcome to Signal, {name}.', { name: first })}</h1>
                 <p style={lead}>
-                  Add a photo and your title in My profile — it’s what creators see beside your replies in Support,
-                  and what the team sees on the Team page.
+                  {t('Add a photo and your title in My profile — it’s what creators see beside your replies in Support, and what the team sees on the Team page.')}
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
-                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish('my-profile')}>Set up my profile <ArrowRight size={16} /></button>
-                  <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish()}>Take me in</button>
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish('my-profile')}>{t('Set up my profile')} <ArrowRight size={16} /></button>
+                  <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish()}>{t('Take me in')}</button>
                 </div>
               </>
             ))}
 
             {step === 'photo' && (
               <>
-                <h1 style={h1}>Add a photo</h1>
-                <p style={lead}>The first thing a brand sees on your kit. A clear shot of your face works best.</p>
+                <h1 style={h1}>{t('Add a photo')}</h1>
+                <p style={lead}>{t('The first thing a brand sees on your kit. A clear shot of your face works best.')}</p>
                 <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { void photo(e.target.files?.[0]); e.target.value = ''; }} />
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 24 }}>
                   <button type="button" style={btn(true)} disabled={busy} onClick={() => file.current?.click()}>
-                    {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />} Choose a photo
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />} {t('Choose a photo')}
                   </button>
                   {skip}
                 </div>
@@ -212,15 +219,15 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
 
             {step === 'bio' && (
               <>
-                <h1 style={h1}>Say who you are</h1>
-                <p style={lead}>Two or three lines, in your own words — what you make and who watches. This is the bio on your kit.</p>
-                <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} aria-label="Your bio"
-                  placeholder="e.g. Honest skincare for sensitive skin, filmed in my bathroom in Leeds. Mostly women 18–34."
+                <h1 style={h1}>{t('Say who you are')}</h1>
+                <p style={lead}>{t('Two or three lines, in your own words — what you make and who watches. This is the bio on your kit.')}</p>
+                <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} aria-label={t('Your bio')}
+                  placeholder={t('e.g. Honest skincare for sensitive skin, filmed in my bathroom in Leeds. Mostly women 18–34.')}
                   style={{ width: '100%', boxSizing: 'border-box', marginTop: 20, padding: 14, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface-card)', color: 'var(--text-primary)', fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' }} />
                 <div style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'right' }}>{bio.length}/300</div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
                   <button type="button" style={btn(true)} disabled={busy || bio.trim().length < 10}
-                    onClick={() => void save({ bio: bio.trim() }).then(ok => ok && next())}>Save <ArrowRight size={16} /></button>
+                    onClick={() => void save({ bio: bio.trim() }).then(ok => ok && next())}>{t('Save')} <ArrowRight size={16} /></button>
                   {skip}
                 </div>
               </>
@@ -228,20 +235,20 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
 
             {step === 'where' && (
               <>
-                <h1 style={h1}>Your category, and where you are</h1>
-                <p style={lead}>Brands filter by both, so they decide which briefs reach you.</p>
-                <div role="group" aria-label="Your main category" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
+                <h1 style={h1}>{t('Your category, and where you are')}</h1>
+                <p style={lead}>{t('Brands filter by both, so they decide which briefs reach you.')}</p>
+                <div role="group" aria-label={t('Your main category')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
                   {NICHES.map(n => (
                     <button key={n} type="button" aria-pressed={niche === n} onClick={() => setNiche(n)}
                       style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
                                border: `1px solid ${niche === n ? 'var(--accent)' : 'var(--border)'}`,
                                background: niche === n ? 'var(--accent)' : 'transparent', color: niche === n ? 'var(--on-accent)' : 'var(--text-secondary)' }}>
-                      {n}
+                      {t(n)}
                     </button>
                   ))}
                 </div>
                 <div style={{ marginTop: 18 }}>
-                  <Picker label="Country" value={location} onChange={setLocation} placeholder="Where you’re based"
+                  <Picker label={t('Country')} value={location} onChange={setLocation} placeholder={t('Where you’re based')}
                     options={COUNTRIES.map(c => ({ value: c.name, label: c.name }))} />
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
@@ -251,7 +258,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                       if (niche) { p.niche = niche; p.niches = Array.from(new Set([niche, ...(user.niches ?? [])])); }
                       if (location) p.location = location;
                       void save(p).then(ok => ok && next());
-                    }}>Save <ArrowRight size={16} /></button>
+                    }}>{t('Save')} <ArrowRight size={16} /></button>
                   {skip}
                 </div>
               </>
@@ -259,14 +266,13 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
 
             {step === 'done' && (
               <>
-                <h1 style={h1}>You’re all set, {first}.</h1>
+                <h1 style={h1}>{t('You’re all set, {name}.', { name: first })}</h1>
                 <p style={lead}>
-                  Your Home page has today’s to-do list — deadlines, content due and anything waiting on you.
-                  Your calendar shows every day you’re booked.
+                  {t('Your Home page has today’s to-do list — deadlines, content due and anything waiting on you. Your calendar shows every day you’re booked.')}
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 26 }}>
-                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish()}>Take me in <ArrowRight size={16} /></button>
-                  {kitUrl && <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish('media-kit')}>See my kit</button>}
+                  <button type="button" style={btn(true)} disabled={busy} onClick={() => void finish()}>{t('Take me in')} <ArrowRight size={16} /></button>
+                  {kitUrl && <button type="button" style={btn(false)} disabled={busy} onClick={() => void finish('media-kit')}>{t('See my kit')}</button>}
                 </div>
               </>
             )}

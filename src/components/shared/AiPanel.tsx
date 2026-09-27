@@ -9,17 +9,18 @@ import { useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sparkles, Loader2, RotateCcw, ChevronDown } from 'lucide-react';
 import type { AiResult } from '../../lib/creatorAi';
+import { t } from '../../lib/i18n';
 
 export function AiBadge() {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 800, letterSpacing: '0.08em',
                    textTransform: 'uppercase', padding: '2px 7px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
-      <Sparkles size={10} aria-hidden /> AI
+      <Sparkles size={10} aria-hidden /> {t('AI')}
     </span>
   );
 }
 
-export default function AiPanel<T>({ title, action, run, children, note = 'AI can get things wrong — check it against the real thing.', startOpen = false, compact = false }: {
+export default function AiPanel<T>({ title, action, run, children, note = t('AI can get things wrong — check it against the real thing.'), startOpen = false, compact = false }: {
   title: string;
   /** The button label, e.g. "Explain this brief". */
   action: string;
@@ -39,7 +40,7 @@ export default function AiPanel<T>({ title, action, run, children, note = 'AI ca
     setOpen(true); setState('busy'); setError('');
     const r = await run();
     if (r.ok && r.data) { setData(r.data); setState('done'); }
-    else { setError(r.error ?? 'No answer this time.'); setState('failed'); }
+    else { setError(r.error ?? t('No answer this time.')); setState('failed'); }
   }
 
   return (
@@ -54,13 +55,13 @@ export default function AiPanel<T>({ title, action, run, children, note = 'AI ca
             <Sparkles size={13} aria-hidden /> {action}
           </button>
         )}
-        {state === 'busy' && <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-faint)' }}><Loader2 size={14} className="animate-spin" aria-hidden /> Thinking…</span>}
+        {state === 'busy' && <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-faint)' }}><Loader2 size={14} className="animate-spin" aria-hidden /> {t('Thinking…')}</span>}
         {(state === 'done' || state === 'failed') && (
           <span style={{ display: 'inline-flex', gap: 4 }}>
-            <button type="button" onClick={() => void go()} aria-label={`${action} again`} title="Ask again"
+            <button type="button" onClick={() => void go()} aria-label={t('{action} again', { action })} title={t('Ask again')}
               style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}><RotateCcw size={14} /></button>
             {state === 'done' && (
-              <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? 'Hide' : 'Show'}
+              <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? t('Hide') : t('Show')}
                 style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
                 <ChevronDown size={15} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }} />
               </button>

@@ -27,6 +27,7 @@ import type { Profile } from '../../types';
 import { AiBadge } from '../shared/AiPanel';
 import { readScreenshot, type ScreenshotFigures } from '../../lib/creatorAi';
 import { COUNTRIES, findCountryByName } from '../../lib/countries';
+import { t, tk } from '../../lib/i18n';
 
 /** Names a screenshot tends to use that are not the list's own. */
 const COUNTRY_ALIAS: Record<string, string> = {
@@ -72,10 +73,10 @@ function screenshotToDraft(f: ScreenshotFigures, keys: MetricKey[]): { fill: Par
 }
 
 const EVIDENCE_LABEL: Record<CreatorEvidence['status'], { text: string; colour: string }> = {
-  submitted: { text: 'Waiting for review', colour: D.warn },
-  accepted: { text: 'Checked', colour: D.ok },
-  rejected: { text: 'Not accepted', colour: D.bad },
-  info_requested: { text: 'More needed', colour: D.bad },
+  submitted: { text: tk('Waiting for review'), colour: D.warn },
+  accepted: { text: tk('Checked'), colour: D.ok },
+  rejected: { text: tk('Not accepted'), colour: D.bad },
+  info_requested: { text: tk('More needed'), colour: D.bad },
 };
 
 const input: React.CSSProperties = {
@@ -135,18 +136,18 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
     setReading(true); setReadNote(null); setMessage(null);
     const r = await readScreenshot(file, on);
     setReading(false);
-    if (!r.ok || !r.data) { setReadNote({ ok: false, lines: [r.error ?? 'That screenshot couldn’t be read.'] }); return; }
+    if (!r.ok || !r.data) { setReadNote({ ok: false, lines: [r.error ?? t('That screenshot couldn’t be read.')] }); return; }
     const { fill, unmatched } = screenshotToDraft(r.data, onDef.metrics.map(d => d.key));
     const entries = Object.entries(fill);
-    if (!entries.length) { setReadNote({ ok: false, lines: ['No figures could be read from that screenshot. Try one that shows the numbers clearly.'] }); return; }
+    if (!entries.length) { setReadNote({ ok: false, lines: [t('No figures could be read from that screenshot. Try one that shows the numbers clearly.')] }); return; }
     setDraft(x => ({ ...x, ...Object.fromEntries(entries.map(([k, v]) => [`${on}:${k}`, v as string])) }));
-    const lines = ['Filled from your screenshot — check each figure, then save. Signal still verifies figures.'];
+    const lines = [t('Filled from your screenshot — check each figure, then save. Signal still verifies figures.')];
     if (r.data.platform && r.data.platform !== on) {
-      lines.push(`This looks like a ${platformDef(r.data.platform).label} screenshot, but these are your ${onDef.label} figures — check you’re on the right tab.`);
+      lines.push(t('This looks like a {shot} screenshot, but these are your {platform} figures — check you’re on the right tab.', { shot: t(platformDef(r.data.platform).label), platform: t(onDef.label) }));
     }
-    const unsure = [...r.data.unsure, ...unmatched.map(c => `Couldn’t match the country “${c}” — add it yourself`)];
-    if (unsure.length) lines.push(`Worth double-checking: ${unsure.join('; ')}.`);
-    lines.push('You can also send the same screenshot as evidence below.');
+    const unsure = [...r.data.unsure, ...unmatched.map(c => t('Couldn’t match the country “{country}” — add it yourself', { country: c }))];
+    if (unsure.length) lines.push(t('Worth double-checking: {items}.', { items: unsure.join('; ') }));
+    lines.push(t('You can also send the same screenshot as evidence below.'));
     setReadNote({ ok: true, lines });
   }
 
@@ -157,14 +158,14 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
       if (d.kind === 'countries') { const c = parseCountries(raw); return c ? validateCountries(c) : null; }
       return null;
     }).find(Boolean);
-    if (bad) { setMessage({ ok: false, text: bad }); return; }
+    if (bad) { setMessage({ ok: false, text: t(bad) }); return; }
     setSaving(true); setMessage(null);
     const res = await saveMyMetrics(changed.map(d => ({ platform, metric: d.key, ...fromInput(d, draft[`${platform}:${d.key}`]) })));
     setSaving(false);
-    if (!res.ok) { setMessage({ ok: false, text: res.error ?? 'That did not save.' }); return; }
+    if (!res.ok) { setMessage({ ok: false, text: res.error ?? t('That did not save.') }); return; }
     setDraft(d => Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith(`${platform}:`))));
-    setMessage({ ok: true, text: 'Saved.' });
-    toast(`${def.label} figures saved`);
+    setMessage({ ok: true, text: t('Saved.') });
+    toast(t('{platform} figures saved', { platform: t(def.label) }));
     await load();
   }
 
@@ -173,46 +174,43 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
       <Card>
         <div style={{ display: 'grid', gap: S[4] }}>
           <div>
-            <h3 style={{ fontSize: 17, fontWeight: 800, color: D.text, margin: 0, letterSpacing: '-0.01em' }}>Your analytics</h3>
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: D.text, margin: 0, letterSpacing: '-0.01em' }}>{t('Your analytics')}</h3>
             <p style={{ fontSize: 14, color: D.dim, margin: '6px 0 0', lineHeight: 1.6, maxWidth: '62ch' }}>
-              Verify your analytics once and Signal can represent your audience accurately when
-              matching you with brands — without asking for fresh screenshots every time an
-              opportunity comes up.
+              {t('Verify your analytics once and Signal can represent your audience accurately when matching you with brands — without asking for fresh screenshots every time an opportunity comes up.')}
             </p>
           </div>
 
           <p style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: 0, padding: '10px 12px', borderRadius: 14,
                       background: D.inset, border: `1px solid ${D.line}`, fontSize: 12.5, color: D.dim, lineHeight: 1.55 }}>
             <Lock size={13} aria-hidden style={{ marginTop: 2, flexShrink: 0, color: D.faint }} />
-            Screenshots are private to Signal&rsquo;s team. Brands never see them — your media kit only
-            shows that a figure was verified, and when.
+            {t('Screenshots are private to Signal’s team. Brands never see them — your media kit only shows that a figure was verified, and when.')}
           </p>
 
           {!loading && !loadError && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: S[4], fontSize: 12.5, color: D.faint }} aria-label="Where your figures stand">
-              <span><b style={{ color: D.ok }}>{summary.verified}</b> verified</span>
-              <span><b style={{ color: D.warn }}>{summary.pending}</b> waiting for review</span>
-              <span><b style={{ color: summary.needs_update ? D.bad : D.faint }}>{summary.needs_update}</b> need updating</span>
-              <span><b style={{ color: D.dim }}>{summary.missing}</b> not added yet</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: S[4], fontSize: 12.5, color: D.faint }} aria-label={t('Where your figures stand')}>
+              <span><b style={{ color: D.ok }}>{summary.verified}</b> {t('verified')}</span>
+              <span><b style={{ color: D.warn }}>{summary.pending}</b> {t('waiting for review')}</span>
+              <span><b style={{ color: summary.needs_update ? D.bad : D.faint }}>{summary.needs_update}</b> {t('need updating')}</span>
+              <span><b style={{ color: D.dim }}>{summary.missing}</b> {t('not added yet')}</span>
             </div>
           )}
 
           {loadError ? (
             <p role="alert" style={{ fontSize: 13.5, color: D.bad, margin: 0 }}>
-              Your analytics could not be loaded. <button onClick={() => { setLoading(true); void load(); }}
-                style={{ background: 'none', border: 'none', color: D.accentText, cursor: 'pointer', fontWeight: 700, padding: 0, fontFamily: 'inherit' }}>Try again</button>
+              {t('Your analytics could not be loaded.')} <button onClick={() => { setLoading(true); void load(); }}
+                style={{ background: 'none', border: 'none', color: D.accentText, cursor: 'pointer', fontWeight: 700, padding: 0, fontFamily: 'inherit' }}>{t('Try again')}</button>
             </p>
           ) : (
             <>
               {/* Platform tabs */}
-              <div role="tablist" aria-label="Platform" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${D.line}`, overflowX: 'auto' }}>
-                {tabs.map(t => (
-                  <button key={t.id} role="tab" aria-selected={platform === t.id} onClick={() => { setPlatform(t.id); setMessage(null); setReadNote(null); }}
+              <div role="tablist" aria-label={t('Platform')} style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${D.line}`, overflowX: 'auto' }}>
+                {tabs.map(tab => (
+                  <button key={tab.id} role="tab" aria-selected={platform === tab.id} onClick={() => { setPlatform(tab.id); setMessage(null); setReadNote(null); }}
                     style={{ position: 'relative', background: 'none', border: 'none', padding: '10px 12px', cursor: 'pointer',
                              fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap',
-                             color: platform === t.id ? D.text : D.faint }}>
-                    {t.label}
-                    {platform === t.id && (
+                             color: platform === tab.id ? D.text : D.faint }}>
+                    {t(tab.label)}
+                    {platform === tab.id && (
                       <motion.span layoutId="analytics-tab" style={{ position: 'absolute', left: 8, right: 8, bottom: -1, height: 2, background: D.accent, borderRadius: 2 }} />
                     )}
                   </button>
@@ -227,10 +225,10 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                                border: `1px solid ${D.lineHi}`, background: 'transparent', color: D.text, fontSize: 13, fontWeight: 700,
                                fontFamily: 'inherit', cursor: reading ? 'default' : 'pointer' }}>
                       {reading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImageUp size={14} aria-hidden />}
-                      {reading ? 'Reading your screenshot…' : 'Fill from a screenshot'}
+                      {reading ? t('Reading your screenshot…') : t('Fill from a screenshot')}
                     </button>
                     <AiBadge />
-                    <input ref={shotRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Screenshot of your ${def.label} analytics`}
+                    <input ref={shotRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label={t('Screenshot of your {platform} analytics', { platform: t(def.label) })}
                       style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }}
                       onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fillFromScreenshot(f); }} />
                   </div>
@@ -239,7 +237,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                       style={{ fontSize: 12.5, lineHeight: 1.55, padding: '10px 12px', borderRadius: 14, background: D.inset,
                                border: `1px solid ${D.line}`, color: readNote.ok ? D.dim : D.bad, display: 'grid', gap: 4 }}>
                       {readNote.lines.map((l, i) => <p key={i} style={{ margin: 0 }}>{l}</p>)}
-                      {readNote.ok && <p style={{ margin: 0, color: D.faint, fontSize: 11.5 }}>AI can get things wrong — check it against the real thing.</p>}
+                      {readNote.ok && <p style={{ margin: 0, color: D.faint, fontSize: 11.5 }}>{t('AI can get things wrong — check it against the real thing.')}</p>}
                     </div>
                   )}
                 </div>
@@ -253,7 +251,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                   return (
                     <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, padding: '12px 0', borderBottom: `1px solid ${D.line}` }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: S[3], flexWrap: 'wrap' }}>
-                        <label htmlFor={`m-${k}`} style={{ fontSize: 13, fontWeight: 700, color: D.dim }}>{d.label}</label>
+                        <label htmlFor={`m-${k}`} style={{ fontSize: 13, fontWeight: 700, color: D.dim }}>{t(d.label)}</label>
                         <MetricState m={m} />
                       </div>
                       {d.kind === 'gender' ? (
@@ -266,12 +264,12 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                           onChange={e => { const v = d.kind === 'count' ? withCommas(e.target.value) : e.target.value; setDraft(x => ({ ...x, [k]: v })); setMessage(null); }} />
                       )}
                       {editingVerified && (
-                        <p style={{ fontSize: 12, color: D.warn, margin: 0 }}>Changing this removes Signal&rsquo;s verification until it&rsquo;s checked again.</p>
+                        <p style={{ fontSize: 12, color: D.warn, margin: 0 }}>{t('Changing this removes Signal’s verification until it’s checked again.')}</p>
                       )}
                       {m?.status === 'needs_update' && m.review_note && (
-                        <p style={{ fontSize: 12.5, color: D.bad, margin: 0, lineHeight: 1.5 }}>Signal: {m.review_note}</p>
+                        <p style={{ fontSize: 12.5, color: D.bad, margin: 0, lineHeight: 1.5 }}>{t('Signal: {note}', { note: m.review_note })}</p>
                       )}
-                      {!editingVerified && d.hint && !m && <p style={{ fontSize: 12, color: D.faint, margin: 0 }}>{d.hint}</p>}
+                      {!editingVerified && d.hint && !m && <p style={{ fontSize: 12, color: D.faint, margin: 0 }}>{t(d.hint)}</p>}
                     </div>
                   );
                 })}
@@ -284,7 +282,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                            fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: changed.length && !saving ? 'pointer' : 'default',
                            display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {saving && <Loader2 size={14} className="animate-spin" aria-hidden />}
-                  Save {def.label} figures
+                  {t('Save {platform} figures', { platform: t(def.label) })}
                 </button>
                 <AnimatePresence>
                   {message && (
@@ -336,10 +334,10 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
     setBusy(true); setError('');
     const res = await submitEvidence(creatorId, file, platform, chosen, note);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not go through.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not go through.')); return; }
     setFile(null); setNote('');
     if (fileRef.current) fileRef.current.value = '';
-    toast('Sent to Signal for review');
+    toast(t('Sent to Signal for review'));
     // Which platform and how many figures — never the figures themselves.
     track('verification_submitted', { platform, step: chosen.length });
     await onDone();
@@ -348,26 +346,26 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
   return (
     <div style={{ display: 'grid', gap: S[3], paddingTop: S[2] }}>
       <div>
-        <p style={{ fontSize: 14, fontWeight: 800, color: D.text, margin: 0 }}>Add evidence</p>
-        <p style={{ fontSize: 12.5, color: D.faint, margin: '4px 0 0', lineHeight: 1.55 }}>{def.evidenceHint}</p>
+        <p style={{ fontSize: 14, fontWeight: 800, color: D.text, margin: 0 }}>{t('Add evidence')}</p>
+        <p style={{ fontSize: 12.5, color: D.faint, margin: '4px 0 0', lineHeight: 1.55 }}>{t(def.evidenceHint)}</p>
       </div>
 
       {metrics.length === 0 ? (
-        <p style={{ fontSize: 13, color: D.faint, margin: 0 }}>Save your {def.label} figures above first, then add a screenshot that shows them.</p>
+        <p style={{ fontSize: 13, color: D.faint, margin: 0 }}>{t('Save your {platform} figures above first, then add a screenshot that shows them.', { platform: t(def.label) })}</p>
       ) : (
         <>
           <label style={{ display: 'flex', alignItems: 'center', gap: S[3], padding: '14px 16px', borderRadius: 16, cursor: 'pointer',
                           border: `1px dashed ${file ? D.accent : D.lineHi}`, background: D.inset, transition: 'border-color 200ms' }}>
             {file ? <FileText size={18} aria-hidden style={{ color: D.accentText }} /> : <Upload size={18} aria-hidden style={{ color: D.faint }} />}
             <span style={{ fontSize: 13.5, color: file ? D.text : D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {file ? file.name : 'Choose a screenshot or PDF (up to 10 MB)'}
+              {file ? file.name : t('Choose a screenshot or PDF (up to 10 MB)')}
             </span>
             <input ref={fileRef} type="file" accept={EVIDENCE_TYPES.join(',')} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }}
               onChange={e => { setFile(e.target.files?.[0] ?? null); setError(''); }} />
           </label>
 
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-            <legend style={{ fontSize: 12, fontWeight: 700, color: D.faint, marginBottom: 8 }}>It shows</legend>
+            <legend style={{ fontSize: 12, fontWeight: 700, color: D.faint, marginBottom: 8 }}>{t('It shows')}</legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {metrics.map(m => {
                 const on = chosen.includes(m.metric);
@@ -376,8 +374,8 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
                   <button key={m.metric} type="button" aria-pressed={on}
                     onClick={() => { setTouched(true); setChosen(c => on ? c.filter(x => x !== m.metric) : [...c, m.metric]); }}
                     style={{ minHeight: 34, padding: '0 12px', borderRadius: R.pill, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
-                             border: `1px solid ${on ? D.accent : D.line}`, background: on ? 'rgba(207,247,35,0.12)' : 'transparent', color: on ? D.text : D.faint }}>
-                    {label}
+                             border: `1px solid ${on ? `var(--lt-focus, ${D.accent})` : D.line}`, background: on ? 'var(--accent-dim)' : 'transparent', color: on ? D.text : D.faint }}>
+                    {t(label)}
                   </button>
                 );
               })}
@@ -385,7 +383,7 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
           </fieldset>
 
           <input style={input} value={note} onChange={e => setNote(e.target.value)} maxLength={1000}
-            placeholder="Anything we should know? (optional)" aria-label="Note for Signal" />
+            placeholder={t('Anything we should know? (optional)')} aria-label={t('Note for Signal')} />
 
           {error && <p role="alert" style={{ fontSize: 13, color: D.bad, margin: 0 }}>{error}</p>}
 
@@ -395,26 +393,26 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
                        background: 'transparent', color: file && chosen.length ? D.text : D.faint, fontSize: 13.5, fontWeight: 700,
                        fontFamily: 'inherit', cursor: file && chosen.length && !busy ? 'pointer' : 'default', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Upload size={14} aria-hidden />}
-              Send to Signal
+              {t('Send to Signal')}
             </button>
           </div>
         </>
       )}
 
       {evidence.length > 0 && (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }} aria-label={`${def.label} evidence you have sent`}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }} aria-label={t('{platform} evidence you have sent', { platform: t(def.label) })}>
           {evidence.map(e => {
             const s = EVIDENCE_LABEL[e.status];
             return (
               <li key={e.id} style={{ padding: '10px 12px', borderRadius: 14, border: `1px solid ${D.line}`, display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: S[3], fontSize: 13 }}>
                   <span style={{ color: D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.file_name ?? 'Screenshot'} <span style={{ color: D.faint }} title={formatDay(e.created_at)}>· {relTime(e.created_at)}</span>
+                    {e.file_name ?? t('Screenshot')} <span style={{ color: D.faint }} title={formatDay(e.created_at)}>· {relTime(e.created_at)}</span>
                   </span>
-                  <span style={{ color: s.colour, fontWeight: 700, whiteSpace: 'nowrap' }}>{s.text}</span>
+                  <span style={{ color: s.colour, fontWeight: 700, whiteSpace: 'nowrap' }}>{t(s.text)}</span>
                 </div>
                 {e.review_note && e.status !== 'accepted' && (
-                  <p style={{ fontSize: 12.5, color: D.dim, margin: 0, lineHeight: 1.5 }}>Signal: {e.review_note}</p>
+                  <p style={{ fontSize: 12.5, color: D.dim, margin: 0, lineHeight: 1.5 }}>{t('Signal: {note}', { note: e.review_note })}</p>
                 )}
               </li>
             );

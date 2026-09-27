@@ -18,18 +18,19 @@ import {
 import CrmTable, { Chip, DueCell, Muted, type Column } from './CrmTable';
 import BrandDetail from './BrandDetail';
 import { useStoredState } from '../../../lib/useStoredState';
+import { t, tk } from '../../../lib/i18n';
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void; openId?: string | null }
 
 const VIEWS = [
-  { id: 'all',        label: 'All' },
-  { id: 'pipeline',   label: 'Pipeline' },
-  { id: 'research',   label: 'Research' },
-  { id: 'contacted',  label: 'Contacted' },
-  { id: 'replied',    label: 'Replied' },
-  { id: 'opportunity',label: 'Opportunity' },
-  { id: 'won',        label: 'Won' },
-  { id: 'lost',       label: 'Lost' },
+  { id: 'all',        label: tk('All') },
+  { id: 'pipeline',   label: tk('Pipeline') },
+  { id: 'research',   label: tk('Research') },
+  { id: 'contacted',  label: tk('Contacted') },
+  { id: 'replied',    label: tk('Replied') },
+  { id: 'opportunity',label: tk('Opportunity') },
+  { id: 'won',        label: tk('Won') },
+  { id: 'lost',       label: tk('Lost') },
 ];
 
 const VIEW_STATUS: Record<string, string | undefined> = {
@@ -102,10 +103,10 @@ export default function Brands({ onNavigate, openId }: Props) {
 
   const columns: Column[] = [
     {
-      key: 'company', label: 'Brand', width: '22%', sortField: B.company,
+      key: 'company', label: t('Brand'), width: '22%', sortField: B.company,
       render: r => (
         <span>
-          <span style={{ fontWeight: 600 }}>{str(r, B.company) || 'Unnamed'}</span>
+          <span style={{ fontWeight: 600 }}>{str(r, B.company) || t('Unnamed')}</span>
           {str(r, B.industry) && (
             <span style={{ display: 'block', fontSize: 12, opacity: 0.6 }}>
               {str(r, B.industry)}
@@ -115,27 +116,27 @@ export default function Brands({ onNavigate, openId }: Props) {
       ),
     },
     {
-      key: 'status', label: 'Status', width: '13%',
+      key: 'status', label: t('Status'), width: '13%',
       render: r => {
         const s = str(r, B.status);
-        return s ? <Chip tone={brandStatusTone(s)}>{s}</Chip> : <Muted>{''}</Muted>;
+        return s ? <Chip tone={brandStatusTone(s)}>{t(s)}</Chip> : <Muted>{''}</Muted>;
       },
     },
     {
-      key: 'priority', label: 'Priority', width: '9%', hideBelow: 1180,
+      key: 'priority', label: t('Priority'), width: '9%', hideBelow: 1180,
       render: r => {
         const p = str(r, B.priority);
         if (!p) return <Muted>{''}</Muted>;
-        return <Chip tone={p === 'High' ? 'late' : p === 'Medium' ? 'waiting' : 'quiet'}>{p}</Chip>;
+        return <Chip tone={p === 'High' ? 'late' : p === 'Medium' ? 'waiting' : 'quiet'}>{t(p)}</Chip>;
       },
     },
-    { key: 'contact', label: 'Contact', width: '16%', hideBelow: 1060,
+    { key: 'contact', label: t('Contact'), width: '16%', hideBelow: 1060,
       render: r => <Muted>{str(r, B.contactName)}</Muted> },
-    { key: 'country', label: 'Country', width: '10%', hideBelow: 1320,
+    { key: 'country', label: t('Country'), width: '10%', hideBelow: 1320,
       render: r => <Muted>{str(r, B.country)}</Muted> },
-    { key: 'action', label: 'Next action', width: '18%', hideBelow: 900,
+    { key: 'action', label: t('Next action'), width: '18%', hideBelow: 900,
       render: r => <Muted>{str(r, B.nextAction)}</Muted> },
-    { key: 'due', label: 'Due', width: '10%', sortField: B.nextActionDate,
+    { key: 'due', label: t('Due'), width: '10%', sortField: B.nextActionDate,
       render: r => <DueCell iso={str(r, B.nextActionDate)} /> },
   ];
 
@@ -151,21 +152,21 @@ export default function Brands({ onNavigate, openId }: Props) {
 
   return (
     <CrmTable
-      title="Brands"
-      lede="Every company Signal is working on, from first research to a signed campaign."
+      title={t('Brands')}
+      lede={t('Every company Signal is working on, from first research to a signed campaign.')}
       columns={columns}
       records={records}
       loading={loading}
       error={error}
       search={search}
       onSearch={setSearch}
-      searchPlaceholder="Company, contact, email or industry…"
-      views={VIEWS}
+      searchPlaceholder={t('Company, contact, email or industry…')}
+      views={VIEWS.map(v => ({ ...v, label: t(v.label) }))}
       view={view}
       onView={setView}
       filters={[
-        { id: 'status', label: 'Any status', options: BRAND_STATUSES },
-        { id: 'priority', label: 'Any priority', options: PRIORITIES },
+        { id: 'status', label: t('Any status'), options: BRAND_STATUSES },
+        { id: 'priority', label: t('Any priority'), options: PRIORITIES },
       ]}
       filterValues={filters}
       onFilter={(id, v) => setFilters(f => ({ ...f, [id]: v }))}
@@ -184,11 +185,11 @@ export default function Brands({ onNavigate, openId }: Props) {
         setPageIndex(i => i + 1);
       }}
       onPrev={() => setPageIndex(i => Math.max(0, i - 1))}
-      note={!loading && !error && records.length > 0 ? `${records.length} shown` : undefined}
-      emptyTitle={debounced ? 'No brand matches that' : 'No brands in this view'}
+      note={!loading && !error && records.length > 0 ? t('{n} shown', { n: records.length }) : undefined}
+      emptyTitle={debounced ? t('No brand matches that') : t('No brands in this view')}
       emptyBody={debounced
-        ? 'Try a shorter search, or clear the filters.'
-        : 'Brands appear here as they are added to the CRM.'}
+        ? t('Try a shorter search, or clear the filters.')
+        : t('Brands appear here as they are added to the CRM.')}
     />
   );
 }

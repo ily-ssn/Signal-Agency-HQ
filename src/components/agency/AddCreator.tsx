@@ -21,10 +21,11 @@ import React, { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { addCreator } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
+import { t, tk } from '../../lib/i18n';
 
 const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
-  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+  tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
+  tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ];
 
 const FIELD: React.CSSProperties = {
@@ -85,8 +86,8 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
       approved,
     });
     setBusy(false);
-    if (!res.ok) { setError(res.reason ?? 'That creator was not added.'); return; }
-    setDone(`${name.trim()} was added and sent an invite at ${email.trim().toLowerCase()}.`);
+    if (!res.ok) { setError(res.reason ?? t('That creator was not added.')); return; }
+    setDone(t('{name} was added and sent an invite at {email}.', { name: name.trim(), email: email.trim().toLowerCase() }));
     reset();
     setOpen(false);
     onAdded();
@@ -96,7 +97,7 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
     return (
       <div style={{ marginBottom: 'var(--s-4)' }}>
         <Button tone="secondary" onClick={() => { setDone(''); setOpen(true); }}>
-          <UserPlus size={15} strokeWidth={2} aria-hidden /> Add a creator
+          <UserPlus size={15} strokeWidth={2} aria-hidden /> {t('Add a creator')}
         </Button>
         {done && (
           <p role="status" style={{ fontSize: 13, color: 'var(--success)', margin: 'var(--s-3) 0 0', lineHeight: 1.6 }}>
@@ -113,50 +114,47 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
         fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase',
         color: 'var(--text-faint)', margin: '0 0 var(--s-2)',
       }}>
-        Add a creator
+        {t('Add a creator')}
       </h3>
       <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-        For somebody Signal sourced rather than somebody who applied. They get an
-        email inviting them to set a password — that invite is also how they find
-        out they are on the roster. Everything except the name and email can be
-        filled in later, by them.
+        {t('For somebody Signal sourced rather than somebody who applied. They get an email inviting them to set a password — that invite is also how they find out they are on the roster. Everything except the name and email can be filled in later, by them.')}
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--s-3)', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
-        <Field label="Their name">
+        <Field label={t('Their name')}>
           <input value={name} onChange={e => setName(e.target.value)} style={FIELD}
-            placeholder="Nia Johnson" autoComplete="off" />
+            placeholder="Alex Morgan" autoComplete="off" />
         </Field>
-        <Field label="Email">
+        <Field label={t('Email')}>
           <input value={email} onChange={e => setEmail(e.target.value)} style={FIELD}
-            type="email" placeholder="nia@example.com" autoComplete="off" />
+            type="email" placeholder="name@example.com" autoComplete="off" />
         </Field>
-        <Field label="Main category">
+        <Field label={t('Main category')}>
           <select value={niche} onChange={e => setNiche(e.target.value)} style={FIELD}>
             {/* The popup is drawn by the operating system and inherits only
                 the colour, not the background — so each option sets both, or
                 it renders as pale text on white. */}
-            <option value="" style={{ background: '#141414', color: '#8a8a85' }}>Not set</option>
+            <option value="" style={{ background: 'var(--lt-surface, #141414)', color: 'var(--lt-text-faint, #8a8a85)' }}>{t('Not set')}</option>
             {NICHES.map(n => (
-              <option key={n} value={n} style={{ background: '#141414', color: '#f5f5f0' }}>{n}</option>
+              <option key={n} value={n} style={{ background: 'var(--lt-surface, #141414)', color: 'var(--lt-text, #f5f5f0)' }}>{t(n)}</option>
             ))}
           </select>
         </Field>
-        <Field label="Country">
+        <Field label={t('Country')}>
           <input value={country} onChange={e => setCountry(e.target.value)} style={FIELD}
-            placeholder="United Kingdom" autoComplete="off" />
+            placeholder={t('United Kingdom')} autoComplete="off" />
         </Field>
         <Field label="Instagram">
           <input value={instagram} onChange={e => setInstagram(e.target.value)} style={FIELD}
-            placeholder="@handle" autoComplete="off" />
+            placeholder={t('@handle')} autoComplete="off" />
         </Field>
         <Field label="TikTok">
           <input value={tiktok} onChange={e => setTiktok(e.target.value)} style={FIELD}
-            placeholder="@handle" autoComplete="off" />
+            placeholder={t('@handle')} autoComplete="off" />
         </Field>
         <Field label="YouTube">
           <input value={youtube} onChange={e => setYoutube(e.target.value)} style={FIELD}
-            placeholder="@handle" autoComplete="off" />
+            placeholder={t('@handle')} autoComplete="off" />
         </Field>
       </div>
 
@@ -167,11 +165,10 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
         <input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)}
           style={{ marginTop: 3, width: 16, height: 16, accentColor: 'var(--accent)' }} />
         <span>
-          Approve them straight away.
+          {t('Approve them straight away.')}
           {' '}
           <span style={{ color: 'var(--text-faint)' }}>
-            Untick to put them in the pending queue instead — useful if somebody
-            else decides.
+            {t('Untick to put them in the pending queue instead — useful if somebody else decides.')}
           </span>
         </span>
       </label>
@@ -184,13 +181,13 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
 
       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-4)', flexWrap: 'wrap' }}>
         <Button onClick={() => void submit()} disabled={busy || !ready}>
-          {busy ? 'Adding…' : 'Add and send the invite'}
+          {busy ? t('Adding…') : t('Add and send the invite')}
         </Button>
-        <Button tone="ghost" onClick={() => { reset(); setOpen(false); }} disabled={busy}>Cancel</Button>
+        <Button tone="ghost" onClick={() => { reset(); setOpen(false); }} disabled={busy}>{t('Cancel')}</Button>
       </div>
       {!ready && (
         <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: 'var(--s-3) 0 0' }}>
-          A name and a working email address are the two things needed.
+          {t('A name and a working email address are the two things needed.')}
         </p>
       )}
     </Card>

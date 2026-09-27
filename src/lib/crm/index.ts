@@ -10,8 +10,23 @@ import { supabase } from '../supabaseClient';
 import {
   CREATOR_FIELDS, BRAND_FIELDS, CREATOR_ARCHIVED,
 } from './fields';
+import { t, tk } from '../i18n';
 
 export * from './fields';
+
+/**
+ * The CRM's status values (fields.ts) are Airtable data and stay English;
+ * they are translated only where shown: `t(status)`. Listed here so the
+ * extractor finds the keys.
+ */
+export const CRM_STATUS_KEYS: readonly string[] = [
+  tk('Lead'), tk('Contacted'), tk('Interested'), tk('Application Submitted'), tk('Call Booked'),
+  tk('Qualified'), tk('Agreement Sent'), tk('Onboarded'), tk('Campaign Ready'),
+  tk('Active Campaign'), tk('Inactive'), tk('Rejected'),
+  tk('Research'), tk('Contact Ready'), tk('Follow-Up'), tk('Replied'), tk('Opportunity'), tk('Proposal'),
+  tk('Negotiation'), tk('Won'), tk('Lost'), tk('Repeat'), tk('Active'), tk('Prospect'),
+  tk('High'), tk('Medium'), tk('Low'),
+];
 
 export type CrmTable =
   | 'creators' | 'brands' | 'deals' | 'campaigns'
@@ -40,7 +55,7 @@ export interface CrmPage {
 async function crm<T>(path: string, init?: RequestInit): Promise<T | { error: string }> {
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return { error: 'Sign in again — your session has expired.' };
+    if (!session?.access_token) return { error: t('Sign in again — your session has expired.') };
 
     const res = await fetch(path, {
       ...init,
@@ -60,9 +75,9 @@ async function crm<T>(path: string, init?: RequestInit): Promise<T | { error: st
       if (typeof json.error === 'string') return { error: json.error };
 
       if (res.status === 404) {
-        return { error: 'This version of Signal does not have that yet — the site needs redeploying.' };
+        return { error: t('This version of Signal does not have that yet — the site needs redeploying.') };
       }
-      if (res.status === 403) return { error: 'Only Signal staff can see the CRM.' };
+      if (res.status === 403) return { error: t('Only Signal staff can see the CRM.') };
 
       // NO JSON BODY AT ALL. That is the platform answering, not the API —
       // the function crashed, timed out, or was never deployed. This used to
@@ -70,12 +85,12 @@ async function crm<T>(path: string, init?: RequestInit): Promise<T | { error: st
       // could not be told apart from a screenshot, and diagnosing it meant
       // guessing. The status code is the one fact that separates them.
       return {
-        error: `The CRM did not answer (${res.status}). The API may need redeploying — open /api/health to check.`,
+        error: t('The CRM did not answer ({status}). The API may need redeploying — open /api/health to check.', { status: res.status }),
       };
     }
     return json as T;
   } catch {
-    return { error: 'Could not reach the server. Check your connection and try again.' };
+    return { error: t('Could not reach the server. Check your connection and try again.') };
   }
 }
 
@@ -153,39 +168,39 @@ export function explainDiagnosis(d: CrmDiagnosis): string[] {
   const notes: string[] = [];
 
   if (!d.tokenPresent) {
-    notes.push('There is no Airtable token on this deployment. Add AIRTABLE_TOKEN in Vercel and redeploy.');
+    notes.push(t('There is no Airtable token on this deployment. Add AIRTABLE_TOKEN in Vercel and redeploy.'));
     return notes;
   }
   if (!d.tokenLooksRight) {
     // Airtable retired API keys in 2024 and they fail in a way no message
     // explains — this is the only place that would catch it.
-    notes.push(`The token starts "${d.tokenPrefix}" rather than "pat". Personal Access Tokens start with pat; an older API key will never work.`);
+    notes.push(t('The token starts "{prefix}" rather than "pat". Personal Access Tokens start with pat; an older API key will never work.', { prefix: d.tokenPrefix }));
   }
 
   const bad = d.tables.filter(t => !t.ok);
   if (bad.length === 0) {
-    notes.push('Every table answered. The CRM connection is healthy — if a page is still failing, the fault is in Signal, not Airtable.');
+    notes.push(t('Every table answered. The CRM connection is healthy — if a page is still failing, the fault is in Signal, not Airtable.'));
     return notes;
   }
 
   if (bad.every(t => t.status === 403 || t.airtableError === 'INVALID_PERMISSIONS')) {
-    notes.push('The token is valid but does not have access to this base. In Airtable, open the token and add "Signal Agency Operations CRM" under Access — scopes and base access are set separately, and a token can have the right scopes with no bases attached.');
+    notes.push(t('The token is valid but does not have access to this base. In Airtable, open the token and add "Signal Agency Operations CRM" under Access — scopes and base access are set separately, and a token can have the right scopes with no bases attached.'));
     return notes;
   }
   if (bad.some(t => t.status === 401)) {
-    notes.push('Airtable rejected the token outright. It may have been revoked or regenerated.');
+    notes.push(t('Airtable rejected the token outright. It may have been revoked or regenerated.'));
   }
   if (bad.some(t => t.status === 404 || t.airtableError === 'TABLE_NOT_FOUND')) {
-    notes.push(`These tables were not found: ${bad.filter(t => t.status === 404).map(t => t.table).join(', ')}. A table id has changed in Airtable.`);
+    notes.push(t('These tables were not found: {tables}. A table id has changed in Airtable.', { tables: bad.filter(x => x.status === 404).map(x => x.table).join(', ') }));
   }
   if (bad.some(t => t.status === 429)) {
-    notes.push('Airtable is rate limiting. Harmless — wait a few seconds and try again.');
+    notes.push(t('Airtable is rate limiting. Harmless — wait a few seconds and try again.'));
   }
   if (bad.some(t => t.status === 'timeout' || t.status === 'unreachable')) {
-    notes.push('Airtable could not be reached from the server. That is a network problem rather than a permissions one.');
+    notes.push(t('Airtable could not be reached from the server. That is a network problem rather than a permissions one.'));
   }
   if (notes.length === 0) {
-    notes.push(`Airtable answered with ${bad.map(t => `${t.table}: ${t.status}`).join(', ')}.`);
+    notes.push(t('Airtable answered with {list}.', { list: bad.map(x => `${x.table}: ${x.status}`).join(', ') }));
   }
   return notes;
 }
@@ -326,7 +341,7 @@ export function toFollowUps(creators: CrmRecord[], brands: CrmRecord[]): FollowU
     if (!dueDate && !action) continue;
     out.push({
       kind: 'creator', id: r.id,
-      who: str(r, CREATOR_FIELDS.name) || str(r, CREATOR_FIELDS.handle) || 'Creator',
+      who: str(r, CREATOR_FIELDS.name) || str(r, CREATOR_FIELDS.handle) || t('Creator'),
       sub: str(r, CREATOR_FIELDS.handle),
       action, dueDate, when: followUpWhen(dueDate), status,
       lastContact: str(r, CREATOR_FIELDS.lastContact),
@@ -341,7 +356,7 @@ export function toFollowUps(creators: CrmRecord[], brands: CrmRecord[]): FollowU
     if (!dueDate && !action) continue;
     out.push({
       kind: 'brand', id: r.id,
-      who: str(r, BRAND_FIELDS.company) || 'Brand',
+      who: str(r, BRAND_FIELDS.company) || t('Brand'),
       sub: str(r, BRAND_FIELDS.contactName),
       action, dueDate, when: followUpWhen(dueDate), status,
       lastContact: str(r, BRAND_FIELDS.lastContact),

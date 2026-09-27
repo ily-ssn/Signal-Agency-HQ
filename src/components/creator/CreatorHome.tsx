@@ -19,6 +19,8 @@
  * feel like a demo.
  */
 
+import { Spotlight } from '../shared/Spotlight';
+import TwoFactorNudge from '../shared/TwoFactorNudge';
 import TodayList from '../shared/TodayList';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
@@ -41,6 +43,7 @@ import {
   D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Row, Empty,
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
+import { t, tk } from '../../lib/i18n';
 
 interface CreatorHomeProps {
   user: Profile;
@@ -53,7 +56,7 @@ interface CreatorHomeProps {
   runAI?: (prompt: string, system?: string) => Promise<string>;
 }
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS = [tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat'), tk('Sun')];
 
 /**
  * MAJOR UNITS, not pence. deriveMoney sums deal amounts and `formatMoney`
@@ -66,13 +69,13 @@ function sinceLabel(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   if (Number.isNaN(ms)) return '';
   const mins = Math.floor(ms / 60000);
-  if (mins < 1) return 'now';
-  if (mins < 60) return `${mins}m`;
+  if (mins < 1) return t('now');
+  if (mins < 60) return t('{n}m', { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
+  if (hrs < 24) return t('{n}h', { n: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d`;
-  return `${Math.floor(days / 7)}w`;
+  if (days < 7) return t('{n}d', { n: days });
+  return t('{n}w', { n: Math.floor(days / 7) });
 }
 
 function money(amount: number | null | undefined, currency = 'GBP'): string {
@@ -156,24 +159,24 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
     };
     for (const a of data?.approvals ?? []) bump(a.submitted_at ?? a.created_at);
     for (const n of data?.notifications ?? []) bump(n.created_at);
-    return DAYS.map((day, i) => ({ day, value: counts[i] }));
+    return DAYS.map((day, i) => ({ day: t(day), value: counts[i] }));
   }, [data]);
 
   /** Where the money is, only when there is money to be anywhere. */
   const split = useMemo(() => {
     if (!purse) return null;
     const rows = [
-      { label: 'Paid', value: Math.round(purse.earnedTotal ?? 0), colour: SERIES[0] },
-      { label: 'On its way', value: Math.round(purse.processing ?? 0), colour: SERIES[1] },
-      { label: 'Owed', value: Math.round(purse.pending ?? 0), colour: SERIES[2] },
+      { label: t('Paid'), value: Math.round(purse.earnedTotal ?? 0), colour: SERIES[0] },
+      { label: t('On its way'), value: Math.round(purse.processing ?? 0), colour: SERIES[1] },
+      { label: t('Owed'), value: Math.round(purse.pending ?? 0), colour: SERIES[2] },
     ];
     return rows.some(r => r.value > 0) ? rows : null;
   }, [purse]);
 
   const currency = purse?.currency ?? 'GBP';
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const firstName = (user.full_name || 'there').split(' ')[0];
+  const greet = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
+  const firstName = (user.full_name || t('there')).split(' ')[0];
 
   if (loading) {
     return (
@@ -198,13 +201,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       {/* ── The one thing ── */}
       <motion.header variants={rise}>
         <p style={{ fontSize: 13.5, color: D.faint, margin: 0 }}>
-          {greet}, {firstName}.
+          {t('{greet}, {name}.', { greet, name: firstName })}
         </p>
         <h1 className="syne" style={{
           fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
           color: D.text, margin: `${S[1]}px 0 0`, lineHeight: 1.1, maxWidth: '22ch',
         }}>
-          {next ? next.headline : todayCount > 0 ? `${todayCount} thing${todayCount === 1 ? '' : 's'} on today` : 'You are all caught up'}
+          {next ? next.headline : todayCount > 0 ? (todayCount === 1 ? t('{n} thing on today', { n: todayCount }) : t('{n} things on today', { n: todayCount })) : t('You are all caught up')}
         </h1>
         {next ? (
           <>
@@ -212,7 +215,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
               fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
               color: D.accentText, margin: `${S[2]}px 0 0`,
             }}>
-              {next.eyebrow}{next.dueLabel ? ` · ${next.dueLabel}` : ''}
+              {t(next.eyebrow)}{next.dueLabel ? ` · ${next.dueLabel}` : ''}
             </p>
             {next.detail && (
               <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '48ch' }}>
@@ -231,12 +234,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
               onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-1px)')}
               onMouseLeave={e => (e.currentTarget.style.transform = 'none')}
             >
-              {next.cta.label} <ArrowRight size={16} strokeWidth={2.4} aria-hidden />
+              {t(next.cta.label)} <ArrowRight size={16} strokeWidth={2.4} aria-hidden />
             </button>
           </>
         ) : (
           <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '46ch' }}>
-            {todayCount > 0 ? 'Your list for today is just below.' : 'Nothing needs you right now. New work lands on this page first.'}
+            {todayCount > 0 ? t('Your list for today is just below.') : t('Nothing needs you right now. New work lands on this page first.')}
           </p>
         )}
       </motion.header>
@@ -253,32 +256,40 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           and it is right. */}
       <Grid min={150}>
         <Stat
-          label="Campaigns running"
+          label={t('Campaigns running')}
           value={active.length}
           tone="hero"
           onOpen={() => go('deals')}
-          hint={active.length === 0 ? 'Nothing live yet' : 'Tap to see them'}
+          hint={active.length === 0 ? t('Nothing live yet') : t('Tap to see them')}
         />
         <Stat
-          label="Open to you"
+          label={t('Open to you')}
           value={open.length}
           onOpen={() => go('opportunities')}
-          hint={open.length === 0 ? 'We will bring you work' : 'Waiting for your answer'}
+          hint={open.length === 0 ? t('We will bring you work') : t('Waiting for your answer')}
         />
         <Stat
-          label="Needs your attention"
+          label={t('Needs your attention')}
           value={pending}
           onOpen={() => go('deals')}
-          hint={pending === 0 ? 'Nothing outstanding' : 'Drafts, briefs and replies'}
+          hint={pending === 0 ? t('Nothing outstanding') : t('Drafts, briefs and replies')}
         />
         <Stat
-          label="Earned this month"
+          label={t('Earned this month')}
           value={Math.round(purse?.earnedThisMonth ?? 0)}
           format="money"
           onOpen={() => go('earnings')}
-          hint={purse && purse.pending > 0 ? `${money(purse.pending, currency)} still owed` : 'Paid work shows here'}
+          hint={purse && purse.pending > 0 ? t('{amount} still owed', { amount: money(purse.pending, currency) }) : t('Paid work shows here')}
         />
       </Grid>
+
+      {/* ── Two-step sign-in, recommended until it's on ── */}
+      <TwoFactorNudge onSetUp={() => go('settings')} />
+
+      {/* ── Spotlight: what's moving on the platforms and in their niche ── */}
+      <motion.div variants={rise}>
+        <Spotlight niche={user.niche ?? user.niches?.[0]} onOpenNews={() => go('news')} />
+      </motion.div>
 
       {/* ── The week, and the money ── */}
       <div style={{
@@ -286,36 +297,36 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
       }}>
         <Card>
-          <SectionTitle>Your week</SectionTitle>
+          <SectionTitle>{t('Your week')}</SectionTitle>
           {week.every(d => d.value === 0) ? (
             <Empty
               icon={<Clock size={26} strokeWidth={1.4} />}
-              title="A quiet week"
-              body="Drafts you send and replies from Signal show up here, by the day they happened."
+              title={t('A quiet week')}
+              body={t('Drafts you send and replies from Signal show up here, by the day they happened.')}
             />
           ) : (
             <WeekBars
               data={week}
-              label="Things that happened each day this week"
-              format={n => (n === 1 ? '1 thing' : `${n} things`)}
+              label={t('Things that happened each day this week')}
+              format={n => (n === 1 ? t('1 thing') : t('{n} things', { n }))}
             />
           )}
         </Card>
 
         <Card>
-          <SectionTitle action="Money" onAction={() => go('earnings')}>Where your money is</SectionTitle>
+          <SectionTitle action={t('Money')} onAction={() => go('earnings')}>{t('Where your money is')}</SectionTitle>
           {split ? (
             <Ring
               segments={split}
               centreValue={money(purse?.earnedTotal, currency)}
-              centreLabel="earned so far"
+              centreLabel={t('earned so far')}
               formatValue={n => money(n, currency)}
             />
           ) : (
             <Empty
               icon={<Wallet size={26} strokeWidth={1.4} />}
-              title="No money yet"
-              body="Once a campaign is agreed, what you are owed and what has been paid shows here."
+              title={t('No money yet')}
+              body={t('Once a campaign is agreed, what you are owed and what has been paid shows here.')}
             />
           )}
         </Card>
@@ -327,12 +338,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
       }}>
         <Card>
-          <SectionTitle action="Campaigns" onAction={() => go('deals')}>What is next</SectionTitle>
+          <SectionTitle action={t('Campaigns')} onAction={() => go('deals')}>{t('What is next')}</SectionTitle>
           {upcoming.length === 0 ? (
             <Empty
               icon={<CheckCircle2 size={26} strokeWidth={1.4} />}
-              title="Nothing booked in"
-              body="Deadlines and live dates appear here as campaigns are agreed."
+              title={t('Nothing booked in')}
+              body={t('Deadlines and live dates appear here as campaigns are agreed.')}
             />
           ) : (
             <div>
@@ -343,9 +354,9 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                   <Row
                     key={`${u.label}-${i}`}
                     title={u.label}
-                    sub={u.kind === 'deliverable' ? 'Something to send'
-                       : u.kind === 'payment' ? 'Money'
-                       : u.kind === 'opportunity' ? 'An answer needed' : 'Campaign'}
+                    sub={u.kind === 'deliverable' ? t('Something to send')
+                       : u.kind === 'payment' ? t('Money')
+                       : u.kind === 'opportunity' ? t('An answer needed') : t('Campaign')}
                     right={<Pill tone={late ? 'late' : soon ? 'waiting' : 'quiet'}>{u.dateLabel}</Pill>}
                     onClick={() => go(u.page as CreatorPage)}
                   />
@@ -356,12 +367,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </Card>
 
         <Card>
-          <SectionTitle action="All" onAction={() => go('opportunities')}>Open to you</SectionTitle>
+          <SectionTitle action={t('All')} onAction={() => go('opportunities')}>{t('Open to you')}</SectionTitle>
           {open.length === 0 ? (
             <Empty
               icon={<Compass size={26} strokeWidth={1.4} />}
-              title="Nothing open right now"
-              body="Signal brings work to you — when a brand matches what you make, it lands here."
+              title={t('Nothing open right now')}
+              body={t('Signal brings work to you — when a brand matches what you make, it lands here.')}
             />
           ) : (
             <div>
@@ -370,7 +381,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                   key={o.id}
                   title={o.title}
                   sub={o.brand_name ?? undefined}
-                  right={<Pill tone="quiet">{o.platform ?? 'Any'}</Pill>}
+                  right={<Pill tone="quiet">{o.platform ?? t('Any')}</Pill>}
                   onClick={() => go('opportunities', o.id)}
                 />
               ))}
@@ -382,12 +393,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       {/* ── What you owe, and what just happened ── */}
       <div style={{ display: 'grid', gap: S[4], gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
         <Card>
-          <SectionTitle action="Content" onAction={() => go('content')}>What you owe</SectionTitle>
+          <SectionTitle action={t('Content')} onAction={() => go('content')}>{t('What you owe')}</SectionTitle>
           {owed.length === 0 ? (
             <Empty
               icon={<FileVideo size={26} strokeWidth={1.4} />}
-              title="Nothing outstanding"
-              body="Work you owe a brand appears here the moment a campaign starts, with its deadline."
+              title={t('Nothing outstanding')}
+              body={t('Work you owe a brand appears here the moment a campaign starts, with its deadline.')}
             />
           ) : (
             <div>
@@ -401,13 +412,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                   <Row
                     key={`${d.campaignCreatorId}-${i}`}
                     title={d.quantity > 1 ? `${d.quantity} × ${d.label}` : d.label}
-                    sub={`${d.brand || d.campaignTitle}${d.state === 'changes_requested' ? ' · changes asked for' : ''}`}
+                    sub={d.state === 'changes_requested' ? t('{name} · changes asked for', { name: d.brand || d.campaignTitle }) : `${d.brand || d.campaignTitle}`}
                     right={
                       <Pill tone={late ? 'late' : soon ? 'waiting' : 'quiet'}>
-                        {days === null ? 'No date'
-                          : late ? `${Math.abs(days)}d over`
-                          : days === 0 ? 'Today'
-                          : `${days}d`}
+                        {days === null ? t('No date')
+                          : late ? t('{n}d over', { n: Math.abs(days) })
+                          : days === 0 ? t('Today')
+                          : t('{n}d', { n: days })}
                       </Pill>
                     }
                     onClick={() => go('content')}
@@ -419,12 +430,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </Card>
 
         <Card>
-          <SectionTitle action="All" onAction={() => go('notifications')}>Recently</SectionTitle>
+          <SectionTitle action={t('All')} onAction={() => go('notifications')}>{t('Recently')}</SectionTitle>
           {recent.length === 0 ? (
             <Empty
               icon={<Compass size={26} strokeWidth={1.4} />}
-              title="Nothing yet"
-              body="Approvals, payments and new opportunities show up here as they happen."
+              title={t('Nothing yet')}
+              body={t('Approvals, payments and new opportunities show up here as they happen.')}
             />
           ) : (
             <div>
@@ -466,19 +477,19 @@ function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => v
 
   return (
     <motion.div variants={rise}>
-      <Card label="Getting set up">
+      <Card label={t('Getting set up')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: S[4], flexWrap: 'wrap' }}>
           <span aria-hidden style={{
             width: 44, height: 44, borderRadius: R.pill, flexShrink: 0,
-            background: 'rgba(207,247,35,0.10)', border: `1px solid rgba(207,247,35,0.25)`,
+            background: 'var(--lt-accent-wash, rgba(207,247,35,0.10))', border: `1px solid var(--lt-accent-line, rgba(207,247,35,0.25))`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accentText }} />
           </span>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <p style={{ fontSize: 15, fontWeight: 600, color: D.text, margin: 0 }}>Getting set up · {pct}%</p>
+            <p style={{ fontSize: 15, fontWeight: 600, color: D.text, margin: 0 }}>{t('Getting set up · {pct}%', { pct })}</p>
             <p style={{ fontSize: 13.5, color: D.faint, margin: '3px 0 0', lineHeight: 1.55 }}>
-              The more of this is done, the better Signal can match you — and the stronger your media kit reads.
+              {t('The more of this is done, the better Signal can match you — and the stronger your media kit reads.')}
             </p>
           </div>
         </div>
@@ -492,7 +503,7 @@ function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => v
             <li key={st.id}>
               <button onClick={() => go(st.page)} disabled={st.done}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: S[3], padding: '10px 8px', borderRadius: 12,
-                         background: st === next ? 'rgba(207,247,35,0.06)' : 'transparent', border: 'none', textAlign: 'left',
+                         background: st === next ? 'var(--lt-accent-wash, rgba(207,247,35,0.06))' : 'transparent', border: 'none', textAlign: 'left',
                          cursor: st.done ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center',
                   background: st.done ? D.accent : 'transparent', border: st.done ? 'none' : `1.5px solid ${D.lineHi}` }}>
@@ -500,11 +511,11 @@ function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => v
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: st.done ? D.faint : D.text,
-                                 textDecoration: st.done ? 'line-through' : 'none' }}>{st.label}</span>
-                  {!st.done && <span style={{ display: 'block', fontSize: 12.5, color: D.faint, marginTop: 2 }}>{st.hint}</span>}
+                                 textDecoration: st.done ? 'line-through' : 'none' }}>{t(st.label)}</span>
+                  {!st.done && <span style={{ display: 'block', fontSize: 12.5, color: D.faint, marginTop: 2 }}>{t(st.hint)}</span>}
                 </span>
-                {!st.done && <ArrowRight size={14} strokeWidth={2.2} aria-hidden style={{ color: st === next ? D.accent : D.faint }} />}
-                <span className="sr-only">{st.done ? '(done)' : ''}</span>
+                {!st.done && <ArrowRight size={14} strokeWidth={2.2} aria-hidden style={{ color: st === next ? D.accentText : D.faint }} />}
+                <span className="sr-only">{st.done ? t('(done)') : ''}</span>
               </button>
             </li>
           ))}

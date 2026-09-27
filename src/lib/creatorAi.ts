@@ -9,25 +9,26 @@
  *   · whenPaid — the answer to "when do I get paid?" from payout records
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { t } from './i18n';
 
 export interface AiResult<T> { ok: boolean; data?: T; provider?: string; error?: string }
 
 export async function post<T>(path: string, body: unknown): Promise<AiResult<T>> {
-  if (!isSupabaseConfigured) return { ok: false, error: 'The assistant isn’t available here.' };
+  if (!isSupabaseConfigured) return { ok: false, error: t('The assistant isn’t available here.') };
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return { ok: false, error: 'Sign in again to use the assistant.' };
+    if (!session?.access_token) return { ok: false, error: t('Sign in again to use the assistant.') };
     const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({})) as AiResult<T>;
-    if (res.status === 429) return { ok: false, error: (json as { error?: string }).error ?? 'That’s a lot of questions — try again shortly.' };
-    if (!res.ok && !json.error) return { ok: false, error: 'The assistant is unavailable right now.' };
+    if (res.status === 429) return { ok: false, error: (json as { error?: string }).error ?? t('That’s a lot of questions — try again shortly.') };
+    if (!res.ok && !json.error) return { ok: false, error: t('The assistant is unavailable right now.') };
     return json;
   } catch {
-    return { ok: false, error: 'The assistant is unavailable right now.' };
+    return { ok: false, error: t('The assistant is unavailable right now.') };
   }
 }
 
@@ -72,9 +73,9 @@ export async function downscale(file: File, max = 1600): Promise<{ base64: strin
 }
 
 export async function readScreenshot(file: File, platform: string): Promise<AiResult<ScreenshotFigures>> {
-  if (!/^image\/(png|jpe?g|webp|heic)$/i.test(file.type)) return { ok: false, error: 'Use a screenshot (PNG, JPG or WebP).' };
+  if (!/^image\/(png|jpe?g|webp|heic)$/i.test(file.type)) return { ok: false, error: t('Use a screenshot (PNG, JPG or WebP).') };
   let img: { base64: string; mime: 'image/jpeg' };
-  try { img = await downscale(file); } catch { return { ok: false, error: 'That image couldn’t be opened.' }; }
+  try { img = await downscale(file); } catch { return { ok: false, error: t('That image couldn’t be opened.') }; }
   return post('/api/ai/vision', { image: img.base64, mime: img.mime, platform });
 }
 
@@ -134,14 +135,15 @@ const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` :
 /** One campaign's result in plain English. Every number comes from the record. */
 export function resultLine(r: { brand: string; title?: string | null; views?: number | null; forecastLow?: number | null; forecastHigh?: number | null; engagements?: number | null; earned?: number | null; currency?: string }): string {
   const name = r.title ? `${r.brand} — ${r.title}` : r.brand;
-  if (!r.views) return `${name}: no figures recorded yet.`;
-  let s = `${name} reached ${fmt(r.views)} views`;
+  if (!r.views) return t('{name}: no figures recorded yet.', { name });
+  let s = t('{name} reached {views} views', { name, views: fmt(r.views) });
   if (r.forecastLow != null && r.forecastHigh != null) {
-    s += r.views > r.forecastHigh ? `, above your forecast of ${fmt(r.forecastLow)}–${fmt(r.forecastHigh)}`
-      : r.views < r.forecastLow ? `, below your forecast of ${fmt(r.forecastLow)}–${fmt(r.forecastHigh)}`
-      : `, inside your forecast of ${fmt(r.forecastLow)}–${fmt(r.forecastHigh)}`;
+    const range = { low: fmt(r.forecastLow), high: fmt(r.forecastHigh) };
+    s += r.views > r.forecastHigh ? t(', above your forecast of {low}–{high}', range)
+      : r.views < r.forecastLow ? t(', below your forecast of {low}–{high}', range)
+      : t(', inside your forecast of {low}–{high}', range);
   }
-  if (r.engagements) s += `, with ${fmt(r.engagements)} engagements (${((r.engagements / r.views) * 100).toFixed(1)}%)`;
+  if (r.engagements) s += t(', with {n} engagements ({rate}%)', { n: fmt(r.engagements), rate: ((r.engagements / r.views) * 100).toFixed(1) });
   return `${s}.`;
 }
 
@@ -154,12 +156,12 @@ export function whenPaid(payouts: PayoutLike[], now = new Date()): string[] {
   const today = key(now);
   const lines: string[] = [];
   for (const p of payouts) {
-    const what = `${money(p)}${p.campaign ? ` for ${p.campaign}` : ''}`;
-    if (p.status === 'sent') { if (p.sent_at) lines.push(`${what} was sent on ${day(p.sent_at)}.`); continue; }
+    const what = p.campaign ? t('{amount} for {campaign}', { amount: money(p), campaign: p.campaign }) : money(p);
+    if (p.status === 'sent') { if (p.sent_at) lines.push(t('{what} was sent on {day}.', { what, day: day(p.sent_at) })); continue; }
     if (p.status === 'cancelled') continue;
-    if (p.status === 'failed') { lines.push(`${what} didn’t go through — Signal is on it. Message your manager if you’d like an update.`); continue; }
-    if (p.due_on) lines.push(p.due_on < today ? `${what} was due on ${day(p.due_on)} — ask your manager in Support.` : `${what} is due by ${day(p.due_on)}.`);
-    else lines.push(`${what} is owed. Signal pays once the brand has paid; the date comes from your agreement.`);
+    if (p.status === 'failed') { lines.push(t('{what} didn’t go through — Signal is on it. Message your manager if you’d like an update.', { what })); continue; }
+    if (p.due_on) lines.push(p.due_on < today ? t('{what} was due on {day} — ask your manager in Support.', { what, day: day(p.due_on) }) : t('{what} is due by {day}.', { what, day: day(p.due_on) }));
+    else lines.push(t('{what} is owed. Signal pays once the brand has paid; the date comes from your agreement.', { what }));
   }
-  return lines.length ? lines : ['Nothing is owed to you right now.'];
+  return lines.length ? lines : [t('Nothing is owed to you right now.')];
 }

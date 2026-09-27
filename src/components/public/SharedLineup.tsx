@@ -16,6 +16,7 @@
 import React, { useEffect, useState } from 'react';
 import { getSharedLineup, type SharedCreator, type SharedLineup as Lineup } from '../../lib/db';
 import { BrandPage, BrandLinkDead, BrandLoading, compactCount, initialsOf } from './BrandPageShell';
+import { t } from '../../lib/i18n';
 
 function reachOf(c: SharedCreator): number {
   return Math.max(c.instagram_followers ?? 0, c.tiktok_followers ?? 0, c.youtube_subscribers ?? 0);
@@ -56,7 +57,7 @@ function CreatorCard({ c }: { c: SharedCreator; key?: React.Key }) {
                 borderRadius: 'var(--r-pill)', background: 'var(--bg-elevated)',
                 border: '1px solid var(--border)', color: 'var(--text-secondary)',
               }}>
-                {n}
+                {t(n)}
               </span>
             ))}
           </div>
@@ -69,9 +70,9 @@ function CreatorCard({ c }: { c: SharedCreator; key?: React.Key }) {
         )}
 
         <dl style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-4)', margin: '12px 0 0' }}>
-          <Stat label="Reach" value={compactCount(reachOf(c))} />
+          <Stat label={t('Reach')} value={compactCount(reachOf(c))} />
           <Stat
-            label="Engagement"
+            label={t('Engagement')}
             value={c.engagement_rate ? `${Number(c.engagement_rate).toFixed(1)}%` : '—'}
           />
         </dl>
@@ -124,14 +125,12 @@ export default function SharedLineupPage() {
         fontSize: 12.5, color: 'var(--text-faint)', margin: '0 0 var(--s-4)',
         letterSpacing: '0.04em', textTransform: 'uppercase', fontWeight: 700,
       }}>
-        {creators.length === 1 ? '1 creator' : `${creators.length} creators`} proposed
+        {creators.length === 1 ? t('1 creator proposed') : t('{n} creators proposed', { n: creators.length })}
       </p>
 
       {creators.length === 0 ? (
         <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text-secondary)', margin: 0 }}>
-          Nobody has been confirmed on this campaign yet. This page will fill in
-          as Signal sources creators against the brief — the link stays the same,
-          so it is worth keeping.
+          {t('Nobody has been confirmed on this campaign yet. This page will fill in as Signal sources creators against the brief — the link stays the same, so it is worth keeping.')}
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>

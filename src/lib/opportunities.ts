@@ -9,6 +9,7 @@
  */
 
 import type { Opportunity, Profile, UserRole } from '../types';
+import { t, tk } from './i18n';
 
 // ── Interest state ────────────────────────────────────────────
 
@@ -58,11 +59,11 @@ export function isExpired(o: Opportunity, now = new Date()): boolean {
 export function respondByLabel(deadline: string | null | undefined, now = new Date()): string | null {
   const d = daysUntilDeadline(deadline, now);
   if (d === null) return null;
-  if (d < 0) return 'Closed';
-  if (d === 0) return 'Respond today';
-  if (d === 1) return 'Respond by tomorrow';
-  if (d <= 14) return `Respond within ${d} days`;
-  return `Respond by ${new Date(deadline as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  if (d < 0) return t('Closed');
+  if (d === 0) return t('Respond today');
+  if (d === 1) return t('Respond by tomorrow');
+  if (d <= 14) return t('Respond within {n} days', { n: d });
+  return t('Respond by {date}', { date: new Date(deadline as string).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) });
 }
 
 // ── Badges ────────────────────────────────────────────────────
@@ -78,18 +79,18 @@ export function opportunityBadges(o: CreatorOpportunity, now = new Date()): Oppo
   const out: OpportunityBadge[] = [];
   const status = o.interest?.status;
 
-  if (status === 'selected')          out.push({ label: 'Selected', tone: 'green' });
-  else if (status === 'interested')   out.push({ label: 'Interested', tone: 'green' });
-  else if (status === 'declined')     out.push({ label: 'Passed', tone: 'neutral' });
-  else if (status === 'not_selected') out.push({ label: 'Not selected', tone: 'neutral' });
-  else if (o.is_invited)              out.push({ label: 'Direct invite', tone: 'accent' });
+  if (status === 'selected')          out.push({ label: t('Selected'), tone: 'green' });
+  else if (status === 'interested')   out.push({ label: t('Interested'), tone: 'green' });
+  else if (status === 'declined')     out.push({ label: t('Passed'), tone: 'neutral' });
+  else if (status === 'not_selected') out.push({ label: t('Not selected'), tone: 'neutral' });
+  else if (o.is_invited)              out.push({ label: t('Direct invite'), tone: 'accent' });
 
   // Invited creators still deserve to see the invite badge alongside state
   if (o.is_invited && status && status !== 'declined' && out.length < 2) {
-    out.push({ label: 'Direct invite', tone: 'accent' });
+    out.push({ label: t('Direct invite'), tone: 'accent' });
   }
   if (out.length < 2 && isClosingSoon(o, now)) {
-    out.push({ label: 'Closing soon', tone: 'amber' });
+    out.push({ label: t('Closing soon'), tone: 'amber' });
   }
   return out.slice(0, 2);
 }
@@ -109,30 +110,30 @@ export interface InterestCta {
 
 export function interestCta(o: CreatorOpportunity, now = new Date()): InterestCta {
   if (o.status === 'closed' || o.status === 'archived') {
-    return { label: 'Opportunity closed', enabled: false, canDecline: false,
-      hint: 'This opportunity is no longer accepting responses.' };
+    return { label: t('Opportunity closed'), enabled: false, canDecline: false,
+      hint: t('This opportunity is no longer accepting responses.') };
   }
   if (isExpired(o, now)) {
-    return { label: 'Response deadline passed', enabled: false, canDecline: false,
-      hint: 'The deadline for this opportunity has passed.' };
+    return { label: t('Response deadline passed'), enabled: false, canDecline: false,
+      hint: t('The deadline for this opportunity has passed.') };
   }
   switch (o.interest?.status) {
     case 'interested':
-      return { label: 'Interest submitted', enabled: false, canDecline: true,
-        hint: 'Signal and the brand can see you would like to be considered.' };
+      return { label: t('Interest submitted'), enabled: false, canDecline: true,
+        hint: t('Signal and the brand can see you would like to be considered.') };
     case 'selected':
-      return { label: 'Selected for this campaign', enabled: false, canDecline: false,
-        hint: 'Signal will confirm scope and terms with you before it becomes a campaign.' };
+      return { label: t('Selected for this campaign'), enabled: false, canDecline: false,
+        hint: t('Signal will confirm scope and terms with you before it becomes a campaign.') };
     case 'not_selected':
-      return { label: 'Not selected', enabled: false, canDecline: false,
-        hint: 'You were not selected for this campaign this time.' };
+      return { label: t('Not selected'), enabled: false, canDecline: false,
+        hint: t('You were not selected for this campaign this time.') };
     case 'declined':
-      return { label: "I'm interested after all", enabled: true, canDecline: false,
-        hint: 'You passed on this opportunity. You can still change your mind while it is open.' };
+      return { label: t("I'm interested after all"), enabled: true, canDecline: false,
+        hint: t('You passed on this opportunity. You can still change your mind while it is open.') };
     case 'withdrawn':
-      return { label: "I'm interested", enabled: true, canDecline: true };
+      return { label: t("I'm interested"), enabled: true, canDecline: true };
     default:
-      return { label: "I'm interested", enabled: true, canDecline: true };
+      return { label: t("I'm interested"), enabled: true, canDecline: true };
   }
 }
 
@@ -163,12 +164,12 @@ export function compensationLabel(o: Opportunity): string {
       : `${formatCurrency(min, currency)}–${formatCurrency(max, currency)}`;
 
   switch (o.compensation_type) {
-    case 'gifted':      return 'Gifted product';
-    case 'paid_gifted': return range ? `${range} + product` : 'Paid + product';
-    case 'negotiable':  return range ? `${range} (negotiable)` : 'Negotiable';
-    case 'tbc':         return 'Compensation to be confirmed';
-    case 'paid':        return range ?? 'Paid — amount to be confirmed';
-    default:            return range ?? 'Compensation details will be confirmed';
+    case 'gifted':      return t('Gifted product');
+    case 'paid_gifted': return range ? t('{range} + product', { range }) : t('Paid + product');
+    case 'negotiable':  return range ? t('{range} (negotiable)', { range }) : t('Negotiable');
+    case 'tbc':         return t('Compensation to be confirmed');
+    case 'paid':        return range ?? t('Paid — amount to be confirmed');
+    default:            return range ?? t('Compensation details will be confirmed');
   }
 }
 
@@ -203,7 +204,7 @@ export function deliverablesSummary(raw: unknown, max = 2): string | null {
   const list = parseDeliverables(raw);
   if (list.length === 0) return null;
   const shown = list.slice(0, max).map(deliverableLabel).join(' + ');
-  return list.length > max ? `${shown} +${list.length - max} more` : shown;
+  return list.length > max ? `${shown} ${t('+{n} more', { n: list.length - max })}` : shown;
 }
 
 // ── Provenance ────────────────────────────────────────────────
@@ -229,18 +230,18 @@ export function provenanceLabel(o: Opportunity): Provenance | null {
 
   if (isStaff) {
     const onBehalfOf = o.on_behalf_of_brand_name?.trim() || o.brand_name?.trim();
-    const who = poster ? `${poster} · Signal Team` : 'Signal Team';
+    const who = poster ? t('{name} · Signal Team', { name: poster }) : t('Signal Team');
     return {
-      short: onBehalfOf ? `Signal Team · for ${onBehalfOf}` : 'Posted by Signal Team',
-      full: onBehalfOf ? `Posted by ${who}, on behalf of ${onBehalfOf}` : `Posted by ${who}`,
+      short: onBehalfOf ? t('Signal Team · for {brand}', { brand: onBehalfOf }) : t('Posted by Signal Team'),
+      full: onBehalfOf ? t('Posted by {who}, on behalf of {brand}', { who, brand: onBehalfOf }) : t('Posted by {who}', { who }),
       viaSignal: true,
     };
   }
   if (poster) {
-    return { short: `Posted by ${poster}`, full: `Posted by ${poster}`, viaSignal: false };
+    return { short: t('Posted by {who}', { who: poster }), full: t('Posted by {who}', { who: poster }), viaSignal: false };
   }
   if (o.brand_name) {
-    return { short: `Posted by ${o.brand_name}`, full: `Posted by ${o.brand_name}`, viaSignal: false };
+    return { short: t('Posted by {who}', { who: o.brand_name }), full: t('Posted by {who}', { who: o.brand_name }), viaSignal: false };
   }
   return null;
 }
@@ -255,20 +256,20 @@ export function provenanceLabel(o: Opportunity): Provenance | null {
 export function fitReasons(o: CreatorOpportunity, profile: Profile): string[] {
   const out: string[] = [];
 
-  if (o.is_invited) out.push('You were invited to this campaign directly.');
+  if (o.is_invited) out.push(t('You were invited to this campaign directly.'));
 
   const niche = profile.niche?.trim().toLowerCase();
   if (niche) {
     const required = (o.required_niche ?? []).map(n => n.toLowerCase());
     if (required.includes(niche)) {
-      out.push(`Your ${profile.niche} focus matches what this campaign is looking for.`);
+      out.push(t('Your {niche} focus matches what this campaign is looking for.', { niche: profile.niche }));
     } else if (o.category && o.category.toLowerCase() === niche) {
-      out.push(`This is a ${o.category} campaign, which matches your niche.`);
+      out.push(t('This is a {category} campaign, which matches your niche.', { category: o.category }));
     }
   }
 
   if (profile.tier && (o.required_tier ?? []).includes(profile.tier)) {
-    out.push(`Your audience size fits this campaign's ${profile.tier} tier requirement.`);
+    out.push(t('Your audience size fits this campaign\'s {tier} tier requirement.', { tier: profile.tier }));
   }
 
   const platform = o.platform;
@@ -276,7 +277,7 @@ export function fitReasons(o: CreatorOpportunity, profile: Profile): string[] {
     const handle = platform === 'instagram' ? profile.instagram_handle
       : platform === 'tiktok' ? profile.tiktok_handle
       : platform === 'youtube' ? profile.youtube_handle : null;
-    if (handle) out.push(`You publish on ${platform}, the platform for this campaign.`);
+    if (handle) out.push(t('You publish on {platform}, the platform for this campaign.', { platform }));
   }
 
   return out;
@@ -346,3 +347,5 @@ export const DECLINE_REASONS = [
   'Other',
 ] as const;
 export type DeclineReason = typeof DECLINE_REASONS[number];
+// Stored as English; shown through t(reason). Listed so the keys are extracted.
+void [tk('Compensation'), tk('Timing'), tk("Brand isn't a fit"), tk('Deliverables'), tk('Usage rights'), tk('Exclusivity'), tk('Not interested'), tk('Other')];

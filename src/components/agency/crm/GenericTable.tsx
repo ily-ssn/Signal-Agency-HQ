@@ -27,27 +27,28 @@ import {
   type CrmRecord, type CrmTable as TableKey, type TableSchema,
 } from '../../../lib/crm';
 import CrmTable, { Muted, type Column } from './CrmTable';
+import { t, tk } from '../../../lib/i18n';
 
 const META: Record<string, { title: string; lede: string }> = {
   campaigns: {
-    title: 'Campaigns',
-    lede: 'Live from the CRM. Every field each campaign record carries — open one to see it in full.',
+    title: tk('Campaigns'),
+    lede: tk('Live from the CRM. Every field each campaign record carries — open one to see it in full.'),
   },
   deals: {
-    title: 'Deals',
-    lede: 'Commercial opportunities between Signal, brands and creators, straight from the CRM.',
+    title: tk('Deals'),
+    lede: tk('Commercial opportunities between Signal, brands and creators, straight from the CRM.'),
   },
   finance: {
-    title: 'Finance',
-    lede: 'Creator compensation and Signal commission, as recorded in the CRM.',
+    title: tk('Finance'),
+    lede: tk('Creator compensation and Signal commission, as recorded in the CRM.'),
   },
   applications: {
-    title: 'Applications (CRM)',
-    lede: 'The Airtable applications table. Signal’s own application queue, with approve and decline, lives under Creator Management → Applications.',
+    title: tk('Applications (CRM)'),
+    lede: tk('The Airtable applications table. Signal’s own application queue, with approve and decline, lives under Creator Management → Applications.'),
   },
   candidates: {
-    title: 'Campaign Candidates',
-    lede: 'Who has been shortlisted for what, and how far each one got.',
+    title: tk('Campaign Candidates'),
+    lede: tk('Who has been shortlisted for what, and how far each one got.'),
   },
 };
 
@@ -60,7 +61,7 @@ function humanise(fieldId: string): string {
 }
 
 export default function GenericTable({ table }: { table: TableKey }) {
-  const meta = META[table] ?? { title: table, lede: 'Live from the CRM.' };
+  const meta = META[table] ?? { title: table, lede: tk('Live from the CRM.') };
 
   const [records, setRecords] = React.useState<CrmRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -148,14 +149,14 @@ export default function GenericTable({ table }: { table: TableKey }) {
           color: F.dim, fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit',
           display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0,
         }}>
-          <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> {meta.title}
+          <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> {t(meta.title)}
         </button>
 
         <h1 className="syne" style={{
           fontSize: 'clamp(20px, 2.4vw, 26px)', fontWeight: 800,
           letterSpacing: '-0.03em', color: F.text, margin: 0,
         }}>
-          {rows[0]?.value || 'Record'}
+          {rows[0]?.value || t('Record')}
         </h1>
 
         <section style={{
@@ -183,10 +184,10 @@ export default function GenericTable({ table }: { table: TableKey }) {
   return (
     <>
       <CrmTable
-        title={meta.title}
-        lede={meta.lede}
+        title={t(meta.title)}
+        lede={t(meta.lede)}
         columns={columns.length > 0 ? columns : [{
-          key: 'id', label: 'Record', render: r => <Muted>{r.id}</Muted>,
+          key: 'id', label: t('Record'), render: r => <Muted>{r.id}</Muted>,
         }]}
         records={records}
         loading={loading}
@@ -210,13 +211,12 @@ export default function GenericTable({ table }: { table: TableKey }) {
           schema === null ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Info size={12} strokeWidth={2} aria-hidden />
-              Column names are Airtable field ids — add schema.bases:read to the CRM token to show
-              real names instead. Open a row for everything it holds.
+              {t('Column names are Airtable field ids — add schema.bases:read to the CRM token to show real names instead. Open a row for everything it holds.')}
             </span>
           ) : undefined
         }
-        emptyTitle="Nothing in this table"
-        emptyBody="Records appear here as they are added in Airtable."
+        emptyTitle={t('Nothing in this table')}
+        emptyBody={t('Records appear here as they are added in Airtable.')}
       />
     </>
   );

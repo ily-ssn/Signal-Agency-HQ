@@ -38,7 +38,7 @@ import {
 } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
 import { SavedReplyPicker, TypeToConfirm, confirmMatches, LastChanged, CreatorTimeline } from './adminKit';
-import { AlsoHere, usePresenceRecord } from './presence';
+import { AlsoHere, usePresenceRecord, announce } from './presence';
 import { withUndo, toast } from '../shared/Toaster';
 import { getSavedReplies, fillReply } from '../../lib/admin';
 import { queuesChanged } from '../../lib/admin';
@@ -178,7 +178,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
    * could read the application and not act on it. Resolving it first means
    * the rest of this component never has to know the difference.
    */
-  const run = useCallback(async (fn: (id: string) => Promise<{ ok: boolean; reason?: string }>) => {
+  const run = useCallback(async (fn: (id: string) => Promise<{ ok: boolean; reason?: string }>, action?: string) => {
     setBusy(true); setError('');
     const id = await ensureApplicationId(a.id, a.user_id);
     if (!id) {
@@ -190,6 +190,8 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     setBusy(false);
     if (!res.ok) { setError(res.reason ?? 'That did not save.'); return; }
     setPending(null); setMessage(''); setNote(''); setTyped('');
+    // Colleagues on this application see it happen, and reload.
+    if (action) announce(action, 'registrations', a.id);
     queuesChanged();
     onChanged();
   }, [a.id, a.user_id, onChanged]);
@@ -207,10 +209,11 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     setBusy(false);
     if (!res.ok) { setError(res.reason ?? 'That account was not deleted.'); return; }
     setPending(null);
+    announce('deleted', 'registrations', a.id);
     queuesChanged();
     onChanged();
     onBack();
-  }, [a.user_id, onChanged, onBack]);
+  }, [a.id, a.user_id, onChanged, onBack]);
 
   const socials = useMemo(() => ([
     { kind: 'instagram' as const, handle: a.instagram_handle, url: a.instagram_url, label: 'Instagram', followers: a.instagram_followers },
@@ -283,7 +286,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
           {APPLICATION_STATUS_LABEL[a.status]}
         </span>
         <LastChanged entityType="application" entityId={realId} refreshKey={a.status} />
-        <AlsoHere page="registrations" record={a.id} what="this application" />
+        <AlsoHere page="registrations" record={a.id} />
       </div>
 
       {/* ── Who ── */}
@@ -495,7 +498,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         <div style={{ marginTop: 'var(--s-2)' }}>
           <Button
             tone="secondary"
-            onClick={() => void run(id => addApplicationNote(id, note.trim()))}
+            onClick={() => void run(id => addApplicationNote(id, note.trim()), 'noted')}
             disabled={busy || !note.trim()}
           >
             Add note
@@ -586,7 +589,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                     if (!sent) toast('Approved — but the welcome message did not send. Send it from Messages.', 'error');
                   }
                   return r;
-                })} disabled={busy || (sendWelcome && !welcome.trim())}>
+                }, 'approved')} disabled={busy || (sendWelcome && !welcome.trim())}>
                   {busy ? 'Approving…' : sendWelcome ? 'Approve and send welcome' : 'Approve and activate'}
                 </Button>
                 <Button tone="ghost" onClick={() => { setPending(null); setTyped(''); }} disabled={busy}>Cancel</Button>
@@ -609,7 +612,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               </div>
               <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                 <Button
-                  onClick={() => void run(id => reviewApplication(id, 'needs_more_info', message.trim(), note.trim() || undefined))}
+                  onClick={() => void run(id => reviewApplication(id, 'needs_more_info', message.trim(), note.trim() || undefined), 'more_info')}
                   disabled={busy || !message.trim()}
                 >
                   <MessageSquareWarning size={14} strokeWidth={2} aria-hidden />
@@ -639,7 +642,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                     // Five seconds to take it back before the creator is emailed.
                     const reason = message.trim() || undefined; const internal = note.trim() || undefined;
                     setPending(null);
-                    withUndo(`Declining ${who}…`, () => run(id => reviewApplication(id, 'rejected', reason, internal)));
+                    withUndo(`Declining ${who}…`, () => run(id => reviewApplication(id, 'rejected', reason, internal), 'declined'));
                   }}
                   disabled={busy}
                 >
@@ -693,7 +696,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
               placeholder="Why, for the record. Optional." aria-label="Reason for the reset" style={AREA} />
             <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
               <Button
-                onClick={() => void run(() => staffResetApplication(a.user_id ?? '', note.trim() || undefined))}
+                onClick={() => void run(() => staffResetApplication(a.user_id ?? '', note.trim() || undefined), 'reset')}
                 disabled={busy || !a.user_id}
               >
                 {busy ? 'Resetting…' : 'Reopen their application'}
@@ -715,7 +718,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
             <TypeToConfirm phrase={who} value={typed} onChange={setTyped} />
             <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
               <Button
-                onClick={() => void run(() => staffDeleteApplication(a.user_id ?? ''))}
+                onClick={() => void run(() => staffDeleteApplication(a.user_id ?? ''), 'deleted')}
                 disabled={busy || !a.user_id || !confirmMatches(typed, who)}
               >
                 {busy ? 'Deleting…' : 'Yes, delete the application'}

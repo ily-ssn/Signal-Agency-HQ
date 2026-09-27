@@ -28,13 +28,15 @@ interface Parts {
   heading: string;
   paragraphs: string[];     // already-escaped HTML
   quote?: string;           // raw text; escaped here
+  code?: string;            // a one-time code, shown large; escaped here
   cta?: { label: string; href: string };
   after?: string[];         // already-escaped HTML, below the button
 }
 
-function layout(p: Parts): Built {
+export function layout(p: Parts): Built {
   const para = (h: string) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#2a2a2a">${h}</p>`;
   const quote = p.quote ? `<div style="margin:4px 0 20px;padding:14px 18px;border-left:3px solid #cff723;background:#f4f3ef;border-radius:0 8px 8px 0;font-size:15px;line-height:1.6;color:#2a2a2a;white-space:pre-wrap">${esc(p.quote)}</div>` : '';
+  const code = p.code ? `<div style="margin:4px 0 22px;padding:16px 18px;background:#f4f3ef;border:1px solid #e4e2da;border-radius:12px;text-align:center;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:0.3em;color:#0a0a0a">${esc(p.code)}</div>` : '';
   const cta = p.cta ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 24px"><tr><td style="border-radius:999px;background:#cff723">
       <a href="${esc(p.cta.href)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#0a0a0a;text-decoration:none;border-radius:999px">${esc(p.cta.label)} &rarr;</a>
     </td></tr></table>` : '';
@@ -52,6 +54,7 @@ function layout(p: Parts): Built {
       <h1 style="margin:0 0 20px;font-size:26px;line-height:1.2;letter-spacing:-0.02em;color:#0a0a0a">${esc(p.heading)}</h1>
       ${p.paragraphs.map(para).join('')}
       ${quote}
+      ${code}
       ${cta}
       ${(p.after ?? []).map(para).join('')}
     </td></tr>
@@ -67,6 +70,7 @@ function layout(p: Parts): Built {
     p.heading, '',
     ...p.paragraphs.map(strip),
     ...(p.quote ? ['', `  ${p.quote}`, ''] : []),
+    ...(p.code ? ['', `  ${p.code}`, ''] : []),
     ...(p.cta ? [`${p.cta.label}: ${p.cta.href}`, ''] : []),
     ...(p.after ?? []).map(strip),
     '', '— Signal', 'Reply to this email and it reaches a person.',

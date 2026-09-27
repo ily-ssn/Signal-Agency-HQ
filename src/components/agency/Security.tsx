@@ -12,11 +12,13 @@
  * a single control would be the wrong trade.
  */
 
+import { TwoFactorExplainer } from '../shared/TwoFactorNudge';
 import React, { useState } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import type { Profile } from '../../types';
 import { Page, PageHeader, Card } from '../shared/ui';
 import TwoFactorCard from '../shared/TwoFactorCard';
+import { t } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
@@ -26,12 +28,13 @@ export default function Security({ user }: Props) {
   return (
     <Page>
       <PageHeader
-        title="Security"
-        subtitle={`Sign-in protection for ${user.email}. This covers your own staff account, not the creators'.`}
+        title={t('Security')}
+        subtitle={t('Sign-in protection for {email}. This covers your own staff account, not the creators\'.', { email: user.email })}
       />
 
       <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
         <TwoFactorCard onChange={setEnabled} />
+        <TwoFactorExplainer />
 
         {/* Stated only once the real state is known — telling someone to turn
             on something they already have on is worse than saying nothing. */}
@@ -42,12 +45,10 @@ export default function Security({ user }: Props) {
               fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px',
             }}>
               <ShieldCheck size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--warning)' }} />
-              Worth doing on a staff account
+              {t('Worth doing on a staff account')}
             </h3>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.65 }}>
-              A staff sign-in reaches every creator record, the approval queue
-              and the invoice studio. A password on its own is one leak away
-              from all of it.
+              {t('A staff sign-in reaches every creator record, the approval queue and the invoice studio. A password on its own is one leak away from all of it.')}
             </p>
           </Card>
         )}
@@ -58,12 +59,10 @@ export default function Security({ user }: Props) {
             fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px',
           }}>
             <KeyRound size={15} strokeWidth={2} aria-hidden />
-            Your password
+            {t('Your password')}
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.65 }}>
-            Staff accounts sign in with Google, so there is no Signal password
-            to change here — it is your Google account password, and it is
-            managed by Google.
+            {t('Staff accounts sign in with Google, so there is no Signal password to change here — it is your Google account password, and it is managed by Google.')}
           </p>
         </Card>
       </div>

@@ -43,6 +43,7 @@ const SLUGS: Record<AppPage, string> = {
   notifications:   'notifications',
   settings:        'settings',
   support:         'support',
+  news:            'news',
   // Staff
   overview:        'overview',
   registrations:   'applications',
@@ -64,6 +65,7 @@ const SLUGS: Record<AppPage, string> = {
   calendar:           'calendar',
   schedule:           'schedule',
   playbook:           'playbook',
+  'team-chat':        'team-chat',
   comms:           'messages',
   invoices:        'invoices',
   payouts:         'payouts',

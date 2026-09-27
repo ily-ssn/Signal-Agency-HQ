@@ -12,11 +12,12 @@ import type { Profile } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { toast } from '../shared/Toaster';
 import {
-  listMySlots, saveSlot, cancelSlot, measureSlot, SLOT_FORMATS, formatLabel, platformOf, forecastText, slotDate,
+  listMySlots, saveSlot, cancelSlot, measureSlot, SLOT_FORMATS, formatLabel, platformOf, slotDate,
   measurableFrom, outcome, views, COMMERCIAL_FORMATS, commercialLabel, type Slot, type SlotFormat, type CommercialFormat,
 } from '../../lib/slots';
 import AiPanel from '../shared/AiPanel';
 import { creatorAi } from '../../lib/creatorAi';
+import { t } from '../../lib/i18n';
 
 const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 18 };
 const input: CSSProperties = {
@@ -53,58 +54,57 @@ function Planner({ onSaved, seed, pastViews }: {
         category: f.category.trim() || null, commercial_format: f.commercial,
       });
       onSaved(s); setF({ ...f, date: '', concept: '', category: '', low: '', high: '', price: '' });
-      toast(f.open ? 'Slot planned — brands can book it from your kit' : 'Slot planned');
+      toast(f.open ? t('Slot planned — brands can book it from your kit') : t('Slot planned'));
     } catch (err) { setError((err as Error).message); }
     setBusy(false);
   }
   return (
-    <form onSubmit={submit} style={{ ...card, display: 'grid', gap: 14 }} aria-label="Plan a slot">
+    <form onSubmit={submit} style={{ ...card, display: 'grid', gap: 14 }} aria-label={t('Plan a slot')}>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Goes live</span>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Goes live')}</span>
           <input style={input} type="date" min={tomorrow()} required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Format</span>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Format')}</span>
           <select style={input} value={f.format} onChange={e => setF({ ...f, format: e.target.value as SlotFormat })}>
             {SLOT_FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}</option>)}
           </select></label>
       </div>
-      <label style={{ display: 'grid', gap: 6 }}><span style={label}>What it is, in a line</span>
-        <input style={input} required minLength={3} maxLength={140} value={f.concept} placeholder="What I actually spend in a week"
+      <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('What it is, in a line')}</span>
+        <input style={input} required minLength={3} maxLength={140} value={f.concept} placeholder={t('What I actually spend in a week')}
           onChange={e => setF({ ...f, concept: e.target.value })} /></label>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Category</span>
-          <input style={input} maxLength={40} value={f.category} placeholder="e.g. Skincare" onChange={e => setF({ ...f, category: e.target.value })} /></label>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Partnership that fits</span>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Category')}</span>
+          <input style={input} maxLength={40} value={f.category} placeholder={t('e.g. Skincare')} onChange={e => setF({ ...f, category: e.target.value })} /></label>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Partnership that fits')}</span>
           <select style={input} value={f.commercial} onChange={e => setF({ ...f, commercial: e.target.value as CommercialFormat })}>
-            {COMMERCIAL_FORMATS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            {COMMERCIAL_FORMATS.map(c => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
           </select></label>
       </div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: at least</span>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Forecast: at least')}</span>
           <input style={input} inputMode="numeric" required value={withCommas(f.low)} placeholder="180,000" onChange={e => setF({ ...f, low: withCommas(e.target.value) })} /></label>
-        <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: up to</span>
+        <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Forecast: up to')}</span>
           <input style={input} inputMode="numeric" required value={withCommas(f.high)} placeholder="260,000" onChange={e => setF({ ...f, high: withCommas(e.target.value) })} /></label>
       </div>
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
-        Views you expect at 7 days. Honest beats high: your track record shows how often you land inside your own range.
+        {t('Views you expect at 7 days. Honest beats high: your track record shows how often you land inside your own range.')}
       </p>
       {pastViews && (
         <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          Your last {pastViews.n} measured posts: {views(pastViews.low)}–{views(pastViews.high)} views
+          {t('Your last {n} measured posts: {low}–{high} views', { n: pastViews.n, low: views(pastViews.low), high: views(pastViews.high) })}
         </p>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', fontSize: 14, color: 'var(--text-primary)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> Open to a brand partner
+          <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> {t('Open to a brand partner')}
         </label>
-        <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>Your “from” rate £</span>
-          <input style={{ ...input, width: 130 }} inputMode="numeric" value={withCommas(f.price)} placeholder="Optional" onChange={e => setF({ ...f, price: withCommas(e.target.value) })} /></label>
+        <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>{t('Your “from” rate £')}</span>
+          <input style={{ ...input, width: 130 }} inputMode="numeric" value={withCommas(f.price)} placeholder={t('Optional')} onChange={e => setF({ ...f, price: withCommas(e.target.value) })} /></label>
       </div>
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
-        Your rate is private to you and Signal — brands never see it. They propose terms on a Deal Card, and the price
-        is agreed there, once usage, exclusivity and what&rsquo;s involved are clear.
+        {t('Your rate is private to you and Signal — brands never see it. They propose terms on a Deal Card, and the price is agreed there, once usage, exclusivity and what’s involved are clear.')}
       </p>
       {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13.5 }}>{error}</p>}
-      <div><button type="submit" style={btn(true)} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Plan this slot</button></div>
+      <div><button type="submit" style={btn(true)} disabled={busy}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {t('Plan this slot')}</button></div>
     </form>
   );
 }
@@ -118,18 +118,18 @@ function Measure({ slot, onSaved }: { slot: Slot; onSaved: (s: Slot) => void }) 
   const ready = today() >= from;
   async function save() {
     setBusy(true); setError('');
-    try { onSaved(await measureSlot(slot.id, url.trim(), ready && v ? num(v) : null)); toast(ready && v ? 'Measured — it’s on your record' : 'Link saved'); }
+    try { onSaved(await measureSlot(slot.id, url.trim(), ready && v ? num(v) : null)); toast(ready && v ? t('Measured — it’s on your record') : t('Link saved')); }
     catch (err) { setError((err as Error).message); }
     setBusy(false);
   }
   return (
     <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr) 140px auto' }}>
-        <input style={input} value={url} placeholder="https://… the post" aria-label="Link to the post" onChange={e => setUrl(e.target.value)} />
-        <input style={input} inputMode="numeric" value={withCommas(v)} disabled={!ready} aria-label="Views at 7 days"
-          placeholder={ready ? 'Views at 7 days' : `Views from ${slotDate(from)}`} onChange={e => setV(withCommas(e.target.value))} />
+        <input style={input} value={url} placeholder={t('https://… the post')} aria-label={t('Link to the post')} onChange={e => setUrl(e.target.value)} />
+        <input style={input} inputMode="numeric" value={withCommas(v)} disabled={!ready} aria-label={t('Views at 7 days')}
+          placeholder={ready ? t('Views at 7 days') : t('Views from {date}', { date: slotDate(from) })} onChange={e => setV(withCommas(e.target.value))} />
         <button type="button" style={btn(true)} disabled={busy || !url.trim()} onClick={() => void save()}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} Save
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} {t('Save')}
         </button>
       </div>
       {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13 }}>{error}</p>}
@@ -140,8 +140,8 @@ function Measure({ slot, onSaved }: { slot: Slot; onSaved: (s: Slot) => void }) 
 function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (s: Slot) => void; onRemove: (id: string) => void }) {
   const past = s.goes_live_on <= today();
   const out = outcome(s);
-  const status = s.status === 'booked' ? 'Booked by a brand' : s.status === 'measured' ? (s.actual_source === 'signal' ? 'Verified by Signal' : 'Measured')
-    : s.status === 'posted' ? 'Posted' : s.open_to_partner ? 'Open on your kit' : 'Private';
+  const status = s.status === 'booked' ? t('Booked by a brand') : s.status === 'measured' ? (s.actual_source === 'signal' ? t('Verified by Signal') : t('Measured'))
+    : s.status === 'posted' ? t('Posted') : s.open_to_partner ? t('Open on your kit') : t('Private');
   // Forecast bar: the range, and where the actual landed.
   const max = Math.max(s.forecast_high * 1.4, s.actual_views ?? 0, 1);
   return (
@@ -162,15 +162,15 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
           </div>
           <p style={{ margin: '4px 0 6px', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{s.concept}</p>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            Forecast {forecastText(s.forecast_low, s.forecast_high)}
-            {s.actual_views != null && <> · Actual <strong style={{ color: 'var(--text-primary)' }}>{views(s.actual_views)}</strong>
+            {t('Forecast {low}–{high} views', { low: views(s.forecast_low), high: views(s.forecast_high) })}
+            {s.actual_views != null && <> · {t('Actual')} <strong style={{ color: 'var(--text-primary)' }}>{views(s.actual_views)}</strong>
               {' '}<span style={{ color: out === 'below' ? 'var(--warning)' : 'var(--success)', fontWeight: 700 }}>
-                {out === 'in_range' ? 'in range' : out === 'above' ? 'beat it' : 'under'}</span></>}
+                {out === 'in_range' ? t('in range') : out === 'above' ? t('beat it') : t('under')}</span></>}
             {s.category ? ` · ${s.category}` : ''}{s.open_to_partner && s.status === 'planned' ? ` · ${commercialLabel(s.commercial_format)}` : ''}
-            {s.price_pence && s.status === 'planned' ? <span title="Private to you and Signal"> · from £{Math.round(s.price_pence / 100).toLocaleString('en-GB')} (private)</span> : null}
+            {s.price_pence && s.status === 'planned' ? <span title={t('Private to you and Signal')}> · {t('from £{amount} (private)', { amount: Math.round(s.price_pence / 100).toLocaleString('en-GB') })}</span> : null}
           </div>
           {s.actual_views != null && (
-            <div role="img" aria-label={`Forecast ${forecastText(s.forecast_low, s.forecast_high)}, actual ${views(s.actual_views)}`}
+            <div role="img" aria-label={t('Forecast {low}–{high} views, actual {actual}', { low: views(s.forecast_low), high: views(s.forecast_high), actual: views(s.actual_views) })}
               style={{ position: 'relative', height: 10, marginTop: 10, borderRadius: 99, background: 'var(--bg-elevated)' }}>
               <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(s.forecast_low / max) * 100}%`, width: `${((s.forecast_high - s.forecast_low) / max) * 100}%`, background: 'var(--accent-dim)', borderRadius: 99 }} />
               <span style={{ position: 'absolute', top: -3, bottom: -3, width: 4, left: `calc(${(s.actual_views / max) * 100}% - 2px)`, background: 'var(--text-primary)', borderRadius: 2 }} />
@@ -178,8 +178,8 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
           )}
         </div>
         {s.status === 'planned' && !past && (
-          <button type="button" aria-label={`Cancel slot: ${s.concept}`} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 6 }}
-            onClick={async () => { try { await cancelSlot(s.id); onRemove(s.id); toast('Slot cancelled'); } catch (err) { toast((err as Error).message, 'error'); } }}>
+          <button type="button" aria-label={t('Cancel slot: {concept}', { concept: s.concept })} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 6 }}
+            onClick={async () => { try { await cancelSlot(s.id); onRemove(s.id); toast(t('Slot cancelled')); } catch (err) { toast((err as Error).message, 'error'); } }}>
             <Trash2 size={15} />
           </button>
         )}
@@ -250,25 +250,25 @@ export default function Slots({ user }: { user: Profile }) {
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 860, paddingBottom: 96, display: 'grid', gap: 18 }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div>
-          <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>Slots</h1>
+          <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>{t('Slots')}</h1>
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', maxWidth: '60ch', lineHeight: 1.6 }}>
-            Plan what you&rsquo;re making next and say how it&rsquo;ll do. Open slots show on your media kit, and brands can book them.
+            {t('Plan what you’re making next and say how it’ll do. Open slots show on your media kit, and brands can book them.')}
           </p>
         </div>
         {acc && (
           <div style={{ ...card, padding: '12px 16px', textAlign: 'right' }}>
             <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-primary)' }}>{acc.hit}<span style={{ fontSize: 14, color: 'var(--text-faint)' }}> / {acc.n}</span></div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Forecasts in range</div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t('Forecasts in range')}</div>
           </div>
         )}
       </header>
 
       {planning ? <Planner seed={seed} pastViews={pastViews} onSaved={s => { replace(s); setPlanning(false); setSeed(null); }} />
-        : <div><button type="button" style={btn(true)} onClick={() => setPlanning(true)}><CalendarClock size={15} /> Plan a slot</button></div>}
+        : <div><button type="button" style={btn(true)} onClick={() => setPlanning(true)}><CalendarClock size={15} /> {t('Plan a slot')}</button></div>}
 
       {slots !== null && (
-        <AiPanel<{ ideas: { concept: string; why: string }[] }> title="Ideas for your next slots" action="Suggest ideas" run={suggestIdeas}
-          note="AI can get things wrong — ideas only. Your forecast is yours to set.">
+        <AiPanel<{ ideas: { concept: string; why: string }[] }> title={t('Ideas for your next slots')} action={t('Suggest ideas')} run={suggestIdeas}
+          note={t('AI can get things wrong — ideas only. Your forecast is yours to set.')}>
           {d => (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
               {d.ideas.map((idea, i) => (
@@ -278,10 +278,10 @@ export default function Slots({ user }: { user: Profile }) {
                     {idea.why && <><br /><span style={{ fontSize: 13 }}>{idea.why}</span></>}
                   </span>
                   <button type="button" onClick={() => { setSeed({ concept: idea.concept, n: Date.now() }); setPlanning(true); }}
-                    aria-label={`Use this idea: ${idea.concept}`}
+                    aria-label={t('Use this idea: {concept}', { concept: idea.concept })}
                     style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent',
                              color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    Use this
+                    {t('Use this')}
                   </button>
                 </li>
               ))}
@@ -293,13 +293,13 @@ export default function Slots({ user }: { user: Profile }) {
       {slots === null && <div className="skeleton" style={{ height: 160, borderRadius: 18 }} />}
       {slots?.length === 0 && !planning && (
         <div style={{ ...card, textAlign: 'center', padding: 36, color: 'var(--text-secondary)' }}>
-          <p style={{ margin: '0 0 6px', fontWeight: 700, color: 'var(--text-primary)' }}>No slots yet</p>
-          <p style={{ margin: 0, fontSize: 13.5 }}>Plan your next post with a forecast. Even without a brand, every measured slot builds your record.</p>
+          <p style={{ margin: '0 0 6px', fontWeight: 700, color: 'var(--text-primary)' }}>{t('No slots yet')}</p>
+          <p style={{ margin: 0, fontSize: 13.5 }}>{t('Plan your next post with a forecast. Even without a brand, every measured slot builds your record.')}</p>
         </div>
       )}
-      {section('Went live — add the numbers', groups.toMeasure, 'Add the link now, and the views once it is 7 days old.')}
-      {section('Coming up', groups.upcoming, 'Open slots can be booked from your kit. Forecasts lock on the day, or when a brand books.')}
-      {section('Measured', groups.measured, 'Forecast range shaded; the line is where it actually landed.')}
+      {section(t('Went live — add the numbers'), groups.toMeasure, t('Add the link now, and the views once it is 7 days old.'))}
+      {section(t('Coming up'), groups.upcoming, t('Open slots can be booked from your kit. Forecasts lock on the day, or when a brand books.'))}
+      {section(t('Measured'), groups.measured, t('Forecast range shaded; the line is where it actually landed.'))}
     </div>
   );
 }

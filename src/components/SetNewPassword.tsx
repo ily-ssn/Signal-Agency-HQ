@@ -22,6 +22,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { EASE_OUT } from './shared/ui';
+import { t } from '../lib/i18n';
 
 interface Props {
   /** Called once the new password is saved and the app can continue. */
@@ -39,8 +40,8 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -48,8 +49,8 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
     if (busy) return;
     setError('');
 
-    if (password.length < 8) { setError('Use at least 8 characters.'); return; }
-    if (password !== confirm) { setError('The two passwords do not match.'); return; }
+    if (password.length < 8) { setError(t('Use at least 8 characters.')); return; }
+    if (password !== confirm) { setError(t('The two passwords do not match.')); return; }
 
     setBusy(true);
     const { error: err } = await supabase.auth.updateUser({ password });
@@ -60,7 +61,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
       // useful than repeating whatever Supabase called it.
       setError(
         /expired|invalid/i.test(err.message)
-          ? 'That reset link has expired. Request a new one from the sign-in page.'
+          ? t('That reset link has expired. Request a new one from the sign-in page.')
           : err.message,
       );
       return;
@@ -86,7 +87,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
       transition={{ duration: 0.3, ease: EASE_OUT }}
       role="dialog"
       aria-modal="true"
-      aria-label="Set a new password"
+      aria-label={t('Set a new password')}
       style={{
         position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', isolation: 'isolate',
         background: 'var(--bg-base)',
@@ -107,18 +108,18 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
           fontSize: 24, fontWeight: 900, letterSpacing: '-0.02em',
           color: 'var(--text-primary)', margin: '0 0 8px',
         }}>
-          Set a new password
+          {t('Set a new password')}
         </h1>
         <p style={{
           fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6,
           margin: '0 0 var(--s-6)',
         }}>
-          Choose something you have not used before. You will stay signed in.
+          {t('Choose something you have not used before. You will stay signed in.')}
         </p>
 
         <form onSubmit={submit} style={{ display: 'grid', gap: 'var(--s-4)' }}>
           <div>
-            <label style={label} htmlFor="new-password">New password</label>
+            <label style={label} htmlFor="new-password">{t('New password')}</label>
             <div style={{ position: 'relative' }}>
               <input
                 id="new-password"
@@ -133,7 +134,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
                 type="button"
                 onClick={() => setShow(v => !v)}
                 aria-pressed={show}
-                aria-label={show ? 'Hide password' : 'Show password'}
+                aria-label={show ? t('Hide password') : t('Show password')}
                 style={{
                   position: 'absolute', right: 0, top: 0, height: 46,
                   minWidth: 44, padding: '0 12px',
@@ -148,7 +149,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
           </div>
 
           <div>
-            <label style={label} htmlFor="confirm-password">Confirm it</label>
+            <label style={label} htmlFor="confirm-password">{t('Confirm it')}</label>
             <input
               id="confirm-password"
               type={show ? 'text' : 'password'}
@@ -176,7 +177,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
               cursor: busy || !password || !confirm ? 'not-allowed' : 'pointer',
             }}
           >
-            {busy ? 'Saving…' : 'Save and continue'}
+            {busy ? t('Saving…') : t('Save and continue')}
           </button>
         </form>
 
@@ -190,7 +191,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
               fontSize: 13, fontWeight: 600, color: 'var(--text-faint)',
             }}
           >
-            Cancel and sign out
+            {t('Cancel and sign out')}
           </button>
         </div>
       </div>

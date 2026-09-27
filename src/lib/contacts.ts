@@ -9,6 +9,8 @@
  * Adding somebody to the team should be one edit, not a search.
  */
 
+import { tk } from './i18n';
+
 export interface SignalContact {
   name: string;
   email: string;
@@ -19,13 +21,13 @@ export interface SignalContact {
 export const SHAYNE: SignalContact = {
   name: 'Shayne',
   email: 'shayne@withsignal.agency',
-  role: 'Founder',
+  role: tk('Founder'),
 };
 
 export const EIRINE: SignalContact = {
   name: 'Eirine',
   email: 'eirine@withsignal.agency',
-  role: 'Partnerships',
+  role: tk('Partnerships'),
 };
 
 /** Everyone a creator or a brand may reasonably write to. */

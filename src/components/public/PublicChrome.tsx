@@ -18,6 +18,7 @@ import { LEGAL_EMAIL } from './legalContent';
 import { EIRINE } from '../../lib/contacts';
 import { APP_ROOT, LOGIN_ROUTE } from '../../lib/routes';
 import { hasStoredSession } from '../../lib/sessionCache';
+import { t, tk } from '../../lib/i18n';
 
 // Brand accounts do not exist in the platform yet, so the brand route is a
 // real booking page rather than a form that goes nowhere. This replaces the
@@ -46,9 +47,9 @@ export const LINKTREE   = 'https://linktr.ee/signalagency';
 export const CONTACT_EMAIL = LEGAL_EMAIL;
 
 const LEGAL_LINKS = [
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/terms', label: 'Terms' },
-  { href: '/cookies', label: 'Cookies' },
+  { href: '/privacy', label: tk('Privacy') },
+  { href: '/terms', label: tk('Terms') },
+  { href: '/cookies', label: tk('Cookies') },
 ];
 
 /**
@@ -57,11 +58,11 @@ const LEGAL_LINKS = [
  * "/#…" so they work from any page, not only from the homepage.
  */
 export const NAV_LINKS = [
-  { href: '/brands', label: 'For Brands' },
-  { href: '/creators', label: 'For Creators' },
-  { href: '/#process', label: 'How it works' },
-  { href: '/#platform', label: 'Platform' },
-  { href: '/#about', label: 'About' },
+  { href: '/brands', label: tk('For Brands') },
+  { href: '/creators', label: tk('For Creators') },
+  { href: '/#process', label: tk('How it works') },
+  { href: '/#platform', label: tk('Platform') },
+  { href: '/#about', label: tk('About') },
 ];
 
 /** The one primary action a page offers in the nav, if any. */
@@ -185,7 +186,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
         transition: 'background-color 300ms, border-color 300ms, top 300ms, width 300ms',
       }}
     >
-      <nav aria-label="Primary" className="pub-shell">
+      <nav aria-label={t('Primary')} className="pub-shell">
         <div
           style={{
             display: 'flex',
@@ -195,7 +196,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
             height: 72,
           }}
         >
-          <a href="/" className="pub-wordmark" style={{ textDecoration: 'none' }} aria-label="Signal — home">
+          <a href="/" className="pub-wordmark" style={{ textDecoration: 'none' }} aria-label={t('Signal — home')}>
             <Wordmark />
           </a>
 
@@ -224,7 +225,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
                     textDecoration: 'none',
                   }}
                 >
-                  {link.label}
+                  {t(link.label)}
                 </a>
               </li>
             ))}
@@ -240,7 +241,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
                 className="pub-btn pub-btn-solid-plain"
                 style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
               >
-                Go to dashboard
+                {t('Go to dashboard')}
               </a>
             ) : (
               <>
@@ -249,7 +250,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
                   className="pub-btn pub-btn-outline"
                   style={{ minHeight: 42, padding: '0 18px', fontSize: 13 }}
                 >
-                  Login
+                  {t('Login')}
                 </a>
                 {cta && (
                   <a
@@ -269,7 +270,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
             type="button"
             className="pub-nav-burger"
             onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={t('Open menu')}
             aria-expanded={menuOpen}
             style={{
               alignItems: 'center',
@@ -296,7 +297,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
             transition={{ duration: 0.2 }}
             role="dialog"
             aria-modal="true"
-            aria-label="Menu"
+            aria-label={t('Menu')}
             style={{
               position: 'fixed',
               inset: 0,
@@ -320,7 +321,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close menu"
+                aria-label={t('Close menu')}
                 autoFocus
                 style={{
                   display: 'inline-flex',
@@ -357,7 +358,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
                         textDecoration: 'none',
                       }}
                     >
-                      {link.label}
+                      {t(link.label)}
                     </a>
                   </li>
                 ))}
@@ -366,7 +367,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
               <div style={{ marginTop: 'auto', display: 'grid', gap: 10, paddingTop: 32 }}>
                 {returning ? (
                   <a href={APP_ROOT} className="pub-btn pub-btn-solid" style={{ width: '100%' }}>
-                    Go to dashboard
+                    {t('Go to dashboard')}
                   </a>
                 ) : (
                   <>
@@ -376,7 +377,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
                       </a>
                     )}
                     <a href={LOGIN_ROUTE} className="pub-btn pub-btn-outline" style={{ width: '100%' }}>
-                      Login
+                      {t('Login')}
                     </a>
                   </>
                 )}
@@ -495,7 +496,7 @@ export function CapabilityList({
                 color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
               }}
             >
-              {item.title}
+              {t(item.title)}
             </span>
             <span
               style={{
@@ -506,7 +507,7 @@ export function CapabilityList({
                 color: onInk ? 'var(--pub-on-ink-mute)' : 'var(--pub-on-paper-mute)',
               }}
             >
-              {item.body}
+              {t(item.body)}
             </span>
           </span>
         </motion.li>
@@ -551,19 +552,19 @@ export function PublicFooter() {
                 maxWidth: '30ch',
               }}
             >
-              Creator management and influencer marketing.
+              {t('Creator management and influencer marketing.')}
             </p>
           </div>
 
-          <nav aria-label="Footer">
+          <nav aria-label={t('Footer')}>
             <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
-              Explore
+              {t('Explore')}
             </p>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
                   <a href={link.href} style={footerLink}>
-                    {link.label}
+                    {t(link.label)}
                   </a>
                 </li>
               ))}
@@ -572,7 +573,7 @@ export function PublicFooter() {
 
           <div>
             <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
-              Platform
+              {t('Platform')}
             </p>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
               <li>
@@ -580,7 +581,7 @@ export function PublicFooter() {
                   href={LOGIN_ROUTE}
                   style={footerLink}
                 >
-                  Login / Portal
+                  {t('Login / Portal')}
                 </a>
               </li>
               <li>
@@ -588,7 +589,7 @@ export function PublicFooter() {
                   href={APPLY_FORM}
                   style={footerLink}
                 >
-                  Apply to Signal
+                  {t('Apply to Signal')}
                 </a>
               </li>
               <li>
@@ -598,7 +599,7 @@ export function PublicFooter() {
                   rel="noopener noreferrer"
                   style={footerLink}
                 >
-                  Links &amp; socials
+                  {t('Links & socials')}
                 </a>
               </li>
               <li>
@@ -617,7 +618,7 @@ export function PublicFooter() {
                   href={`mailto:${EIRINE.email}?subject=${encodeURIComponent('Working with Signal')}`}
                   style={footerLink}
                 >
-                  Contact sales — {EIRINE.email}
+                  {t('Contact sales — {email}', { email: EIRINE.email })}
                 </a>
               </li>
             </ul>
@@ -638,9 +639,9 @@ export function PublicFooter() {
           }}
         >
           <p style={{ fontSize: 12, color: 'var(--pub-on-ink-faint)', margin: 0, marginRight: 'auto' }}>
-            &copy; {new Date().getFullYear()} Signal Agency. All rights reserved.
+            &copy; {new Date().getFullYear()} {t('Signal Agency. All rights reserved.')}
           </p>
-          <nav aria-label="Legal" style={{ display: 'flex', flexWrap: 'wrap', gap: '0 22px' }}>
+          <nav aria-label={t('Legal')} style={{ display: 'flex', flexWrap: 'wrap', gap: '0 22px' }}>
             {LEGAL_LINKS.map((link) => (
               <a
                 key={link.href}
@@ -655,7 +656,7 @@ export function PublicFooter() {
                   textDecoration: 'none',
                 }}
               >
-                {link.label}
+                {t(link.label)}
               </a>
             ))}
             {/* Changing the analytics choice must be as easy as making it. */}
@@ -676,7 +677,7 @@ export function PublicFooter() {
                 color: 'var(--pub-on-ink-mute)',
               }}
             >
-              Cookie settings
+              {t('Cookie settings')}
             </button>
           </nav>
         </div>
@@ -782,10 +783,10 @@ export function Timeline({ steps }: { steps: Array<{ title: string; body: string
       {steps.map((s, i) => (
         <motion.li key={s.title} className="pub-step" variants={motionVariants(riseSmall, prefersReduced)}>
           <p className="pub-kicker" style={{ margin: '0 0 10px', opacity: 0.7 }}>
-            Step {String(i + 1).padStart(2, '0')}
+            {t('Step {n}', { n: String(i + 1).padStart(2, '0') })}
           </p>
-          <h3>{s.title}</h3>
-          <p>{s.body}</p>
+          <h3>{t(s.title)}</h3>
+          <p>{t(s.body)}</p>
         </motion.li>
       ))}
     </motion.ol>

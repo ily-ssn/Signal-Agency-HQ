@@ -4,12 +4,13 @@
  * to the same page are grouped, and only from three up — two stay separate.
  */
 import type { AppNotification } from '../types';
+import { t, tk } from './i18n';
 
 const LABEL: Record<string, string> = {
-  registrations: 'new applications',
-  roster: 'analytics submissions to verify',
-  approval: 'content submissions to review',
-  campaigns: 'opportunity responses',
+  registrations: tk('new applications'),
+  roster: tk('analytics submissions to verify'),
+  approval: tk('content submissions to review'),
+  campaigns: tk('opportunity responses'),
 };
 
 export type NotificationItem = AppNotification & { groupIds?: string[] };
@@ -30,8 +31,8 @@ export function groupNotifications(list: AppNotification[], min = 3): Notificati
       out.push({
         ...n,
         id: `group:${n.action_page}`,
-        title: `${bucket.length} ${LABEL[n.action_page!]}`,
-        message: bucket.slice(0, 3).map(b => b.title).join(' · ') + (bucket.length > 3 ? ` · and ${bucket.length - 3} more` : ''),
+        title: `${bucket.length} ${t(LABEL[n.action_page!])}`,
+        message: bucket.slice(0, 3).map(b => b.title).join(' · ') + (bucket.length > 3 ? ` · ${t('and {n} more', { n: bucket.length - 3 })}` : ''),
         action_id: null,
         groupIds: bucket.map(b => b.id),
       });

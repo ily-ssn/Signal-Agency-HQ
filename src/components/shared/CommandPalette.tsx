@@ -18,6 +18,7 @@ import {
 import { globalSearch, str, CREATOR_FIELDS, BRAND_FIELDS } from '../../lib/crm';
 import type { AiResult } from '../../lib/creatorAi';
 import { AiBadge } from './AiPanel';
+import { t, tk } from '../../lib/i18n';
 
 interface Props {
   onClose: () => void;
@@ -77,10 +78,10 @@ function getPageIcon(id: string): React.ElementType {
 }
 
 const QUICK_ACTIONS = [
-  { id: 'new-deal', label: 'New Deal', icon: PlusCircle },
-  { id: 'add-creator', label: 'Add Creator', icon: UserPlus },
-  { id: 'export-report', label: 'Export Report', icon: Download },
-  { id: 'generate-pitch', label: 'Generate Pitch', icon: Presentation },
+  { id: 'new-deal', label: tk('New Deal'), icon: PlusCircle },
+  { id: 'add-creator', label: tk('Add Creator'), icon: UserPlus },
+  { id: 'export-report', label: tk('Export Report'), icon: Download },
+  { id: 'generate-pitch', label: tk('Generate Pitch'), icon: Presentation },
 ];
 
 export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, askSignal }: Props) {
@@ -92,7 +93,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
     const q = query.trim();
     setAsked({ q, busy: true });
     const r = await askSignal(q);
-    setAsked(r.ok && r.data ? { q, busy: false, ...r.data } : { q, busy: false, error: r.error ?? 'No answer this time.' });
+    setAsked(r.ok && r.data ? { q, busy: false, ...r.data } : { q, busy: false, error: r.error ?? t('No answer this time.') });
   }, [askSignal, query]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -113,10 +114,10 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
     }));
 
   const filteredActions: ResultItem[] = QUICK_ACTIONS.filter((a) =>
-    a.label.toLowerCase().includes(query.toLowerCase())
+    t(a.label).toLowerCase().includes(query.toLowerCase())
   ).map((a) => ({
     id: a.id,
-    label: a.label,
+    label: t(a.label),
     icon: a.icon,
     section: 'actions' as const,
   }));
@@ -184,7 +185,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
         onNavigate(item.id);
         onClose();
       } else {
-        addToast(`"${item.label}" triggered`);
+        addToast(t('"{label}" triggered', { label: item.label }));
       }
     },
     [onNavigate, onClose, addToast]
@@ -237,7 +238,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
           position: 'fixed',
           inset: 0,
           zIndex: 'var(--z-dialog)',
-          background: 'rgba(0,0,0,0.7)',
+          background: 'var(--lt-scrim, rgba(0,0,0,0.7))',
           backdropFilter: 'blur(6px)',
           WebkitBackdropFilter: 'blur(6px)',
           display: 'flex',
@@ -266,7 +267,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
             WebkitBackdropFilter: 'blur(40px)',
             overflow: 'hidden',
             boxShadow:
-              '0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04)',
+              'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04))',
           }}
         >
           {/* Search row */}
@@ -287,7 +288,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={askSignal ? 'Search, or ask a question — “when do I get paid?”' : 'Search pages, creators, deals…'}
+              placeholder={askSignal ? t('Search, or ask a question — “when do I get paid?”') : t('Search pages, creators, deals…')}
               style={{
                 flex: 1,
                 background: 'transparent',
@@ -324,13 +325,13 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                   <button type="button" onClick={() => void ask()}
                     style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '0.625rem 0.75rem', borderRadius: 10,
                              border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
-                    <AiBadge /> <span style={{ flex: 1, minWidth: 0 }}>Ask Signal: “{query.trim()}”</span>
+                    <AiBadge /> <span style={{ flex: 1, minWidth: 0 }}>{t('Ask Signal: “{question}”', { question: query.trim() })}</span>
                     <kbd style={{ fontSize: 11, color: 'var(--text-faint)' }}>Enter</kbd>
                   </button>
                 ) : (
                   <div role="status" style={{ padding: '0.75rem', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}><AiBadge /><span style={{ fontSize: 12, color: 'var(--text-faint)' }}>Ask Signal</span></div>
-                    {asked.busy ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>Thinking…</p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}><AiBadge /><span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{t('Ask Signal')}</span></div>
+                    {asked.busy ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>{t('Thinking…')}</p>
                       : asked.error ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>{asked.error}</p>
                       : (
                         <>
@@ -339,17 +340,17 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                             {asked.page && pages.some(p => p.id === asked.page) && (
                               <button type="button" onClick={() => onNavigate(asked.page!)}
                                 style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                Open {pages.find(p => p.id === asked.page)?.label}
+                                {t('Open {page}', { page: pages.find(p => p.id === asked.page)?.label })}
                               </button>
                             )}
                             {asked.handoff && (
                               <button type="button" onClick={() => onNavigate('support')}
                                 style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                Message my manager
+                                {t('Message my manager')}
                               </button>
                             )}
                           </div>
-                          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>{searchCrm ? 'AI can get things wrong — the Playbook and Shayne have the final word.' : 'AI can get things wrong — your manager has the final word.'}</p>
+                          <p style={{ margin: '8px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>{searchCrm ? t('AI can get things wrong — the Playbook and Shayne have the final word.') : t('AI can get things wrong — your manager has the final word.')}</p>
                         </>
                       )}
                   </div>
@@ -370,14 +371,14 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
               >
                 <Search size={20} />
                 <p style={{ fontSize: '0.8125rem', margin: 0 }}>
-                  No results for &ldquo;{query}&rdquo;
+                  {t('No results for “{query}”', { query })}
                 </p>
               </div>
             )) : (
               <>
                 {filteredPages.length > 0 && (
                   <Section
-                    label="Pages"
+                    label={t('Pages')}
                     items={filteredPages}
                     globalOffset={0}
                     selectedIndex={selectedIndex}
@@ -386,7 +387,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                 )}
                 {crmHits.length > 0 && (
                   <Section
-                    label="In the CRM"
+                    label={t('In the CRM')}
                     items={crmHits}
                     globalOffset={filteredPages.length}
                     selectedIndex={selectedIndex}
@@ -395,7 +396,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                 )}
                 {filteredActions.length > 0 && (
                   <Section
-                    label="Quick Actions"
+                    label={t('Quick Actions')}
                     items={filteredActions}
                     globalOffset={filteredPages.length + crmHits.length}
                     selectedIndex={selectedIndex}
@@ -438,7 +439,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                 WebkitBackdropFilter: 'blur(20px)',
                 fontSize: '0.8125rem',
                 color: 'var(--text-primary)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                boxShadow: 'var(--lt-shadow-pop, 0 8px 24px rgba(0,0,0,0.4))',
                 pointerEvents: 'none',
               }}
             >

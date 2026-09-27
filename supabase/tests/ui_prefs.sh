@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Migration 057: a person's look — only a colour and a font id can be stored.
+# Migrations 057/058: a person's settings — only a colour, a font id and one of the twelve language codes can be stored.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 DB=uiprefs_$$
@@ -19,4 +19,6 @@ expect "reset to Signal's look" "$(as $A "UPDATE profiles SET ui_prefs='{\"accen
 expect "a non-colour is refused" "$(as $A "UPDATE profiles SET ui_prefs='{\"accent\":\"red;}body{display:none\"}' WHERE id='$A'" | grep -c 'ui_prefs_check')" "1"
 expect "an odd font id is refused" "$(as $A "UPDATE profiles SET ui_prefs='{\"font\":\"Comic Sans; x\"}' WHERE id='$A'" | grep -c 'ui_prefs_check')" "1"
 expect "no other keys can be stored" "$(as $A "UPDATE profiles SET ui_prefs='{\"css\":\"*{}\"}' WHERE id='$A'" | grep -c 'ui_prefs_check')" "1"
+expect "a creator saves their language (058)" "$(as $A "UPDATE profiles SET ui_prefs='{\"font\":\"inter\",\"lang\":\"ar\"}' WHERE id='$A' RETURNING ui_prefs->>'lang'")" "ar"
+expect "a language outside the twelve is refused" "$(as $A "UPDATE profiles SET ui_prefs='{\"lang\":\"xx\"}' WHERE id='$A'" | grep -c 'ui_prefs_check')" "1"
 echo; [ "$FAILS" -eq 0 ] && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }

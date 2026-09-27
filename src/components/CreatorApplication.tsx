@@ -22,6 +22,7 @@
  * "needs more information" rather than a creator guessing.
  */
 
+import LanguagePicker from './shared/LanguagePicker';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, Send, Upload } from 'lucide-react';
@@ -42,6 +43,7 @@ import { withCommas } from '../lib/numberInput';
 import { Button, EASE_OUT } from './shared/ui';
 import { SUPPORT_INTERESTS, interestLabels, NEED_MIN, NEED_MAX, OTHER_MAX } from '../lib/creatorNeeds';
 import AiPanel from './shared/AiPanel';
+import { t, tk } from '../lib/i18n';
 import { applicationCoach } from '../lib/creatorAi';
 
 interface Props {
@@ -52,23 +54,26 @@ interface Props {
 }
 
 const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
-  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+  tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
+  tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ];
 
 const FORMATS = [
-  'Short-form video', 'Long-form video', 'Photo & carousels',
-  'Livestream', 'Written / blog', 'Podcast',
+  tk('Short-form video'), tk('Long-form video'), tk('Photo & carousels'),
+  tk('Livestream'), tk('Written / blog'), tk('Podcast'),
 ];
 
 const CAMPAIGN_TYPES = [
-  'Paid partnership', 'UGC / content only', 'Affiliate',
-  'Gifting', 'Brand ambassador', 'Event / appearance',
+  tk('Paid partnership'), tk('UGC / content only'), tk('Affiliate'),
+  tk('Gifting'), tk('Brand ambassador'), tk('Event / appearance'),
 ];
 
 const AGE_RANGES = ['13–17', '18–24', '25–34', '35–44', '45–54', '55+'];
 
-const STEPS = ['You', 'Your work', 'Where to find you', 'How you work', 'Your audience', 'What you need'] as const;
+const STEPS = [tk('You'), tk('Your work'), tk('Where to find you'), tk('How you work'), tk('Your audience'), tk('What you need')] as const;
+
+/** Categories only ever refused, never offered. Stored in English, shown via t(). */
+const EXCLUDED_ONLY = [tk('Gambling'), tk('Alcohol'), tk('Vaping'), tk('Dating'), tk('Crypto'), tk('Weight loss')];
 
 // ── Field primitives ──────────────────────────────────────────
 //
@@ -272,7 +277,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     setSaving(true); setError('');
     const res = await saveApplication(userId, a, submit);
     setSaving(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return false; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return false; }
     return true;
   }, [userId, a]);
 
@@ -306,34 +311,34 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   const REQUIRED: Record<number, { field: string; ok: () => boolean; say: string }[]> = {
     0: [
       { field: 'display_name', ok: () => Boolean((a.display_name ?? '').trim()),
-        say: 'What should brands call you? A first name is plenty.' },
+        say: t('What should brands call you? A first name is plenty.') },
       { field: 'email', ok: () => emailLooksReal,
-        say: 'That email address does not look right — every decision is sent to it.' },
+        say: t('That email address does not look right — every decision is sent to it.') },
       { field: 'country', ok: () => Boolean((a.country ?? '').trim()),
-        say: 'Pick your country. Brands filter by where you are.' },
+        say: t('Pick your country. Brands filter by where you are.') },
       // Optional to give, but if given it has to be reachable: a number with
       // another country's code is either a typo or unringable, and finding
       // that out on the day of a shoot is the expensive way.
       { field: 'phone', ok: () => !phoneRest.trim() || Boolean(countryIso),
-        say: 'Pick your country first — the dialling code comes from it.' },
+        say: t('Pick your country first — the dialling code comes from it.') },
     ],
     1: [
       { field: 'bio', ok: () => (a.bio ?? '').trim().length >= 10,
-        say: 'A line or two about what you make — this is the first thing a brand reads.' },
+        say: t('A line or two about what you make — this is the first thing a brand reads.') },
       { field: 'primary_niche', ok: () => Boolean(a.primary_niche),
-        say: 'Pick the one category you would lead with.' },
+        say: t('Pick the one category you would lead with.') },
     ],
     2: [
       { field: 'handles', ok: () => hasSomewhereToLook,
-        say: 'Signal needs somewhere to see your work — a handle, or a link to your portfolio.' },
+        say: t('Signal needs somewhere to see your work — a handle, or a link to your portfolio.') },
     ],
     3: [],
     4: [],
     5: [
       { field: 'signal_need', ok: () => (a.signal_need ?? '').trim().length >= NEED_MIN,
-        say: 'Tell us, in a sentence, the one thing you need most from Signal.' },
+        say: t('Tell us, in a sentence, the one thing you need most from Signal.') },
       { field: 'support_other', ok: () => !(a.support_interests ?? []).includes('other') || Boolean((a.support_other ?? '').trim()),
-        say: 'You ticked Other — tell us briefly what it is.' },
+        say: t('You ticked Other — tell us briefly what it is.') },
     ],
   };
 
@@ -366,12 +371,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     }
     if (!a.adult_confirmed_at) {
       setInvalid('consent');
-      setError('Signal is for people aged 18 or over. Tick the box just above to confirm you are.');
+      setError(t('Signal is for people aged 18 or over. Tick the box just above to confirm you are.'));
       return;
     }
     if (!a.terms_accepted_at || !a.review_consent_at) {
       setInvalid('consent');
-      setError('Tick both boxes just above to say you are happy for Signal to review this.');
+      setError(t('Tick both boxes just above to say you are happy for Signal to review this.'));
       return;
     }
     if (await persist(true)) onSubmitted();
@@ -397,7 +402,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     setAvatarBusy(true); setError('');
     const res = await uploadProfileImage(userId, file, 'avatar');
     setAvatarBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That image did not upload.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That image did not upload.')); return; }
     set('avatar_url', res.url ?? null);
   }
 
@@ -414,21 +419,23 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
 
         <header style={{ marginBottom: S[6] }}>
-          <SignalWordmark />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <SignalWordmark />
+            <LanguagePicker compact id="application-language" />
+          </div>
           <h1 style={{
             fontSize: 'clamp(28px, 4vw, 34px)', fontWeight: 800, letterSpacing: '-0.025em',
             color: F.text, margin: `${S[4]}px 0 ${S[2]}px`, lineHeight: 1.1,
           }}>
-            Apply to Signal
+            {t('Apply to Signal')}
           </h1>
           <p style={{ fontSize: 15, lineHeight: 1.65, color: F.dim, margin: 0, maxWidth: '52ch' }}>
-            We read every application ourselves. It takes about five minutes, it
-            saves as you go, and applying does not commit you to anything.
+            {t('We read every application ourselves. It takes about five minutes, it saves as you go, and applying does not commit you to anything.')}
           </p>
 
           <div style={{ marginTop: S[6], overflowX: 'auto', paddingBottom: S[2] }}>
             <Stepper
-              steps={STEPS}
+              steps={STEPS.map(s => t(s))}
               current={step}
               // Only backwards. Jumping forward past a step that has not been
               // filled in is how people arrive at the end with holes behind
@@ -469,10 +476,10 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 </div>
                 <div>
                   <Button tone="secondary" onClick={() => fileRef.current?.click()} disabled={avatarBusy}>
-                    {avatarBusy ? 'Uploading…' : a.avatar_url ? 'Change photo' : 'Add a photo'}
+                    {avatarBusy ? t('Uploading…') : a.avatar_url ? t('Change photo') : t('Add a photo')}
                   </Button>
                   <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: '6px 0 0' }}>
-                    Optional, but it is the first thing a brand sees.
+                    {t('Optional, but it is the first thing a brand sees.')}
                   </p>
                 </div>
                 <input
@@ -482,14 +489,14 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 />
               </div>
 
-              <Field id="display_name" label="Creator name" hint="What people know you as."
+              <Field id="display_name" label={t('Creator name')} hint={t('What people know you as.')}
                 value={a.display_name ?? ''} onChange={v => set('display_name', v)}
-                placeholder="John Doe" required invalid={invalid === 'display_name'} />
-              <Field id="legal_name" label="Full legal name" hint="For contracts and payments. Optional now."
-                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="John Adebayo Doe" />
-              <Field id="email" label="Email" type="email" inputMode="email"
-                hint="Every decision about this application is sent here."
-                value={a.email ?? ''} onChange={v => set('email', v)} placeholder="john@example.com"
+                placeholder="Alex Morgan" required invalid={invalid === 'display_name'} />
+              <Field id="legal_name" label={t('Full legal name')} hint={t('For contracts and payments. Optional now.')}
+                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="Alexandra Morgan" />
+              <Field id="email" label={t('Email')} type="email" inputMode="email"
+                hint={t('Every decision about this application is sent here.')}
+                value={a.email ?? ''} onChange={v => set('email', v)} placeholder="you@example.com"
                 required invalid={invalid === 'email'} />
 
               {/* The dialling code and the rest, not one free-text box. A
@@ -497,8 +504,8 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   country, and nobody finds out until somebody tries. */}
               <div style={{ marginBottom: S[5] }}>
                 <PhoneField
-                  label="Phone"
-                  hint="Optional. Useful when a shoot date moves."
+                  label={t('Phone')}
+                  hint={t('Optional. Useful when a shoot date moves.')}
                   iso={countryIso || phoneIso}
                   lockedTo={countryIso || undefined}
                   rest={phoneRest}
@@ -551,21 +558,21 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
           {step === 1 && (
             <>
-              <Area id="bio" label="Short bio" required invalid={invalid === 'bio'}
-                hint="Two or three lines. What you make, and who it is for."
+              <Area id="bio" label={t('Short bio')} required invalid={invalid === 'bio'}
+                hint={t('Two or three lines. What you make, and who it is for.')}
                 value={a.bio ?? ''} onChange={v => set('bio', v)}
-                placeholder="I post strength training for people who train at home…" />
+                placeholder={t('I post strength training for people who train at home…')} />
 
-              <Chips label="Main category" hint="The one you would lead with." options={NICHES} single
+              <Chips label={t('Main category')} hint={t('The one you would lead with.')} options={NICHES} single
                 required invalid={invalid === 'primary_niche'}
                 selected={a.primary_niche ? [a.primary_niche] : []}
                 onToggle={v => set('primary_niche', a.primary_niche === v ? null : v)} />
 
-              <Chips label="Anything else you cover" options={NICHES}
+              <Chips label={t('Anything else you cover')} options={NICHES}
                 selected={a.niches ?? []} onToggle={v => set('niches', toggle(a.niches ?? [], v))} />
 
               <Chips
-                label="What kind of creator are you"
+                label={t('What kind of creator are you')}
                 options={(['ugc', 'influencer', 'both'] as CreatorType[]).map(k => CREATOR_TYPE_LABEL[k])}
                 single
                 selected={a.creator_type ? [CREATOR_TYPE_LABEL[a.creator_type]] : []}
@@ -576,12 +583,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 }}
               />
 
-              <Chips label="Formats you make" options={FORMATS}
+              <Chips label={t('Formats you make')} options={FORMATS}
                 selected={a.content_formats ?? []}
                 onToggle={v => set('content_formats', toggle(a.content_formats ?? [], v))} />
 
               <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Languages you create in</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Languages you create in')}</span>
                 <LanguagesInput idPrefix="app-languages" value={a.languages ?? []} onChange={v => set('languages', v)} />
               </div>
             </>
@@ -590,39 +597,38 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
           {step === 2 && (
             <div className={invalid === 'handles' ? 'signal-shake' : undefined}>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-                Give us at least one place to see your work. Paste a link or a
-                handle — either is fine.
+                {t('Give us at least one place to see your work. Paste a link or a handle — either is fine.')}
               </p>
               <Field id="ig" label="Instagram" value={a.instagram_handle ?? ''}
                 onChange={v => { set('instagram_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('instagram_url', v.trim()); }}
-                placeholder="johndoe" />
+                placeholder="@yourname" />
               <Field id="tt" label="TikTok" value={a.tiktok_handle ?? ''}
                 onChange={v => { set('tiktok_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('tiktok_url', v.trim()); }}
-                placeholder="johndoe" />
+                placeholder="@yourname" />
               <Field id="yt" label="YouTube" value={a.youtube_handle ?? ''}
                 onChange={v => { set('youtube_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('youtube_url', v.trim()); }}
-                placeholder="johndoe" />
-              <Field id="portfolio" label="Portfolio or website (optional)" type="url" inputMode="url"
+                placeholder="@yourname" />
+              <Field id="portfolio" label={t('Portfolio or website (optional)')} type="url" inputMode="url"
                 value={a.portfolio_url ?? ''} onChange={v => set('portfolio_url', v)}
-                placeholder="https://johndoe.com" />
-              <Field id="mediakit" label="Media kit link (optional)" type="url" inputMode="url"
+                placeholder="https://yourwebsite.com" />
+              <Field id="mediakit" label={t('Media kit link (optional)')} type="url" inputMode="url"
                 value={a.media_kit_url ?? ''} onChange={v => set('media_kit_url', v)}
-                placeholder="https://johndoe.com" />
+                placeholder="https://yourwebsite.com" />
             </div>
           )}
 
           {step === 3 && (
             <>
-              <Area id="rate_card" label="Your rates (optional)"
-                hint="However you normally quote. A range is fine — this is not binding."
+              <Area id="rate_card" label={t('Your rates (optional)')}
+                hint={t('However you normally quote. A range is fine — this is not binding.')}
                 value={a.rate_card ?? ''} onChange={v => set('rate_card', v)}
-                placeholder="Reel £800 · Story set £250 · UGC from £400" />
+                placeholder={t('Reel £800 · Story set £250 · UGC from £400')} />
 
-              <Chips label="Work you want" options={CAMPAIGN_TYPES}
+              <Chips label={t('Work you want')} options={CAMPAIGN_TYPES}
                 selected={a.preferred_campaign_types ?? []}
                 onToggle={v => set('preferred_campaign_types', toggle(a.preferred_campaign_types ?? [], v))} />
 
-              <Chips label="Categories you like working with" options={NICHES}
+              <Chips label={t('Categories you like working with')} options={NICHES}
                 selected={a.preferred_brand_categories ?? []}
                 onToggle={v => set('preferred_brand_categories', toggle(a.preferred_brand_categories ?? [], v))} />
 
@@ -633,17 +639,17 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 given its own prominence rather than buried as a text note.
               */}
               <Chips
-                label="Categories you will NOT promote"
-                hint="We will never put you forward for these."
-                options={[...NICHES, 'Gambling', 'Alcohol', 'Vaping', 'Dating', 'Crypto', 'Weight loss']}
+                label={t('Categories you will NOT promote')}
+                hint={t('We will never put you forward for these.')}
+                options={[...NICHES, ...EXCLUDED_ONLY]}
                 selected={a.excluded_categories ?? []}
                 onToggle={v => set('excluded_categories', toggle(a.excluded_categories ?? [], v))}
               />
 
-              <Area id="previous" label="Brands you have worked with (optional)"
+              <Area id="previous" label={t('Brands you have worked with (optional)')}
                 value={a.previous_brands ?? ''} onChange={v => set('previous_brands', v)}
                 placeholder="Gymshark, MyProtein" />
-              <Area id="dream" label="Brands you would love us to approach (optional)"
+              <Area id="dream" label={t('Brands you would love us to approach (optional)')}
                 value={a.dream_brands ?? ''} onChange={v => set('dream_brands', v)}
                 placeholder="Nike, Glossier, Sky Sports" />
 
@@ -654,7 +660,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 <input type="checkbox" checked={a.available_for_paid ?? false}
                   onChange={e => set('available_for_paid', e.target.checked)}
                   style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-                I am available for paid campaigns right now
+                {t('I am available for paid campaigns right now')}
               </label>
             </>
           )}
@@ -662,20 +668,19 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
           {step === 5 && (
             <>
               <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px', letterSpacing: '-0.01em' }}>
-                Before you finish — tell us what would genuinely make Signal useful to you.
+                {t('Before you finish — tell us what would genuinely make Signal useful to you.')}
               </h3>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-                Not your stats — what you actually want help with. There are no right answers;
-                it&rsquo;s how we work out where to start with you.
+                {t('Not your stats — what you actually want help with. There are no right answers; it’s how we work out where to start with you.')}
               </p>
 
-              <Area id="signal_need" label="What is the one thing you need most from Signal right now?" required
+              <Area id="signal_need" label={t('What is the one thing you need most from Signal right now?')} required
                 invalid={invalid === 'signal_need'}
-                hint="In your own words. For example: more brand opportunities, help with editing, making sense of your analytics, better engagement, or someone to talk to brands for you."
+                hint={t('In your own words. For example: more brand opportunities, help with editing, making sense of your analytics, better engagement, or someone to talk to brands for you.')}
                 value={a.signal_need ?? ''} onChange={v => set('signal_need', v.slice(0, NEED_MAX))}
-                placeholder="e.g. I get views but not much engagement, and I'd love my first proper fashion brand deal." />
+                placeholder={t('e.g. I get views but not much engagement, and I\'d love my first proper fashion brand deal.')} />
 
-              <Chips label="What would you most like Signal to help you with?" hint="Pick as many as you like."
+              <Chips label={t('What would you most like Signal to help you with?')} hint={t('Pick as many as you like.')}
                 options={SUPPORT_INTERESTS.map(i => i.label)}
                 selected={interestLabels(a.support_interests).map(l => l.replace(/^Other: .*/, 'Other'))}
                 onToggle={label => {
@@ -685,14 +690,13 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   set('support_interests', cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key]);
                 }} />
               {(a.support_interests ?? []).includes('other') && (
-                <Field id="support_other" label="Other — what is it?" required invalid={invalid === 'support_other'}
+                <Field id="support_other" label={t('Other — what is it?')} required invalid={invalid === 'support_other'}
                   value={a.support_other ?? ''} onChange={v => set('support_other', v.slice(0, OTHER_MAX))}
-                  placeholder="e.g. Help starting a podcast" />
+                  placeholder={t('e.g. Help starting a podcast')} />
               )}
               {(a.support_interests ?? []).includes('production_support') && (
                 <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '-8px 0 var(--s-4)', lineHeight: 1.55 }}>
-                  Signal sometimes supports production or costs for specific projects, where we think it&rsquo;s
-                  right for both of us. It isn&rsquo;t guaranteed and isn&rsquo;t a fund, salary or loan.
+                  {t('Signal sometimes supports production or costs for specific projects, where we think it’s right for both of us. It isn’t guaranteed and isn’t a fund, salary or loan.')}
                 </p>
               )}
               <div style={{
@@ -705,16 +709,14 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   <input type="checkbox" checked={Boolean(a.adult_confirmed_at)}
                     onChange={e => set('adult_confirmed_at', e.target.checked ? new Date().toISOString() : null)}
                     style={{ width: 18, height: 18, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
-                  <span>I confirm I am 18 or over.</span>
+                  <span>{t('I confirm I am 18 or over.')}</span>
                 </label>
                 <label style={{ display: 'flex', gap: 10, fontSize: 13.5, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.55 }}>
                   <input type="checkbox" checked={Boolean(a.review_consent_at)}
                     onChange={e => set('review_consent_at', e.target.checked ? new Date().toISOString() : null)}
                     style={{ width: 18, height: 18, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
                   <span>
-                    I am happy for Signal to review this application and look at
-                    my public accounts. I understand applying does not guarantee
-                    acceptance, and acceptance does not guarantee campaigns.
+                    {t('I am happy for Signal to review this application and look at my public accounts. I understand applying does not guarantee acceptance, and acceptance does not guarantee campaigns.')}
                   </span>
                 </label>
                 <label style={{ display: 'flex', gap: 10, fontSize: 13.5, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.55 }}>
@@ -722,15 +724,14 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                     onChange={e => set('terms_accepted_at', e.target.checked ? new Date().toISOString() : null)}
                     style={{ width: 18, height: 18, accentColor: 'var(--accent)', flexShrink: 0, marginTop: 2 }} />
                   <span>
-                    I accept Signal&rsquo;s{' '}
-                    <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-text)' }}>Terms</a>
-                    {' '}and{' '}
-                    <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-text)' }}>Privacy Policy</a>.
+                    {t('I accept Signal’s')}{' '}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-text)' }}>{t('Terms')}</a>
+                    {' '}{t('and')}{' '}
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-text)' }}>{t('Privacy Policy')}</a>.
                   </span>
                 </label>
                 <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 0, lineHeight: 1.55 }}>
-                  The creator agreement is separate and comes later, if we work
-                  together. Nothing here signs it.
+                  {t('The creator agreement is separate and comes later, if we work together. Nothing here signs it.')}
                 </p>
               </div>
             </>
@@ -739,27 +740,25 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
           {step === 4 && (
             <>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-                Your own figures are fine here. We check them against your
-                accounts before putting you forward, so approximate is better
-                than blank and better than flattering.
+                {t('Your own figures are fine here. We check them against your accounts before putting you forward, so approximate is better than blank and better than flattering.')}
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--s-3)' }}>
-                <Field id="igf" label="Instagram followers" inputMode="numeric"
+                <Field id="igf" label={t('Instagram followers')} inputMode="numeric"
                   value={withCommas(a.instagram_followers)}
                   onChange={v => set('instagram_followers', toCount(v) ?? null)} placeholder="24,800" />
-                <Field id="ttf" label="TikTok followers" inputMode="numeric"
+                <Field id="ttf" label={t('TikTok followers')} inputMode="numeric"
                   value={withCommas(a.tiktok_followers)}
                   onChange={v => set('tiktok_followers', toCount(v) ?? null)} placeholder="51,200" />
-                <Field id="yts" label="YouTube subscribers" inputMode="numeric"
+                <Field id="yts" label={t('YouTube subscribers')} inputMode="numeric"
                   value={withCommas(a.youtube_subscribers)}
                   onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8,900" />
-                <Field id="avgv" label="Average views" inputMode="numeric"
+                <Field id="avgv" label={t('Average views')} inputMode="numeric"
                   value={withCommas(a.average_views)}
                   onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32,000" />
               </div>
 
-              <Chips label="Main audience age" options={AGE_RANGES} single
+              <Chips label={t('Main audience age')} options={AGE_RANGES} single
                 selected={a.audience_age_range ? [a.audience_age_range] : []}
                 onToggle={v => set('audience_age_range', a.audience_age_range === v ? null : v)} />
 
@@ -767,12 +766,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   countries are real countries — but still stored the way the
                   application always has: readable text, and country names. */}
               <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Audience gender split (optional)</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Audience gender split (optional)')}</span>
                 <GenderInput idPrefix="app-gender" value={genderToInput(a.audience_gender_split)}
                   onChange={v => set('audience_gender_split', genderFromInput(v))} />
               </div>
               <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Main audience countries (optional)</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Main audience countries (optional)')}</span>
                 <CountriesInput idPrefix="app-countries" shares={false} value={countriesToInput(a.audience_countries)}
                   onChange={v => set('audience_countries', countriesFromInput(v))} />
               </div>
@@ -787,16 +786,16 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         {step === STEPS.length - 1 && (
           <div style={{ marginTop: S[5] }}>
             <AiPanel<{ tips: { field: string; tip: string }[] }>
-              title="How strong is your application?"
-              action="Check my application"
+              title={t('How strong is your application?')}
+              action={t('Check my application')}
               run={() => applicationCoach(coachFields())}
             >
               {d => (
                 <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 6 }}>
-                  {d.tips.map((t, i) => (
+                  {d.tips.map((tip, i) => (
                     <li key={i}>
-                      {t.field && <strong style={{ color: 'var(--text-primary)' }}>{humanField(t.field)}: </strong>}
-                      {t.tip}
+                      {tip.field && <strong style={{ color: 'var(--text-primary)' }}>{humanField(tip.field)}: </strong>}
+                      {tip.tip}
                     </li>
                   ))}
                 </ul>
@@ -812,20 +811,20 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         }}>
           {step > 0 && (
             <QuietButton onClick={() => { setError(''); setInvalid(null); setStep(s => s - 1); }} disabled={saving}>
-              <ArrowLeft size={15} strokeWidth={2} aria-hidden /> Back
+              <ArrowLeft size={15} strokeWidth={2} aria-hidden /> {t('Back')}
             </QuietButton>
           )}
           {step < STEPS.length - 1 ? (
             <PrimaryButton onClick={() => void next()} disabled={saving}>
-              {saving ? 'Saving…' : <>Continue <ArrowRight size={15} strokeWidth={2.2} aria-hidden /></>}
+              {saving ? t('Saving…') : <>{t('Continue')} <ArrowRight size={15} strokeWidth={2.2} aria-hidden /></>}
             </PrimaryButton>
           ) : (
             <PrimaryButton onClick={() => void submit()} disabled={saving}>
-              {saving ? 'Sending…' : <>Submit application <Send size={15} strokeWidth={2} aria-hidden /></>}
+              {saving ? t('Sending…') : <>{t('Submit application')} <Send size={15} strokeWidth={2} aria-hidden /></>}
             </PrimaryButton>
           )}
           <QuietButton onClick={() => void persist(false)} disabled={saving}>
-            <Check size={15} strokeWidth={2} aria-hidden /> Save and finish later
+            <Check size={15} strokeWidth={2} aria-hidden /> {t('Save and finish later')}
           </QuietButton>
         </div>
 
@@ -849,8 +848,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         <div style={{ marginTop: S[5] }}><RequiredLegend /></div>
 
         <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[2]}px 0 0`, lineHeight: 1.6 }}>
-          Saved automatically as you move through the steps. You can close this
-          and come back.
+          {t('Saved automatically as you move through the steps. You can close this and come back.')}
         </p>
       </div>
     </div>

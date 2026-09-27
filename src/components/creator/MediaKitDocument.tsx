@@ -22,7 +22,8 @@
  * prints is the page that was designed.
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { loadKitFonts, type KitPrintLook } from '../../lib/kitStyle';
 import { Instagram, Music2, Youtube, AtSign, MapPin, Globe } from 'lucide-react';
 
 export interface MediaKitData {
@@ -39,8 +40,8 @@ export interface MediaKitData {
   brands: string[];
   /** The public page, printed as a URL so a paper copy still leads back. */
   link?: string | null;
-  /** The creator's accent (a KIT_ACCENTS hex); Signal lime when unset. */
-  accent?: string;
+  /** The creator's colours and type (lib/kitStyle: kitPrintLook); Signal's when unset. */
+  look?: KitPrintLook;
   /** Up to three posts from the kit grid, already validated. */
   posts?: { image: string; likes?: number | null; views?: number | null }[];
 }
@@ -59,8 +60,8 @@ const DEFAULT_LIME = '#cff723';
 const MUTED = 'rgba(18,18,18,0.66)';
 const FAINT = 'rgba(18,18,18,0.46)';
 const RULE = 'rgba(18,18,18,0.14)';
-const DISPLAY = "'Big Shoulders Display', 'Arial Narrow', 'Syne', sans-serif";
-const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
+const SIGNAL_DISPLAY = "'Big Shoulders Display', 'Arial Narrow', 'Syne', sans-serif";
+const SIGNAL_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
 const BODY = "'Montserrat', system-ui, sans-serif";
 
 const PLATFORM_ICON = { instagram: Instagram, tiktok: Music2, youtube: Youtube };
@@ -89,7 +90,17 @@ export const MEDIA_KIT_PRINT_CSS = `
 `;
 
 export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitData; scale?: number }) {
-  const LIME = data.accent ?? DEFAULT_LIME;
+  const L = data.look;
+  const LIME = L?.accent ?? DEFAULT_LIME;
+  const ON_LIME = L?.onAccent ?? INK;
+  const BAND = L?.band ?? INK;
+  const ON_BAND = L?.onBand ?? PAPER;
+  const DISPLAY = L?.display ?? SIGNAL_DISPLAY;
+  const SERIF = L?.serif ?? SIGNAL_SERIF;
+  const serifStyle = L?.serifStyle ?? 'italic';
+  const serifWeight = L?.serifWeight ?? 400;
+  const r = (mm: number) => `${mm * (L?.round ?? 1)}mm`;
+  useEffect(() => { loadKitFonts(L?.fontHref ?? null); }, [L?.fontHref]);
   return (
     <div
       className="kit-sheet"
@@ -98,7 +109,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
         height: `${PAGE.h}mm`,
         background: PAPER,
         color: INK,
-        fontFamily: BODY,
+        fontFamily: L?.body ?? BODY,
         padding: '16mm 14mm',
         boxSizing: 'border-box',
         display: 'flex',
@@ -121,7 +132,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
         {(data.avatarUrl || data.bannerUrl) && (
           <div style={{
             width: '52mm', height: '66mm', flexShrink: 0, overflow: 'hidden',
-            borderRadius: '5mm', background: INK,
+            borderRadius: r(5), background: BAND,
           }}>
             <img
               src={data.avatarUrl ?? data.bannerUrl ?? ''}
@@ -136,7 +147,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
             // Serif, and big. The references all do this and they are right:
             // a name set in the same sans as the body reads as a form field.
             fontFamily: DISPLAY,
-            fontSize: '17mm', lineHeight: 0.86, fontWeight: 900, textTransform: 'uppercase',
+            fontSize: '17mm', lineHeight: 0.86, fontWeight: L?.dw ?? 900, textTransform: L?.nameCase ?? 'uppercase',
             letterSpacing: '-0.01em', margin: 0,
           }}>
             {data.name}
@@ -163,23 +174,23 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       {data.stats.length > 0 && (
         <section style={{
           display: 'grid', gridTemplateColumns: `repeat(${data.stats.length}, 1fr)`,
-          background: INK, color: PAPER, borderRadius: '4mm', padding: '6mm 0',
+          background: BAND, color: ON_BAND, borderRadius: r(4), padding: '6mm 0',
         }}>
           {data.stats.map((s, i) => (
             <div key={s.label} style={{
               textAlign: 'center',
-              borderLeft: i === 0 ? 'none' : '0.3mm solid rgba(243,240,234,0.16)',
+              borderLeft: i === 0 ? 'none' : `0.3mm solid ${L?.bandLine ?? 'rgba(243,240,234,0.16)'}`,
             }}>
               <div style={{
                 fontFamily: DISPLAY,
-                fontSize: '10mm', lineHeight: 1, fontWeight: 800,
+                fontSize: '10mm', lineHeight: 1, fontWeight: L?.dw2 ?? 800,
                 fontVariantNumeric: 'tabular-nums',
               }}>
                 {s.value}
               </div>
               <div style={{
                 fontSize: '2.4mm', letterSpacing: '0.14em', textTransform: 'uppercase',
-                color: 'rgba(243,240,234,0.6)', marginTop: '2mm', fontWeight: 700,
+                color: L?.onBandMute ?? 'rgba(243,240,234,0.6)', marginTop: '2mm', fontWeight: 700,
               }}>
                 {s.label}
               </div>
@@ -212,12 +223,12 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       {data.posts && data.posts.length > 0 && (
         <section style={{ display: 'grid', gridTemplateColumns: `repeat(${data.posts.length}, 1fr)`, gap: '4mm' }}>
           {data.posts.map((p, i) => (
-            <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: '3mm', overflow: 'hidden', background: INK }}>
+            <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: r(3), overflow: 'hidden', background: BAND }}>
               <img src={p.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               {(p.likes || p.views) ? (
                 <span style={{
-                  position: 'absolute', left: '2mm', bottom: '2mm', padding: '1mm 2.4mm', borderRadius: '99mm',
-                  background: LIME, color: INK, fontSize: '2.6mm', fontWeight: 700,
+                  position: 'absolute', left: '2mm', bottom: '2mm', padding: '1mm 2.4mm', borderRadius: L?.round === 0 ? 0 : '99mm',
+                  background: LIME, color: ON_LIME, fontSize: '2.6mm', fontWeight: 700,
                 }}>
                   {[p.views ? `${short(p.views)} views` : '', p.likes ? `${short(p.likes)} likes` : ''].filter(Boolean).join(' · ')}
                 </span>
@@ -231,8 +242,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
       <section style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '10mm', flex: 1 }}>
         <div>
           <h2 style={{
-            fontFamily: SERIF, fontStyle: 'italic',
-            fontSize: '8mm', fontWeight: 400, margin: '0 0 4mm', lineHeight: 1,
+            fontFamily: SERIF, fontStyle: serifStyle,
+            fontSize: '8mm', fontWeight: serifWeight, margin: '0 0 4mm', lineHeight: 1,
           }}>
             Services &amp; rates
           </h2>
@@ -256,8 +267,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
           {data.brands.length > 0 && (
             <>
               <h2 style={{
-                fontFamily: SERIF, fontStyle: 'italic',
-                fontSize: '8mm', fontWeight: 400, margin: '8mm 0 3mm', lineHeight: 1,
+                fontFamily: SERIF, fontStyle: serifStyle,
+                fontSize: '8mm', fontWeight: serifWeight, margin: '8mm 0 3mm', lineHeight: 1,
               }}>
                 Worked with
               </h2>
@@ -270,8 +281,8 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
 
         <div>
           <h2 style={{
-            fontFamily: SERIF, fontStyle: 'italic',
-            fontSize: '8mm', fontWeight: 400, margin: '0 0 4mm', lineHeight: 1,
+            fontFamily: SERIF, fontStyle: serifStyle,
+            fontSize: '8mm', fontWeight: serifWeight, margin: '0 0 4mm', lineHeight: 1,
           }}>
             Contact
           </h2>

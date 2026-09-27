@@ -27,32 +27,33 @@ import {
   type FollowUp, type CrmRecord,
 } from '../../../lib/crm';
 import { Chip } from './CrmTable';
+import { t, tk } from '../../../lib/i18n';
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void }
 
 const BUCKETS = [
-  { id: 'overdue',  label: 'Overdue',  tone: 'late' as const },
-  { id: 'today',    label: 'Due today', tone: 'late' as const },
-  { id: 'upcoming', label: 'Upcoming', tone: 'waiting' as const },
-  { id: 'none',     label: 'No date set', tone: 'quiet' as const },
+  { id: 'overdue',  label: tk('Overdue'),  tone: 'late' as const },
+  { id: 'today',    label: tk('Due today'), tone: 'late' as const },
+  { id: 'upcoming', label: tk('Upcoming'), tone: 'waiting' as const },
+  { id: 'none',     label: tk('No date set'), tone: 'quiet' as const },
 ];
 
 function fmt(iso: string): string {
-  if (!iso) return 'No date';
+  if (!iso) return t('No date');
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? 'No date'
+  return Number.isNaN(d.getTime()) ? t('No date')
     : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 /** How long since somebody last heard from us. The other half of the story. */
 function sinceLabel(iso: string): string {
-  if (!iso) return 'never contacted';
+  if (!iso) return t('never contacted');
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
   if (Number.isNaN(days)) return '';
-  if (days <= 0) return 'contacted today';
-  if (days === 1) return '1 day ago';
-  if (days < 30) return `${days} days ago`;
-  return `${Math.floor(days / 30)} month${days < 60 ? '' : 's'} ago`;
+  if (days <= 0) return t('contacted today');
+  if (days === 1) return t('1 day ago');
+  if (days < 30) return t('{n} days ago', { n: days });
+  return days < 60 ? t('{n} month ago', { n: Math.floor(days / 30) }) : t('{n} months ago', { n: Math.floor(days / 30) });
 }
 
 function Row({ f, onOpen, onDone, busy }: {
@@ -76,16 +77,16 @@ function Row({ f, onOpen, onDone, busy }: {
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
           <span style={{ fontSize: 14.5, fontWeight: 600, color: F.text }}>{f.who}</span>
-          {f.status && <Chip tone="quiet">{f.status}</Chip>}
+          {f.status && <Chip tone="quiet">{t(f.status)}</Chip>}
         </span>
         <span style={{
           display: 'block', fontSize: 13, color: F.dim, marginTop: 3,
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
-          {f.action || 'No action written'}
+          {f.action || t('No action written')}
         </span>
         <span style={{ display: 'block', fontSize: 12, color: F.faint, marginTop: 2 }}>
-          {fmt(f.dueDate)} · last contact {sinceLabel(f.lastContact)}
+          {fmt(f.dueDate)} · {t('last contact {when}', { when: sinceLabel(f.lastContact) })}
         </span>
       </button>
 
@@ -94,7 +95,7 @@ function Row({ f, onOpen, onDone, busy }: {
       <button
         onClick={onDone}
         disabled={busy}
-        title="Mark contacted today and clear the date"
+        title={t('Mark contacted today and clear the date')}
         style={{
           flexShrink: 0, height: 34, padding: `0 ${S[3]}px`, borderRadius: R.pill,
           background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -105,7 +106,7 @@ function Row({ f, onOpen, onDone, busy }: {
       >
         {busy ? <Loader2 size={13} className="animate-spin" aria-hidden />
               : <Check size={13} strokeWidth={2.4} aria-hidden />}
-        Done
+        {t('Done')}
       </button>
     </div>
   );
@@ -168,21 +169,20 @@ export default function FollowUps({ onNavigate }: Props) {
             letterSpacing: '-0.03em', color: F.text, margin: 0,
           }}>
             {counts.overdue > 0
-              ? `${counts.overdue} follow-up${counts.overdue === 1 ? '' : 's'} overdue`
+              ? (counts.overdue === 1 ? t('{n} follow-up overdue', { n: counts.overdue }) : t('{n} follow-ups overdue', { n: counts.overdue }))
               : counts.today > 0
-                ? `${counts.today} due today`
-                : 'Nothing overdue'}
+                ? t('{n} due today', { n: counts.today })
+                : t('Nothing overdue')}
           </h1>
           <p style={{ fontSize: 14, color: F.dim, margin: `${S[2]}px 0 0`,
                       lineHeight: 1.6, maxWidth: '62ch' }}>
-            Built from Last Contact, Next Action and Next Action Date on the CRM itself — not a
-            separate task list that would drift out of step with it.
+            {t('Built from Last Contact, Next Action and Next Action Date on the CRM itself — not a separate task list that would drift out of step with it.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: S[2], alignItems: 'center' }}>
           <div style={{ display: 'flex', gap: 2, background: F.raised, padding: 3,
                         borderRadius: R.pill, border: `1px solid ${F.line}` }}>
-            {([['all', 'Everyone'], ['creator', 'Creators'], ['brand', 'Brands']] as const).map(
+            {([['all', t('Everyone')], ['creator', t('Creators')], ['brand', t('Brands')]] as const).map(
               ([id, label]) => (
                 <button
                   key={id}
@@ -200,7 +200,7 @@ export default function FollowUps({ onNavigate }: Props) {
           </div>
           <button
             onClick={() => void load()}
-            aria-label="Refresh"
+            aria-label={t('Refresh')}
             style={{
               width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
               background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -230,10 +230,10 @@ export default function FollowUps({ onNavigate }: Props) {
         }}>
           <CalendarClock size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />
           <p style={{ fontSize: 14.5, fontWeight: 600, color: F.dim, margin: `${S[2]}px 0 0` }}>
-            Nothing to chase
+            {t('Nothing to chase')}
           </p>
           <p style={{ fontSize: 13, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
-            A follow-up appears here once a creator or brand has a next action against them.
+            {t('A follow-up appears here once a creator or brand has a next action against them.')}
           </p>
         </div>
       ) : (
@@ -252,7 +252,7 @@ export default function FollowUps({ onNavigate }: Props) {
                     fontSize: 13, fontWeight: 700, letterSpacing: '0.06em',
                     textTransform: 'uppercase', color: F.dim, margin: 0,
                   }}>
-                    {bucket.label}
+                    {t(bucket.label)}
                   </h2>
                   <Chip tone={bucket.tone}>{rows.length}</Chip>
                 </div>
@@ -279,7 +279,7 @@ export default function FollowUps({ onNavigate }: Props) {
                           {side === 'creator'
                             ? <Users size={12} strokeWidth={2.2} aria-hidden />
                             : <Building2 size={12} strokeWidth={2.2} aria-hidden />}
-                          {side === 'creator' ? 'Creators' : 'Brands'}
+                          {side === 'creator' ? t('Creators') : t('Brands')}
                         </span>
                         {sideRows.map(f => (
                           <Row

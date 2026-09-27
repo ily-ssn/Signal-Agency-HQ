@@ -28,6 +28,7 @@ import {
   sortOpportunities, summariseOpportunities, DECLINE_REASONS,
   type CreatorOpportunity, type OpportunityFilter, type BadgeTone,
 } from '../../lib/opportunities';
+import { t } from '../../lib/i18n';
 
 interface Props {
   user: Profile;
@@ -49,27 +50,27 @@ const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
   borderRadius: 20,
-  boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
+  boxShadow: 'var(--lt-shadow-sm, 0 1px 2px rgba(0,0,0,0.18))',
 };
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
   green:   { bg: 'rgba(62,207,142,0.10)', fg: 'var(--success)' },
   amber:   { bg: 'rgba(245,165,36,0.12)', fg: 'var(--warning)' },
-  accent:  { bg: 'var(--accent-dim)',     fg: 'var(--accent)' },
+  accent:  { bg: 'var(--accent-dim)',     fg: 'var(--accent-text)' },
   neutral: { bg: 'var(--bg-elevated)',    fg: 'var(--text-secondary)' },
 };
 
 function Badge({ label, tone }: { label: string; tone: BadgeTone }) {
-  const t = TONES[tone];
+  const c = TONES[tone];
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
       fontSize: 10.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999,
-      background: t.bg, color: t.fg, whiteSpace: 'nowrap',
+      background: c.bg, color: c.fg, whiteSpace: 'nowrap',
     }}>
       {/* shape as well as colour — status is never colour-only */}
       <span aria-hidden style={{ width: 4, height: 4, borderRadius: '50%', background: 'currentColor' }} />
-      {label}
+      {t(label)}
     </span>
   );
 }
@@ -133,7 +134,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
         onClick={onOpen}
         className="opp-card w-full text-left"
         style={{ ...cardStyle, padding: 18, cursor: 'pointer', display: 'block' }}
-        aria-label={`${o.brand_name} — ${o.title}. View opportunity`}
+        aria-label={t('{brand} — {title}. View opportunity', { brand: o.brand_name, title: o.title })}
       >
         <div className="flex items-start gap-3" style={{ marginBottom: 12 }}>
           <BrandMark name={o.brand_name} logo={o.brand_logo_url} />
@@ -189,7 +190,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
             {prov?.short ?? ' '}
           </span>
           <span className="flex items-center gap-1" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent-text)', flexShrink: 0 }}>
-            View opportunity
+            {t('View opportunity')}
             <ChevronRight size={13} strokeWidth={2.4} aria-hidden />
           </span>
         </div>
@@ -222,8 +223,8 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 }
 
 function yesNo(v: boolean | null | undefined): string | null {
-  if (v === true) return 'Included';
-  if (v === false) return 'Not included';
+  if (v === true) return t('Included');
+  if (v === false) return t('Not included');
   return null;   // genuinely unspecified — never guessed
 }
 
@@ -310,10 +311,10 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
       setDetail(d => d ? { ...d, interest, has_expressed_interest: status === 'interested' } : d);
       setAll(list => list.map(o => o.id === detail.id
         ? { ...o, interest, has_expressed_interest: status === 'interested' } : o));
-      setToast(status === 'interested' ? 'Interest sent' : 'Marked as not for you');
+      setToast(status === 'interested' ? t('Interest sent') : t('Marked as not for you'));
       setConfirmDecline(false);
     } else {
-      setActionError(result.reason ?? 'Something went wrong. Please try again.');
+      setActionError(result.reason ?? t('Something went wrong. Please try again.'));
     }
     setSubmitting(false);
   }
@@ -334,11 +335,11 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
   );
 
   const FILTERS: { id: OpportunityFilter; label: string; count?: number }[] = [
-    { id: 'all', label: 'All', count: all.length },
-    { id: 'invited', label: 'Invited', count: counts.invited },
-    { id: 'available', label: 'Available', count: counts.available },
-    { id: 'interested', label: 'Interested', count: counts.interested },
-    { id: 'closing', label: 'Closing soon', count: counts.closing },
+    { id: 'all', label: t('All'), count: all.length },
+    { id: 'invited', label: t('Invited'), count: counts.invited },
+    { id: 'available', label: t('Available'), count: counts.available },
+    { id: 'interested', label: t('Interested'), count: counts.interested },
+    { id: 'closing', label: t('Closing soon'), count: counts.closing },
   ];
 
   const styleTag = (
@@ -366,7 +367,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           }}
         >
           <ArrowLeft size={15} strokeWidth={2.2} aria-hidden />
-          All opportunities
+          {t('All opportunities')}
         </button>
 
         {detailLoading ? (
@@ -381,14 +382,14 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           </div>
         ) : detailMissing || !detail ? (
           <EmptyState
-            title="This opportunity isn't available"
-            body="It may have closed, been withdrawn, or it isn't open to your account."
+            title={t('This opportunity isn\'t available')}
+            body={t('It may have closed, been withdrawn, or it isn\'t open to your account.')}
             action={
               <button type="button" onClick={closeOpportunity} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
                 background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
               }}>
-                Back to opportunities
+                {t('Back to opportunities')}
               </button>
             }
           />
@@ -412,7 +413,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             zIndex: 'var(--z-drawer)', display: 'flex', alignItems: 'center', gap: 8,
             padding: '11px 18px', borderRadius: 999,
             background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.25)',
+            boxShadow: 'var(--lt-shadow-pop, 0 8px 30px rgba(0,0,0,0.25))',
             fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
           }}>
             <Check size={14} strokeWidth={2.6} style={{ color: 'var(--success)' }} aria-hidden />
@@ -431,10 +432,10 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
 
       <header style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-          Opportunities
+          {t('Opportunities')}
         </h1>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
-          Campaigns and partnerships selected for your profile.
+          {t('Campaigns and partnerships selected for your profile.')}
         </p>
       </header>
 
@@ -442,11 +443,11 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           only figure a creator can act on right now; the rest are context. */}
       <StatStrip
         loading={loading}
-        primary={{ label: 'Available to you', value: counts.available }}
+        primary={{ label: t('Available to you'), value: counts.available }}
         stats={[
-          { label: 'Invited', value: counts.invited },
-          { label: 'Interested', value: counts.interested },
-          { label: 'Closing soon', value: counts.closing, tone: counts.closing > 0 ? 'warning' : 'default' },
+          { label: t('Invited'), value: counts.invited },
+          { label: t('Interested'), value: counts.interested },
+          { label: t('Closing soon'), value: counts.closing, tone: counts.closing > 0 ? 'warning' : 'default' },
         ]}
       />
 
@@ -461,8 +462,8 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search brand, campaign or category"
-            aria-label="Search opportunities"
+            placeholder={t('Search brand, campaign or category')}
+            aria-label={t('Search opportunities')}
             className="opp-focus"
             style={{
               width: '100%', height: 42, borderRadius: 999,
@@ -472,7 +473,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             }}
           />
         </div>
-        <div className="flex gap-2" role="group" aria-label="Filter opportunities"
+        <div className="flex gap-2" role="group" aria-label={t('Filter opportunities')}
           style={{ overflowX: 'auto', scrollbarWidth: 'none' } as React.CSSProperties}>
           {FILTERS.map(f => {
             const active = filter === f.id;
@@ -496,7 +497,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
                 {!loading && typeof f.count === 'number' && f.count > 0 && (
                   <span style={{
                     marginLeft: 7, fontSize: 11, fontWeight: 800,
-                    color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-faint)',
+                    color: active ? 'var(--lt-ink, rgba(255,255,255,0.85))' : 'var(--text-faint)',
                   }}>
                     {f.count}
                   </span>
@@ -514,44 +515,44 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
         </div>
       ) : loadError ? (
         <EmptyState
-          title="We couldn't load opportunities"
-          body="Something went wrong reaching Signal. Check your connection and try again."
+          title={t('We couldn\'t load opportunities')}
+          body={t('Something went wrong reaching Signal. Check your connection and try again.')}
           action={
             <button type="button" onClick={() => void load()} className="opp-focus" style={{
               height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
               background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
             }}>
-              Try again
+              {t('Try again')}
             </button>
           }
         />
       ) : visible.length === 0 ? (
         query || filter !== 'all' ? (
           <EmptyState
-            title="No opportunities match those filters"
-            body="Try a different search term or clear the filters to see everything available to you."
+            title={t('No opportunities match those filters')}
+            body={t('Try a different search term or clear the filters to see everything available to you.')}
             action={
               <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
                 background: 'var(--bg-elevated)', color: 'var(--text-primary)',
                 border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
               }}>
-                Clear filters
+                {t('Clear filters')}
               </button>
             }
           />
         ) : (
           <EmptyState
             icon={Inbox}
-            title="Nothing new right now"
-            body="We'll show partnerships here when they match your profile or you're invited to a campaign."
+            title={t('Nothing new right now')}
+            body={t('We\'ll show partnerships here when they match your profile or you\'re invited to a campaign.')}
             action={onNavigate && (
               <button type="button" onClick={() => onNavigate('settings')} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
                 background: 'var(--bg-elevated)', color: 'var(--text-primary)',
                 border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
               }}>
-                Complete your profile
+                {t('Complete your profile')}
               </button>
             )}
           />
@@ -559,12 +560,12 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
       ) : (
         <>
           {invited.length > 0 && (
-            <section aria-label="Invited for you" style={{ marginBottom: 26 }}>
+            <section aria-label={t('Invited for you')} style={{ marginBottom: 26 }}>
               <div className="flex items-center gap-2" style={{ marginBottom: 12 }}>
                 <Sparkles size={14} strokeWidth={2.2} aria-hidden style={{ color: 'var(--accent-text)' }} />
-                <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Invited for you</h2>
+                <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Invited for you')}</h2>
                 <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-                  You were selected for {invited.length === 1 ? 'this campaign' : 'these campaigns'}
+                  {invited.length === 1 ? t('You were selected for this campaign') : t('You were selected for these campaigns')}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
@@ -579,10 +580,10 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           )}
 
           {rest.length > 0 && (
-            <section aria-label="All opportunities">
+            <section aria-label={t('All opportunities')}>
               {invited.length > 0 && (
                 <h2 style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>
-                  All opportunities
+                  {t('All opportunities')}
                 </h2>
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
@@ -624,26 +625,26 @@ function DetailBody({
   const reasons = fitReasons(o, user);
 
   const usage: { label: string; value: string }[] = [];
-  const org = yesNo(o.usage_organic);            if (org) usage.push({ label: 'Organic brand usage', value: org });
-  const paid = yesNo(o.usage_paid_media);        if (paid) usage.push({ label: 'Paid media usage', value: paid });
-  const white = yesNo(o.usage_whitelisting);     if (white) usage.push({ label: 'Whitelisting', value: white });
-  const raw = yesNo(o.usage_raw_files);          if (raw) usage.push({ label: 'Raw files required', value: raw });
-  const edit = yesNo(o.usage_editing);           if (edit) usage.push({ label: 'Brand editing rights', value: edit });
-  if (o.usage_duration)  usage.push({ label: 'Usage duration', value: o.usage_duration });
-  if (o.usage_territory) usage.push({ label: 'Territory', value: o.usage_territory });
+  const org = yesNo(o.usage_organic);            if (org) usage.push({ label: t('Organic brand usage'), value: org });
+  const paid = yesNo(o.usage_paid_media);        if (paid) usage.push({ label: t('Paid media usage'), value: paid });
+  const white = yesNo(o.usage_whitelisting);     if (white) usage.push({ label: t('Whitelisting'), value: white });
+  const raw = yesNo(o.usage_raw_files);          if (raw) usage.push({ label: t('Raw files required'), value: raw });
+  const edit = yesNo(o.usage_editing);           if (edit) usage.push({ label: t('Brand editing rights'), value: edit });
+  if (o.usage_duration)  usage.push({ label: t('Usage duration'), value: o.usage_duration });
+  if (o.usage_territory) usage.push({ label: t('Territory'), value: o.usage_territory });
 
   const exclusivity = [
-    o.exclusivity_category  && { label: 'Category', value: o.exclusivity_category },
-    o.exclusivity_duration  && { label: 'Duration', value: o.exclusivity_duration },
-    o.exclusivity_territory && { label: 'Territory', value: o.exclusivity_territory },
+    o.exclusivity_category  && { label: t('Category'), value: o.exclusivity_category },
+    o.exclusivity_duration  && { label: t('Duration'), value: o.exclusivity_duration },
+    o.exclusivity_territory && { label: t('Territory'), value: o.exclusivity_territory },
   ].filter(Boolean) as { label: string; value: string }[];
 
   const timeline = [
-    o.deadline           && { label: 'Respond by', value: fmtDate(o.deadline) },
-    o.content_deadline   && { label: 'Content due', value: fmtDate(o.content_deadline) },
-    o.expected_live_date && { label: 'Expected live', value: fmtDate(o.expected_live_date) },
-    o.campaign_start     && { label: 'Campaign starts', value: fmtDate(o.campaign_start) },
-    o.campaign_end       && { label: 'Campaign ends', value: fmtDate(o.campaign_end) },
+    o.deadline           && { label: t('Respond by'), value: fmtDate(o.deadline) },
+    o.content_deadline   && { label: t('Content due'), value: fmtDate(o.content_deadline) },
+    o.expected_live_date && { label: t('Expected live'), value: fmtDate(o.expected_live_date) },
+    o.campaign_start     && { label: t('Campaign starts'), value: fmtDate(o.campaign_start) },
+    o.campaign_end       && { label: t('Campaign ends'), value: fmtDate(o.campaign_end) },
   ].filter(Boolean) as { label: string; value: string }[];
 
   return (
@@ -684,10 +685,10 @@ function DetailBody({
         {confirmDecline ? (
           <div style={{ background: 'var(--bg-elevated)', borderRadius: 16, padding: 16 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-              Not for you?
+              {t('Not for you?')}
             </p>
             <p style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 12, lineHeight: 1.5 }}>
-              Telling us why is optional — it helps Signal send you better-matched campaigns.
+              {t('Telling us why is optional — it helps Signal send you better-matched campaigns.')}
             </p>
             <div className="flex flex-wrap gap-2" style={{ marginBottom: 14 }}>
               {DECLINE_REASONS.map(r => (
@@ -704,7 +705,7 @@ function DetailBody({
                     cursor: submitting ? 'wait' : 'pointer',
                   }}
                 >
-                  {r}
+                  {t(r)}
                 </button>
               ))}
             </div>
@@ -714,13 +715,13 @@ function DetailBody({
                 background: 'var(--bg-surface)', border: '1px solid var(--border)',
                 color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700,
               }}>
-                Pass without a reason
+                {t('Pass without a reason')}
               </button>
               <button type="button" onClick={() => setConfirmDecline(false)} className="opp-focus" style={{
                 height: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer',
                 background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: 12.5, fontWeight: 600,
               }}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>
@@ -748,12 +749,12 @@ function DetailBody({
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
-                  Sending…
+                  {t('Sending…')}
                 </>
               ) : (
                 <>
                   {cta.enabled ? <Send size={15} strokeWidth={2.2} aria-hidden /> : <Check size={15} strokeWidth={2.6} aria-hidden />}
-                  {cta.label}
+                  {t(cta.label)}
                 </>
               )}
             </button>
@@ -766,7 +767,7 @@ function DetailBody({
                 display: 'inline-flex', alignItems: 'center', gap: 7,
               }}>
                 <X size={14} strokeWidth={2.2} aria-hidden />
-                Not for me
+                {t('Not for me')}
               </button>
             )}
           </div>
@@ -774,7 +775,7 @@ function DetailBody({
 
         {cta.hint && !confirmDecline && (
           <p style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 12, lineHeight: 1.55 }}>
-            {cta.hint}
+            {t(cta.hint)}
           </p>
         )}
       </section>
@@ -782,18 +783,18 @@ function DetailBody({
       {/* Snapshot */}
       <section style={{ ...cardStyle, padding: '20px 22px' }}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
-          <DetailRow label="Compensation" value={compensationLabel(o)} />
-          <DetailRow label="Platform" value={o.platform === 'multi' ? 'Multiple platforms' : cap(o.platform)} />
-          {o.deadline && <DetailRow label="Respond by" value={fmtDate(o.deadline)} />}
-          {o.location && <DetailRow label="Location" value={<span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{o.location}</span>} />}
+          <DetailRow label={t('Compensation')} value={compensationLabel(o)} />
+          <DetailRow label={t('Platform')} value={o.platform === 'multi' ? t('Multiple platforms') : cap(o.platform)} />
+          {o.deadline && <DetailRow label={t('Respond by')} value={fmtDate(o.deadline)} />}
+          {o.location && <DetailRow label={t('Location')} value={<span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{o.location}</span>} />}
           {typeof o.spots_available === 'number' && o.spots_available > 0 && (
-            <DetailRow label="Spots" value={`${Math.max(0, o.spots_available - (o.spots_taken ?? 0))} of ${o.spots_available} remaining`} />
+            <DetailRow label={t('Spots')} value={t('{left} of {total} remaining', { left: Math.max(0, o.spots_available - (o.spots_taken ?? 0)), total: o.spots_available })} />
           )}
         </div>
       </section>
 
       {o.description && (
-        <Section title="About the campaign" icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        <Section title={t('About the campaign')} icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
           <p style={{ fontSize: 13.5, lineHeight: 1.7, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
             {o.description}
           </p>
@@ -801,7 +802,7 @@ function DetailBody({
       )}
 
       {deliverables.length > 0 && (
-        <Section title="What you'll create" icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        <Section title={t('What you\'ll create')} icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
           <ul style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {deliverables.map((d, i) => (
               <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-primary)' }}>
@@ -824,32 +825,32 @@ function DetailBody({
       )}
 
       {timeline.length > 0 && (
-        <Section title="Timeline" icon={<CalendarDays size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        <Section title={t('Timeline')} icon={<CalendarDays size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
           <div>{timeline.map(t => <React.Fragment key={t.label}><DetailRow label={t.label} value={t.value} /></React.Fragment>)}</div>
         </Section>
       )}
 
       {/* Usage rights — commercially important, never buried */}
-      <Section title="Usage rights" icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+      <Section title={t('Usage rights')} icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
         {usage.length > 0 ? (
           <div>{usage.map(u => <React.Fragment key={u.label}><DetailRow label={u.label} value={u.value} /></React.Fragment>)}</div>
         ) : (
           <p style={{ fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.6 }}>
-            Usage rights haven't been specified for this opportunity. Signal will confirm them with you before anything is agreed.
+            {t('Usage rights haven\'t been specified for this opportunity. Signal will confirm them with you before anything is agreed.')}
           </p>
         )}
       </Section>
 
-      <Section title="Exclusivity" icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+      <Section title={t('Exclusivity')} icon={<Shield size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
         {exclusivity.length > 0 ? (
           <div>{exclusivity.map(e => <React.Fragment key={e.label}><DetailRow label={e.label} value={e.value} /></React.Fragment>)}</div>
         ) : (
-          <p style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>No exclusivity specified.</p>
+          <p style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>{t('No exclusivity specified.')}</p>
         )}
       </Section>
 
       {reasons.length > 0 && (
-        <Section title="Why you may be a fit" icon={<Sparkles size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+        <Section title={t('Why you may be a fit')} icon={<Sparkles size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
           <ul style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             {reasons.map((r, i) => (
               <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
@@ -861,7 +862,7 @@ function DetailBody({
         </Section>
       )}
 
-      <Section title="Brand" icon={<Building2 size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
+      <Section title={t('Brand')} icon={<Building2 size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>
         <div className="flex items-center gap-3">
           <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={44} />
           <div>
@@ -871,19 +872,19 @@ function DetailBody({
         </div>
         {(o.published_at || o.created_at) && (
           <p style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 12 }}>
-            Posted {fmtDate(o.published_at ?? o.created_at)}
+            {t('Posted {date}', { date: fmtDate(o.published_at ?? o.created_at) })}
           </p>
         )}
       </Section>
 
       {/* Expectation setting — interest is not a booking */}
-      <Section title="What happens next">
+      <Section title={t('What happens next')}>
         <ol style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {[
-            'You tell Signal you\'re interested.',
-            'Signal and the brand review creator fit for the campaign.',
-            'Selected creators are contacted with confirmation.',
-            'The campaign becomes active once scope and terms are agreed.',
+            t('You tell Signal you\'re interested.'),
+            t('Signal and the brand review creator fit for the campaign.'),
+            t('Selected creators are contacted with confirmation.'),
+            t('The campaign becomes active once scope and terms are agreed.'),
           ].map((step, i) => (
             <li key={i} className="flex items-start gap-3" style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               <span aria-hidden style={{

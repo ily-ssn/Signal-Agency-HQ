@@ -31,14 +31,15 @@ import { SIGNAL_EMAIL } from '../../lib/contacts';
 import {
   D, S, R, Card, Grid, Pill, SectionTitle, Empty, Page, PageHead, rise,
 } from '../shared/dashKit';
+import { t, tk } from '../../lib/i18n';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
 const STATUS_LABEL: Record<GrowthRequest['status'], string> = {
-  open: 'With Signal',
-  in_progress: 'Being worked on',
-  answered: 'Answered',
-  closed: 'Closed',
+  open: tk('With Signal'),
+  in_progress: tk('Being worked on'),
+  answered: tk('Answered'),
+  closed: tk('Closed'),
 };
 
 const STATUS_TONE: Record<GrowthRequest['status'], 'quiet' | 'waiting' | 'live'> = {
@@ -49,9 +50,9 @@ const STATUS_TONE: Record<GrowthRequest['status'], 'quiet' | 'waiting' | 'live'>
 };
 
 const LADDER: { id: Membership; what: string }[] = [
-  { id: 'network', what: 'Opportunities that fit you, a media kit, and somewhere to keep your rates.' },
-  { id: 'active',  what: 'Everything above, plus campaigns run through Signal — terms, rights and payment handled.' },
-  { id: 'managed', what: 'Everything above, plus a manager: strategy, content direction, editing support, brands chased on your behalf, and the Creator Support Fund.' },
+  { id: 'network', what: tk('Opportunities that fit you, a media kit, and somewhere to keep your rates.') },
+  { id: 'active',  what: tk('Everything above, plus campaigns run through Signal — terms, rights and payment handled.') },
+  { id: 'managed', what: tk('Everything above, plus a manager: strategy, content direction, editing support, brands chased on your behalf, and the Creator Support Fund.') },
 ];
 
 function when(iso: string): string {
@@ -102,7 +103,7 @@ export default function Growth({ user, onNavigate }: Props) {
     setSending(false);
 
     if (!ok) {
-      setError(`Signal couldn't send that. Try again, or email ${SIGNAL_EMAIL}.`);
+      setError(t('Signal couldn\'t send that. Try again, or email {email}.', { email: SIGNAL_EMAIL }));
       return;
     }
     setMessage('');
@@ -119,9 +120,9 @@ export default function Growth({ user, onNavigate }: Props) {
   return (
     <Page>
       <PageHead
-        eyebrow="Growth"
-        title="Ask Signal for something"
-        lede="Content direction, a strategy call, help cutting an edit, a brand you want us to go after, or support with a cost. Tell us and it goes to your manager."
+        eyebrow={t('Growth')}
+        title={t('Ask Signal for something')}
+        lede={t('Content direction, a strategy call, help cutting an edit, a brand you want us to go after, or support with a cost. Tell us and it goes to your manager.')}
       />
 
       {/* ── Where you stand, and what is above ── */}
@@ -129,17 +130,17 @@ export default function Growth({ user, onNavigate }: Props) {
         <Card tone="hero">
           <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em',
                       textTransform: 'uppercase', color: 'rgba(20,20,10,0.62)', margin: 0 }}>
-            You are a
+            {t('You are a')}
           </p>
           <h2 className="syne" style={{
             fontSize: 'clamp(21px, 2.6vw, 28px)', fontWeight: 800, color: D.onAccent,
             margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em',
           }}>
-            {MEMBERSHIP_LABEL[membership]}
+            {t(MEMBERSHIP_LABEL[membership])}
           </h2>
           <p style={{ fontSize: 14.5, color: 'rgba(20,20,10,0.72)', margin: `${S[2]}px 0 0`,
                       lineHeight: 1.6, maxWidth: '56ch' }}>
-            {MEMBERSHIP_BLURB[membership]}
+            {t(MEMBERSHIP_BLURB[membership])}
           </p>
         </Card>
       </motion.div>
@@ -148,7 +149,7 @@ export default function Growth({ user, onNavigate }: Props) {
         {/* ── Ask ── */}
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>What do you need?</SectionTitle>
+            <SectionTitle>{t('What do you need?')}</SectionTitle>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: S[4] }}>
               {GROWTH_KINDS.map(k => {
@@ -159,14 +160,14 @@ export default function Growth({ user, onNavigate }: Props) {
                     onClick={() => { setKind(k.id); setSent(false); }}
                     aria-pressed={on}
                     style={{
-                      border: `1px solid ${on ? D.accent : D.line}`,
-                      background: on ? 'rgba(207,247,35,0.12)' : 'transparent',
+                      border: `1px solid ${on ? `var(--lt-focus, ${D.accent})` : D.line}`,
+                      background: on ? 'var(--accent-dim)' : 'transparent',
                       color: on ? D.text : D.dim,
                       borderRadius: R.pill, padding: '8px 14px', cursor: 'pointer',
                       fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
                     }}
                   >
-                    {k.label}
+                    {t(k.label)}
                   </button>
                 );
               })}
@@ -174,7 +175,7 @@ export default function Growth({ user, onNavigate }: Props) {
 
             {chosen?.blurb && (
               <p style={{ fontSize: 13, color: D.faint, margin: `0 0 ${S[3]}px`, lineHeight: 1.6 }}>
-                {chosen.blurb}
+                {t(chosen.blurb)}
               </p>
             )}
 
@@ -184,10 +185,10 @@ export default function Growth({ user, onNavigate }: Props) {
               rows={5}
               placeholder={
                 kind === 'support_fund'
-                  ? 'What is the cost, what is it for, and roughly how much?'
+                  ? t('What is the cost, what is it for, and roughly how much?')
                   : kind === 'brand_target'
-                    ? 'Which brand, and why you think you fit them.'
-                    : 'Tell us what you need, in your own words.'
+                    ? t('Which brand, and why you think you fit them.')
+                    : t('Tell us what you need, in your own words.')
               }
               style={{
                 width: '100%', background: D.inset, border: `1px solid ${D.line}`,
@@ -214,10 +215,10 @@ export default function Growth({ user, onNavigate }: Props) {
               >
                 {sending && <Loader2 size={14} className="animate-spin" aria-hidden />}
                 {sent && <Check size={15} strokeWidth={2.6} aria-hidden />}
-                {sent ? 'Sent to your manager' : sending ? 'Sending' : 'Send'}
+                {sent ? t('Sent to your manager') : sending ? t('Sending') : t('Send')}
               </button>
               <span style={{ fontSize: 12.5, color: D.faint }}>
-                Usually answered within two working days.
+                {t('Usually answered within two working days.')}
               </span>
             </div>
 
@@ -232,7 +233,7 @@ export default function Growth({ user, onNavigate }: Props) {
         {/* ── What each level is ── */}
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>How Signal works with creators</SectionTitle>
+            <SectionTitle>{t('How Signal works with creators')}</SectionTitle>
             <div style={{ display: 'grid', gap: S[4] }}>
               {LADDER.map(step => {
                 const here = step.id === membership;
@@ -244,20 +245,19 @@ export default function Growth({ user, onNavigate }: Props) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 14.5, fontWeight: 700,
                                      color: here ? D.text : D.dim }}>
-                        {MEMBERSHIP_LABEL[step.id]}
+                        {t(MEMBERSHIP_LABEL[step.id])}
                       </span>
-                      {here && <Pill tone="live">You</Pill>}
+                      {here && <Pill tone="live">{t('You')}</Pill>}
                     </div>
                     <p style={{ fontSize: 13.5, color: D.faint, margin: '5px 0 0', lineHeight: 1.6 }}>
-                      {step.what}
+                      {t(step.what)}
                     </p>
                   </div>
                 );
               })}
             </div>
             <p style={{ fontSize: 12.5, color: D.faint, margin: `${S[4]}px 0 0`, lineHeight: 1.6 }}>
-              Signal moves people up as the working relationship grows — it is not something you
-              buy. If you think you are on the wrong one, say so above and we will look.
+              {t('Signal moves people up as the working relationship grows — it is not something you buy. If you think you are on the wrong one, say so above and we will look.')}
             </p>
           </Card>
         </motion.div>
@@ -265,9 +265,9 @@ export default function Growth({ user, onNavigate }: Props) {
 
       {/* ── What you have asked ── */}
       <motion.section variants={rise}>
-        <SectionTitle action={openCount > 0 ? `${openCount} open` : undefined}
+        <SectionTitle action={openCount > 0 ? t('{n} open', { n: openCount }) : undefined}
                       onAction={openCount > 0 ? () => undefined : undefined}>
-          What you have asked for
+          {t('What you have asked for')}
         </SectionTitle>
         <Card>
           {loading ? (
@@ -275,22 +275,22 @@ export default function Growth({ user, onNavigate }: Props) {
           ) : loadError ? (
             <div style={{ display: 'grid', justifyItems: 'center', gap: S[2] }}>
               <Empty
-                title="Your requests could not be loaded"
-                body="Nothing has been lost — Signal could not be reached just now."
+                title={t('Your requests could not be loaded')}
+                body={t('Nothing has been lost — Signal could not be reached just now.')}
               />
               <button
                 onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}
                 style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                          fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accentText }}
               >
-                Try again
+                {t('Try again')}
               </button>
             </div>
           ) : requests.length === 0 ? (
             <Empty
               icon={<Sparkles size={22} strokeWidth={1.6} />}
-              title="Nothing yet"
-              body="Anything you ask for shows up here with Signal's answer, so it is not lost in a chat thread."
+              title={t('Nothing yet')}
+              body={t('Anything you ask for shows up here with Signal\'s answer, so it is not lost in a chat thread.')}
             />
           ) : (
             <div style={{ display: 'grid', gap: S[4] }}>
@@ -303,9 +303,9 @@ export default function Growth({ user, onNavigate }: Props) {
                                 gap: S[3], flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
                                    textTransform: 'uppercase', color: D.faint }}>
-                      {GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind} · {when(r.created_at)}
+                      {t(GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind)} · {when(r.created_at)}
                     </span>
-                    <Pill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Pill>
+                    <Pill tone={STATUS_TONE[r.status]}>{t(STATUS_LABEL[r.status])}</Pill>
                   </div>
                   <p style={{ fontSize: 14.5, color: D.text, margin: `${S[2]}px 0 0`, lineHeight: 1.65 }}>
                     {r.message}
@@ -333,13 +333,13 @@ export default function Growth({ user, onNavigate }: Props) {
       </motion.section>
 
       <motion.p variants={rise} style={{ fontSize: 13, color: D.faint, margin: 0, lineHeight: 1.6 }}>
-        Something broken rather than something you need?{' '}
+        {t('Something broken rather than something you need?')}{' '}
         <button
           onClick={() => onNavigate?.('support')}
           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer',
                    fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: D.accentText }}
         >
-          Support handles that
+          {t('Support handles that')}
         </button>.
       </motion.p>
     </Page>

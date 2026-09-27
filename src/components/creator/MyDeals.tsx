@@ -40,6 +40,7 @@ import {
 } from '../shared/ui';
 import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
 import { creatorAi, type BriefExplained, type SubmissionCheck } from '../../lib/creatorAi';
+import { t, tk } from '../../lib/i18n';
 
 interface MyDealsProps {
   user: Profile;
@@ -59,6 +60,11 @@ const FIELD: React.CSSProperties = {
 const LABEL: React.CSSProperties = {
   display: 'block', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em',
   textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
+};
+
+/** Submission statuses as shown (the stored value, underscores as spaces). */
+const STATUS_WORD: Record<string, string> = {
+  pending: tk('pending'), approved: tk('approved'), revision_requested: tk('revision requested'),
 };
 
 function daysUntil(iso: string | null): number | null {
@@ -86,18 +92,18 @@ function Pill({ children, tone = 'var(--text-secondary)' }: { children: React.Re
 
 function Rights({ c }: { c: CreatorCampaignView }) {
   const rows: [string, string][] = [];
-  if (c.usage_organic != null)      rows.push(['Organic use', c.usage_organic ? 'Yes' : 'No']);
-  if (c.usage_paid_media != null)   rows.push(['Paid media', c.usage_paid_media ? 'Yes' : 'No']);
-  if (c.usage_whitelisting != null) rows.push(['Whitelisting', c.usage_whitelisting ? 'Yes' : 'No']);
-  if (c.usage_duration)             rows.push(['Duration', c.usage_duration]);
-  if (c.usage_territory)            rows.push(['Territory', c.usage_territory]);
-  if (c.exclusivity_category)       rows.push(['Exclusivity', c.exclusivity_category]);
-  if (c.exclusivity_duration)       rows.push(['Exclusive for', c.exclusivity_duration]);
+  if (c.usage_organic != null)      rows.push([t('Organic use'), c.usage_organic ? t('Yes') : t('No')]);
+  if (c.usage_paid_media != null)   rows.push([t('Paid media'), c.usage_paid_media ? t('Yes') : t('No')]);
+  if (c.usage_whitelisting != null) rows.push([t('Whitelisting'), c.usage_whitelisting ? t('Yes') : t('No')]);
+  if (c.usage_duration)             rows.push([t('Duration'), c.usage_duration]);
+  if (c.usage_territory)            rows.push([t('Territory'), c.usage_territory]);
+  if (c.exclusivity_category)       rows.push([t('Exclusivity'), c.exclusivity_category]);
+  if (c.exclusivity_duration)       rows.push([t('Exclusive for'), c.exclusivity_duration]);
   if (rows.length === 0) return null;
 
   return (
     <div style={{ marginTop: 'var(--s-4)' }}>
-      <h3 style={LABEL}>Rights</h3>
+      <h3 style={LABEL}>{t('Rights')}</h3>
       <dl style={{ display: 'grid', gap: 6, margin: 0 }}>
         {rows.map(([k, v]) => (
           <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--s-3)', fontSize: 13 }}>
@@ -129,29 +135,29 @@ function Agreement({ c }: { c: CreatorCampaignView }) {
 
   const copy: Record<string, { label: string; tone: string; body: string }> = {
     not_sent: {
-      label: 'Not sent yet', tone: 'var(--text-faint)',
-      body: 'Signal has not sent you anything to sign for this campaign yet. You will get an email when there is.',
+      label: t('Not sent yet'), tone: 'var(--text-faint)',
+      body: t('Signal has not sent you anything to sign for this campaign yet. You will get an email when there is.'),
     },
     sent: {
-      label: 'Waiting on you', tone: 'var(--warning)',
-      body: 'There is an agreement to read and sign before you start work.',
+      label: t('Waiting on you'), tone: 'var(--warning)',
+      body: t('There is an agreement to read and sign before you start work.'),
     },
     signed: {
-      label: 'Signed', tone: 'var(--success)',
+      label: t('Signed'), tone: 'var(--success)',
       body: c.agreement_signed_at
-        ? `Signed on ${new Date(c.agreement_signed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. You are clear to start.`
-        : 'You are clear to start.',
+        ? t('Signed on {date}. You are clear to start.', { date: new Date(c.agreement_signed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) })
+        : t('You are clear to start.'),
     },
     not_required: {
-      label: 'Not needed', tone: 'var(--text-faint)',
-      body: 'This campaign runs under your existing Signal agreement.',
+      label: t('Not needed'), tone: 'var(--text-faint)',
+      body: t('This campaign runs under your existing Signal agreement.'),
     },
   };
   const info = copy[state] ?? copy.not_sent;
 
   return (
     <div style={{ marginTop: 'var(--s-4)' }}>
-      <h3 style={LABEL}>Agreement</h3>
+      <h3 style={LABEL}>{t('Agreement')}</h3>
       <div style={{
         padding: 'var(--s-3)', borderRadius: 'var(--r-md)',
         background: 'var(--bg-elevated)', border: '1px solid var(--border)',
@@ -162,7 +168,7 @@ function Agreement({ c }: { c: CreatorCampaignView }) {
         </p>
         {c.payment_terms && (
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, margin: '9px 0 0' }}>
-            <span style={{ color: 'var(--text-faint)' }}>Payment terms: </span>{c.payment_terms}
+            <span style={{ color: 'var(--text-faint)' }}>{t('Payment terms:')} </span>{c.payment_terms}
           </p>
         )}
         {c.agreement_url && (
@@ -173,7 +179,7 @@ function Agreement({ c }: { c: CreatorCampaignView }) {
               fontSize: 13, fontWeight: 700, color: 'var(--accent-text)', textDecoration: 'none',
             }}
           >
-            {state === 'signed' ? 'Read your agreement' : 'Open and sign'} &rarr;
+            {state === 'signed' ? t('Read your agreement') : t('Open and sign')} &rarr;
           </a>
         )}
       </div>
@@ -187,7 +193,7 @@ function Submissions({ items }: { items: ContentApproval[] }) {
   if (items.length === 0) return null;
   return (
     <div style={{ marginTop: 'var(--s-4)' }}>
-      <h3 style={LABEL}>What you have sent</h3>
+      <h3 style={LABEL}>{t('What you have sent')}</h3>
       <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
         {items.map(s => {
           const rec = s as unknown as Record<string, unknown>;
@@ -208,11 +214,11 @@ function Submissions({ items }: { items: ContentApproval[] }) {
                   : s.status === 'revision_requested' ? 'var(--warning)'
                   : 'var(--text-secondary)'
                 }>
-                  {s.status === 'revision_requested' ? 'Changes asked for' : s.status}
+                  {s.status === 'revision_requested' ? t('Changes asked for') : t(STATUS_WORD[s.status] ?? s.status)}
                 </Pill>
                 {/* Signal's QC and the brand's verdict are different things,
                     and saying so stops "approved" meaning two things at once. */}
-                {brand && <Pill tone="var(--text-faint)">Brand: {brand.replace(/_/g, ' ')}</Pill>}
+                {brand && <Pill tone="var(--text-faint)">{t('Brand: {status}', { status: t(brand.replace(/_/g, ' ')) })}</Pill>}
               </div>
               {s.feedback && (
                 <p style={{
@@ -227,7 +233,7 @@ function Submissions({ items }: { items: ContentApproval[] }) {
                   fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6,
                   margin: '8px 0 0', paddingLeft: 'var(--s-3)', borderLeft: '2px solid var(--accent)',
                 }}>
-                  From the brand: {String(rec.brand_feedback)}
+                  {t('From the brand: {feedback}', { feedback: String(rec.brand_feedback) })}
                 </p>
               )}
             </div>
@@ -334,17 +340,17 @@ function AskCampaign({ brief, onNavigate }: {
     const r = await creatorAi<{ answer: string; found: boolean }>('ask_campaign', { question: q.trim(), brief });
     setBusy(false);
     if (r.ok && r.data) setAnswer(r.data);
-    else setErr(r.error ?? 'No answer this time.');
+    else setErr(r.error ?? t('No answer this time.'));
   }
 
   return (
-    <section aria-label="Ask about this campaign" style={{
+    <section aria-label={t('Ask about this campaign')} style={{
       borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 14,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <AiBadge />
         <label htmlFor="ask-campaign" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-          Ask about this campaign
+          {t('Ask about this campaign')}
         </label>
       </div>
       <form
@@ -353,10 +359,10 @@ function AskCampaign({ brief, onNavigate }: {
       >
         <input
           id="ask-campaign" value={q} onChange={e => setQ(e.target.value)} maxLength={400}
-          placeholder="e.g. Can I post it as a Story too?" style={{ ...FIELD, flex: '1 1 200px', width: 'auto' }}
+          placeholder={t('e.g. Can I post it as a Story too?')} style={{ ...FIELD, flex: '1 1 200px', width: 'auto' }}
         />
         <Button type="submit" tone="secondary" disabled={busy || q.trim().length < 3}>
-          {busy ? 'Asking…' : 'Ask'}
+          {busy ? t('Asking…') : t('Ask')}
         </Button>
       </form>
       {answer && (
@@ -364,11 +370,11 @@ function AskCampaign({ brief, onNavigate }: {
           <p style={{ margin: 0 }}>{answer.answer}</p>
           {!answer.found && (
             <Button tone="secondary" onClick={() => onNavigate?.('support')} style={{ marginTop: 10 }}>
-              Ask my manager
+              {t('Ask my manager')}
             </Button>
           )}
           <p style={{ margin: '10px 0 0', fontSize: 11.5, color: 'var(--text-faint)' }}>
-            AI can get things wrong — check it against the brief, or ask your manager.
+            {t('AI can get things wrong — check it against the brief, or ask your manager.')}
           </p>
         </div>
       )}
@@ -386,17 +392,17 @@ function CampaignAi({ c, user, onNavigate }: {
   return (
     <div style={{ display: 'grid', gap: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
       <AiPanel<BriefExplained>
-        title="Explain this brief" action="Explain"
+        title={t('Explain this brief')} action={t('Explain')}
         run={() => creatorAi<BriefExplained>('explain_brief', { brief })}
       >
         {d => (
           <>
             <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)' }}>{d.summary}</p>
-            {d.make.length > 0 && <AiRow label="Make"><AiList items={d.make} /></AiRow>}
-            {d.due && <AiRow label="Due"><p style={{ margin: 0 }}>{d.due}</p></AiRow>}
-            {d.must_include.length > 0 && <AiRow label="Must include"><AiList items={d.must_include} /></AiRow>}
-            {d.avoid.length > 0 && <AiRow label="Avoid"><AiList items={d.avoid} tone="warn" /></AiRow>}
-            {d.rights && <AiRow label="Rights"><p style={{ margin: 0 }}>{d.rights}</p></AiRow>}
+            {d.make.length > 0 && <AiRow label={t('Make')}><AiList items={d.make} /></AiRow>}
+            {d.due && <AiRow label={t('Due')}><p style={{ margin: 0 }}>{d.due}</p></AiRow>}
+            {d.must_include.length > 0 && <AiRow label={t('Must include')}><AiList items={d.must_include} /></AiRow>}
+            {d.avoid.length > 0 && <AiRow label={t('Avoid')}><AiList items={d.avoid} tone="warn" /></AiRow>}
+            {d.rights && <AiRow label={t('Rights')}><p style={{ margin: 0 }}>{d.rights}</p></AiRow>}
           </>
         )}
       </AiPanel>
@@ -404,8 +410,8 @@ function CampaignAi({ c, user, onNavigate }: {
       <AskCampaign brief={brief} onNavigate={onNavigate} />
 
       <AiPanel<{ ideas: { hook: string; angle: string }[] }>
-        title="Hook ideas" action="Suggest hooks"
-        note="Starting points — rewrite them in your own voice."
+        title={t('Hook ideas')} action={t('Suggest hooks')}
+        note={t('Starting points — rewrite them in your own voice.')}
         run={() => creatorAi('hook_ideas', { brief, niche, platform, priority: priorityContext(user) })}
       >
         {d => (
@@ -427,8 +433,8 @@ function CampaignAi({ c, user, onNavigate }: {
 function SubmissionCheckPanel({ c, caption, url }: { c: CreatorCampaignView; caption: string; url: string }) {
   return (
     <AiPanel<{ checks: SubmissionCheck[] }>
-      title="Check before I submit" action="Check" compact
-      note="A check, not a gate — you can send whatever you decide."
+      title={t('Check before I submit')} action={t('Check')} compact
+      note={t('A check, not a gate — you can send whatever you decide.')}
       run={() => creatorAi('check_submission', {
         caption, url: url.trim(), platform: campaignPlatform(c),
         must_include: mustInclude(c), avoid: avoidList(c),
@@ -438,7 +444,7 @@ function SubmissionCheckPanel({ c, caption, url }: { c: CreatorCampaignView; cap
         <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
           {d.checks.map((k, n) => (
             <li key={n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-              <span aria-label={k.ok ? 'OK' : 'Check this'} style={{
+              <span aria-label={k.ok ? t('OK') : t('Check this')} style={{
                 flexShrink: 0, width: 20, textAlign: 'center', fontWeight: 900,
                 color: k.ok ? 'var(--success)' : 'var(--warning)',
               }}>{k.ok ? '✓' : '!'}</span>
@@ -478,8 +484,8 @@ function CampaignDetail({
     setBusy(true); setError(''); setDone('');
     const res = await submitContent(user.id, null, url, caption, c.id);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not submit.'); return; }
-    setUrl(''); setCaption(''); setDone('Sent to Signal for review.');
+    if (!res.ok) { setError(res.error ?? t('That did not submit.')); return; }
+    setUrl(''); setCaption(''); setDone(t('Sent to Signal for review.'));
     onChanged();
   }
 
@@ -491,8 +497,8 @@ function CampaignDetail({
       source: source.trim() || null,
     });
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
-    setDone('Saved.');
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
+    setDone(t('Saved.'));
     onChanged();
   }
 
@@ -506,7 +512,7 @@ function CampaignDetail({
           color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, padding: '0 8px 0 0',
         }}
       >
-        ← All campaigns
+        {t('← All campaigns')}
       </button>
 
       <PageHeader title={c.campaign_title} subtitle={c.campaign_brand} />
@@ -528,12 +534,12 @@ function CampaignDetail({
 
       <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 'var(--s-4)' }}>
-          <Pill>{CAMPAIGN_STAGE_LABEL[c.campaign_stage]}</Pill>
+          <Pill>{t(CAMPAIGN_STAGE_LABEL[c.campaign_stage])}</Pill>
           {/* Money that is merely scheduled must never read as received. */}
           <Pill tone={PAYMENT_STATE_IS_RECEIVED[c.payment_state] ? 'var(--success)' : 'var(--text-secondary)'}>
-            {PAYMENT_STATE_LABEL[c.payment_state]}
+            {t(PAYMENT_STATE_LABEL[c.payment_state])}
           </Pill>
-          {days != null && days >= 0 && <Pill tone={days <= 3 ? 'var(--warning)' : undefined}>{days}d left</Pill>}
+          {days != null && days >= 0 && <Pill tone={days <= 3 ? 'var(--warning)' : undefined}>{t('{n}d left', { n: days })}</Pill>}
         </div>
 
         {c.fee_pence != null && (
@@ -548,9 +554,9 @@ function CampaignDetail({
             </div>
             <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '2px 0 0' }}>
               {c.commission_pct != null
-                ? `Your share, after Signal's ${c.commission_pct}% on a ${formatPence(c.fee_pence, c.currency ?? 'GBP')} fee`
-                : 'Campaign fee'}
-              {c.paid_direct_by_brand && ' · the brand pays you directly'}
+                ? t('Your share, after Signal\'s {pct}% on a {fee} fee', { pct: c.commission_pct, fee: formatPence(c.fee_pence, c.currency ?? 'GBP') })
+                : t('Campaign fee')}
+              {c.paid_direct_by_brand && ` · ${t('the brand pays you directly')}`}
             </p>
           </div>
         )}
@@ -567,32 +573,31 @@ function CampaignDetail({
       {!approved && (
         <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
           <h2 className="syne" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-            {c.submissions.length > 0 ? 'Send a new version' : 'Submit your content'}
+            {c.submissions.length > 0 ? t('Send a new version') : t('Submit your content')}
           </h2>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-            A link Signal can open — a draft post, a Drive file, a Dropbox folder.
-            Each version is kept, so nothing you sent is overwritten.
+            {t('A link Signal can open — a draft post, a Drive file, a Dropbox folder. Each version is kept, so nothing you sent is overwritten.')}
           </p>
           <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
             <div>
-              <label style={LABEL} htmlFor="content-url">Link to your content</label>
+              <label style={LABEL} htmlFor="content-url">{t('Link to your content')}</label>
               <input
                 id="content-url" value={url} onChange={e => { setUrl(e.target.value); setError(''); }}
                 placeholder="https://" inputMode="url" autoCapitalize="none" style={FIELD}
               />
             </div>
             <div>
-              <label style={LABEL} htmlFor="content-caption">Caption or notes</label>
+              <label style={LABEL} htmlFor="content-caption">{t('Caption or notes')}</label>
               <textarea
                 id="content-caption" value={caption} onChange={e => setCaption(e.target.value)}
-                placeholder="Anything Signal should know before reviewing."
+                placeholder={t('Anything Signal should know before reviewing.')}
                 style={{ ...FIELD, minHeight: 84, padding: '11px 13px', resize: 'vertical', lineHeight: 1.55 }}
               />
             </div>
             <SubmissionCheckPanel c={c} caption={caption} url={url} />
             <Button onClick={() => void submit()} disabled={busy || !url.trim()}>
               <Upload size={15} strokeWidth={2} aria-hidden />
-              {busy ? 'Sending…' : 'Send for review'}
+              {busy ? t('Sending…') : t('Send for review')}
             </Button>
           </div>
         </Card>
@@ -603,37 +608,36 @@ function CampaignDetail({
       {(c.state === 'live' || c.state === 'complete' || approved) && (
         <Card style={{ padding: 'var(--s-5)' }}>
           <h2 className="syne" style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-            Once it is live
+            {t('Once it is live')}
           </h2>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-            Add the link and your own figures. Signal reports these to the brand as
-            yours, so say where they came from.
+            {t('Add the link and your own figures. Signal reports these to the brand as yours, so say where they came from.')}
           </p>
           <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
             <div>
-              <label style={LABEL} htmlFor="live-url">Live post URL</label>
+              <label style={LABEL} htmlFor="live-url">{t('Live post URL')}</label>
               <input
                 id="live-url" value={liveUrl} onChange={e => setLiveUrl(e.target.value)}
                 placeholder="https://" inputMode="url" autoCapitalize="none" style={FIELD}
               />
             </div>
             <div>
-              <label style={LABEL} htmlFor="views">Views</label>
+              <label style={LABEL} htmlFor="views">{t('Views')}</label>
               <input
                 id="views" value={withCommas(views)} onChange={e => setViews(withCommas(e.target.value))}
                 inputMode="numeric" placeholder="48,000" style={FIELD}
               />
             </div>
             <div>
-              <label style={LABEL} htmlFor="msource">Where these came from</label>
+              <label style={LABEL} htmlFor="msource">{t('Where these came from')}</label>
               <input
                 id="msource" value={source} onChange={e => setSource(e.target.value)}
-                placeholder="Instagram insights, 2 Oct" style={FIELD}
+                placeholder={t('Instagram insights, 2 Oct')} style={FIELD}
               />
             </div>
             <Button onClick={() => void saveResult()} disabled={busy}>
               <Check size={15} strokeWidth={2.2} aria-hidden />
-              {busy ? 'Saving…' : 'Save'}
+              {busy ? t('Saving…') : t('Save')}
             </Button>
           </div>
         </Card>
@@ -685,25 +689,25 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
   return (
     <Page>
       <PageHeader
-        title="Campaigns"
-        subtitle="The work you have been selected for. Briefs you have only expressed interest in stay under Opportunities."
+        title={t('Campaigns')}
+        subtitle={t('The work you have been selected for. Briefs you have only expressed interest in stay under Opportunities.')}
       />
 
       {items.length === 0 ? (
         <EmptyState
           icon={Briefcase}
-          title="No campaigns yet"
-          body="When a brand selects you from a shortlist, the campaign appears here with its deliverables, rights and deadlines."
+          title={t('No campaigns yet')}
+          body={t('When a brand selects you from a shortlist, the campaign appears here with its deliverables, rights and deadlines.')}
         />
       ) : (
         <>
           <StatStrip
-            primary={{ label: 'Active', value: items.length }}
+            primary={{ label: t('Active'), value: items.length }}
             stats={[
-              { label: 'Live', value: live, tone: 'success' },
-              { label: 'Changes asked for', value: awaiting, tone: awaiting > 0 ? 'warning' : 'default' },
+              { label: t('Live'), value: live, tone: 'success' },
+              { label: t('Changes asked for'), value: awaiting, tone: awaiting > 0 ? 'warning' : 'default' },
               // Explicitly "expected", not "earned" — none of it has arrived.
-              { label: 'Expected', value: formatPence(owed) },
+              { label: t('Expected'), value: formatPence(owed) },
             ]}
           />
 
@@ -733,23 +737,23 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                           <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
                             {c.campaign_title}
                           </span>
-                          <Pill>{CAMPAIGN_STAGE_LABEL[c.campaign_stage]}</Pill>
+                          <Pill>{t(CAMPAIGN_STAGE_LABEL[c.campaign_stage])}</Pill>
                           {needsWork && (
                             <Pill tone="var(--warning)">
                               <AlertCircle size={9} strokeWidth={3} aria-hidden style={{ verticalAlign: -1, marginRight: 3 }} />
-                              Changes asked for
+                              {t('Changes asked for')}
                             </Pill>
                           )}
                         </div>
                         <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
                           {c.campaign_brand}
-                          {c.fee_pence != null && ` · ${formatPence(
+                          {c.fee_pence != null && ` · ${t('{amount} to you', { amount: formatPence(
                             c.commission_pct != null
                               ? splitCommission(c.fee_pence, c.commission_pct).creatorNetPence
                               : c.fee_pence,
                             c.currency ?? 'GBP',
-                          )} to you`}
-                          {days != null && days >= 0 && ` · ${days}d left`}
+                          ) })}`}
+                          {days != null && days >= 0 && ` · ${t('{n}d left', { n: days })}`}
                         </p>
                       </div>
                       {c.live_url

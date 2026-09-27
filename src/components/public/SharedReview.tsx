@@ -27,6 +27,7 @@ import {
   type SharedSubmission, type SharedReview as Review,
 } from '../../lib/db';
 import { BrandPage, BrandLinkDead, BrandLoading, initialsOf } from './BrandPageShell';
+import { t } from '../../lib/i18n';
 
 const BTN: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 44,
@@ -35,8 +36,8 @@ const BTN: React.CSSProperties = {
 };
 
 function verdictLabel(s: SharedSubmission['brand_status']): string | null {
-  if (s === 'approved') return 'You approved this';
-  if (s === 'revision_requested') return 'You asked for a change';
+  if (s === 'approved') return t('You approved this');
+  if (s === 'revision_requested') return t('You asked for a change');
   return null;
 }
 
@@ -57,7 +58,7 @@ function SubmissionCard({
 
   async function decide(decision: 'approved' | 'revision_requested') {
     if (decision === 'revision_requested' && !note.trim()) {
-      setError('Say what needs to change — the creator only sees this note.');
+      setError(t('Say what needs to change — the creator only sees this note.'));
       return;
     }
     setBusy(true); setError('');
@@ -67,7 +68,7 @@ function SubmissionCard({
     setBusy(false);
     if (!ok) {
       onChanged(item.id, previous);          // and back again
-      setError('That did not save. The link may have expired — ask Signal for a new one.');
+      setError(t('That did not save. The link may have expired — ask Signal for a new one.'));
       return;
     }
     setOpen(false);
@@ -95,7 +96,7 @@ function SubmissionCard({
           </h2>
           {item.version != null && item.version > 1 && (
             <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-              Version {item.version}
+              {t('Version {n}', { n: item.version })}
             </p>
           )}
         </div>
@@ -122,7 +123,7 @@ function SubmissionCard({
             fontSize: 13.5, fontWeight: 700, color: 'var(--accent-text)', marginTop: 4,
           }}
         >
-          View the content
+          {t('View the content')}
           <ExternalLink size={13} strokeWidth={2} aria-hidden />
         </a>
       )}
@@ -144,7 +145,7 @@ function SubmissionCard({
             onClick={() => { onChanged(item.id, null); setOpen(true); }}
             style={{ ...BTN, minHeight: 32, padding: '0 10px', background: 'transparent', color: 'var(--text-faint)', fontWeight: 600 }}
           >
-            Change
+            {t('Change')}
           </button>
         </div>
       ) : (
@@ -158,13 +159,13 @@ function SubmissionCard({
                   textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
                 }}
               >
-                What needs to change
+                {t('What needs to change')}
               </label>
               <textarea
                 id={`note-${item.id}`}
                 value={note}
                 onChange={e => setNote(e.target.value)}
-                placeholder="Be specific — this goes straight to the creator."
+                placeholder={t('Be specific — this goes straight to the creator.')}
                 style={{
                   width: '100%', minHeight: 80, boxSizing: 'border-box', resize: 'vertical',
                   background: 'var(--bg-elevated)', border: '1px solid var(--border)',
@@ -184,7 +185,7 @@ function SubmissionCard({
               style={{ ...BTN, background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               <Check size={15} strokeWidth={2.4} aria-hidden />
-              {busy ? 'Saving…' : 'Approve'}
+              {busy ? t('Saving…') : t('Approve')}
             </button>
             <button
               type="button"
@@ -196,7 +197,7 @@ function SubmissionCard({
               }}
             >
               <RotateCcw size={14} strokeWidth={2} aria-hidden />
-              {open ? 'Send this back' : 'Ask for a change'}
+              {open ? t('Send this back') : t('Ask for a change')}
             </button>
           </div>
         </div>
@@ -242,17 +243,15 @@ export default function SharedReviewPage() {
         letterSpacing: '0.04em', textTransform: 'uppercase', fontWeight: 700,
       }}>
         {submissions.length === 0
-          ? 'Nothing to review yet'
+          ? t('Nothing to review yet')
           : outstanding === 0
-            ? 'All reviewed'
-            : `${outstanding} awaiting your review`}
+            ? t('All reviewed')
+            : t('{n} awaiting your review', { n: outstanding })}
       </p>
 
       {submissions.length === 0 ? (
         <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text-secondary)', margin: 0 }}>
-          Nothing has come through for approval yet. Work appears here once Signal
-          has checked it against the brief — the link stays the same, so it is
-          worth keeping.
+          {t('Nothing has come through for approval yet. Work appears here once Signal has checked it against the brief — the link stays the same, so it is worth keeping.')}
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>

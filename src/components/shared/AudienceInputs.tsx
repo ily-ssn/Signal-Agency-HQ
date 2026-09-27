@@ -16,11 +16,13 @@ import {
   parseGender, parseCountries, validateGender, validateCountries, countryName,
   type GenderSplit, type CountryShare,
 } from '../../lib/metrics';
+import { t } from '../../lib/i18n';
 
 const C = {
-  inset: '#101014', line: 'rgba(255,255,255,0.07)', lineHi: 'rgba(255,255,255,0.14)',
-  text: 'var(--text-primary, #f4f4f5)', dim: 'rgba(244,244,245,0.72)', faint: 'rgba(244,244,245,0.5)',
-  accent: '#cff723', bad: '#f0685e',
+  // var(--lt-x, dark literal): exact on ink, paper values on the light theme.
+  inset: 'var(--surface-inset)', line: 'var(--lt-line, rgba(255,255,255,0.07))', lineHi: 'var(--lt-line-hi, rgba(255,255,255,0.14))',
+  text: 'var(--text-primary, #f4f4f5)', dim: 'var(--lt-text-dim, rgba(244,244,245,0.72))', faint: 'var(--lt-text-faint, rgba(244,244,245,0.5))',
+  accent: '#cff723', bad: 'var(--lt-danger, #f0685e)',
 };
 
 const num: React.CSSProperties = {
@@ -57,9 +59,9 @@ export function GenderInput({ value, onChange, idPrefix }: { value: string; onCh
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', gap: 8 }}>
-        <Pct id={`${idPrefix}-women`} label="Women" value={g.women} onChange={v => set('women', v)} />
-        <Pct id={`${idPrefix}-men`} label="Men" value={g.men} onChange={v => set('men', v)} />
-        <Pct id={`${idPrefix}-other`} label="Other" value={g.other} onChange={v => set('other', v)} />
+        <Pct id={`${idPrefix}-women`} label={t('Women')} value={g.women} onChange={v => set('women', v)} />
+        <Pct id={`${idPrefix}-men`} label={t('Men')} value={g.men} onChange={v => set('men', v)} />
+        <Pct id={`${idPrefix}-other`} label={t('Other')} value={g.other} onChange={v => set('other', v)} />
       </div>
       {total > 0 && (
         <div aria-hidden style={{ display: 'flex', height: 6, borderRadius: 99, overflow: 'hidden', background: C.line }}>
@@ -70,8 +72,8 @@ export function GenderInput({ value, onChange, idPrefix }: { value: string; onCh
       )}
       {error
         ? <p role="alert" style={{ margin: 0, fontSize: 12, color: C.bad }}>{error}</p>
-        : total > 0 && total < 99.5 && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>Adds up to {Math.round(total * 10) / 10}% — fine if your analytics round.</p>}
-      {legacy && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>You previously wrote “{legacy}”. Enter it as numbers above.</p>}
+        : total > 0 && total < 99.5 && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>{t('Adds up to {total}% — fine if your analytics round.', { total: Math.round(total * 10) / 10 })}</p>}
+      {legacy && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>{t('You previously wrote “{legacy}”. Enter it as numbers above.', { legacy })}</p>}
     </div>
   );
 }
@@ -108,12 +110,12 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
             <Flag iso={x.c} width={20} />
             <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{countryName(x.c)}</span>
             {shares && <span style={{ display: 'flex', alignItems: 'center', gap: 3, width: 76 }}>
-              <input aria-label={`${countryName(x.c)} share of audience`} type="number" inputMode="decimal" min={0} max={100} step={0.1} style={num}
+              <input aria-label={t('{country} share of audience', { country: countryName(x.c) })} type="number" inputMode="decimal" min={0} max={100} step={0.1} style={num}
                 value={x.p ?? ''} placeholder="—"
                 onChange={e => emit(list.map((y, j) => j === i ? { ...y, p: e.target.value === '' ? null : Math.max(0, Math.min(100, Number(e.target.value))) } : y))} />
               <span aria-hidden style={{ color: C.faint, fontSize: 13 }}>%</span>
             </span>}
-            <button type="button" aria-label={`Remove ${countryName(x.c)}`} onClick={() => emit(list.filter((_, j) => j !== i))}
+            <button type="button" aria-label={t('Remove {name}', { name: countryName(x.c) })} onClick={() => emit(list.filter((_, j) => j !== i))}
               style={{ display: 'grid', placeItems: 'center', width: 28, height: 28, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
               <X size={14} aria-hidden />
             </button>
@@ -127,7 +129,7 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
             <Search size={14} aria-hidden style={{ color: C.faint, flexShrink: 0 }} />
             <input ref={inputRef} id={`${idPrefix}-search`} role="combobox" aria-expanded={open && matches.length > 0}
               aria-controls={`${idPrefix}-list`} aria-autocomplete="list" autoComplete="off"
-              placeholder={list.length ? 'Add another country' : 'Search countries'}
+              placeholder={list.length ? t('Add another country') : t('Search countries')}
               value={query}
               onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0); }}
               onFocus={() => setOpen(true)}
@@ -142,12 +144,12 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
           </span>
           {open && matches.length > 0 && (
             <ul id={`${idPrefix}-list`} role="listbox" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', margin: 0, padding: 4, listStyle: 'none',
-              background: '#17171c', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: '0 16px 40px rgba(0,0,0,0.5)', maxHeight: 280, overflowY: 'auto' }}>
+              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
               {matches.map((c, i) => (
                 <li key={c.code} role="option" aria-selected={i === active}
                   onMouseDown={e => { e.preventDefault(); add(c.code); }} onMouseEnter={() => setActive(i)}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 14,
-                    color: C.text, background: i === active ? 'rgba(255,255,255,0.06)' : 'transparent' }}>
+                    color: C.text, background: i === active ? 'var(--lt-wash-hi, rgba(255,255,255,0.06))' : 'transparent' }}>
                   <Flag iso={c.code} width={18} />{c.name}
                 </li>
               ))}
@@ -155,9 +157,9 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
           )}
         </div>
       )}
-      {full && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>Your top {MAX_COUNTRIES} is plenty — remove one to add another.</p>}
+      {full && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>{t('Your top {n} is plenty — remove one to add another.', { n: MAX_COUNTRIES })}</p>}
       {error && <p role="alert" style={{ margin: 0, fontSize: 12, color: C.bad }}>{error}</p>}
-      {legacy && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>You previously wrote “{legacy}”. Pick the countries above instead.</p>}
+      {legacy && <p style={{ margin: 0, fontSize: 12, color: C.faint }}>{t('You previously wrote “{legacy}”. Pick the countries above instead.', { legacy })}</p>}
     </div>
   );
 }
@@ -184,7 +186,7 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
           {value.map(v => (
             <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 6px 5px 12px', borderRadius: 999, border: `1px solid ${C.lineHi}`, background: C.inset, color: C.text, fontSize: 13.5 }}>
               {v}
-              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(value.filter(x => x !== v))}
+              <button type="button" aria-label={t('Remove {name}', { name: v })} onClick={() => onChange(value.filter(x => x !== v))}
                 style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
                 <X size={13} aria-hidden />
               </button>
@@ -197,7 +199,7 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 14, padding: '10px 12px' }}>
             <Search size={14} aria-hidden style={{ color: C.faint, flexShrink: 0 }} />
             <input id={`${idPrefix}-search`} role="combobox" aria-expanded={open && matches.length > 0} aria-controls={`${idPrefix}-list`} aria-autocomplete="list" autoComplete="off"
-              placeholder={value.length ? 'Add another language' : 'Search languages'} value={query}
+              placeholder={value.length ? t('Add another language') : t('Search languages')} value={query}
               onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0); }}
               onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)}
               onKeyDown={e => {
@@ -210,12 +212,12 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
           </span>
           {open && matches.length > 0 && (
             <ul id={`${idPrefix}-list`} role="listbox" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', margin: 0, padding: 4, listStyle: 'none',
-              background: '#17171c', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: '0 16px 40px rgba(0,0,0,0.5)', maxHeight: 280, overflowY: 'auto' }}>
+              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
               {matches.map((l, i) => (
                 <li key={l.name} role="option" aria-selected={i === active}
                   onMouseDown={e => { e.preventDefault(); add(l.name); }} onMouseEnter={() => setActive(i)}
                   style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 14,
-                    color: C.text, background: i === active ? 'rgba(255,255,255,0.06)' : 'transparent' }}>
+                    color: C.text, background: i === active ? 'var(--lt-wash-hi, rgba(255,255,255,0.06))' : 'transparent' }}>
                   <span>{l.name}</span>{l.native && <span style={{ color: C.faint }}>{l.native}</span>}
                 </li>
               ))}

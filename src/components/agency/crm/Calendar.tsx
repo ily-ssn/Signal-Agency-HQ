@@ -24,6 +24,7 @@ import {
   CREATOR_FIELDS as C, BRAND_FIELDS as B, CREATOR_ARCHIVED,
   type CrmRecord,
 } from '../../../lib/crm';
+import { t, tk } from '../../../lib/i18n';
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void }
 
@@ -36,7 +37,7 @@ export interface Event {
   day: string;
 }
 
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_NAMES = [tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat'), tk('Sun')];
 
 /** yyyy-mm-dd in LOCAL time. toISOString() would shift the day west of UTC. */
 function dayKey(d: Date): string {
@@ -54,8 +55,8 @@ export function toEvents(creators: CrmRecord[], brands: CrmRecord[]): Event[] {
     if (Number.isNaN(d.getTime())) continue;
     out.push({
       id: r.id, kind: 'creator',
-      who: str(r, C.name) || str(r, C.handle) || 'Creator',
-      what: str(r, C.nextAction) || 'Follow up',
+      who: str(r, C.name) || str(r, C.handle) || t('Creator'),
+      what: str(r, C.nextAction) || t('Follow up'),
       day: dayKey(d),
     });
   }
@@ -68,8 +69,8 @@ export function toEvents(creators: CrmRecord[], brands: CrmRecord[]): Event[] {
     if (Number.isNaN(d.getTime())) continue;
     out.push({
       id: r.id, kind: 'brand',
-      who: str(r, B.company) || 'Brand',
-      what: str(r, B.nextAction) || 'Follow up',
+      who: str(r, B.company) || t('Brand'),
+      what: str(r, B.nextAction) || t('Follow up'),
       day: dayKey(d),
     });
   }
@@ -134,13 +135,13 @@ export default function Calendar({ onNavigate }: Props) {
             {monthLabel}
           </h1>
           <p style={{ fontSize: 14, color: F.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6 }}>
-            Every next action on the CRM, by the day it is due.
+            {t('Every next action on the CRM, by the day it is due.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: S[2], alignItems: 'center' }}>
           <button
             onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() - 1, 1))}
-            aria-label="Previous month"
+            aria-label={t('Previous month')}
             style={{
               width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
               background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -157,11 +158,11 @@ export default function Calendar({ onNavigate }: Props) {
               fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
             }}
           >
-            Today
+            {t('Today')}
           </button>
           <button
             onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() + 1, 1))}
-            aria-label="Next month"
+            aria-label={t('Next month')}
             style={{
               width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
               background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -172,7 +173,7 @@ export default function Calendar({ onNavigate }: Props) {
           </button>
           <button
             onClick={() => void load()}
-            aria-label="Refresh"
+            aria-label={t('Refresh')}
             style={{
               width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
               background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -203,7 +204,7 @@ export default function Calendar({ onNavigate }: Props) {
                 fontSize: 11.5, fontWeight: 700, letterSpacing: '0.05em',
                 textTransform: 'uppercase', color: F.faint,
               }}>
-                {d}
+                {t(d)}
               </div>
             ))}
 
@@ -219,7 +220,7 @@ export default function Calendar({ onNavigate }: Props) {
                     minHeight: 104, padding: S[2],
                     borderRight: (i + 1) % 7 === 0 ? 'none' : `1px solid ${F.line}`,
                     borderBottom: i < 35 ? `1px solid ${F.line}` : 'none',
-                    background: inMonth ? 'transparent' : 'rgba(0,0,0,0.16)',
+                    background: inMonth ? 'transparent' : 'var(--lt-wash, rgba(0,0,0,0.16))',
                     display: 'flex', flexDirection: 'column', gap: 3,
                   }}
                 >
@@ -243,7 +244,7 @@ export default function Calendar({ onNavigate }: Props) {
                         textAlign: 'left', border: 'none', cursor: 'pointer',
                         fontFamily: 'inherit', borderRadius: 5, padding: '3px 5px',
                         background: e.kind === 'creator'
-                          ? 'rgba(207,247,35,0.12)' : 'rgba(57,135,229,0.14)',
+                          ? 'var(--accent-dim)' : 'rgba(57,135,229,0.14)',
                         color: F.text, fontSize: 11.5, fontWeight: 600,
                         display: 'flex', alignItems: 'center', gap: 4,
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
@@ -258,7 +259,7 @@ export default function Calendar({ onNavigate }: Props) {
 
                   {items.length > 3 && (
                     <span style={{ fontSize: 11, color: F.faint, paddingLeft: 5 }}>
-                      +{items.length - 3} more
+                      {t('+{n} more', { n: items.length - 3 })}
                     </span>
                   )}
                 </div>
@@ -269,8 +270,7 @@ export default function Calendar({ onNavigate }: Props) {
       )}
 
       <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[4]}px 0 0`, lineHeight: 1.6 }}>
-        Built from Next Action Date on creators and brands. Change a date on the record and it
-        moves here. External calendars are not connected yet.
+        {t('Built from Next Action Date on creators and brands. Change a date on the record and it moves here. External calendars are not connected yet.')}
       </p>
     </div>
   );

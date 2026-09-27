@@ -21,6 +21,8 @@
  * CAPTCHA). It does not pretend the check happened.
  */
 
+import { tk } from './i18n';
+
 /** Auth options carrying the token, when there is one. */
 export function captchaOptions(token: string): { captchaToken?: string } {
   return token ? { captchaToken: token } : {};
@@ -32,11 +34,9 @@ export function isCaptchaRefusal(message: string | undefined | null): boolean {
 }
 
 export const CAPTCHA_REFUSED =
-  "The bot check didn't go through, so nothing was sent. It has been reset — wait a "
-  + 'moment and try again. If it will not load, allow challenges.cloudflare.com for '
-  + 'this page, or use Continue with Google.';
+  tk("The bot check didn't go through, so nothing was sent. It has been reset — wait a moment and try again. If it will not load, allow challenges.cloudflare.com for this page, or use Continue with Google.");
 
-export const CAPTCHA_PENDING = 'One moment — the bot check is still running. Try again in a second.';
+export const CAPTCHA_PENDING = tk('One moment — the bot check is still running. Try again in a second.');
 
 /**
  * May the form be submitted yet? Only when there is a token, or when the

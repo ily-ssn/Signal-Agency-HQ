@@ -11,6 +11,7 @@ import { queuesChanged } from '../../lib/admin';
 import { bulkButton } from './adminKit';
 import AliveIcon from '../shared/AliveIcon';
 import RemoveCreator from './RemoveCreator';
+import { HereFaces, announce, useColleagueDid, useOpenRequest } from './presence';
 
 interface Props {
   user: Profile;
@@ -51,14 +52,20 @@ export default function RegistrationApprovals({ user }: Props) {
   const [openId, setOpenId]               = useState<string | null>(null);
   const [removingId, setRemovingId]       = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     const data = await getPendingRegistrations();
     setRegistrations(data);
     setLoading(false);
   }
 
   useEffect(() => { load(); }, []);
+  // A colleague decided something: show it without a refresh.
+  useColleagueDid('registrations', () => { void load(true); });
+  // Their face in the top bar was clicked: open what they have open.
+  useOpenRequest('registrations', !loading, id => {
+    if (registrations.some(r => r.id === id)) { setRemovingId(null); setOpenId(id); }
+  });
 
   async function handleApprove(reg: PendingRegistration) {
     if (!reg.user_id) {
@@ -71,6 +78,7 @@ export default function RegistrationApprovals({ user }: Props) {
     const result = await approveRegistration(reg.id, reg.user_id, user.id);
     if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'approved' } : r));
+      announce('approved', 'registrations', reg.id);
       queuesChanged();
     } else {
       setActionError(`Couldn't approve ${reg.full_name || reg.email}. ${result.reason}`);
@@ -88,6 +96,7 @@ export default function RegistrationApprovals({ user }: Props) {
     const result = await rejectRegistration(reg.id, reg.user_id, user.id, rejectNotes);
     if (result.ok) {
       setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, status: 'rejected', review_notes: rejectNotes } : r));
+      announce('declined', 'registrations', reg.id);
       queuesChanged();
     } else {
       setActionError(`Couldn't reject ${reg.full_name || reg.email}. ${result.reason}`);
@@ -149,7 +158,7 @@ export default function RegistrationApprovals({ user }: Props) {
         </div>
         <motion.button
           whileTap={{ scale: 0.93 }}
-          onClick={load}
+          onClick={() => { void load(); }}
           disabled={loading}
           style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}
         >
@@ -229,7 +238,7 @@ export default function RegistrationApprovals({ user }: Props) {
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
               <span style={{
-                background: filter === tab.key ? 'rgba(255,255,255,0.25)' : 'var(--accent)',
+                background: filter === tab.key ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.25))' : 'var(--accent)',
                 color: 'var(--on-accent)', borderRadius: 999, fontSize: 10, fontWeight: 800,
                 padding: '1px 6px',
               }}>
@@ -303,6 +312,7 @@ export default function RegistrationApprovals({ user }: Props) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{reg.full_name}</span>
+                      <HereFaces page="registrations" record={reg.id} />
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                         style={{ color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}` }}
@@ -394,7 +404,7 @@ export default function RegistrationApprovals({ user }: Props) {
                       userId={reg.user_id ?? null}
                       applicationId={reg.id.startsWith('profile-') ? null : reg.id}
                       staffId={user.id}
-                      onRemoved={() => { setRemovingId(null); void load(); }}
+                      onRemoved={() => { announce('deleted', 'registrations', reg.id); setRemovingId(null); void load(); }}
                       onCancel={() => setRemovingId(null)}
                     />
                   </div>
@@ -422,7 +432,7 @@ export default function RegistrationApprovals({ user }: Props) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 'var(--z-dialog)' }}
+              style={{ position: 'fixed', inset: 0, background: 'var(--lt-scrim, rgba(0,0,0,0.7))', zIndex: 'var(--z-dialog)' }}
               onClick={() => setRejectId(null)}
             />
             <motion.div

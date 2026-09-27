@@ -8,6 +8,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { motionVariants, rise, riseSmall, stagger, inView } from './motion';
+import { t, tk } from '../../lib/i18n';
 
 /**
  * Presentation-only previews of the Signal platform.
@@ -76,7 +77,7 @@ function Panel({
             color: onInk ? 'var(--pub-on-ink-faint)' : 'var(--pub-on-paper-faint)',
           }}
         >
-          Interface preview
+          {t('Interface preview')}
         </span>
       </div>
       {children}
@@ -104,20 +105,20 @@ function Meta({ children, onInk }: { children: ReactNode; onInk: boolean }) {
 const WORKSPACE_ROWS = [
   {
     icon: FileText,
-    title: 'Approve a campaign brief',
-    meta: 'Needs your response',
+    title: tk('Approve a campaign brief'),
+    meta: tk('Needs your response'),
     accent: true,
   },
   {
     icon: CalendarDays,
-    title: 'Deliverable due',
-    meta: 'Scheduled this week',
+    title: tk('Deliverable due'),
+    meta: tk('Scheduled this week'),
     accent: false,
   },
   {
     icon: Wallet,
-    title: 'Payment cleared',
-    meta: 'Visible in Money',
+    title: tk('Payment cleared'),
+    meta: tk('Visible in Money'),
     accent: false,
   },
 ];
@@ -127,7 +128,7 @@ export function WorkspacePreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' }) {
   const prefersReduced = useReducedMotion();
 
   return (
-    <Panel label="Creator workspace" tone={tone}>
+    <Panel label={t('Creator workspace')} tone={tone}>
       <div style={{ padding: '22px 16px 20px' }}>
         <p
           className="pub-display"
@@ -137,9 +138,9 @@ export function WorkspacePreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' }) {
             color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
           }}
         >
-          Today
+          {t('Today')}
         </p>
-        <Meta onInk={onInk}>What needs you, in priority order</Meta>
+        <Meta onInk={onInk}>{t('What needs you, in priority order')}</Meta>
 
         <motion.ul
           variants={motionVariants(stagger(0.08, 0.1), prefersReduced)}
@@ -186,9 +187,9 @@ export function WorkspacePreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' }) {
                       color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
                     }}
                   >
-                    {row.title}
+                    {t(row.title)}
                   </span>
-                  <Meta onInk={onInk}>{row.meta}</Meta>
+                  <Meta onInk={onInk}>{t(row.meta)}</Meta>
                 </span>
               </motion.li>
             );
@@ -205,10 +206,10 @@ export function OpportunityPreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' })
   const onInk = tone === 'ink';
 
   return (
-    <Panel label="Opportunity" tone={tone}>
+    <Panel label={t('Opportunity')} tone={tone}>
       <div style={{ padding: '22px 16px 20px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-          {['Paid partnership', 'Beauty'].map((badge) => (
+          {[t('Paid partnership'), t('Beauty')].map((badge) => (
             <span
               key={badge}
               style={{
@@ -237,9 +238,9 @@ export function OpportunityPreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' })
             color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
           }}
         >
-          Skincare launch
+          {t('Skincare launch')}
           <br />
-          campaign
+          {t('campaign')}
         </p>
 
         <p
@@ -250,17 +251,16 @@ export function OpportunityPreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' })
             color: onInk ? 'var(--pub-on-ink-mute)' : 'var(--pub-on-paper-mute)',
           }}
         >
-          Deliverables, usage rights and exclusivity terms are stated up front —
-          before you say yes.
+          {t('Deliverables, usage rights and exclusivity terms are stated up front — before you say yes.')}
         </p>
 
         <hr className="pub-rule" style={{ marginBottom: 14 }} />
 
         <dl style={{ display: 'grid', gap: 10, margin: 0 }}>
           {[
-            ['Deliverables', '2 × in-feed, 1 × story'],
-            ['Usage rights', 'Organic, 3 months'],
-            ['Exclusivity', 'Category, 30 days'],
+            [t('Deliverables'), t('2 × in-feed, 1 × story')],
+            [t('Usage rights'), t('Organic, 3 months')],
+            [t('Exclusivity'), t('Category, 30 days')],
           ].map(([term, value]) => (
             <div
               key={term}
@@ -291,9 +291,9 @@ export function OpportunityPreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' })
 // ── Brand-side approval ────────────────────────────────────────────────────
 
 const APPROVAL_ROWS = [
-  { label: 'Concept', state: 'Approved', done: true },
-  { label: 'Draft content', state: 'In review', done: false },
-  { label: 'Final cut', state: 'Not started', done: false },
+  { label: tk('Concept'), state: tk('Approved'), done: true },
+  { label: tk('Draft content'), state: tk('In review'), done: false },
+  { label: tk('Final cut'), state: tk('Not started'), done: false },
 ];
 
 export function ApprovalPreview({ tone = 'paper' }: { tone?: 'ink' | 'paper' }) {
@@ -301,7 +301,7 @@ export function ApprovalPreview({ tone = 'paper' }: { tone?: 'ink' | 'paper' }) 
   const prefersReduced = useReducedMotion();
 
   return (
-    <Panel label="Content approval" tone={tone}>
+    <Panel label={t('Content approval')} tone={tone}>
       <div style={{ padding: '22px 16px 20px' }}>
         <p
           className="pub-display"
@@ -311,9 +311,9 @@ export function ApprovalPreview({ tone = 'paper' }: { tone?: 'ink' | 'paper' }) 
             color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
           }}
         >
-          Review queue
+          {t('Review queue')}
         </p>
-        <Meta onInk={onInk}>One thread per deliverable</Meta>
+        <Meta onInk={onInk}>{t('One thread per deliverable')}</Meta>
 
         <motion.ul
           variants={motionVariants(stagger(0.08, 0.1), prefersReduced)}
@@ -363,9 +363,9 @@ export function ApprovalPreview({ tone = 'paper' }: { tone?: 'ink' | 'paper' }) 
                   color: onInk ? 'var(--pub-on-ink)' : 'var(--pub-on-paper)',
                 }}
               >
-                {row.label}
+                {t(row.label)}
               </span>
-              <Meta onInk={onInk}>{row.state}</Meta>
+              <Meta onInk={onInk}>{t(row.state)}</Meta>
             </motion.li>
           ))}
         </motion.ul>
@@ -389,7 +389,7 @@ export function PlatformCollage() {
         className="pub-rail"
         tabIndex={0}
         role="region"
-        aria-label="Signal platform interface previews"
+        aria-label={t('Signal platform interface previews')}
         variants={motionVariants(stagger(0.1), prefersReduced)}
         initial="hidden"
         whileInView="show"
@@ -405,7 +405,7 @@ export function PlatformCollage() {
           <ApprovalPreview tone="ink" />
         </motion.div>
       </motion.div>
-      <p className="pub-rail-hint">Scroll for more of the platform &rarr;</p>
+      <p className="pub-rail-hint">{t('Scroll for more of the platform →')}</p>
     </>
   );
 }

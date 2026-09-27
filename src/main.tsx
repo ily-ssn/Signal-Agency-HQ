@@ -1,5 +1,6 @@
 import {StrictMode} from 'react';
 import { applyCachedAppearance } from './lib/appearance';
+import { initialLanguage, setLanguage } from './lib/i18n';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
@@ -40,7 +41,10 @@ try {
   }
 } catch { /* storage blocked — fall back to the default theme */ }
 
-createRoot(document.getElementById('root')!).render(
+// The interface language: the one picked on this device before, else the
+// browser's. Loaded before the first paint so nobody sees a flash of English.
+// (remember=false: a browser guess is not a choice.)
+void setLanguage(initialLanguage(), false).finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
@@ -51,7 +55,7 @@ createRoot(document.getElementById('root')!).render(
     <Toaster />
     <ConnectionBanner />
   </StrictMode>,
-);
+));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

@@ -18,6 +18,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import type { Profile } from '../../types';
+import { t, tk } from '../../lib/i18n';
 
 interface Props {
   user: Profile;
@@ -35,7 +36,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         width: 44,
         height: 26,
         borderRadius: 13,
-        background: on ? 'var(--success)' : 'rgba(255,255,255,0.12)',
+        background: on ? 'var(--success)' : 'var(--lt-track, rgba(255,255,255,0.12))',
         position: 'relative',
         transition: 'background 0.2s',
         border: 'none',
@@ -63,22 +64,22 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 
 // ── Creator notification categories ──────────────────────────────────────────
 const CREATOR_CATEGORIES = [
-  { key: 'new_deal_offer',    label: 'New deal offer',    Icon: Tag },
-  { key: 'deal_accepted',     label: 'Deal accepted',     Icon: CheckCircle },
-  { key: 'brief_delivered',   label: 'Brief delivered',   Icon: FileText },
-  { key: 'payment_received',  label: 'Payment received',  Icon: DollarSign },
-  { key: 'community_reply',   label: 'Community reply',   Icon: MessageCircle },
-  { key: 'weekly_summary',    label: 'Weekly summary',    Icon: BarChart2 },
+  { key: 'new_deal_offer',    label: tk('New deal offer'),    Icon: Tag },
+  { key: 'deal_accepted',     label: tk('Deal accepted'),     Icon: CheckCircle },
+  { key: 'brief_delivered',   label: tk('Brief delivered'),   Icon: FileText },
+  { key: 'payment_received',  label: tk('Payment received'),  Icon: DollarSign },
+  { key: 'community_reply',   label: tk('Community reply'),   Icon: MessageCircle },
+  { key: 'weekly_summary',    label: tk('Weekly summary'),    Icon: BarChart2 },
 ] as const;
 
 // ── Agency notification categories ───────────────────────────────────────────
 const AGENCY_CATEGORIES = [
-  { key: 'new_creator_submission', label: 'New creator submission', Icon: UserPlus },
-  { key: 'deal_stage_change',      label: 'Deal stage change',      Icon: GitBranch },
-  { key: 'brand_message',          label: 'Brand message',          Icon: Mail },
-  { key: 'payment_processed',      label: 'Payment processed',      Icon: CreditCard },
-  { key: 'creator_went_live',      label: 'Creator went live',      Icon: Radio },
-  { key: 'daily_digest',           label: 'Daily digest',           Icon: CalendarDays },
+  { key: 'new_creator_submission', label: tk('New creator submission'), Icon: UserPlus },
+  { key: 'deal_stage_change',      label: tk('Deal stage change'),      Icon: GitBranch },
+  { key: 'brand_message',          label: tk('Brand message'),          Icon: Mail },
+  { key: 'payment_processed',      label: tk('Payment processed'),      Icon: CreditCard },
+  { key: 'creator_went_live',      label: tk('Creator went live'),      Icon: Radio },
+  { key: 'daily_digest',           label: tk('Daily digest'),           Icon: CalendarDays },
 ] as const;
 
 type CreatorKey = typeof CREATOR_CATEGORIES[number]['key'];
@@ -125,10 +126,10 @@ export default function PushNotificationSetup({ user }: Props) {
       {/* Header */}
       <div style={{ marginBottom: 24 }}>
         <h1 className="syne" style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-          Notifications
+          {t('Notifications')}
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginTop: 4 }}>
-          Control which alerts you receive
+          {t('Control which alerts you receive')}
         </p>
       </div>
 
@@ -159,14 +160,14 @@ export default function PushNotificationSetup({ user }: Props) {
                     flexShrink: 0,
                   }}
                 >
-                  <BellRing size={20} color="var(--accent)" />
+                  <BellRing size={20} color="var(--accent-text)" />
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ color: 'var(--text-primary)', fontSize: 15, fontWeight: 600, margin: '0 0 3px' }}>
-                    Enable push notifications
+                    {t('Enable push notifications')}
                   </p>
                   <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: '0 0 14px', lineHeight: 1.5 }}>
-                    Get real-time alerts even when the app is closed
+                    {t('Get real-time alerts even when the app is closed')}
                   </p>
                   <button
                     className="pressable"
@@ -183,7 +184,7 @@ export default function PushNotificationSetup({ user }: Props) {
                       justifyContent: 'center',
                     }}
                   >
-                    <span className="syne" style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>Enable</span>
+                    <span className="syne" style={{ color: 'var(--lt-ink, #fff)', fontSize: 14, fontWeight: 700 }}>{t('Enable')}</span>
                   </button>
                 </div>
               </div>
@@ -216,7 +217,7 @@ export default function PushNotificationSetup({ user }: Props) {
             >
               <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0 }} />
               <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0, lineHeight: 1.5 }}>
-                Push notifications are blocked. Enable them in your browser settings.
+                {t('Push notifications are blocked. Enable them in your browser settings.')}
               </p>
             </div>
           </motion.div>
@@ -255,7 +256,7 @@ export default function PushNotificationSetup({ user }: Props) {
                 }}
               />
               <span style={{ color: 'var(--success)', fontSize: 13, fontWeight: 500 }}>
-                Push notifications active
+                {t('Push notifications active')}
               </span>
             </div>
           </motion.div>
@@ -264,7 +265,7 @@ export default function PushNotificationSetup({ user }: Props) {
 
       {/* In-app notifications */}
       <div style={{ marginBottom: 28 }}>
-        <p className="ios-section-header" style={{ marginBottom: 10 }}>IN-APP</p>
+        <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('IN-APP')}</p>
         <div className="glass-card card-border" style={{ borderRadius: 14, overflow: 'hidden' }}>
           {categories.map(({ key, label, Icon }, idx) => {
             const on = isCreator
@@ -306,10 +307,10 @@ export default function PushNotificationSetup({ user }: Props) {
                         transition: 'background 0.2s',
                       }}
                     >
-                      <Icon size={16} color={on ? 'var(--accent)' : 'var(--text-faint)'} />
+                      <Icon size={16} color={on ? 'var(--accent-text)' : 'var(--text-faint)'} />
                     </div>
                     <span style={{ color: 'var(--text-primary)', fontSize: 14, fontWeight: 500 }}>
-                      {label}
+                      {t(label)}
                     </span>
                   </div>
                   <Toggle on={on} onToggle={handleToggle} />
@@ -322,9 +323,9 @@ export default function PushNotificationSetup({ user }: Props) {
 
       {/* Email digest */}
       <div style={{ marginBottom: 28 }}>
-        <p className="ios-section-header" style={{ marginBottom: 10 }}>EMAIL</p>
+        <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('EMAIL')}</p>
         <div className="glass-card card-border" style={{ borderRadius: 14, padding: '14px 16px' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 10px' }}>Digest frequency</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 10px' }}>{t('Digest frequency')}</p>
           <div style={{ display: 'flex', gap: 8 }}>
             {(['none', 'daily', 'weekly'] as EmailFreq[]).map((freq) => (
               <button
@@ -343,14 +344,14 @@ export default function PushNotificationSetup({ user }: Props) {
               >
                 <span
                   style={{
-                    color: emailFreq === freq ? '#fff' : 'var(--text-secondary)',
+                    color: emailFreq === freq ? 'var(--lt-ink, #fff)' : 'var(--text-secondary)',
                     fontSize: 13,
                     fontWeight: emailFreq === freq ? 600 : 400,
                     transition: 'color 0.18s',
                     textTransform: 'capitalize',
                   }}
                 >
-                  {freq === 'none' ? 'None' : freq.charAt(0).toUpperCase() + freq.slice(1)}
+                  {freq === 'none' ? t('None') : freq === 'daily' ? t('Daily') : t('Weekly')}
                 </span>
               </button>
             ))}
@@ -360,7 +361,7 @@ export default function PushNotificationSetup({ user }: Props) {
 
       {/* Quiet hours */}
       <div style={{ marginBottom: 28 }}>
-        <p className="ios-section-header" style={{ marginBottom: 10 }}>QUIET HOURS</p>
+        <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('QUIET HOURS')}</p>
         <div className="glass-card card-border" style={{ borderRadius: 14, overflow: 'hidden' }}>
           {/* Toggle row */}
           <div
@@ -373,9 +374,9 @@ export default function PushNotificationSetup({ user }: Props) {
             }}
           >
             <div>
-              <p style={{ color: 'var(--text-primary)', fontSize: 15, margin: 0 }}>Enable quiet hours</p>
+              <p style={{ color: 'var(--text-primary)', fontSize: 15, margin: 0 }}>{t('Enable quiet hours')}</p>
               <p style={{ color: 'var(--text-faint)', fontSize: 12, margin: '2px 0 0' }}>
-                Pause notifications during set times
+                {t('Pause notifications during set times')}
               </p>
             </div>
             <Toggle on={quietHours} onToggle={() => setQuietHours(v => !v)} />
@@ -394,7 +395,7 @@ export default function PushNotificationSetup({ user }: Props) {
                 <div style={{ height: 1, background: 'var(--border)', margin: '0 16px' }} />
                 <div style={{ padding: '14px 16px', display: 'flex', gap: 16 }}>
                   <div style={{ flex: 1 }}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 6px' }}>From</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 6px' }}>{t('From')}</p>
                     <input
                       type="time"
                       value={quietFrom}
@@ -409,12 +410,12 @@ export default function PushNotificationSetup({ user }: Props) {
                         fontSize: 14,
                         fontFamily: 'inherit',
                         outline: 'none',
-                        colorScheme: 'dark',
+                        colorScheme: 'var(--lt-scheme, dark)' as React.CSSProperties['colorScheme'],
                       }}
                     />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 6px' }}>To</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 6px' }}>{t('To')}</p>
                     <input
                       type="time"
                       value={quietTo}
@@ -429,7 +430,7 @@ export default function PushNotificationSetup({ user }: Props) {
                         fontSize: 14,
                         fontFamily: 'inherit',
                         outline: 'none',
-                        colorScheme: 'dark',
+                        colorScheme: 'var(--lt-scheme, dark)' as React.CSSProperties['colorScheme'],
                       }}
                     />
                   </div>
@@ -453,7 +454,7 @@ export default function PushNotificationSetup({ user }: Props) {
         >
           <BellOff size={14} color="var(--text-faint)" />
           <span style={{ color: 'var(--text-faint)', fontSize: 12 }}>
-            In-app alerts still work while the app is open
+            {t('In-app alerts still work while the app is open')}
           </span>
         </div>
       )}

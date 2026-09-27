@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import EditorialImage, { ASSETS } from './EditorialImage';
 import type { EditorialAsset } from './EditorialImage';
 import { motionVariants, rise, riseSmall, stagger, inView } from './motion';
+import { t } from '../../lib/i18n';
 
 /**
  * Signal — creator wall.
@@ -102,7 +103,7 @@ function Tile({ tile, sizes }: { tile: WallTile; sizes: string }) {
         sizes={sizes}
         ratio="3 / 4"
         position={tile.position}
-        alt={ASSETS[tile.asset].alt}
+        alt={t(ASSETS[tile.asset].alt)}
       />
     </figure>
   );
@@ -110,7 +111,7 @@ function Tile({ tile, sizes }: { tile: WallTile; sizes: string }) {
 
 export default function CreatorWall({
   tiles = EDITORIAL_WALL,
-  kicker = 'Creator culture',
+  kicker = t('Creator culture'),
   title,
   lede,
 }: {
@@ -152,9 +153,9 @@ export default function CreatorWall({
           >
             {title ?? (
               <>
-                The work happens
+                {t('The work happens')}
                 <br />
-                in front of a camera.
+                {t('in front of a camera.')}
               </>
             )}
           </motion.h2>
@@ -166,7 +167,7 @@ export default function CreatorWall({
             {/* "built for", not "works with": Signal has no signed roster
                 yet, and the second phrasing would claim one. */}
             {lede ??
-              'Signal is built for creators across fashion, beauty, lifestyle and sport — the people making the content brands want to be part of.'}
+              t('Signal is built for creators across fashion, beauty, lifestyle and sport — the people making the content brands want to be part of.')}
           </motion.p>
         </motion.div>
 
@@ -192,7 +193,7 @@ export default function CreatorWall({
             derived rather than hand-written so it cannot be forgotten. */}
         {hasEditorial && (
           <p className="wall-note">
-            Editorial imagery. The people shown are not represented by Signal.
+            {t('Editorial imagery. The people shown are not represented by Signal.')}
           </p>
         )}
       </div>

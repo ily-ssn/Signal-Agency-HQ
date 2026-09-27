@@ -10,6 +10,7 @@ import {
 import type { Profile, AppNotification } from '../../types';
 import { isAppPage, type AppPage } from '../../lib/router';
 import { PageSkeleton } from './ui';
+import { t, tk } from '../../lib/i18n';
 import {
   getNotifications, subscribeToNotifications,
   markNotificationsRead, deleteNotifications,
@@ -44,11 +45,11 @@ function timeAgo(isoString: string): string {
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
 
-  if (diffSec < 60) return 'just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHr < 24) return `${diffHr}h ago`;
-  if (diffDay === 1) return 'yesterday';
-  if (diffDay < 7) return `${diffDay}d ago`;
+  if (diffSec < 60) return t('just now');
+  if (diffMin < 60) return t('{n}m ago', { n: diffMin });
+  if (diffHr < 24) return t('{n}h ago', { n: diffHr });
+  if (diffDay === 1) return t('yesterday');
+  if (diffDay < 7) return t('{n}d ago', { n: diffDay });
   return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
@@ -60,10 +61,10 @@ function getDateGroup(isoString: string): string {
   const yesterdayStart = new Date(todayStart.getTime() - 86400000);
   const weekStart = new Date(todayStart.getTime() - 6 * 86400000);
 
-  if (then >= todayStart) return 'Today';
-  if (then >= yesterdayStart) return 'Yesterday';
-  if (then >= weekStart) return 'This Week';
-  return 'Earlier';
+  if (then >= todayStart) return tk('Today');
+  if (then >= yesterdayStart) return tk('Yesterday');
+  if (then >= weekStart) return tk('This Week');
+  return tk('Earlier');
 }
 
 function isThisWeek(isoString: string): boolean {
@@ -95,7 +96,9 @@ function AvatarCircle({ title, type }: { title: string; type: AppNotification['t
       width: 46, height: 46, borderRadius: '50%', flexShrink: 0,
       background: GRADIENTS[type] ?? GRADIENTS.info,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      color: '#fff', fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em',
+      // White on acid is ~1.2:1; on paper the acid avatars take ink.
+      color: ['deal', 'content', 'growth'].includes(type) ? 'var(--lt-ink, #fff)' : '#fff',
+      fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em',
     }}>
       {title.trim().charAt(0).toUpperCase()}
     </div>
@@ -144,7 +147,7 @@ function NotificationRow({
         position: 'relative',
         transition: 'background 0.12s',
       }}
-      whileHover={{ background: 'rgba(255,255,255,0.03)' }}
+      whileHover={{ background: 'var(--lt-wash, rgba(255,255,255,0.03))' }}
     >
       {/* Icon */}
       <AvatarCircle title={title} type={type} />
@@ -160,7 +163,7 @@ function NotificationRow({
               border: '1px solid rgba(240,68,56,0.22)', borderRadius: 99,
               padding: '1px 7px', flexShrink: 0,
             }}>
-              URGENT
+              {t('URGENT')}
             </span>
           )}
           <p style={{
@@ -210,7 +213,7 @@ function NotificationRow({
               marginTop: 7, padding: '3px 12px', borderRadius: 99,
               fontSize: 12, fontWeight: 600,
               background: 'var(--accent-dim)', color: 'var(--accent-text)',
-              border: '1px solid rgba(207,247,35,0.28)', cursor: 'pointer',
+              border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.28))', cursor: 'pointer',
             }}
           >
             {action_label} →
@@ -238,7 +241,7 @@ function NotificationRow({
           }}
           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; (e.currentTarget as HTMLButtonElement).style.background = 'var(--bg-elevated)'; }}
           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; (e.currentTarget as HTMLButtonElement).style.background = 'none'; }}
-          aria-label="Dismiss"
+          aria-label={t('Dismiss')}
         >
           <X size={12} />
         </button>
@@ -261,7 +264,7 @@ function DateGroupHeader({ label }: { label: string }) {
         color: 'var(--text-faint)',
       }}
     >
-      {label}
+      {t(label)}
     </div>
   );
 }
@@ -307,7 +310,7 @@ function EmptyNotifications() {
           textAlign: 'center',
         }}
       >
-        You&#39;re all set — no notifications
+        {t('You\'re all set — no notifications')}
       </p>
     </motion.div>
   );
@@ -407,7 +410,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
     const snapshot = notifications;
     if (snapshot.length === 0) return;
     setNotifications([]);
-    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+    withUndo(snapshot.length === 1 ? t('Cleared {n} notification', { n: snapshot.length }) : t('Cleared {n} notifications', { n: snapshot.length }), async () => {
       const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
       if (ids.length && !(await deleteNotifications(user.id, ids))) setNotifications(snapshot);
       else onChanged?.();
@@ -436,11 +439,11 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             margin: 0, fontSize: 26, fontWeight: 800,
             color: 'var(--text-primary)', letterSpacing: '-0.03em',
           }}>
-            Your notifications
+            {t('Your notifications')}
           </h1>
           {unreadCount > 0 && (
             <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-faint)' }}>
-              {unreadCount} unread
+              {t('{n} unread', { n: unreadCount })}
             </p>
           )}
         </div>
@@ -459,7 +462,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             }}
           >
             <CheckCircle size={14} strokeWidth={2} />
-            Mark all as read
+            {t('Mark all as read')}
           </button>
           <button
             onClick={clearAll}
@@ -471,7 +474,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               cursor: !hasAny ? 'default' : 'pointer',
             }}
           >
-            Clear all
+            {t('Clear all')}
           </button>
         </div>
       </div>
@@ -479,14 +482,14 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
       {/* ── Pill tabs with counts ── */}
       <div style={{ display: 'flex', gap: 6, paddingBottom: 24, flexWrap: 'wrap' }}>
         {([
-          { id: 'all' as FilterTab, label: 'All', count: notifications.length },
-          { id: 'deal' as FilterTab, label: 'Deals', count: notifications.filter(n => n.type === 'deal').length },
-          { id: 'payment' as FilterTab, label: 'Payments', count: notifications.filter(n => n.type === 'payment').length },
-          { id: 'content' as FilterTab, label: 'Content', count: notifications.filter(n => n.type === 'content').length },
-          { id: 'training' as FilterTab, label: 'Training', count: notifications.filter(n => n.type === 'training').length },
-          { id: 'growth' as FilterTab, label: 'Growth', count: notifications.filter(n => n.type === 'growth').length },
-          { id: 'warning' as FilterTab, label: 'Warnings', count: notifications.filter(n => n.type === 'warning').length },
-        ] as { id: FilterTab; label: string; count: number }[]).filter(t => t.id === 'all' || t.count > 0).map(tab => {
+          { id: 'all' as FilterTab, label: tk('All'), count: notifications.length },
+          { id: 'deal' as FilterTab, label: tk('Deals'), count: notifications.filter(n => n.type === 'deal').length },
+          { id: 'payment' as FilterTab, label: tk('Payments'), count: notifications.filter(n => n.type === 'payment').length },
+          { id: 'content' as FilterTab, label: tk('Content'), count: notifications.filter(n => n.type === 'content').length },
+          { id: 'training' as FilterTab, label: tk('Training'), count: notifications.filter(n => n.type === 'training').length },
+          { id: 'growth' as FilterTab, label: tk('Growth'), count: notifications.filter(n => n.type === 'growth').length },
+          { id: 'warning' as FilterTab, label: tk('Warnings'), count: notifications.filter(n => n.type === 'warning').length },
+        ] as { id: FilterTab; label: string; count: number }[]).filter(x => x.id === 'all' || x.count > 0).map(tab => {
           const isActive = activeTab === tab.id && !unreadOnly;
           return (
             <button
@@ -502,12 +505,12 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
               }}
             >
-              {tab.label}
+              {t(tab.label)}
               {tab.count > 0 && (
                 <span style={{
                   fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
-                  background: isActive ? 'rgba(255,255,255,0.22)' : 'var(--bg-elevated)',
-                  color: isActive ? '#fff' : 'var(--text-faint)',
+                  background: isActive ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.22))' : 'var(--bg-elevated)',
+                  color: isActive ? 'var(--lt-ink, #fff)' : 'var(--text-faint)',
                 }}>
                   {tab.count}
                 </span>
@@ -527,12 +530,12 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             display: 'flex', alignItems: 'center', gap: 6, transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
           }}
         >
-          Unread
+          {t('Unread')}
           {unreadCount > 0 && (
             <span style={{
               fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
-              background: unreadOnly ? 'rgba(255,255,255,0.22)' : 'var(--bg-elevated)',
-              color: unreadOnly ? '#fff' : 'var(--text-faint)',
+              background: unreadOnly ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.22))' : 'var(--bg-elevated)',
+              color: unreadOnly ? 'var(--lt-ink, #fff)' : 'var(--text-faint)',
             }}>
               {unreadCount}
             </span>
@@ -617,7 +620,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               }}
             >
               <ChevronDown size={14} />
-              Load more
+              {t('Load more')}
             </button>
           </motion.div>
         )}

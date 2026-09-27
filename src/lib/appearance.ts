@@ -1,39 +1,18 @@
 /**
- * Your own look: an accent colour and a font for your dashboard, so it
- * doesn't look the same for everyone. Saved on your account (057:
- * profiles.ui_prefs) and cached on the device so it paints before sign-in
- * finishes.
+ * The dashboard's own look stays Signal's: dark or light, and one of two
+ * fonts. (Personal colours belong on the media kit — the page brands see —
+ * not on the dashboard; see lib/kitStyle.) Saved on the account (057/058:
+ * profiles.ui_prefs.font) and cached on the device so it paints before
+ * sign-in finishes.
  *
- * Every accent is made SAFE automatically: the text on an accent button is
- * black or white by contrast, and accent-coloured text is darkened on the
- * light theme / lightened on the dark one until it reads (WCAG AA, 4.5:1).
- * So no choice can make the dashboard unreadable.
+ * The colour maths below is shared with the media kit: any brand colour is
+ * made readable automatically (WCAG AA, 4.5:1).
  */
-export interface Appearance { accent?: string | null; font?: string | null }
-
-export const ACCENTS: { id: string; label: string; hex: string }[] = [
-  { id: 'signal', label: 'Signal lime', hex: '#cff723' },
-  { id: 'coral', label: 'Coral', hex: '#ff7a59' },
-  { id: 'rose', label: 'Rose', hex: '#ff5d8f' },
-  { id: 'violet', label: 'Violet', hex: '#9b7bff' },
-  { id: 'sky', label: 'Sky', hex: '#38bdf8' },
-  { id: 'mint', label: 'Mint', hex: '#34d399' },
-  { id: 'amber', label: 'Amber', hex: '#fbbf24' },
-  { id: 'ocean', label: 'Ocean', hex: '#2563eb' },
-  { id: 'berry', label: 'Berry', hex: '#c026d3' },
-  { id: 'sand', label: 'Sand', hex: '#e7c9a0' },
-];
+export interface Appearance { accent?: string | null; font?: string | null; lang?: string | null }
 
 export const FONTS: { id: string; label: string; stack: string; google?: string }[] = [
-  { id: 'montserrat', label: 'Montserrat (Signal)', stack: "'Montserrat', system-ui, -apple-system, sans-serif" },
+  { id: 'montserrat', label: 'Montserrat', stack: "'Montserrat', system-ui, -apple-system, sans-serif" },
   { id: 'inter', label: 'Inter', stack: "'Inter', system-ui, sans-serif", google: 'Inter:wght@400;500;600;700;800' },
-  { id: 'dm-sans', label: 'DM Sans', stack: "'DM Sans', system-ui, sans-serif", google: 'DM+Sans:wght@400;500;600;700;800' },
-  { id: 'manrope', label: 'Manrope', stack: "'Manrope', system-ui, sans-serif", google: 'Manrope:wght@400;500;600;700;800' },
-  { id: 'poppins', label: 'Poppins', stack: "'Poppins', system-ui, sans-serif", google: 'Poppins:wght@400;500;600;700;800' },
-  { id: 'space-grotesk', label: 'Space Grotesk', stack: "'Space Grotesk', system-ui, sans-serif", google: 'Space+Grotesk:wght@400;500;600;700' },
-  { id: 'nunito', label: 'Nunito (rounded)', stack: "'Nunito', system-ui, sans-serif", google: 'Nunito:wght@400;600;700;800' },
-  { id: 'lora', label: 'Lora (serif)', stack: "'Lora', Georgia, serif", google: 'Lora:wght@400;500;600;700' },
-  { id: 'system', label: 'Your device’s font', stack: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
 ];
 
 // ── Colour maths (sRGB → WCAG relative luminance) ────────────────────────────
@@ -84,13 +63,8 @@ export function accentVars(hex: string, theme: 'light' | 'dark'): Record<string,
 // ── Applying it ──────────────────────────────────────────────────────────────
 const CACHE = 'signal_appearance';
 let current: Appearance = {};
-let observer: MutationObserver | null = null;
 
-function theme(): 'light' | 'dark' {
-  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-}
-
-function loadFont(f: (typeof FONTS)[number]) {
+export function loadFont(f: (typeof FONTS)[number]) {
   if (!f.google || document.getElementById(`font-${f.id}`)) return;
   const l = document.createElement('link');
   l.id = `font-${f.id}`; l.rel = 'stylesheet';
@@ -101,21 +75,15 @@ function loadFont(f: (typeof FONTS)[number]) {
 function paint() {
   const root = document.documentElement.style;
   for (const k of ['--accent', '--on-accent', '--accent-dim', '--accent-text', '--font-body']) root.removeProperty(k);
-  const hex = current.accent && parseHex(current.accent) ? current.accent : null;
-  if (hex && hex.toLowerCase() !== '#cff723') for (const [k, v] of Object.entries(accentVars(hex, theme()))) root.setProperty(k, v);
   const f = FONTS.find(x => x.id === current.font);
   if (f && f.id !== 'montserrat') { loadFont(f); root.setProperty('--font-body', f.stack); }
 }
 
-/** Apply (and remember on this device). Re-applies when light/dark changes. */
+/** Apply (and remember on this device). */
 export function applyAppearance(a: Appearance | null | undefined): void {
-  current = { accent: a?.accent ?? null, font: a?.font ?? null };
+  current = { font: a?.font ?? null };
   try { localStorage.setItem(CACHE, JSON.stringify(current)); } catch { /* private mode */ }
   paint();
-  if (!observer && typeof MutationObserver !== 'undefined') {
-    observer = new MutationObserver(paint);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  }
 }
 
 /** On load, before the profile arrives: last look used on this device. */

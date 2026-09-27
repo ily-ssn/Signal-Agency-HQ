@@ -15,6 +15,7 @@
 import type {
   Deal, Opportunity, Brief, ContentApproval, Profile,
 } from '../types';
+import { t } from './i18n';
 
 // ── Output shapes ─────────────────────────────────────────────
 
@@ -69,19 +70,19 @@ function daysUntil(dateStr: string | null | undefined, now: Date): number | null
 export function dueLabel(dateStr: string | null | undefined, now: Date): string | undefined {
   const days = daysUntil(dateStr, now);
   if (days === null) return undefined;
-  if (days < -1) return `Overdue by ${-days} days`;
-  if (days === -1) return 'Overdue by 1 day';
-  if (days === 0) return 'Due today';
-  if (days === 1) return 'Due tomorrow';
-  if (days <= 7) return `Due in ${days} days`;
+  if (days < -1) return t('Overdue by {n} days', { n: -days });
+  if (days === -1) return t('Overdue by 1 day');
+  if (days === 0) return t('Due today');
+  if (days === 1) return t('Due tomorrow');
+  if (days <= 7) return t('Due in {n} days', { n: days });
   const d = new Date(dateStr as string);
-  return `Due ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  return t('Due {date}', { date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) });
 }
 
 function shortDate(d: Date, now: Date): string {
   const days = daysUntil(d.toISOString(), now);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
+  if (days === 0) return t('Today');
+  if (days === 1) return t('Tomorrow');
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
@@ -103,11 +104,11 @@ function fromRevisions(approvals: ContentApproval[], briefs: Brief[], now: Date)
         // Revisions block the whole campaign — always near the top,
         // and older unanswered revisions climb higher.
         urgency: 100 + Math.min(10, -ageDays),
-        eyebrow: 'Revision requested',
-        headline: brief?.title ?? 'Campaign content',
-        detail: a.feedback ? `“${a.feedback.slice(0, 90)}${a.feedback.length > 90 ? '…' : ''}”` : 'The brand requested changes to your draft',
-        dueLabel: 'Respond as soon as you can',
-        cta: { label: 'Review feedback', page: 'deals' },
+        eyebrow: t('Revision requested'),
+        headline: brief?.title ?? t('Campaign content'),
+        detail: a.feedback ? `“${a.feedback.slice(0, 90)}${a.feedback.length > 90 ? '…' : ''}”` : t('The brand requested changes to your draft'),
+        dueLabel: t('Respond as soon as you can'),
+        cta: { label: t('Review feedback'), page: 'deals' },
       };
     });
 }
@@ -129,11 +130,11 @@ function fromBriefs(briefs: Brief[], now: Date): NextAction[] {
       return {
         kind: 'upload' as const,
         urgency,
-        eyebrow: 'Upload draft',
+        eyebrow: t('Upload draft'),
         headline: b.title,
         detail: b.deliverables?.length ? b.deliverables.slice(0, 2).join(' · ') : undefined,
         dueLabel: dueLabel(b.deadline, now),
-        cta: { label: 'Upload draft', page: 'deals' },
+        cta: { label: t('Upload draft'), page: 'deals' },
       };
     });
 }
@@ -145,10 +146,10 @@ function fromDeals(deals: Deal[], now: Date): NextAction[] {
       out.push({
         kind: 'agreement',
         urgency: 80,
-        eyebrow: 'Sign agreement',
+        eyebrow: t('Sign agreement'),
         headline: `${d.brand_name} — ${d.title}`,
-        detail: 'Campaign agreement awaiting your signature',
-        cta: { label: 'Review agreement', page: 'deals' },
+        detail: t('Campaign agreement awaiting your signature'),
+        cta: { label: t('Review agreement'), page: 'deals' },
       });
     }
     if (d.stage === 'brief_delivered') {
@@ -156,11 +157,11 @@ function fromDeals(deals: Deal[], now: Date): NextAction[] {
       out.push({
         kind: 'upload',
         urgency: days === null ? 50 : days < 0 ? 94 : days <= 1 ? 84 : days <= 3 ? 68 : 52,
-        eyebrow: 'Content due',
+        eyebrow: t('Content due'),
         headline: `${d.brand_name} — ${d.title}`,
         detail: d.deliverables || undefined,
         dueLabel: dueLabel(d.deadline, now),
-        cta: { label: 'Open campaign', page: 'deals' },
+        cta: { label: t('Open campaign'), page: 'deals' },
       });
     }
     // payment_pending / content_live are awaiting Signal or the platform,
@@ -179,14 +180,14 @@ function fromOpportunities(opps: Opportunity[], now: Date): NextAction[] {
     out.push({
       kind: 'opportunity',
       urgency: expiring ? 64 : 38,
-      eyebrow: o.is_invited ? 'You were invited' : 'New opportunity',
+      eyebrow: o.is_invited ? t('You were invited') : t('New opportunity'),
       headline: `${o.brand_name} — ${o.title}`,
       detail: o.platform !== 'multi' ? o.platform : undefined,
       dueLabel: days === null ? undefined
-        : days === 0 ? 'Respond today'
-        : days === 1 ? 'Respond by tomorrow'
-        : `Respond within ${days} days`,
-      cta: { label: 'View opportunity', page: 'opportunities' },
+        : days === 0 ? t('Respond today')
+        : days === 1 ? t('Respond by tomorrow')
+        : t('Respond within {n} days', { n: days }),
+      cta: { label: t('View opportunity'), page: 'opportunities' },
     });
   }
   return out;
@@ -198,10 +199,10 @@ function fromProfile(profile: Profile): NextAction[] {
   return [{
     kind: 'profile',
     urgency: 30,
-    eyebrow: 'Complete your profile',
-    headline: 'Add your social handles',
-    detail: 'Brands can’t match you to campaigns without them',
-    cta: { label: 'Complete profile', page: 'settings' },
+    eyebrow: t('Complete your profile'),
+    headline: t('Add your social handles'),
+    detail: t('Brands can’t match you to campaigns without them'),
+    cta: { label: t('Complete profile'), page: 'settings' },
   }];
 }
 
@@ -240,7 +241,7 @@ export function deriveUpcoming(input: PriorityInput, limit = 5): TimelineItem[] 
     if (b.status !== 'sent' || !b.deadline) continue;
     const d = new Date(b.deadline);
     if ((daysUntil(b.deadline, now) ?? -1) < 0) continue;
-    items.push({ date: d, dateLabel: shortDate(d, now), label: `Draft due — ${b.title}`, kind: 'deliverable', page: 'deals' });
+    items.push({ date: d, dateLabel: shortDate(d, now), label: t('Draft due — {title}', { title: b.title }), kind: 'deliverable', page: 'deals' });
   }
   for (const deal of input.deals) {
     if (!ACTIVE_DEAL_STAGES.has(deal.stage) || !deal.deadline) continue;
@@ -252,7 +253,7 @@ export function deriveUpcoming(input: PriorityInput, limit = 5): TimelineItem[] 
     if (o.has_expressed_interest) continue;
     if ((daysUntil(o.deadline, now) ?? -1) < 0) continue;
     const d = new Date(o.deadline);
-    items.push({ date: d, dateLabel: shortDate(d, now), label: `Opportunity closes — ${o.brand_name}`, kind: 'opportunity', page: 'opportunities' });
+    items.push({ date: d, dateLabel: shortDate(d, now), label: t('Opportunity closes — {brand}', { brand: o.brand_name }), kind: 'opportunity', page: 'opportunities' });
   }
 
   return items.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, limit);

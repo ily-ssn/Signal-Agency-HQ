@@ -2,10 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  DollarSign, MessageCircle, Bell, LogOut, Mail, Users, Wallet,
+  DollarSign, MessageCircle, MessagesSquare, Bell, LogOut, Mail, Users, Wallet,
   X, FileText, Search, Menu, Sun, Moon, UserCheck, ShieldCheck, Megaphone, Sparkles,
   Building2, Handshake, ListChecks, CalendarDays,
 } from 'lucide-react';
@@ -16,7 +16,9 @@ import {
 } from '../../lib/permissions';
 import { getNotifications, subscribeToNotifications, markNotificationsRead, deleteNotifications } from '../../lib/db';
 import { getQueueCounts, needsToday, type QueueCounts, type QueueKey } from '../../lib/admin';
-import { PresenceProvider, usePresenceHeartbeat, initials } from './presence';
+import { PresenceProvider, usePresenceHeartbeat, PresenceFaces, requestOpen } from './presence';
+import { presenceTarget } from '../../lib/livePresence';
+import type { Present } from '../../lib/admin';
 import ShortcutHelp, { useShortcuts } from './Shortcuts';
 import FeedbackDialog from '../shared/FeedbackDialog';
 import { useRoute, isAppPage } from '../../lib/router';
@@ -29,6 +31,8 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
+const TeamChat               = React.lazy(lazyRetry(() => import('./TeamChat')));
+const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
 const Team                   = React.lazy(lazyRetry(() => import('./Team')));
 const Roster                 = React.lazy(lazyRetry(() => import('./Roster')));
 const Bugs                   = React.lazy(lazyRetry(() => import('./Bugs')));
@@ -63,6 +67,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   campaigns:     Megaphone,
   approval:      FileText,
   comms:         MessageCircle,
+  'team-chat':   MessagesSquare,
   invoices:      DollarSign,
   payouts:       Wallet,
   documents:     FileText,
@@ -75,6 +80,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
   'slot-inventory': CalendarDays,
   schedule:        CalendarRange,
   playbook:        BookOpen,
+  news:            Newspaper,
   'my-profile':   UserRound,
   // Signal Management — the Airtable CRM
   'crm-creators':     Users,
@@ -205,7 +211,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
   const [queues, setQueues]               = useState<QueueCounts>({});
   const [helpOpen, setHelpOpen]           = useState(false);
   const [feedbackOpen, setFeedbackOpen]   = useState(false);
-  const others = usePresenceHeartbeat(activePage, route.id ?? null);
+  const others = usePresenceHeartbeat(activePage, route.id ?? null, {
+    id: user.id, full_name: user.full_name, avatar_url: user.avatar_url ?? null,
+    title: user.staff_title ?? getRoleLabel(user.role),
+  });
   const [darkMode, setDarkMode]           = useState(() => {
     return localStorage.getItem('signal_theme') !== 'light';
   });
@@ -394,6 +403,14 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     setNavSheetOpen(false);
   }
 
+  /** A colleague's face: open their page, and the record they have open. */
+  function goToColleague(p: Present) {
+    const target = presenceTarget(p.page, p.record_id);
+    if (!target || !AGENCY_NAV.some(n => n.id === target.page)) return;
+    if (target.open) requestOpen(target.page, target.open);
+    navigate(target.page as AgencyPage, target.id);
+  }
+
   // Page label for top bar
   const currentLabel = AGENCY_NAV.find(n => n.id === activePage)?.label ?? '';
   const currentIsAirtable = AGENCY_NAV.find(n => n.id === activePage)?.system === 'airtable';
@@ -423,6 +440,8 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       case 'crm-finance':      return <S fallback={F}><CrmGeneric table="finance" /></S>;
       case 'crm-applications': return <S fallback={F}><CrmGeneric table="applications" /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
+      case 'team-chat':     return <S fallback={F}><TeamChat user={user} /></S>;
+      case 'news':          return <S fallback={F}><NewsPage /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'security':      return <S fallback={F}><Security user={user} /></S>;
       case 'campaigns':     return <S fallback={F}><Campaigns user={user} /></S>;
@@ -727,7 +746,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       border: '1px solid var(--border-hi)',
                       backdropFilter: 'blur(24px)',
                       WebkitBackdropFilter: 'blur(24px)',
-                      boxShadow: '0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2)',
+                      boxShadow: 'var(--lt-shadow-pop, 0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2))',
                       zIndex: 'var(--z-popover)',
                     }}
                   >
@@ -794,11 +813,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                               display: 'flex', alignItems: 'flex-start', gap: 12,
                               padding: '13px 18px',
                               borderBottom: i < Math.min(notifications.length, 8) - 1 ? '1px solid var(--border)' : 'none',
-                              background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)',
+                              background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
                               cursor: 'pointer', transition: 'background 0.12s',
                             }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
                           >
                             {(() => {
                               // The icon of the page it opens — a bug for Bugs,
@@ -808,7 +827,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                               return (
                                 <div aria-hidden style={{
                                   width: 38, height: 38, borderRadius: 12, flexShrink: 0,
-                                  background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint,
+                                  background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint === 'var(--accent)' ? 'var(--accent-text)' : tint,
                                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}>
                                   <NIcon size={17} strokeWidth={2} />
@@ -858,19 +877,12 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               </AnimatePresence>
             </div>
 
-            {/* Who else is in */}
-            {others.length > 0 && (
-              <div className="flex items-center" aria-label={`Also online: ${others.map(o => o.full_name).join(', ')}`} role="group">
-                {others.slice(0, 4).map((o, i) => (
-                  <div key={o.user_id}
-                    title={`${o.full_name} — on ${AGENCY_NAV.find(n => n.id === o.page)?.label ?? o.page}`}
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold"
-                    style={{ marginLeft: i ? -8 : 0, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '2px solid var(--success, #3fb950)' }}>
-                    {initials(o.full_name)}
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* Who else is in — click a face to go where they are */}
+            <PresenceFaces
+              others={others}
+              pageLabel={pg => AGENCY_NAV.find(n => n.id === pg)?.label ?? pg}
+              onGo={goToColleague}
+            />
 
             {/* Theme toggle */}
             <button
@@ -966,7 +978,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     inset: 0,
                     borderRadius: 14,
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(207,247,35,0.18)',
+                    border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
                   }}
                 />
               )}
@@ -1033,7 +1045,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             groupNotifications(notifications).map(n => (
               <button key={n.id} type="button" onClick={() => openNotification(n)}
                 className="flex items-start gap-3 px-5 py-3.5 w-full text-left"
-                style={{ border: 'none', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.04)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ border: 'none', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.04))', cursor: 'pointer', fontFamily: 'inherit' }}>
                 <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
@@ -1161,7 +1173,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                         <div
                           className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                           style={{
-                            background: isActive ? 'rgba(207,247,35,0.2)' : 'var(--bg-elevated)',
+                            background: isActive ? 'var(--lt-accent-wash, rgba(207,247,35,0.2))' : 'var(--bg-elevated)',
                           }}
                         >
                           <Icon

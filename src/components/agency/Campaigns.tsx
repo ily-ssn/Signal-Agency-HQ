@@ -16,6 +16,7 @@
  */
 
 import { withCommas } from '../../lib/numberInput';
+import { t, tk } from '../../lib/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -52,6 +53,16 @@ import {
 
 interface Props { user: Profile }
 
+// Labels from types.ts shown here through t(); listed so the keys exist.
+void [
+  tk('Brief'), tk('Matching'), tk('Creator selection'), tk('In production'), tk('Review'),
+  tk('Approved'), tk('Live'), tk('Reporting'), tk('Complete'), tk('Cancelled'),
+  tk('Research pool'), tk('Campaign candidate'), tk('Trial'), tk('Recurring'), tk('Core roster'), tk('Inactive'),
+  tk('Estimated'), tk('Pending'), tk('Invoiced'), tk('Processing'), tk('Paid'), tk('Overdue'),
+  tk('shortlisted'), tk('selected'), tk('declined by brand'), tk('withdrawn'),
+  tk('in production'), tk('delivered'), tk('live'), tk('complete'),
+];
+
 function initials(name: string): string {
   const p = name.trim().split(/\s+/);
   return (p.length >= 2 ? p[0][0] + p[p.length - 1][0] : name.slice(0, 2)).toUpperCase();
@@ -80,7 +91,7 @@ function StageBadge({ stage }: { stage: CampaignStage }) {
       padding: '3px 8px', borderRadius: 'var(--r-pill)',
       border: '1px solid var(--border)', color: tone, whiteSpace: 'nowrap',
     }}>
-      {CAMPAIGN_STAGE_LABEL[stage]}
+      {t(CAMPAIGN_STAGE_LABEL[stage])}
     </span>
   );
 }
@@ -110,8 +121,8 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
     return (
       <EmptyState
         icon={Megaphone}
-        title="No campaigns yet"
-        body="A campaign starts as a brand brief. Everything else — matching, the shortlist, selection, content and payment — hangs off it."
+        title={t('No campaigns yet')}
+        body={t('A campaign starts as a brand brief. Everything else — matching, the shortlist, selection, content and payment — hangs off it.')}
       />
     );
   }
@@ -119,10 +130,10 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <>
       <StatStrip
-        primary={{ label: 'Open', value: counts.open, tone: counts.open > 0 ? 'default' : 'default' }}
+        primary={{ label: t('Open'), value: counts.open, tone: counts.open > 0 ? 'default' : 'default' }}
         stats={[
-          { label: 'Live', value: counts.live, tone: 'success' },
-          { label: 'Complete', value: counts.done },
+          { label: t('Live'), value: counts.live, tone: 'success' },
+          { label: t('Complete'), value: counts.done },
         ]}
       />
       <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
@@ -151,7 +162,7 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
                   </div>
                   <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
                     {c.brand_name}
-                    {c.deadline && ` · closes ${new Date(c.deadline).toLocaleDateString('en-GB')}`}
+                    {c.deadline && ` · ${t('closes {date}', { date: new Date(c.deadline).toLocaleDateString('en-GB') })}`}
                   </p>
                 </div>
                 <ChevronRight size={16} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
@@ -203,9 +214,9 @@ function CandidateRow({
         creatorNiche: c.niche ?? undefined,
         creatorAudienceSize: reach(c) ? `${compact(reach(c))} followers` : undefined,
       });
-      setFit(r.ok && r.data ? { busy: false, text: r.data.rationale, error: '' } : { busy: false, text: '', error: r.error ?? 'No suggestion this time.' });
+      setFit(r.ok && r.data ? { busy: false, text: r.data.rationale, error: '' } : { busy: false, text: '', error: r.error ?? t('No suggestion this time.') });
     } catch {
-      setFit({ busy: false, text: '', error: 'No suggestion this time.' });
+      setFit({ busy: false, text: '', error: t('No suggestion this time.') });
     }
   }
 
@@ -228,7 +239,7 @@ function CandidateRow({
             <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{c.full_name}</span>
             {c.signal_stage && (
               <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                {SIGNAL_STAGE_LABEL[c.signal_stage]}
+                {t(SIGNAL_STAGE_LABEL[c.signal_stage])}
               </span>
             )}
             {state && (
@@ -239,13 +250,13 @@ function CandidateRow({
                   : state === 'declined_by_brand' ? 'var(--danger)'
                   : 'var(--text-secondary)',
               }}>
-                {state.replace(/_/g, ' ')}
+                {t(state.replace(/_/g, ' '))}
               </span>
             )}
           </div>
 
           <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
-            {c.niche ?? 'No niche set'} · {compact(reach(c))} reach
+            {c.niche ?? t('No niche set')} · {t('{n} reach', { n: compact(reach(c)) })}
             {c.interest_status && ` · ${c.interest_status}`}
           </p>
 
@@ -268,20 +279,20 @@ function CandidateRow({
             <div style={{ margin: '8px 0 0' }}>
               {!fit.text && (
                 <button type="button" onClick={() => void whyTheyFit()} disabled={fit.busy}
-                  aria-label={`Why ${c.full_name} fits — AI suggestion`}
+                  aria-label={t('Why {name} fits — AI suggestion', { name: c.full_name })}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 10px 0 4px',
                     background: 'none', border: '1px solid var(--border)', borderRadius: 999, cursor: fit.busy ? 'default' : 'pointer',
                     fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'inherit',
                   }}>
-                  <AiBadge /> {fit.busy ? 'Thinking…' : 'Why they fit'}
+                  <AiBadge /> {fit.busy ? t('Thinking…') : t('Why they fit')}
                 </button>
               )}
               {fit.text && (
                 <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                   <AiBadge /> <span>{fit.text}</span>
                   <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-faint)', marginTop: 4 }}>
-                    AI suggestion, not saved — check it before using it.
+                    {t('AI suggestion, not saved — check it before using it.')}
                   </span>
                 </div>
               )}
@@ -311,17 +322,17 @@ function CandidateRow({
           {!state && (
             <Button tone="secondary" onClick={() => setOpen(o => !o)} disabled={busy}>
               <UserPlus size={14} strokeWidth={2} aria-hidden />
-              Shortlist
+              {t('Shortlist')}
             </Button>
           )}
           {state === 'shortlisted' && (
             <>
               <Button onClick={onSelect} disabled={busy}>
                 <Check size={14} strokeWidth={2.4} aria-hidden />
-                Brand selected
+                {t('Brand selected')}
               </Button>
-              <Button tone="secondary" onClick={onDecline} disabled={busy}>Brand passed</Button>
-              <Button tone="ghost" onClick={onUnshortlist} disabled={busy} aria-label="Remove from shortlist">
+              <Button tone="secondary" onClick={onDecline} disabled={busy}>{t('Brand passed')}</Button>
+              <Button tone="ghost" onClick={onUnshortlist} disabled={busy} aria-label={t('Remove from shortlist')}>
                 <X size={14} aria-hidden />
               </Button>
             </>
@@ -342,13 +353,13 @@ function CandidateRow({
               textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
             }}
           >
-            Why this creator
+            {t('Why this creator')}
           </label>
           <textarea
             id={`why-${c.creator_id}`}
             value={rationale}
             onChange={e => setRationale(e.target.value)}
-            placeholder="The brand sees this. It is the argument for putting them forward."
+            placeholder={t('The brand sees this. It is the argument for putting them forward.')}
             style={{
               width: '100%', minHeight: 70, resize: 'vertical', boxSizing: 'border-box',
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -359,9 +370,9 @@ function CandidateRow({
           />
           <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)' }}>
             <Button onClick={() => { onShortlist(rationale); setOpen(false); setRationale(''); }} disabled={busy}>
-              Add to shortlist
+              {t('Add to shortlist')}
             </Button>
-            <Button tone="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button tone="ghost" onClick={() => setOpen(false)}>{t('Cancel')}</Button>
           </div>
         </div>
       )}
@@ -403,35 +414,34 @@ function Workspace({
 
       {/* ── Delivery state ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)', flexWrap: 'wrap', marginBottom: 'var(--s-4)' }}>
-        <span style={FIELD_LABEL}>Delivery</span>
+        <span style={FIELD_LABEL}>{t('Delivery')}</span>
         <select
           value={cc.state}
           onChange={e => onRun(() => setCampaignCreatorState(cc.id, e.target.value as CampaignCreatorState))}
           disabled={busy}
-          aria-label="Delivery state"
+          aria-label={t('Delivery state')}
           style={SELECT}
         >
           {(['selected','in_production','delivered','live','complete','withdrawn'] as CampaignCreatorState[])
-            .map(st => <option key={st} value={st}>{st.replace(/_/g, ' ')}</option>)}
+            .map(st => <option key={st} value={st}>{t(st.replace(/_/g, ' '))}</option>)}
         </select>
 
-        <span style={FIELD_LABEL}>Payment</span>
+        <span style={FIELD_LABEL}>{t('Payment')}</span>
         <select
           value={cc.payment_state}
           onChange={e => onRun(() => setPaymentState(cc.id, e.target.value as PaymentState))}
           disabled={busy}
-          aria-label="Payment state"
+          aria-label={t('Payment state')}
           style={SELECT}
         >
           {(Object.keys(PAYMENT_STATE_LABEL) as PaymentState[])
-            .map(ps => <option key={ps} value={ps}>{PAYMENT_STATE_LABEL[ps]}</option>)}
+            .map(ps => <option key={ps} value={ps}>{t(PAYMENT_STATE_LABEL[ps])}</option>)}
         </select>
       </div>
 
       {cc.paid_direct_by_brand ? (
         <p style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-          The brand pays this creator directly, so Signal&rsquo;s commission only falls
-          due once they have actually been paid.
+          {t('The brand pays this creator directly, so Signal’s commission only falls due once they have actually been paid.')}
         </p>
       ) : (
         /*
@@ -445,24 +455,24 @@ function Workspace({
             tone="secondary"
             onClick={() => onRun(() => recordPayout(cc.id))}
             disabled={busy || cc.fee_pence == null}
-            title={cc.fee_pence == null ? 'Set the fee first' : undefined}
+            title={cc.fee_pence == null ? t('Set the fee first') : undefined}
           >
             <Wallet size={14} strokeWidth={2} aria-hidden />
-            {cc.fee_pence == null ? 'Set a fee to record a payout' : 'Record the payout'}
+            {cc.fee_pence == null ? t('Set a fee to record a payout') : t('Record the payout')}
           </Button>
           <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            Adds it to Payouts. Re-running updates the figures until the money is sent.
+            {t('Adds it to Payouts. Re-running updates the figures until the money is sent.')}
           </p>
         </div>
       )}
 
       {/* ── Submissions ── */}
-      <h4 style={FIELD_LABEL}>Content</h4>
+      <h4 style={FIELD_LABEL}>{t('Content')}</h4>
       {loading ? (
         <Skeleton h={60} />
       ) : subs.length === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '0 0 var(--s-4)' }}>
-          Nothing submitted yet.
+          {t('Nothing submitted yet.')}
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-2)', marginBottom: 'var(--s-4)' }}>
@@ -477,10 +487,10 @@ function Workspace({
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>v{version}</span>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>Signal: {sub.status}</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>{t('Signal: {status}', { status: sub.status })}</span>
                   {/* NULL is "nobody has decided", which is not approval. */}
                   <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-                    Brand: {brandStatus ?? 'not reviewed'}
+                    {t('Brand: {status}', { status: brandStatus ?? t('not reviewed') })}
                   </span>
                   {sub.content_url && (
                     <a
@@ -490,7 +500,7 @@ function Workspace({
                         fontSize: 12.5, fontWeight: 600, color: 'var(--accent-text)',
                       }}
                     >
-                      Open <ExternalLink size={12} strokeWidth={2} aria-hidden />
+                      {t('Open')} <ExternalLink size={12} strokeWidth={2} aria-hidden />
                     </a>
                   )}
                 </div>
@@ -500,8 +510,8 @@ function Workspace({
                     <textarea
                       value={feedback[sub.id] ?? ''}
                       onChange={e => setFeedback(f => ({ ...f, [sub.id]: e.target.value }))}
-                      placeholder="The brand's feedback, consolidated. Required when sending it back."
-                      aria-label={`Brand feedback on version ${version}`}
+                      placeholder={t('The brand\'s feedback, consolidated. Required when sending it back.')}
+                      aria-label={t('Brand feedback on version {version}', { version })}
                       style={{
                         width: '100%', minHeight: 64, boxSizing: 'border-box', resize: 'vertical',
                         background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -519,7 +529,7 @@ function Workspace({
                         })}
                         disabled={busy}
                       >
-                        <Check size={14} strokeWidth={2.4} aria-hidden /> Brand approved
+                        <Check size={14} strokeWidth={2.4} aria-hidden /> {t('Brand approved')}
                       </Button>
                       <Button
                         tone="secondary"
@@ -530,7 +540,7 @@ function Workspace({
                         })}
                         disabled={busy}
                       >
-                        Correction
+                        {t('Correction')}
                       </Button>
                       {/* A brand asking for something outside the brief is a
                           scope change, not a correction, and the difference
@@ -544,7 +554,7 @@ function Workspace({
                         })}
                         disabled={busy}
                       >
-                        Scope change
+                        {t('Scope change')}
                       </Button>
                     </div>
                   </div>
@@ -566,14 +576,14 @@ function Workspace({
       )}
 
       {/* ── Result ── */}
-      <h4 style={FIELD_LABEL}>Live &amp; results</h4>
+      <h4 style={FIELD_LABEL}>{t('Live & results')}</h4>
       <div style={{ display: 'grid', gap: 'var(--s-2)', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <input value={liveUrl} onChange={e => setLiveUrl(e.target.value)}
-          placeholder="Live URL" inputMode="url" aria-label="Live URL" style={INPUT} />
+          placeholder={t('Live URL')} inputMode="url" aria-label={t('Live URL')} style={INPUT} />
         <input value={withCommas(views)} onChange={e => setViews(withCommas(e.target.value))}
-          placeholder="Views" inputMode="numeric" aria-label="Views" style={INPUT} />
+          placeholder={t('Views')} inputMode="numeric" aria-label={t('Views')} style={INPUT} />
         <input value={source} onChange={e => setSource(e.target.value)}
-          placeholder="Where the numbers came from" aria-label="Metrics source" style={INPUT} />
+          placeholder={t('Where the numbers came from')} aria-label={t('Metrics source')} style={INPUT} />
       </div>
       <div style={{ marginTop: 'var(--s-2)' }}>
         <Button
@@ -585,7 +595,7 @@ function Workspace({
           }))}
           disabled={busy}
         >
-          Save result
+          {t('Save result')}
         </Button>
       </div>
     </div>
@@ -635,7 +645,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
     setBusy(true); setError('');
     const res = await fn();
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     await load();
   }
 
@@ -644,8 +654,8 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
     return (
       <EmptyState
         icon={Megaphone}
-        title="Campaign not found"
-        body="It may have been removed, or the link is out of date."
+        title={t('Campaign not found')}
+        body={t('It may have been removed, or the link is out of date.')}
       />
     );
   }
@@ -665,7 +675,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
           color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, padding: '0 8px 0 0',
         }}
       >
-        <ArrowLeft size={15} aria-hidden /> All campaigns
+        <ArrowLeft size={15} aria-hidden /> {t('All campaigns')}
       </button>
 
       <PageHeader
@@ -686,13 +696,13 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
       <Card style={{ padding: 'var(--s-4) var(--s-5)', marginBottom: 'var(--s-4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Stage
+            {t('Stage')}
           </span>
           <select
             value={stage}
             onChange={e => void run(() => setCampaignStage(id, e.target.value as CampaignStage, user.id))}
             disabled={busy}
-            aria-label="Campaign stage"
+            aria-label={t('Campaign stage')}
             style={{
               minHeight: 44, boxSizing: 'border-box', padding: '0 12px',
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -701,17 +711,17 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
             }}
           >
             {[...CAMPAIGN_STAGE_ORDER, 'cancelled' as CampaignStage].map(s => (
-              <option key={s} value={s}>{CAMPAIGN_STAGE_LABEL[s]}</option>
+              <option key={s} value={s}>{t(CAMPAIGN_STAGE_LABEL[s])}</option>
             ))}
           </select>
         </div>
       </Card>
 
       <StatStrip
-        primary={{ label: 'Selected', value: selected.length, tone: selected.length > 0 ? 'success' : 'default' }}
+        primary={{ label: t('Selected'), value: selected.length, tone: selected.length > 0 ? 'success' : 'default' }}
         stats={[
-          { label: 'Shortlisted', value: shortlisted.length },
-          { label: 'Interested', value: interested.length },
+          { label: t('Shortlisted'), value: shortlisted.length },
+          { label: t('Interested'), value: interested.length },
         ]}
       />
 
@@ -735,7 +745,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
         <div style={{ marginBottom: 'var(--s-4)' }}>
           <Button tone="secondary" onClick={() => setInviting(true)}>
             <Send size={14} strokeWidth={2} aria-hidden />
-            Invite creators
+            {t('Invite creators')}
           </Button>
         </div>
       )}
@@ -743,8 +753,8 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
       {candidates.length === 0 ? (
         <EmptyState
           icon={UserPlus}
-          title="Nobody on this campaign yet"
-          body="Invite creators from Opportunities, or source them just-in-time and shortlist them here."
+          title={t('Nobody on this campaign yet')}
+          body={t('Invite creators from Opportunities, or source them just-in-time and shortlist them here.')}
         />
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
@@ -801,11 +811,11 @@ export default function Campaigns({ user }: Props) {
             color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, padding: '0 8px 0 0',
           }}
         >
-          <ArrowLeft size={15} aria-hidden /> All campaigns
+          <ArrowLeft size={15} aria-hidden /> {t('All campaigns')}
         </button>
         <PageHeader
-          title="New campaign brief"
-          subtitle="What the brand wants. Everything else — matching, the shortlist, selection, content, payment — hangs off this."
+          title={t('New campaign brief')}
+          subtitle={t('What the brand wants. Everything else — matching, the shortlist, selection, content, payment — hangs off this.')}
         />
         <BriefForm
           user={user}
@@ -819,12 +829,12 @@ export default function Campaigns({ user }: Props) {
   return (
     <Page>
       <PageHeader
-        title="Campaigns"
-        subtitle="Brief to selection. One campaign, one lifecycle — who was invited, who is interested, who the brand chose."
+        title={t('Campaigns')}
+        subtitle={t('Brief to selection. One campaign, one lifecycle — who was invited, who is interested, who the brand chose.')}
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus size={15} strokeWidth={2.2} aria-hidden />
-            New brief
+            {t('New brief')}
           </Button>
         }
       />

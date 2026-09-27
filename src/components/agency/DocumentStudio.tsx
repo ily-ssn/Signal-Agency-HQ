@@ -20,6 +20,7 @@ import {
   renderDocumentHtml, type DocValues, type FieldDef,
 } from '../../lib/templates/document';
 import { Page, PageHeader, Card, Button } from '../shared/ui';
+import { t } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
@@ -105,26 +106,26 @@ export default function DocumentStudio({ user }: Props) {
   return (
     <Page width="wide">
       <PageHeader
-        title="Documents"
-        subtitle="Pick a template and fill in the parts that change. The wording is fixed, so every document Signal sends reads the same."
+        title={t('Documents')}
+        subtitle={t('Pick a template and fill in the parts that change. The wording is fixed, so every document Signal sends reads the same.')}
         actions={
           <>
             <Button tone="secondary" onClick={() => setByTemplate(all => ({ ...all, [templateId]: templateDefaults(template) }))}>
-              <RotateCcw size={14} strokeWidth={2} aria-hidden /> Reset
+              <RotateCcw size={14} strokeWidth={2} aria-hidden /> {t('Reset')}
             </Button>
             <Button onClick={download}>
-              <Printer size={15} strokeWidth={2.2} aria-hidden /> Download PDF
+              <Printer size={15} strokeWidth={2.2} aria-hidden /> {t('Download PDF')}
             </Button>
           </>
         }
       />
 
       <div className="email-studio">
-        <section aria-label="Document details" style={{ minWidth: 0 }}>
+        <section aria-label={t('Document details')} style={{ minWidth: 0 }}>
           {/* Template picker */}
           <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
-            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>Template</p>
-            <div role="radiogroup" aria-label="Template" style={{ display: 'grid', gap: 'var(--s-2)' }}>
+            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>{t('Template')}</p>
+            <div role="radiogroup" aria-label={t('Template')} style={{ display: 'grid', gap: 'var(--s-2)' }}>
               {DOCUMENT_TEMPLATES.map(t => {
                 const active = t.id === templateId;
                 return (
@@ -179,7 +180,7 @@ export default function DocumentStudio({ user }: Props) {
                 style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 1 }} />
               <div>
                 <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                  Still blank
+                  {t('Still blank')}
                 </p>
                 <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '5px 0 0', lineHeight: 1.6 }}>
                   {missing.join(' · ')}
@@ -189,13 +190,13 @@ export default function DocumentStudio({ user }: Props) {
           )}
         </section>
 
-        <section aria-label="Document preview" style={{ minWidth: 0 }}>
-          <p style={{ ...labelStyle, marginBottom: 'var(--s-2)' }}>What they receive</p>
+        <section aria-label={t('Document preview')} style={{ minWidth: 0 }}>
+          <p style={{ ...labelStyle, marginBottom: 'var(--s-2)' }}>{t('What they receive')}</p>
           <iframe
             ref={frameRef}
             sandbox="allow-modals"
             srcDoc={html}
-            title="Document preview"
+            title={t('Document preview')}
             style={{
               width: '100%', height: 900, border: '1px solid var(--border)',
               borderRadius: 'var(--r-md)', background: '#f4f3ef', display: 'block',

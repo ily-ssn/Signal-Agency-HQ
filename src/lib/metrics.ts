@@ -15,6 +15,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { COUNTRIES } from './countries';
 import { kickEmail } from './db';
+import { t, tk } from './i18n';
 
 export type Platform = 'instagram' | 'tiktok' | 'youtube' | 'all';
 export type MetricKey =
@@ -67,9 +68,9 @@ export interface CreatorEvidence {
 }
 
 const AUDIENCE: MetricDef[] = [
-  { key: 'audience_gender', label: 'Audience gender', kind: 'gender', placeholder: '' },
-  { key: 'audience_age', label: 'Audience age', kind: 'text', placeholder: '18–24 41%, 25–34 38%' },
-  { key: 'audience_countries', label: 'Top countries', kind: 'countries', placeholder: '' },
+  { key: 'audience_gender', label: tk('Audience gender'), kind: 'gender', placeholder: '' },
+  { key: 'audience_age', label: tk('Audience age'), kind: 'text', placeholder: '18–24 41%, 25–34 38%' },
+  { key: 'audience_countries', label: tk('Top countries'), kind: 'countries', placeholder: '' },
 ];
 
 // ── Structured audience values ──────────────────────────────────────────────
@@ -106,16 +107,16 @@ export function countryName(code: string): string {
 /** Problems a creator should fix before saving, in words. */
 export function validateGender(g: GenderSplit): string | null {
   const vals = [g.women, g.men, g.other].filter((v): v is number => v != null);
-  if (vals.some(v => v < 0 || v > 100)) return 'Each share is between 0 and 100%.';
+  if (vals.some(v => v < 0 || v > 100)) return t('Each share is between 0 and 100%.');
   const total = vals.reduce((a, b) => a + b, 0);
-  if (total > 100.5) return `These add up to ${Math.round(total)}% — they can't be more than 100%.`;
+  if (total > 100.5) return t('These add up to {n}% — they can\'t be more than 100%.', { n: Math.round(total) });
   return null;
 }
 
 export function validateCountries(list: CountryShare[]): string | null {
-  if (list.some(x => x.p != null && (x.p < 0 || x.p > 100))) return 'Each share is between 0 and 100%.';
+  if (list.some(x => x.p != null && (x.p < 0 || x.p > 100))) return t('Each share is between 0 and 100%.');
   const total = list.reduce((a, x) => a + (x.p ?? 0), 0);
-  if (total > 100.5) return `These add up to ${Math.round(total)}% — they can't be more than 100%.`;
+  if (total > 100.5) return t('These add up to {n}% — they can\'t be more than 100%.', { n: Math.round(total) });
   return null;
 }
 
@@ -123,35 +124,35 @@ export const PLATFORMS: Array<{ id: Platform; label: string; evidenceHint: strin
   {
     id: 'instagram',
     label: 'Instagram',
-    evidenceHint: 'Instagram app → Professional dashboard → Insights. The Overview for the last 30 days, and the Audience tab.',
+    evidenceHint: tk('Instagram app → Professional dashboard → Insights. The Overview for the last 30 days, and the Audience tab.'),
     metrics: [
-      { key: 'followers', label: 'Followers', kind: 'count', placeholder: '78,700' },
-      { key: 'engagement_rate', label: 'Engagement rate', kind: 'percent', placeholder: '2.4', hint: 'As a percentage.' },
-      { key: 'avg_views', label: 'Typical Reel views', kind: 'count', placeholder: '21,000', hint: 'Across your recent Reels, roughly.' },
-      { key: 'avg_reach', label: 'Accounts reached (30 days)', kind: 'count', placeholder: '140,000' },
+      { key: 'followers', label: tk('Followers'), kind: 'count', placeholder: '78,700' },
+      { key: 'engagement_rate', label: tk('Engagement rate'), kind: 'percent', placeholder: '2.4', hint: tk('As a percentage.') },
+      { key: 'avg_views', label: tk('Typical Reel views'), kind: 'count', placeholder: '21,000', hint: tk('Across your recent Reels, roughly.') },
+      { key: 'avg_reach', label: tk('Accounts reached (30 days)'), kind: 'count', placeholder: '140,000' },
       ...AUDIENCE,
     ],
   },
   {
     id: 'tiktok',
     label: 'TikTok',
-    evidenceHint: 'TikTok → Profile → ☰ → Creator tools → Analytics. The Overview for the last 28 days, and the Viewers tab.',
+    evidenceHint: tk('TikTok → Profile → ☰ → Creator tools → Analytics. The Overview for the last 28 days, and the Viewers tab.'),
     metrics: [
-      { key: 'followers', label: 'Followers', kind: 'count', placeholder: '51,200' },
-      { key: 'avg_views', label: 'Typical views per video', kind: 'count', placeholder: '18,000', hint: 'What a normal video gets — not your best one.' },
-      { key: 'engagement_rate', label: 'Engagement rate', kind: 'percent', placeholder: '6.1' },
+      { key: 'followers', label: tk('Followers'), kind: 'count', placeholder: '51,200' },
+      { key: 'avg_views', label: tk('Typical views per video'), kind: 'count', placeholder: '18,000', hint: tk('What a normal video gets — not your best one.') },
+      { key: 'engagement_rate', label: tk('Engagement rate'), kind: 'percent', placeholder: '6.1' },
       ...AUDIENCE,
     ],
   },
   {
     id: 'youtube',
     label: 'YouTube',
-    evidenceHint: 'YouTube Studio → Analytics. The Overview for the last 28 days, the Content tab split by Videos and Shorts, and the Audience tab.',
+    evidenceHint: tk('YouTube Studio → Analytics. The Overview for the last 28 days, the Content tab split by Videos and Shorts, and the Audience tab.'),
     metrics: [
-      { key: 'followers', label: 'Subscribers', kind: 'count', placeholder: '8,900' },
-      { key: 'avg_views', label: 'Typical long-form views', kind: 'count', placeholder: '6,500' },
-      { key: 'avg_shorts_views', label: 'Typical Shorts views', kind: 'count', placeholder: '12,000' },
-      { key: 'engagement_rate', label: 'Engagement rate', kind: 'percent', placeholder: '4.2' },
+      { key: 'followers', label: tk('Subscribers'), kind: 'count', placeholder: '8,900' },
+      { key: 'avg_views', label: tk('Typical long-form views'), kind: 'count', placeholder: '6,500' },
+      { key: 'avg_shorts_views', label: tk('Typical Shorts views'), kind: 'count', placeholder: '12,000' },
+      { key: 'engagement_rate', label: tk('Engagement rate'), kind: 'percent', placeholder: '4.2' },
       ...AUDIENCE,
     ],
   },
@@ -159,11 +160,11 @@ export const PLATFORMS: Array<{ id: Platform; label: string; evidenceHint: strin
     // Figures from before per-platform analytics existed. Shown so nothing a
     // creator entered disappears; new figures belong under a platform.
     id: 'all',
-    label: 'Across platforms',
-    evidenceHint: 'Screenshots from whichever platform these figures came from.',
+    label: tk('Across platforms'),
+    evidenceHint: tk('Screenshots from whichever platform these figures came from.'),
     metrics: [
-      { key: 'engagement_rate', label: 'Engagement rate', kind: 'percent', placeholder: '4.8' },
-      { key: 'avg_views', label: 'Typical views', kind: 'count', placeholder: '18,000' },
+      { key: 'engagement_rate', label: tk('Engagement rate'), kind: 'percent', placeholder: '4.8' },
+      { key: 'avg_views', label: tk('Typical views'), kind: 'count', placeholder: '18,000' },
       ...AUDIENCE,
     ],
   },
@@ -193,7 +194,7 @@ export function formatValue(def: Pick<MetricDef, 'kind'> | undefined, m: Pick<Cr
   if (def?.kind === 'gender') {
     const g = parseGender(m.value_text);
     if (!g) return m.value_text ?? '';
-    return [['Women', g.women], ['Men', g.men], ['Other', g.other]]
+    return [[t('Women'), g.women], [t('Men'), g.men], [t('Other'), g.other]]
       .filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}%`).join(' · ');
   }
   if (def?.kind === 'countries') {
@@ -247,7 +248,7 @@ export async function getCreatorMetrics(creatorId: string): Promise<{ metrics: C
     supabase.from('creator_metrics').select('*').eq('creator_id', creatorId),
     supabase.from('creator_evidence').select('*').eq('creator_id', creatorId).order('created_at', { ascending: false }),
   ]);
-  if (m.error || e.error) throw new Error('Analytics could not be loaded.');
+  if (m.error || e.error) throw new Error(t('Analytics could not be loaded.'));
   return { metrics: (m.data ?? []) as CreatorMetric[], evidence: (e.data ?? []) as CreatorEvidence[] };
 }
 
@@ -256,7 +257,7 @@ export async function saveMyMetrics(items: Array<{ platform: Platform; metric: M
   const { error } = await supabase.rpc('set_my_metrics', { p_items: items });
   if (error) {
     console.error('[metrics] save:', error.message);
-    return { ok: false, error: /percentage|range/i.test(error.message) ? error.message : 'Signal could not save those figures. Try again.' };
+    return { ok: false, error: /percentage|range/i.test(error.message) ? error.message : t('Signal could not save those figures. Try again.') };
   }
   return { ok: true };
 }
@@ -266,15 +267,15 @@ export async function saveMyMetrics(items: Array<{ platform: Platform; metric: M
  * The file has no public URL; staff read it through a short-lived signed one.
  */
 export async function submitEvidence(creatorId: string, file: File, platform: Platform, metrics: MetricKey[], note: string): Promise<{ ok: boolean; error?: string }> {
-  if (!EVIDENCE_TYPES.includes(file.type)) return { ok: false, error: 'Use a screenshot (PNG, JPG, WebP or HEIC) or a PDF.' };
-  if (file.size > EVIDENCE_MAX_BYTES) return { ok: false, error: 'Files must be under 10 MB.' };
-  if (!metrics.length) return { ok: false, error: 'Choose which figures the screenshot shows.' };
+  if (!EVIDENCE_TYPES.includes(file.type)) return { ok: false, error: t('Use a screenshot (PNG, JPG, WebP or HEIC) or a PDF.') };
+  if (file.size > EVIDENCE_MAX_BYTES) return { ok: false, error: t('Files must be under 10 MB.') };
+  if (!metrics.length) return { ok: false, error: t('Choose which figures the screenshot shows.') };
   const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
   const path = `${creatorId}/${platform}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const up = await supabase.storage.from(EVIDENCE_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (up.error) {
     console.error('[metrics] evidence upload:', up.error.message);
-    return { ok: false, error: /bucket/i.test(up.error.message) ? 'Evidence uploads are not set up yet. Tell Signal.' : 'That upload did not go through. Try again.' };
+    return { ok: false, error: /bucket/i.test(up.error.message) ? t('Evidence uploads are not set up yet. Tell Signal.') : t('That upload did not go through. Try again.') };
   }
   const { error } = await supabase.rpc('submit_metric_evidence', {
     p_platform: platform, p_metrics: metrics, p_path: path,
@@ -282,7 +283,7 @@ export async function submitEvidence(creatorId: string, file: File, platform: Pl
   });
   if (error) {
     console.error('[metrics] evidence submit:', error.message);
-    return { ok: false, error: /Enter the figure/.test(error.message) ? 'Save the figures first, then add evidence for them.' : 'That did not go through. Try again.' };
+    return { ok: false, error: /Enter the figure/.test(error.message) ? t('Save the figures first, then add evidence for them.') : t('That did not go through. Try again.') };
   }
   return { ok: true };
 }

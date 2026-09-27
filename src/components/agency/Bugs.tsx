@@ -29,13 +29,14 @@ import { BulkBar, bulkButton } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
 import AliveIcon from '../shared/AliveIcon';
+import { t, tk } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
 const KIND_LABEL: Record<BugReport['kind'], string> = {
-  crash: 'Crash',
-  error: 'Error',
-  feedback: 'Feedback',
+  crash: tk('Crash'),
+  error: tk('Error'),
+  feedback: tk('Feedback'),
 };
 
 const KIND_TONE: Record<BugReport['kind'], string> = {
@@ -47,11 +48,11 @@ const KIND_TONE: Record<BugReport['kind'], string> = {
 function when(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return t('just now');
+  if (m < 60) return t('{n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 /**
@@ -94,7 +95,7 @@ function Explain({ report }: { report: BugReport }) {
   if (text) {
     return (
       <div style={{
-        background: 'rgba(207,247,35,0.05)', border: '1px solid rgba(207,247,35,0.22)',
+        background: 'var(--lt-accent-wash, rgba(207,247,35,0.05))', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.22))',
         borderRadius: 14, padding: S[4], marginBottom: S[3],
       }}>
         <p style={{
@@ -102,13 +103,13 @@ function Explain({ report }: { report: BugReport }) {
           letterSpacing: '0.07em', textTransform: 'uppercase',
           color: 'var(--accent-text)', margin: `0 0 ${S[2]}px`,
         }}>
-          <Sparkles size={11} strokeWidth={2.6} aria-hidden /> What this means
+          <Sparkles size={11} strokeWidth={2.6} aria-hidden /> {t('What this means')}
         </p>
         <div style={{ fontSize: 14, color: F.text, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
           {text}
         </div>
         <p style={{ fontSize: 11.5, color: F.faint, margin: `${S[3]}px 0 0`, lineHeight: 1.5 }}>
-          A reading of this report, not a diagnosis. Check it against the stack before acting on it.
+          {t('A reading of this report, not a diagnosis. Check it against the stack before acting on it.')}
         </p>
       </div>
     );
@@ -128,11 +129,11 @@ function Explain({ report }: { report: BugReport }) {
       >
         {busy ? <Loader2 size={13} className="animate-spin" aria-hidden />
               : <Sparkles size={13} strokeWidth={2.2} aria-hidden />}
-        {busy ? 'Reading it\u2026' : 'What does this mean?'}
+        {busy ? t('Reading it\u2026') : t('What does this mean?')}
       </button>
       {failed && (
         <span style={{ fontSize: 12.5, color: F.faint, marginLeft: S[3] }}>
-          The assistant is unavailable right now — the report itself is unaffected.
+          {t('The assistant is unavailable right now — the report itself is unaffected.')}
         </span>
       )}
     </div>
@@ -185,7 +186,7 @@ export default function Bugs({ user }: Props) {
     setBusy(null);
     queuesChanged();
     const failed = ids.length - done.size;
-    toast(failed ? `${done.size} updated, ${failed} did not save — try those again` : `${done.size} updated`, failed ? 'error' : 'ok');
+    toast(failed ? t('{done} updated, {failed} did not save — try those again', { done: done.size, failed }) : t('{n} updated', { n: done.size }), failed ? 'error' : 'ok');
   }
   const toggle = (id: string) => setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -197,15 +198,14 @@ export default function Bugs({ user }: Props) {
       >
         <div>
           <h1 className="syne" style={{ fontSize: 22, fontWeight: 800, color: F.text, margin: 0, letterSpacing: '-0.02em' }}>
-            Bugs and errors
+            {t('Bugs and errors')}
           </h1>
           <p style={{ fontSize: 13.5, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
-            Filed automatically when something breaks. Creators never see any of
-            this — they get a sentence and a way to reach you.
+            {t('Filed automatically when something breaks. Creators never see any of this — they get a sentence and a way to reach you.')}
           </p>
         </div>
         <button
-          onClick={() => void load()} disabled={loading} aria-label="Reload"
+          onClick={() => void load()} disabled={loading} aria-label={t('Reload')}
           style={{
             background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
             padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
@@ -217,9 +217,9 @@ export default function Bugs({ user }: Props) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: S[3], marginBottom: S[5] }}>
         {[
-          { label: 'Open', value: counts.open },
-          { label: 'Crashes', value: counts.crashes },
-          { label: 'With a note', value: counts.withNote },
+          { label: t('Open'), value: counts.open },
+          { label: t('Crashes'), value: counts.crashes },
+          { label: t('With a note'), value: counts.withNote },
         ].map(s => (
           <div key={s.label} style={{ background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, padding: S[4] }}>
             <div className="syne" style={{ fontSize: 24, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
@@ -238,10 +238,10 @@ export default function Bugs({ user }: Props) {
           onChange={setFilter}
           searchable={false}
           options={[
-            { value: 'open', label: 'Still open' },
-            { value: 'resolved', label: 'Resolved' },
-            { value: 'wont_fix', label: 'Not worth fixing' },
-            { value: 'all', label: 'Everything' },
+            { value: 'open', label: t('Still open') },
+            { value: 'resolved', label: t('Resolved') },
+            { value: 'wont_fix', label: t('Not worth fixing') },
+            { value: 'all', label: t('Everything') },
           ]}
         />
       </div>
@@ -254,10 +254,10 @@ export default function Bugs({ user }: Props) {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[3], padding: `${S[8]}px ${S[4]}px`, textAlign: 'center' }}>
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Bug size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />} /></span>
           <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
-            {rows.length === 0 ? 'Nothing has broken. Long may it last.' : filter === 'open' ? 'Every report has been dealt with.' : 'Nothing in that state.'}
+            {rows.length === 0 ? t('Nothing has broken. Long may it last.') : filter === 'open' ? t('Every report has been dealt with.') : t('Nothing in that state.')}
           </p>
           {rows.length > 0 && filter !== 'all' && (
-            <button onClick={() => setFilter('all')} style={{ ...bulkButton, color: F.accentText }}>Show all {rows.length} reports</button>
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, color: F.accentText }}>{t('Show all {n} reports', { n: rows.length })}</button>
           )}
         </div>
       ) : (
@@ -266,14 +266,14 @@ export default function Bugs({ user }: Props) {
             <input type="checkbox"
               checked={shown.length > 0 && shown.every(r => picked.has(r.id))}
               onChange={e => setPicked(e.target.checked ? new Set(shown.map(r => r.id)) : new Set())} />
-            Select all {shown.length}
+            {t('Select all {n}', { n: shown.length })}
           </label>
           {shown.map(r => {
             const open = openId === r.id;
             return (
               <div key={r.id} style={{ position: 'relative', background: F.surface, border: `1px solid ${picked.has(r.id) ? F.accent : F.line}`, borderRadius: R.panel, overflow: 'hidden' }}>
                 <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)}
-                  aria-label={`Select: ${r.message.slice(0, 60)}`}
+                  aria-label={t('Select: {message}', { message: r.message.slice(0, 60) })}
                   style={{ position: 'absolute', top: S[4], right: S[4], width: 16, height: 16, cursor: 'pointer', zIndex: 1 }} />
                 <button
                   onClick={() => {
@@ -297,14 +297,14 @@ export default function Bugs({ user }: Props) {
                         color: KIND_TONE[r.kind], border: `1px solid color-mix(in srgb, ${KIND_TONE[r.kind]} 20%, transparent)`,
                         background: `color-mix(in srgb, ${KIND_TONE[r.kind]} 8%, transparent)`, padding: '2px 7px', borderRadius: R.pill,
                       }}>
-                        {KIND_LABEL[r.kind]}
+                        {t(KIND_LABEL[r.kind])}
                       </span>
                       {r.status === 'new' && (
                         <span style={{ fontSize: 10.5, fontWeight: 700, color: F.accentText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                          New
+                          {t('New')}
                         </span>
                       )}
-                      {r.note && <MessageSquare size={13} style={{ color: F.ok }} aria-label="Has a note from the person" />}
+                      {r.note && <MessageSquare size={13} style={{ color: F.ok }} aria-label={t('Has a note from the person')} />}
                       <span style={{ fontSize: 12, color: F.faint, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                         <Clock size={11} aria-hidden /> {when(r.created_at)}
                       </span>
@@ -316,7 +316,7 @@ export default function Bugs({ user }: Props) {
                       {r.message}
                     </div>
                     <div style={{ fontSize: 12.5, color: F.faint, marginTop: 2 }}>
-                      {r.user_email ?? 'Signed out'}{r.user_role ? ` · ${r.user_role}` : ''}
+                      {r.user_email ?? t('Signed out')}{r.user_role ? ` · ${r.user_role}` : ''}
                       {r.url ? ` · ${r.url.replace(/^https?:\/\/[^/]+/, '')}` : ''}
                     </div>
                   </div>
@@ -331,7 +331,7 @@ export default function Bugs({ user }: Props) {
                         padding: S[3], marginBottom: S[3],
                       }}>
                         <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>
-                          What they said
+                          {t('What they said')}
                         </p>
                         <p style={{ fontSize: 14.5, color: F.text, margin: 0, lineHeight: 1.6 }}>{r.note}</p>
                       </div>
@@ -364,7 +364,7 @@ export default function Bugs({ user }: Props) {
                             display: 'inline-flex', alignItems: 'center', gap: 6,
                           }}
                         >
-                          <Check size={14} strokeWidth={2.6} aria-hidden /> Fixed
+                          <Check size={14} strokeWidth={2.6} aria-hidden /> {t('Fixed')}
                         </button>
                       )}
                       {r.status !== 'wont_fix' && (
@@ -378,7 +378,7 @@ export default function Bugs({ user }: Props) {
                             display: 'inline-flex', alignItems: 'center', gap: 6,
                           }}
                         >
-                          <X size={14} strokeWidth={2.4} aria-hidden /> Not worth fixing
+                          <X size={14} strokeWidth={2.4} aria-hidden /> {t('Not worth fixing')}
                         </button>
                       )}
                       {r.user_email && (
@@ -391,7 +391,7 @@ export default function Bugs({ user }: Props) {
                             display: 'inline-flex', alignItems: 'center', gap: 6,
                           }}
                         >
-                          Reply to them
+                          {t('Reply to them')}
                         </a>
                       )}
                     </div>
@@ -404,13 +404,12 @@ export default function Bugs({ user }: Props) {
       )}
 
       <p style={{ fontSize: 12, color: F.faint, marginTop: S[6], lineHeight: 1.6 }}>
-        Signed in as {user.full_name}. Every report also arrives in your
-        notifications.
+        {t('Signed in as {name}. Every report also arrives in your notifications.', { name: user.full_name })}
       </p>
       <BulkBar count={picked.size} onClear={() => setPicked(new Set())}>
-        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('resolved')}>Mark resolved</button>
-        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('wont_fix')}>Not worth fixing</button>
-        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('seen')}>Mark seen</button>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('resolved')}>{t('Mark resolved')}</button>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('wont_fix')}>{t('Not worth fixing')}</button>
+        <button style={bulkButton} disabled={busy === 'bulk'} onClick={() => void markMany('seen')}>{t('Mark seen')}</button>
       </BulkBar>
     </div>
   );

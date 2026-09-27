@@ -12,6 +12,7 @@ import { StatStrip } from '../shared/ui';
 import { PLATFORM_CONFIG } from '../../types';
 import { getCreatorPayouts, getMyPayouts, type Payout } from '../../lib/db';
 import { formatPence } from '../../lib/commission';
+import { t, tk } from '../../lib/i18n';
 
 interface Props {
   user: Profile;
@@ -42,14 +43,14 @@ function stageGroup(stage: DealStage): StageGroup {
 }
 
 const STAGE_BADGE: Record<DealStage, { bg: string; color: string; label: string }> = {
-  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Prospecting'     },
-  pitched:         { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: 'Pitched'         },
-  negotiating:     { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)', label: 'Negotiating'     },
-  contracted:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Contracted'      },
-  brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: '#38bdf8', label: 'Brief Delivered' },
-  content_live:    { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: 'Content Live'    },
-  payment_pending: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: 'Payment Pending' },
-  closed:          { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: 'Paid'            },
+  prospecting:     { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: tk('Prospecting')     },
+  pitched:         { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: tk('Pitched')         },
+  negotiating:     { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)', label: tk('Negotiating')     },
+  contracted:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: tk('Contracted')      },
+  brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: 'var(--lt-info, #38bdf8)', label: tk('Brief Delivered') },
+  content_live:    { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: tk('Content Live')    },
+  payment_pending: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: tk('Payment Pending') },
+  closed:          { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: tk('Paid')            },
 };
 
 const GROUP_INDICATOR: Record<StageGroup, string> = {
@@ -63,10 +64,10 @@ const GROUP_INDICATOR: Record<StageGroup, string> = {
 type EarningsFilter = 'all' | 'paid' | 'pending' | 'inprogress';
 
 const FILTERS: { key: EarningsFilter; label: string }[] = [
-  { key: 'all',        label: 'All'         },
-  { key: 'paid',       label: 'Paid'        },
-  { key: 'pending',    label: 'Pending'     },
-  { key: 'inprogress', label: 'In Progress' },
+  { key: 'all',        label: tk('All')         },
+  { key: 'paid',       label: tk('Paid')        },
+  { key: 'pending',    label: tk('Pending')     },
+  { key: 'inprogress', label: tk('In Progress') },
 ];
 
 function filterDeals(deals: Deal[], filter: EarningsFilter): Deal[] {
@@ -270,7 +271,7 @@ export default function MyEarnings({ user }: Props) {
     return (
       <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
         <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
-          My Earnings
+          {t('My Earnings')}
         </h1>
         <div className="space-y-3 mt-6">
           {[1,2,3].map(i => <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: 'var(--bg-surface)' }} />)}
@@ -283,14 +284,14 @@ export default function MyEarnings({ user }: Props) {
     return (
       <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180 }}>
         <h1 className="syne text-2xl font-black mb-1" style={{ color: 'var(--text-primary)' }}>
-          My Earnings
+          {t('My Earnings')}
         </h1>
         <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
-          Your deal payouts and financial overview
+          {t('Your deal payouts and financial overview')}
         </p>
         <div className="flex flex-col items-center gap-3 mt-16" style={{ color: 'var(--text-faint)' }}>
           <DollarSign size={40} strokeWidth={1.4} />
-          <p className="text-sm">No earnings yet. Your deal payouts will appear here.</p>
+          <p className="text-sm">{t('No earnings yet. Your deal payouts will appear here.')}</p>
         </div>
       </div>
     );
@@ -302,10 +303,10 @@ export default function MyEarnings({ user }: Props) {
       {/* Header */}
       <div>
         <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
-          My Earnings
+          {t('My Earnings')}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
-          Your deal payouts and financial overview
+          {t('Your deal payouts and financial overview')}
         </p>
       </div>
 
@@ -317,7 +318,7 @@ export default function MyEarnings({ user }: Props) {
           }}
         >
           <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 var(--s-3)' }}>
-            Payments
+            {t('Payments')}
           </h2>
           <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
             {payouts.map(p => (
@@ -334,7 +335,7 @@ export default function MyEarnings({ user }: Props) {
                     {formatPence(p.net_pence, p.currency)}
                   </p>
                   <p className="num" style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-                    from {formatPence(p.gross_fee_pence, p.currency)} · Signal&rsquo;s {p.commission_pct}%
+                    {t('from {gross} · Signal’s {pct}%', { gross: formatPence(p.gross_fee_pence, p.currency), pct: p.commission_pct })}
                   </p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -344,7 +345,7 @@ export default function MyEarnings({ user }: Props) {
                     color: p.status === 'sent' ? 'var(--success)'
                       : p.status === 'failed' ? 'var(--danger)' : 'var(--warning)',
                   }}>
-                    {p.status === 'sent' ? 'Paid' : p.status === 'failed' ? 'Payment failed' : 'Awaiting payment'}
+                    {p.status === 'sent' ? t('Paid') : p.status === 'failed' ? t('Payment failed') : t('Awaiting payment')}
                   </span>
                   {p.sent_at && (
                     <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '4px 0 0' }}>
@@ -363,12 +364,12 @@ export default function MyEarnings({ user }: Props) {
           page for. Pending and pipeline are context; four equal cards gave
           them all the same weight. */}
       <StatStrip
-        primary={{ label: 'Total earned', value: formatCurrency(totalEarned), tone: 'success' }}
+        primary={{ label: t('Total earned'), value: formatCurrency(totalEarned), tone: 'success' }}
         stats={[
-          { label: 'Pending', value: formatCurrency(totalPending),
+          { label: t('Pending'), value: formatCurrency(totalPending),
             tone: totalPending > 0 ? 'warning' : 'default' },
-          { label: 'Pipeline', value: formatCurrency(totalPipeline) },
-          { label: 'Average deal', value: formatCurrency(avgDealValue) },
+          { label: t('Pipeline'), value: formatCurrency(totalPipeline) },
+          { label: t('Average deal'), value: formatCurrency(avgDealValue) },
         ]}
       />
 
@@ -380,7 +381,7 @@ export default function MyEarnings({ user }: Props) {
         className="card-border p-5"
       >
         <div className="syne text-sm font-black mb-4" style={{ color: 'var(--text-primary)' }}>
-          Monthly Earnings
+          {t('Monthly Earnings')}
         </div>
         <ResponsiveContainer width="100%" height={160}>
           <BarChart data={chartData} barSize={28}>
@@ -399,7 +400,7 @@ export default function MyEarnings({ user }: Props) {
               allowDecimals={false}
               width={38}
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--lt-chart-cursor, rgba(255,255,255,0.03))' }} />
             <Bar dataKey="total" radius={[6, 6, 0, 0]}>
               {chartData.map((_, idx) => (
                 <Cell key={idx} fill="var(--accent)" fillOpacity={0.75} />
@@ -430,7 +431,7 @@ export default function MyEarnings({ user }: Props) {
               cursor: 'pointer',
             }}
           >
-            {f.label}
+            {t(f.label)}
           </button>
         ))}
       </div>
@@ -507,7 +508,7 @@ export default function MyEarnings({ user }: Props) {
                           padding: '2px 10px',
                         }}
                       >
-                        {badge.label}
+                        {t(badge.label)}
                       </span>
                     )}
                   </div>
@@ -522,7 +523,7 @@ export default function MyEarnings({ user }: Props) {
               style={{ color: 'var(--text-faint)' }}
             >
               <DollarSign size={28} strokeWidth={1.4} />
-              <p className="text-sm">No deals match this filter.</p>
+              <p className="text-sm">{t('No deals match this filter.')}</p>
             </div>
           )}
         </div>
@@ -537,11 +538,11 @@ export default function MyEarnings({ user }: Props) {
           color: 'var(--text-faint)',
         }}
       >
-        Agency commission: {commissionPct}% — Your cut is{' '}
+        {t('Agency commission: {pct}% — Your cut is', { pct: commissionPct })}{' '}
         <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
           {creatorPct}%
         </span>{' '}
-        of deal value
+        {t('of deal value')}
       </div>
 
       {/* When do I get paid? — read straight off the payout records, never
@@ -551,14 +552,14 @@ export default function MyEarnings({ user }: Props) {
         <div className="flex items-center gap-2 mb-3">
           <CalendarClock size={14} aria-hidden style={{ color: 'var(--text-faint)' }} />
           <h2 className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-faint)', margin: 0 }}>
-            When do I get paid?
+            {t('When do I get paid?')}
           </h2>
         </div>
         <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-secondary)' }}>
           {paidLines.map((line, i) => <li key={i}>{line}</li>)}
         </ul>
         <p className="text-xs" style={{ color: 'var(--text-faint)', margin: '10px 0 0' }}>
-          From Signal&rsquo;s payment records. Due dates come from your agreement.
+          {t('From Signal’s payment records. Due dates come from your agreement.')}
         </p>
       </div>
 

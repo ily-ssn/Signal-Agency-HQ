@@ -30,6 +30,7 @@ import {
   Page, PageHead, PageSkeleton, rise,
 } from '../shared/dashKit';
 import { resultLine } from '../../lib/creatorAi';
+import { t } from '../../lib/i18n';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -98,11 +99,10 @@ function Provenance({ p }: { p: CreatorPerformance }) {
           <Info size={16} strokeWidth={2} aria-hidden style={{ color: D.warn, flexShrink: 0, marginTop: 2 }} />
           <p style={{ fontSize: 13.5, color: D.dim, margin: 0, lineHeight: 1.6 }}>
             {p.campaignsTotal === 1
-              ? 'Your campaign has'
-              : `${p.missingMetrics} of your ${p.campaignsTotal} campaigns ${p.missingMetrics === 1 ? 'has' : 'have'}`}{' '}
-            no figures recorded yet, so the totals
-            below are lower than what you actually did. Signal enters these by hand after a
-            campaign goes live — ask your manager if something looks missing.
+              ? t('Your campaign has no figures recorded yet, so the totals below are lower than what you actually did. Signal enters these by hand after a campaign goes live — ask your manager if something looks missing.')
+              : p.missingMetrics === 1
+                ? t('{m} of your {n} campaigns has no figures recorded yet, so the totals below are lower than what you actually did. Signal enters these by hand after a campaign goes live — ask your manager if something looks missing.', { m: p.missingMetrics, n: p.campaignsTotal })
+                : t('{m} of your {n} campaigns have no figures recorded yet, so the totals below are lower than what you actually did. Signal enters these by hand after a campaign goes live — ask your manager if something looks missing.', { m: p.missingMetrics, n: p.campaignsTotal })}
           </p>
         </div>
       </Card>
@@ -141,16 +141,16 @@ export default function Performance({ user, onNavigate }: Props) {
     return (
       <Page>
         <PageHead
-          eyebrow="Performance"
-          title="Nothing to measure yet"
-          lede="Once you have run a campaign with Signal, what it did shows up here — reach, engagement and what you earned, month by month."
+          eyebrow={t('Performance')}
+          title={t('Nothing to measure yet')}
+          lede={t('Once you have run a campaign with Signal, what it did shows up here — reach, engagement and what you earned, month by month.')}
         />
         <motion.div variants={rise}>
           <Card>
             <Empty
               icon={<BarChart3 size={22} strokeWidth={1.6} />}
-              title="No campaigns behind you"
-              body="Express interest in an opportunity and this page fills itself in as the work goes live."
+              title={t('No campaigns behind you')}
+              body={t('Express interest in an opportunity and this page fills itself in as the work goes live.')}
             />
           </Card>
         </motion.div>
@@ -161,26 +161,26 @@ export default function Performance({ user, onNavigate }: Props) {
   return (
     <Page>
       <PageHead
-        eyebrow="Performance"
-        title={p.views > 0 ? `${compact(p.views)} views from your work` : 'Your work so far'}
-        lede="What your campaigns did, and what they paid. Every figure here was recorded by Signal after the content went live."
+        eyebrow={t('Performance')}
+        title={p.views > 0 ? t('{n} views from your work', { n: compact(p.views) }) : t('Your work so far')}
+        lede={t('What your campaigns did, and what they paid. Every figure here was recorded by Signal after the content went live.')}
       />
 
       <Provenance p={p} />
 
       <Grid min={150}>
-        <Stat label="Total views" value={p.views} tone="hero" />
-        <Stat label="Engagements" value={p.engagements} />
-        <Stat label="Campaigns completed" value={p.campaignsCompleted}
-              hint={`of ${p.campaignsTotal} total`} onOpen={() => onNavigate?.('deals')} />
-        <Stat label="Earned" value={Math.round(p.earnedPence / 100)} format="money"
+        <Stat label={t('Total views')} value={p.views} tone="hero" />
+        <Stat label={t('Engagements')} value={p.engagements} />
+        <Stat label={t('Campaigns completed')} value={p.campaignsCompleted}
+              hint={t('of {n} total', { n: p.campaignsTotal })} onOpen={() => onNavigate?.('deals')} />
+        <Stat label={t('Earned')} value={Math.round(p.earnedPence / 100)} format="money"
               onOpen={() => onNavigate?.('earnings')} />
       </Grid>
 
       {plainLines.length > 0 && (
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>In plain words</SectionTitle>
+            <SectionTitle>{t('In plain words')}</SectionTitle>
             <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: S[2],
                          fontSize: 14, lineHeight: 1.6, color: D.dim }}>
               {plainLines.map(l => <li key={l.id}>{l.line}</li>)}
@@ -192,12 +192,12 @@ export default function Performance({ user, onNavigate }: Props) {
       <Grid min={300}>
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle action="Money" onAction={() => onNavigate?.('earnings')}>
-              What you were paid
+            <SectionTitle action={t('Money')} onAction={() => onNavigate?.('earnings')}>
+              {t('What you were paid')}
             </SectionTitle>
             {p.byMonth.length === 0 ? (
-              <Empty title="No payments yet"
-                     body="Money shows here once a campaign has actually been paid — not when it is invoiced." />
+              <Empty title={t('No payments yet')}
+                     body={t('Money shows here once a campaign has actually been paid — not when it is invoiced.')} />
             ) : (
               <MonthBars data={p.byMonth} currency={currency} />
             )}
@@ -206,10 +206,10 @@ export default function Performance({ user, onNavigate }: Props) {
 
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>Where the reach came from</SectionTitle>
+            <SectionTitle>{t('Where the reach came from')}</SectionTitle>
             {p.byPlatform.length === 0 ? (
-              <Empty title="No figures yet"
-                     body="Reach is recorded per campaign once the content is live." />
+              <Empty title={t('No figures yet')}
+                     body={t('Reach is recorded per campaign once the content is live.')} />
             ) : (
               <div style={{ display: 'grid', gap: S[3] }}>
                 {p.byPlatform.map((row, i) => {
@@ -241,10 +241,10 @@ export default function Performance({ user, onNavigate }: Props) {
       <Grid min={300}>
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>Your best piece of work</SectionTitle>
+            <SectionTitle>{t('Your best piece of work')}</SectionTitle>
             {!p.best ? (
-              <Empty title="Not enough to compare"
-                     body="Once two campaigns have figures against them, the stronger one shows here." />
+              <Empty title={t('Not enough to compare')}
+                     body={t('Once two campaigns have figures against them, the stronger one shows here.')} />
             ) : (
               <>
                 <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
@@ -256,14 +256,14 @@ export default function Performance({ user, onNavigate }: Props) {
                   {p.best.title}
                 </h3>
                 <p style={{ fontSize: 14, color: D.dim, margin: `${S[2]}px 0 0` }}>
-                  {compact(p.best.views)} views
+                  {t('{n} views', { n: compact(p.best.views) })}
                 </p>
                 {p.best.url && (
                   <a href={p.best.url} target="_blank" rel="noreferrer" style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: S[3],
                     fontSize: 13, fontWeight: 600, color: D.accentText, textDecoration: 'none',
                   }}>
-                    <ExternalLink size={13} strokeWidth={2} aria-hidden /> Open it
+                    <ExternalLink size={13} strokeWidth={2} aria-hidden /> {t('Open it')}
                   </a>
                 )}
               </>
@@ -273,10 +273,10 @@ export default function Performance({ user, onNavigate }: Props) {
 
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>How you are doing</SectionTitle>
+            <SectionTitle>{t('How you are doing')}</SectionTitle>
             <div style={{ display: 'grid', gap: S[3] }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 13.5, color: D.dim }}>Engagement rate</span>
+                <span style={{ fontSize: 13.5, color: D.dim }}>{t('Engagement rate')}</span>
                 <span style={{ fontSize: 15, fontWeight: 700, color: D.text,
                                fontVariantNumeric: 'tabular-nums' }}>
                   {/* Never 0%. Nobody has an engagement rate of zero. */}
@@ -284,14 +284,14 @@ export default function Performance({ user, onNavigate }: Props) {
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 13.5, color: D.dim }}>Clicks recorded</span>
+                <span style={{ fontSize: 13.5, color: D.dim }}>{t('Clicks recorded')}</span>
                 <span style={{ fontSize: 15, fontWeight: 700, color: D.text,
                                fontVariantNumeric: 'tabular-nums' }}>
                   {p.clicks > 0 ? compact(p.clicks) : '—'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 13.5, color: D.dim }}>Campaigns finished</span>
+                <span style={{ fontSize: 13.5, color: D.dim }}>{t('Campaigns finished')}</span>
                 {p.completionRate === null ? (
                   <span style={{ fontSize: 15, fontWeight: 700, color: D.text }}>—</span>
                 ) : (
@@ -302,8 +302,7 @@ export default function Performance({ user, onNavigate }: Props) {
               </div>
             </div>
             <p style={{ fontSize: 12.5, color: D.faint, margin: `${S[4]}px 0 0`, lineHeight: 1.6 }}>
-              Finished counts campaigns you saw through against the ones you were actually
-              given — not against every shortlist you appeared on.
+              {t('Finished counts campaigns you saw through against the ones you were actually given — not against every shortlist you appeared on.')}
             </p>
           </Card>
         </motion.div>

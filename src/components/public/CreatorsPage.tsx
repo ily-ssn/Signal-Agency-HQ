@@ -17,15 +17,16 @@ import { motionVariants, rise, riseSmall, stagger, inView, EASE } from './motion
 import EditorialImage from './EditorialImage';
 import { WorkspacePreview } from './ProductPreview';
 import { LOGIN_ROUTE } from '../../lib/routes';
+import { t, tk } from '../../lib/i18n';
 
 // ── Sound familiar? ────────────────────────────────────────────────────────
 
 const FRUSTRATIONS = [
-  { pain: 'Answering “what are your rates?” for the tenth time this month', fix: <><b>We handle it.</b> Rate conversations and negotiation, on your behalf.</> },
-  { pain: 'Reading a contract full of usage clauses at midnight', fix: <><b>We deal with contracts</b> and make sure you know what you’re agreeing to.</> },
-  { pain: 'Following a brief that changed three times in the DMs', fix: <><b>One agreed brief,</b> in writing, before you start.</> },
-  { pain: 'Chasing a brand that’s gone quiet', fix: <><b>We do the chasing.</b> Communication with the brand runs through us.</> },
-  { pain: 'Tracking deliverables and deadlines across five inboxes', fix: <><b>One place</b> for deliverables, deadlines and approvals.</> },
+  { pain: tk('Answering “what are your rates?” for the tenth time this month'), fix: { b: tk('We handle it.'), rest: tk('Rate conversations and negotiation, on your behalf.') } },
+  { pain: tk('Reading a contract full of usage clauses at midnight'), fix: { b: tk('We deal with contracts'), rest: tk('and make sure you know what you’re agreeing to.') } },
+  { pain: tk('Following a brief that changed three times in the DMs'), fix: { b: tk('One agreed brief,'), rest: tk('in writing, before you start.') } },
+  { pain: tk('Chasing a brand that’s gone quiet'), fix: { b: tk('We do the chasing.'), rest: tk('Communication with the brand runs through us.') } },
+  { pain: tk('Tracking deliverables and deadlines across five inboxes'), fix: { b: tk('One place'), rest: tk('for deliverables, deadlines and approvals.') } },
 ];
 
 function FamiliarSpread() {
@@ -34,9 +35,9 @@ function FamiliarSpread() {
     <section className="pub-paper pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="Sound familiar?"
-          title={<>Less of this.</>}
-          lede="Brand partnerships come with a second job attached: the emails, the paperwork, the chasing. That second job is the part Signal takes on, so your time goes on the work only you can make."
+          kicker={t('Sound familiar?')}
+          title={<>{t('Less of this.')}</>}
+          lede={t('Brand partnerships come with a second job attached: the emails, the paperwork, the chasing. That second job is the part Signal takes on, so your time goes on the work only you can make.')}
           onInk={false}
         />
         <ul className="pub-strikes">
@@ -53,7 +54,7 @@ function FamiliarSpread() {
                   viewport={{ once: true, amount: 0.8 }}
                   transition={prefersReduced ? { duration: 0 } : { duration: 0.8, ease: EASE, delay: 0.15 + i * 0.04 }}
                 >
-                  {f.pain}
+                  {t(f.pain)}
                 </motion.span>
               </span>
               <motion.span
@@ -63,7 +64,7 @@ function FamiliarSpread() {
                 viewport={{ once: true, amount: 0.8 }}
                 transition={prefersReduced ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.55 + i * 0.04 }}
               >
-                {f.fix}
+                <><b>{t(f.fix.b)}</b> {t(f.fix.rest)}</>
               </motion.span>
             </li>
           ))}
@@ -76,14 +77,14 @@ function FamiliarSpread() {
 // ── What Signal takes care of ──────────────────────────────────────────────
 
 const CARE = [
-  { title: 'Finding opportunities', body: 'Brand partnerships that fit what you make and who you make it for. When a brief suits you, we bring it to you.' },
-  { title: 'Negotiation', body: 'Rates, usage and terms discussed and negotiated on your behalf, so you are not doing it alone.' },
-  { title: 'Briefs', body: 'What the brand wants, agreed and written down before you start — not pieced together from a thread.' },
-  { title: 'Contracts', body: 'The paperwork handled, with the parts that matter to you made clear.' },
-  { title: 'Campaign coordination', body: 'Timelines, drafts, feedback and approvals kept moving without you project-managing it.' },
-  { title: 'Communication', body: 'The back-and-forth with the brand runs through Signal, so your inbox stays yours.' },
-  { title: 'Deliverables', body: 'What is due and when, tracked in one place on the Signal platform.' },
-  { title: 'The admin', body: 'Everything else around a brand partnership that is not the content itself.' },
+  { title: tk('Finding opportunities'), body: tk('Brand partnerships that fit what you make and who you make it for. When a brief suits you, we bring it to you.') },
+  { title: tk('Negotiation'), body: tk('Rates, usage and terms discussed and negotiated on your behalf, so you are not doing it alone.') },
+  { title: tk('Briefs'), body: tk('What the brand wants, agreed and written down before you start — not pieced together from a thread.') },
+  { title: tk('Contracts'), body: tk('The paperwork handled, with the parts that matter to you made clear.') },
+  { title: tk('Campaign coordination'), body: tk('Timelines, drafts, feedback and approvals kept moving without you project-managing it.') },
+  { title: tk('Communication'), body: tk('The back-and-forth with the brand runs through Signal, so your inbox stays yours.') },
+  { title: tk('Deliverables'), body: tk('What is due and when, tracked in one place on the Signal platform.') },
+  { title: tk('The admin'), body: tk('Everything else around a brand partnership that is not the content itself.') },
 ];
 
 function CareSpread() {
@@ -92,9 +93,9 @@ function CareSpread() {
     <section id="care" className="pub-ink pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="What Signal takes care of"
-          title={<>Everything around<br />the content.</>}
-          lede="Signal is the layer between you and the brand: we find the work, agree the terms and run the campaign. You make the content."
+          kicker={t('What Signal takes care of')}
+          title={<>{t('Everything around')}<br />{t('the content.')}</>}
+          lede={t('Signal is the layer between you and the brand: we find the work, agree the terms and run the campaign. You make the content.')}
           onInk
         />
         <div className="pub-split">
@@ -124,10 +125,10 @@ function CareSpread() {
 // ── What stays yours ───────────────────────────────────────────────────────
 
 const CONTROLS = [
-  { title: 'Non-exclusive.', body: 'Signal doesn’t lock you in. Keep your own deals, your own brand contacts and the rest of your work.' },
-  { title: 'No joining fee.', body: 'Applying to Signal and joining the roster cost nothing.' },
-  { title: 'Every deal is your call.', body: 'We bring you opportunities; you decide which to take. Saying no is always fine.' },
-  { title: 'Your work, your voice.', body: 'You know exactly what’s being asked before you agree to it — and the content is still yours to make.' },
+  { title: tk('Non-exclusive.'), body: tk('Signal doesn’t lock you in. Keep your own deals, your own brand contacts and the rest of your work.') },
+  { title: tk('No joining fee.'), body: tk('Applying to Signal and joining the roster cost nothing.') },
+  { title: tk('Every deal is your call.'), body: tk('We bring you opportunities; you decide which to take. Saying no is always fine.') },
+  { title: tk('Your work, your voice.'), body: tk('You know exactly what’s being asked before you agree to it — and the content is still yours to make.') },
 ];
 
 function ControlSpread() {
@@ -136,9 +137,9 @@ function ControlSpread() {
     <section className="pub-paper pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="What stays yours"
-          title={<>Your career.<br />Your call.</>}
-          lede="Handing over the admin shouldn’t mean handing over control. These don’t change, whatever you sign up to with Signal."
+          kicker={t('What stays yours')}
+          title={<>{t('Your career.')}<br />{t('Your call.')}</>}
+          lede={t('Handing over the admin shouldn’t mean handing over control. These don’t change, whatever you sign up to with Signal.')}
           onInk={false}
         />
         <motion.ul
@@ -150,8 +151,8 @@ function ControlSpread() {
         >
           {CONTROLS.map(c => (
             <motion.li key={c.title} className="pub-control" variants={motionVariants(rise, prefersReduced)}>
-              <h3 className="pub-display pub-control-title">{c.title}</h3>
-              <p>{c.body}</p>
+              <h3 className="pub-display pub-control-title">{t(c.title)}</h3>
+              <p>{t(c.body)}</p>
             </motion.li>
           ))}
         </motion.ul>
@@ -163,10 +164,10 @@ function ControlSpread() {
 // ── Joining ────────────────────────────────────────────────────────────────
 
 const JOIN_STEPS = [
-  { title: 'Apply', body: 'Tell us who you are, what you make and where to find you. You need to be 18 or over.' },
-  { title: 'A person reviews it', body: 'Someone at Signal reads every application and looks at your public accounts. We’ll email you with a decision, or if we need anything else.' },
-  { title: 'Your profile goes live', body: 'Once you’re approved, your Signal profile doubles as a media kit you can share with brands.' },
-  { title: 'Opportunities come to you', body: 'When a brief fits, we bring it to you with the details laid out. You decide; we handle the rest.' },
+  { title: tk('Apply'), body: tk('Tell us who you are, what you make and where to find you. You need to be 18 or over.') },
+  { title: tk('A person reviews it'), body: tk('Someone at Signal reads every application and looks at your public accounts. We’ll email you with a decision, or if we need anything else.') },
+  { title: tk('Your profile goes live'), body: tk('Once you’re approved, your Signal profile doubles as a media kit you can share with brands.') },
+  { title: tk('Opportunities come to you'), body: tk('When a brief fits, we bring it to you with the details laid out. You decide; we handle the rest.') },
 ];
 
 function JoinSpread() {
@@ -175,9 +176,9 @@ function JoinSpread() {
       <div className="pub-shell">
         <div className="pub-split">
           <SectionHead
-            kicker="What happens when you apply"
-            title={<>Joining<br />Signal.</>}
-            lede="No fee, no exclusivity and no obligation to take anything. Here’s the whole process."
+            kicker={t('What happens when you apply')}
+            title={<>{t('Joining')}<br />Signal.</>}
+            lede={t('No fee, no exclusivity and no obligation to take anything. Here’s the whole process.')}
             onInk
           />
           <Timeline steps={JOIN_STEPS} />
@@ -197,22 +198,21 @@ function ApplySpread() {
         <motion.div variants={motionVariants(stagger(0.1), prefersReduced)} initial="hidden" whileInView="show" viewport={inView}>
           <motion.h2 variants={motionVariants(rise, prefersReduced)} className="pub-display pub-cta-title"
             style={{ margin: '0 0 28px', color: 'var(--pub-on-ink)' }}>
-            Ready when you are.
+            {t('Ready when you are.')}
           </motion.h2>
           <motion.p variants={motionVariants(rise, prefersReduced)} className="pub-lede"
             style={{ margin: '0 0 36px', color: 'var(--pub-on-ink-mute)' }}>
-            Apply to Signal and a person will read it. Non-exclusive, no joining fee,
-            and every opportunity stays your call.
+            {t('Apply to Signal and a person will read it. Non-exclusive, no joining fee, and every opportunity stays your call.')}
           </motion.p>
           <motion.div variants={motionVariants(riseSmall, prefersReduced)} style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
             <a href={APPLY_FORM} className="pub-btn pub-btn-solid">
-              Apply to Signal <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
+              {t('Apply to Signal')}{' '}<ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
-            <a href={LOGIN_ROUTE} className="pub-textlink">Already on the roster? Log in</a>
+            <a href={LOGIN_ROUTE} className="pub-textlink">{t('Already on the roster? Log in')}</a>
           </motion.div>
           <motion.p variants={motionVariants(riseSmall, prefersReduced)}
             style={{ margin: '28px 0 0', fontSize: 12.5, color: 'var(--pub-on-ink-faint)' }}>
-            You must be 18 or over to apply.
+            {t('You must be 18 or over to apply.')}
           </motion.p>
         </motion.div>
       </div>
@@ -223,29 +223,29 @@ function ApplySpread() {
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export default function CreatorsPage() {
-  usePageTitle('Signal for creators — brand deals, without the admin');
+  usePageTitle(t('Signal for creators — brand deals, without the admin'));
   return (
     <div className="signal-public">
-      <a href="#main" className="pub-skip">Skip to content</a>
-      <PublicNav cta={{ href: APPLY_FORM, label: 'Apply to Signal' }} />
+      <a href="#main" className="pub-skip">{t('Skip to content')}</a>
+      <PublicNav cta={{ href: APPLY_FORM, label: t('Apply to Signal') }} />
       <main id="main">
         <PageHero
-          kicker="For creators"
-          lines={['You make the work.', 'We handle the rest.']}
-          lede="Signal brings you brand partnerships that fit what you make, then handles the negotiating, the paperwork and the back-and-forth — so your time goes on creating."
+          kicker={t('For creators')}
+          lines={[t('You make the work.'), t('We handle the rest.')]}
+          lede={t('Signal brings you brand partnerships that fit what you make, then handles the negotiating, the paperwork and the back-and-forth — so your time goes on creating.')}
           asset="sunglasses-closeup"
           position="50% 40%"
         >
-          <ul className="pub-facts" aria-label="The basics">
-            <li className="pub-fact">Non-exclusive</li>
-            <li className="pub-fact">No joining fee</li>
-            <li className="pub-fact">Every deal is your call</li>
+          <ul className="pub-facts" aria-label={t('The basics')}>
+            <li className="pub-fact">{t('Non-exclusive')}</li>
+            <li className="pub-fact">{t('No joining fee')}</li>
+            <li className="pub-fact">{t('Every deal is your call')}</li>
           </ul>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
             <a href={APPLY_FORM} className="pub-btn pub-btn-solid">
-              Apply to Signal <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
+              {t('Apply to Signal')}{' '}<ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
-            <a href="#care" className="pub-textlink">What we take care of</a>
+            <a href="#care" className="pub-textlink">{t('What we take care of')}</a>
           </div>
         </PageHero>
         <FamiliarSpread />

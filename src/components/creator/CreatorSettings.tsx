@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { TwoFactorExplainer } from '../shared/TwoFactorNudge';
 import AppearancePicker from '../shared/AppearancePicker';
 import { withCommas } from '../../lib/numberInput';
 import { motion, AnimatePresence } from 'motion/react';
@@ -12,6 +13,7 @@ import { checkHandle, slugifyHandle, mediaKitUrl } from '../../lib/handle';
 import { uploadProfileImage } from '../../lib/uploadImage';
 import { COUNTRIES, flagEmoji } from '../../lib/countries';
 import { Skeleton } from '../shared/ui';
+import { t, tk } from '../../lib/i18n';
 
 // ── Props ─────────────────────────────────────────────────────
 interface CreatorSettingsProps {
@@ -83,7 +85,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
         style={{
           width: 44,
           height: 26,
-          background: on ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
+          background: on ? 'var(--accent)' : 'var(--lt-track, rgba(255,255,255,0.12))',
         }}
       >
         <motion.span
@@ -125,13 +127,13 @@ function SectionHeader({ label, id }: { label: string; id?: string }) {
 }
 
 const SETTINGS_SECTIONS = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'social', label: 'Social links' },
-  { id: 'audience', label: 'Audience' },
-  { id: 'security', label: 'Security' },
-  { id: 'appearance', label: 'Your look' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'danger', label: 'Danger zone' },
+  { id: 'profile', label: tk('Profile') },
+  { id: 'social', label: tk('Social links') },
+  { id: 'audience', label: tk('Audience') },
+  { id: 'security', label: tk('Security') },
+  { id: 'appearance', label: tk('Language & display') },
+  { id: 'notifications', label: tk('Notifications') },
+  { id: 'danger', label: tk('Danger zone') },
 ] as const;
 
 /**
@@ -177,7 +179,7 @@ function SettingsNav() {
   }
 
   return (
-    <nav aria-label="Settings sections" style={{ position: 'sticky', top: 88, alignSelf: 'start' }}>
+    <nav aria-label={t('Settings sections')} style={{ position: 'sticky', top: 88, alignSelf: 'start' }}>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
         {SETTINGS_SECTIONS.map(s => {
           const on = active === s.id;
@@ -198,7 +200,7 @@ function SettingsNav() {
                 onMouseEnter={e => { if (!on) e.currentTarget.style.color = 'var(--text-primary)'; }}
                 onMouseLeave={e => { if (!on) e.currentTarget.style.color = 'var(--text-secondary)'; }}
               >
-                {s.label}
+                {t(s.label)}
               </button>
             </li>
           );
@@ -263,7 +265,7 @@ function RowCountry({
         className="flex-1 bg-transparent text-sm outline-none"
         style={{ color: value ? 'var(--text-primary)' : 'var(--text-faint)', fontFamily: 'inherit' }}
       >
-        <option value="">Not set</option>
+        <option value="">{t('Not set')}</option>
         {/* A value saved before this was a dropdown ("London, UK") is kept as
             its own option, so opening Settings cannot silently discard it. */}
         {value && !known && <option value={value}>{value}</option>}
@@ -365,7 +367,7 @@ function MediaKitLinkRow({
     } catch {
       // Clipboard is refused without a user gesture on some browsers, and in
       // http contexts. Selecting the text is the fallback that always works.
-      setProblem('Copy it from the address above.');
+      setProblem(t('Copy it from the address above.'));
     }
   }
 
@@ -378,7 +380,7 @@ function MediaKitLinkRow({
     const res = await claimUsername(check.handle);
     setBusy(false);
 
-    if (!res.ok) { setProblem(res.reason ?? 'That handle could not be saved.'); return; }
+    if (!res.ok) { setProblem(res.reason ?? t('That handle could not be saved.')); return; }
     onSaved(res.handle ?? check.handle);
     setEditing(false);
   }
@@ -393,17 +395,17 @@ function MediaKitLinkRow({
     >
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-          Your media kit link
+          {t('Your media kit link')}
         </span>
         {!editing && (
           <button
             type="button"
             onClick={() => { setHandle(current); setProblem(''); setEditing(true); }}
-            aria-label="Change your media kit link"
+            aria-label={t('Change your media kit link')}
             className="text-xs font-semibold"
             style={{ color: 'var(--accent-ink, var(--text-primary))' }}
           >
-            Change
+            {t('Change')}
           </button>
         )}
       </div>
@@ -422,7 +424,7 @@ function MediaKitLinkRow({
               value={handle}
               onChange={e => { setHandle(e.target.value); setProblem(''); }}
               onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
-              placeholder="yourname"
+              placeholder={t('yourname')}
               spellCheck={false}
               autoCapitalize="none"
               className="flex-1 bg-transparent text-sm outline-none min-w-0"
@@ -442,7 +444,7 @@ function MediaKitLinkRow({
               }}
             >
               {busy && <Loader2 size={12} className="animate-spin" aria-hidden />}
-              Save link
+              {t('Save link')}
             </button>
             <button
               type="button"
@@ -450,7 +452,7 @@ function MediaKitLinkRow({
               className="text-xs font-semibold px-2 py-1.5"
               style={{ color: 'var(--text-faint)' }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
           {/* What they typed is not what they get: "Lux Nova Studios" becomes
@@ -460,15 +462,14 @@ function MediaKitLinkRow({
           <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
             {slugifyHandle(handle) && slugifyHandle(handle) !== handle ? (
               <>
-                Your link will be{' '}
+                {t('Your link will be')}{' '}
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
                   /kit/{slugifyHandle(handle)}
                 </span>
                 {' · '}
               </>
             ) : null}
-            Letters, numbers and hyphens. Anyone you send this to can open it —
-            changing it stops the old link working.
+            {t('Letters, numbers and hyphens. Anyone you send this to can open it — changing it stops the old link working.')}
           </p>
         </>
       ) : (
@@ -482,7 +483,7 @@ function MediaKitLinkRow({
           <button
             type="button"
             onClick={copy}
-            aria-label="Copy your media kit link"
+            aria-label={t('Copy your media kit link')}
             className="rounded-lg p-1.5"
             style={{ border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
           >
@@ -492,7 +493,7 @@ function MediaKitLinkRow({
             href={url}
             target="_blank"
             rel="noreferrer"
-            aria-label="Open your media kit"
+            aria-label={t('Open your media kit')}
             className="rounded-lg p-1.5"
             style={{ border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
           >
@@ -585,8 +586,8 @@ type StrengthTarget = 'bio' | 'niche' | 'social' | 'audience' | 'engagement' | '
 
 /** Kept in step with onboarding's list — see CreatorOnboarding's NICHES. */
 const SETTINGS_NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
-  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+  tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
+  tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ] as const;
 interface StrengthItem {
   label: string; hint: string; done: boolean; pts: number; target: StrengthTarget;
@@ -609,50 +610,50 @@ function getProfileStrength(
 
   const items: StrengthItem[] = [
     {
-      label: 'Full name',
-      hint: 'Add your full name →',
+      label: t('Full name'),
+      hint: t('Add your full name →'),
       done: !!(localState.displayName || user.full_name),
       pts: 10,
       target: 'bio',
     },
     {
-      label: 'Social handle',
-      hint: 'Connect a social account →',
+      label: t('Social handle'),
+      hint: t('Connect a social account →'),
       done: hasSocial,
       pts: 20,
       target: 'social',
     },
     {
-      label: 'Niche',
-      hint: 'Set your content niche →',
+      label: t('Niche'),
+      hint: t('Set your content niche →'),
       done: !!(user.niches?.length || user.niche),
       pts: 15,
       target: 'niche',
     },
     {
-      label: 'Bio',
-      hint: 'Write a short bio →',
+      label: t('Bio'),
+      hint: t('Write a short bio →'),
       done: !!(localState.bio || (user as any).bio),
       pts: 15,
       target: 'bio',
     },
     {
-      label: 'Follower count',
-      hint: 'Add follower count →',
+      label: t('Follower count'),
+      hint: t('Add follower count →'),
       done: hasFollowers,
       pts: 20,
       target: 'audience',
     },
     {
-      label: 'Engagement rate',
-      hint: 'Add engagement rate →',
+      label: t('Engagement rate'),
+      hint: t('Add engagement rate →'),
       done: (user.engagement_rate ?? 0) > 0,
       pts: 10,
       target: 'engagement',
     },
     {
-      label: 'Profile photo',
-      hint: 'Upload a profile photo →',
+      label: t('Profile photo'),
+      hint: t('Upload a profile photo →'),
       done: localState.avatarUploaded || !!user.avatar_url,
       pts: 10,
       target: 'photo',
@@ -697,7 +698,7 @@ function ProfileStrengthCard({
       style={{ border: `1px solid color-mix(in srgb, ${barColor} 20%, transparent)` }}
     >
       {/* Animated progress bar */}
-      <div style={{ height: 4, background: 'rgba(255,255,255,0.06)' }}>
+      <div style={{ height: 4, background: 'var(--lt-wash-hi, rgba(255,255,255,0.06))' }}>
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${score}%` }}
@@ -711,10 +712,10 @@ function ProfileStrengthCard({
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              Profile details
+              {t('Profile details')}
             </div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-              The fields on this page. How ready your kit is lives on Home.
+              {t('The fields on this page. How ready your kit is lives on Home.')}
             </div>
           </div>
           <div
@@ -758,7 +759,7 @@ function ProfileStrengthCard({
           >
             <Check size={14} style={{ color: 'var(--success)' }} />
             <span className="text-xs font-semibold" style={{ color: 'var(--success)' }}>
-              Profile complete — great job!
+              {t('Profile complete — great job!')}
             </span>
           </div>
         )}
@@ -855,8 +856,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setEmailPrefs(next); setPrefSaving(key);
     const { error } = await supabase.rpc('set_my_email_prefs', { p_prefs: next });
     setPrefSaving(null);
-    if (error) { setEmailPrefs(emailPrefs); showAppToast('That didn’t save — try again', 'error'); return; }
-    showAppToast(on ? 'You’ll get these emails' : 'Those emails are off — you’ll still see them in Signal');
+    if (error) { setEmailPrefs(emailPrefs); showAppToast(t('That didn’t save — try again'), 'error'); return; }
+    showAppToast(on ? t('You’ll get these emails') : t('Those emails are off — you’ll still see them in Signal'));
   }
 
   // Save / toast
@@ -875,7 +876,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setEnrolling(true);
     setMfaError('');
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Signal HQ' });
-    if (error || !data?.totp) { setMfaError(error?.message ?? 'Two-factor setup could not start. Try again, or ask Signal.'); setEnrolling(false); return; }
+    if (error || !data?.totp) { setMfaError(error?.message ?? t('Two-factor setup could not start. Try again, or ask Signal.')); setEnrolling(false); return; }
     setQrCode(data.totp.qr_code);
     setTotpSecret(data.totp.secret);
     setFactorId(data.id);
@@ -886,10 +887,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     const challengeRes = await supabase.auth.mfa.challenge({ factorId });
     if (challengeRes.error) { setMfaError(challengeRes.error.message); return; }
     const verifyRes = await supabase.auth.mfa.verify({ factorId, challengeId: challengeRes.data.id, code: verifyCode });
-    if (verifyRes.error) { setMfaError('Invalid code — try again'); return; }
+    if (verifyRes.error) { setMfaError(t('Invalid code — try again')); return; }
     setQrCode(''); setTotpSecret(''); setVerifyCode(''); setEnrolling(false);
     setMfaFactors(prev => [...prev, { id: factorId, status: 'verified' }]);
-    showToast('2FA enabled successfully');
+    showToast(t('2FA enabled successfully'));
   }
 
   async function unenroll(id: string) {
@@ -900,7 +901,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     // that was very much still on the account.
     if (error) { setMfaError(error.message); return; }
     setMfaFactors(prev => prev.filter(f => f.id !== id));
-    showToast('Two-factor turned off');
+    showToast(t('Two-factor turned off'));
   }
 
   const initials = displayName
@@ -928,11 +929,11 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setSaveError('That file is not an image.');
+      setSaveError(t('That file is not an image.'));
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
-      setSaveError('Images must be under 4MB.');
+      setSaveError(t('Images must be under 4MB.'));
       return;
     }
 
@@ -942,13 +943,13 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     // copies would be two places to forget a size or type check.
     const res = await uploadProfileImage(user.id, file, 'avatar');
     if (!res.ok || !res.url) {
-      setSaveError(res.error ?? "Couldn't upload that image.");
+      setSaveError(res.error ?? t('Couldn\'t upload that image.'));
     } else if (!(await updateProfile(user.id, { avatar_url: res.url }))) {
-      setSaveError('Uploaded, but saving it to your profile failed.');
+      setSaveError(t('Uploaded, but saving it to your profile failed.'));
     } else {
       setAvatarUrl(res.url);
       setAvatarUploaded(true);
-      showToast('Profile picture updated');
+      showToast(t('Profile picture updated'));
     }
     setAvatarLoading(false);
     e.target.value = '';
@@ -962,12 +963,12 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setSaveError('');
     const res = await uploadProfileImage(user.id, file, 'banner');
     if (!res.ok || !res.url) {
-      setSaveError(res.error ?? "Couldn't upload that image.");
+      setSaveError(res.error ?? t('Couldn\'t upload that image.'));
     } else if (!(await updateProfile(user.id, { banner_url: res.url }))) {
-      setSaveError('Uploaded, but saving it to your profile failed.');
+      setSaveError(t('Uploaded, but saving it to your profile failed.'));
     } else {
       setBannerUrl(res.url);
-      showToast('Banner updated');
+      showToast(t('Banner updated'));
     }
     setBannerLoading(false);
     e.target.value = '';
@@ -977,9 +978,9 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setBannerLoading(true);
     if (await updateProfile(user.id, { banner_url: null })) {
       setBannerUrl('');
-      showToast('Banner removed');
+      showToast(t('Banner removed'));
     } else {
-      setSaveError('That did not save.');
+      setSaveError(t('That did not save.'));
     }
     setBannerLoading(false);
   }
@@ -1056,8 +1057,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     });
 
     setSaving(false);
-    if (ok) showToast('Profile saved');
-    else setSaveError("Couldn't save your profile. Check your connection and try again.");
+    if (ok) showToast(t('Profile saved'));
+    else setSaveError(t('Couldn\'t save your profile. Check your connection and try again.'));
   }
 
   /**
@@ -1076,19 +1077,19 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
     setPwError('');
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      setPwError('Fill in all three fields.');
+      setPwError(t('Fill in all three fields.'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwError('The new passwords do not match.');
+      setPwError(t('The new passwords do not match.'));
       return;
     }
     if (newPassword.length < 8) {
-      setPwError('Use at least 8 characters.');
+      setPwError(t('Use at least 8 characters.'));
       return;
     }
     if (newPassword === currentPassword) {
-      setPwError('The new password is the same as the current one.');
+      setPwError(t('The new password is the same as the current one.'));
       return;
     }
 
@@ -1099,7 +1100,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         password: currentPassword,
       });
       if (reauth) {
-        setPwError('That current password is not right.');
+        setPwError(t('That current password is not right.'));
         setPwSaving(false);
         return;
       }
@@ -1115,9 +1116,9 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       setNewPassword('');
       setConfirmPassword('');
       setPasswordPanelOpen(false);
-      showToast('Password updated');
+      showToast(t('Password updated'));
     } catch {
-      setPwError('Something went wrong. Try again.');
+      setPwError(t('Something went wrong. Try again.'));
     } finally {
       setPwSaving(false);
     }
@@ -1137,10 +1138,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       {/* Page header */}
       <div className="mb-6 pt-2">
         <h1 className="syne text-xl font-black" style={{ color: 'var(--text-primary)' }}>
-          Settings
+          {t('Settings')}
         </h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-          Manage your profile and preferences
+          {t('Manage your profile and preferences')}
         </p>
       </div>
 
@@ -1169,7 +1170,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       />
 
       {/* ── PROFILE ──────────────────────────────────────────── */}
-      <SectionHeader label="Profile" id="profile" />
+      <SectionHeader label={t('Profile')} id="profile" />
 
       {/* Avatar row */}
       <div
@@ -1228,14 +1229,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         </button>
         <div>
           <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-            {displayName || 'Your Name'}
+            {displayName || t('Your Name')}
           </div>
           <button
             onClick={handleAvatarClick}
             className="text-xs mt-0.5"
             style={{ color: 'var(--accent-text)', minHeight: 32 }}
           >
-            {avatarLoading ? 'Uploading…' : 'Change photo'}
+            {avatarLoading ? t('Uploading…') : t('Change photo')}
           </button>
         </div>
       </div>
@@ -1249,10 +1250,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
           <div>
             <div className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-              Media kit banner
+              {t('Media kit banner')}
             </div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-              The header on the page you send to brands. Wide images work best.
+              {t('The header on the page you send to brands. Wide images work best.')}
             </div>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -1261,10 +1262,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               className="text-xs font-semibold px-3 rounded-lg"
               style={{
                 minHeight: 32, background: 'var(--accent-dim)', color: 'var(--accent-text)',
-                border: '1px solid rgba(207,247,35,0.3)',
+                border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.3))',
               }}
             >
-              {bannerLoading ? 'Uploading…' : bannerUrl ? 'Replace' : 'Upload'}
+              {bannerLoading ? t('Uploading…') : bannerUrl ? t('Replace') : t('Upload')}
             </button>
             {bannerUrl && !bannerLoading && (
               <button
@@ -1275,7 +1276,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   color: 'var(--text-secondary)', border: '1px solid var(--border)',
                 }}
               >
-                Remove
+                {t('Remove')}
               </button>
             )}
           </div>
@@ -1298,16 +1299,16 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           }}
         >
           {bannerUrl
-            ? <img src={bannerUrl} alt="Your media kit banner" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-accent)' }}>No banner yet</span>}
+            ? <img src={bannerUrl} alt={t('Your media kit banner')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-accent)' }}>{t('No banner yet')}</span>}
         </div>
       </div>
 
       <RowInput
-        label="Display Name"
+        label={t('Display Name')}
         value={displayName}
         onChange={setDisplayName}
-        placeholder="Your full name"
+        placeholder={t('Your full name')}
       />
       <MediaKitLinkRow current={username} onSaved={setUsername} />
 
@@ -1320,7 +1321,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         }}
       >
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Bio</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Bio')}</span>
           <span className="text-[10px]" style={{ color: bio.length > 130 ? 'var(--warning)' : 'var(--text-faint)' }}>
             {bio.length}/150
           </span>
@@ -1329,7 +1330,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           ref={bioRef}
           value={bio}
           onChange={e => { if (e.target.value.length <= 150) setBio(e.target.value); }}
-          placeholder="Tell brands about yourself..."
+          placeholder={t('Tell brands about yourself...')}
           rows={3}
           className="bg-transparent text-sm outline-none resize-none leading-relaxed"
           style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
@@ -1344,12 +1345,12 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         style={{ borderBottom: '1px solid var(--border)', background: 'var(--bg-surface)' }}
       >
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Niches</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Niches')}</span>
           <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
-            {niches.length ? `First shown to brands: ${niches[0]}` : 'Pick as many as fit'}
+            {niches.length ? t('First shown to brands: {niche}', { niche: t(niches[0]) }) : t('Pick as many as fit')}
           </span>
         </div>
-        <div role="group" aria-label="Your niches" className="flex flex-wrap gap-2">
+        <div role="group" aria-label={t('Your niches')} className="flex flex-wrap gap-2">
           {SETTINGS_NICHES.map(n => {
             const active = niches.includes(n);
             return (
@@ -1371,20 +1372,20 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   transition: 'border-color 150ms, background-color 150ms, color 150ms',
                 }}
               >
-                {n}
+                {t(n)}
               </button>
             );
           })}
         </div>
       </div>
 
-      <RowCountry label="Country" value={location} onChange={setLocation} last />
+      <RowCountry label={t('Country')} value={location} onChange={setLocation} last />
       <div style={{ height: 1, background: 'transparent' }} className="rounded-b-xl overflow-hidden">
         {/* bottom rounding cap */}
       </div>
 
       {/* ── SOCIAL LINKS ─────────────────────────────────────── */}
-      <SectionHeader label="Social Links" id="social" />
+      <SectionHeader label={t('Social Links')} id="social" />
 
       <div ref={socialRef} className="rounded-xl overflow-hidden">
         <RowSocialInput
@@ -1447,35 +1448,35 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         way to say so. Editable here, at the same address the checklist points
         at.
       */}
-      <SectionHeader label="Audience" id="audience" />
+      <SectionHeader label={t('Audience')} id="audience" />
 
       <div ref={audienceRef} className="rounded-xl overflow-hidden">
         <RowInput
-          label="Instagram followers"
+          label={t('Instagram followers')}
           value={withCommas(igFollowers)}
           onChange={x => setIgFollowers(withCommas(x))}
-          placeholder="e.g. 24,800"
+          placeholder={t('e.g. 24,800')}
           inputMode="numeric"
         />
         <RowInput
-          label="TikTok followers"
+          label={t('TikTok followers')}
           value={withCommas(ttFollowers)}
           onChange={x => setTtFollowers(withCommas(x))}
-          placeholder="e.g. 51200"
+          placeholder={t('e.g. 51200')}
           inputMode="numeric"
         />
         <RowInput
-          label="YouTube subscribers"
+          label={t('YouTube subscribers')}
           value={withCommas(ytSubs)}
           onChange={x => setYtSubs(withCommas(x))}
-          placeholder="e.g. 8900"
+          placeholder={t('e.g. 8900')}
           inputMode="numeric"
         />
         <RowInput
-          label="Engagement rate"
+          label={t('Engagement rate')}
           value={engagement}
           onChange={setEngagement}
-          placeholder="e.g. 4.2 (%)"
+          placeholder={t('e.g. 4.2 (%)')}
           inputMode="decimal"
           inputRef={engagementRef}
           last
@@ -1486,12 +1487,11 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         className="text-[11px] leading-relaxed px-4 pt-2"
         style={{ color: 'var(--text-faint)' }}
       >
-        Brands see these on your media kit. Keep them honest — Signal checks
-        them against your accounts before putting you forward.
+        {t('Brands see these on your media kit. Keep them honest — Signal checks them against your accounts before putting you forward.')}
       </p>
 
       {/* ── SECURITY ─────────────────────────────────────────── */}
-      <SectionHeader label="Security" id="security" />
+      <SectionHeader label={t('Security')} id="security" />
 
       <div className="rounded-xl overflow-hidden">
         {/* Change password row */}
@@ -1504,7 +1504,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           }}
         >
           <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-            Change Password
+            {t('Change Password')}
           </span>
           <motion.div animate={{ rotate: passwordPanelOpen ? 180 : 0 }} transition={{ duration: 0.2 }}>
             <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-faint)' }}>
@@ -1530,7 +1530,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     type={showCurrent ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={e => setCurrentPassword(e.target.value)}
-                    placeholder="Current password"
+                    placeholder={t('Current password')}
                     className="flex-1 bg-transparent text-sm outline-none"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
@@ -1544,7 +1544,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     type={showNew ? 'text' : 'password'}
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
-                    placeholder="New password"
+                    placeholder={t('New password')}
                     className="flex-1 bg-transparent text-sm outline-none"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
@@ -1558,7 +1558,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     type={showConfirm ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
+                    placeholder={t('Confirm new password')}
                     className="flex-1 bg-transparent text-sm outline-none"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
@@ -1581,7 +1581,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     className="flex-1 text-center text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 disabled:opacity-60"
                     style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                   >
-                    {pwSaving ? 'Updating…' : 'Save'}
+                    {pwSaving ? t('Updating…') : t('Save')}
                   </button>
                   <button
                     onClick={() => setPasswordPanelOpen(false)}
@@ -1604,11 +1604,12 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Two-Factor Authentication
+                {t('Two-Factor Authentication')}
               </div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-                Secure your account with TOTP
+                {t('Secure your account with TOTP')}
               </div>
+              <div style={{ marginTop: 8 }}><TwoFactorExplainer /></div>
             </div>
             {mfaFactors.length > 0 && (
               <span
@@ -1616,7 +1617,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                 style={{ background: 'rgba(62,207,142,0.12)', color: 'var(--success)', border: '1px solid rgba(62,207,142,0.25)' }}
               >
                 <ShieldCheck size={11} strokeWidth={2.5} />
-                2FA Enabled
+                {t('2FA Enabled')}
               </span>
             )}
           </div>
@@ -1633,27 +1634,27 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   <div className="flex items-center gap-2">
                     <ShieldCheck size={14} style={{ color: 'var(--success)' }} />
                     <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                      Authenticator App
+                      {t('Authenticator App')}
                     </span>
                   </div>
                   {confirmRemoveMfa === factor.id ? (
                     <span className="flex items-center gap-2 flex-wrap justify-end">
                       <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        Your password alone will open the account.
+                        {t('Your password alone will open the account.')}
                       </span>
                       <button
                         onClick={() => unenroll(factor.id)}
                         className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
                         style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)', minHeight: 32 }}
                       >
-                        Turn off
+                        {t('Turn off')}
                       </button>
                       <button
                         onClick={() => setConfirmRemoveMfa(null)}
                         className="text-xs font-semibold px-2.5 py-1.5 rounded-lg"
                         style={{ background: 'var(--bg-surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)', minHeight: 32 }}
                       >
-                        Keep it
+                        {t('Keep it')}
                       </button>
                     </span>
                   ) : (
@@ -1663,7 +1664,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       style={{ background: 'rgba(240,68,56,0.1)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.25)' }}
                     >
                       <ShieldOff size={11} strokeWidth={2.5} />
-                      Turn off
+                      {t('Turn off')}
                     </button>
                   )}
                 </div>
@@ -1675,7 +1676,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               already has it on is a worse guess than saying nothing yet. */}
           {loadingMfa && (
             <div role="status" aria-live="polite">
-              <span className="sr-only">Checking two-factor status</span>
+              <span className="sr-only">{t('Checking two-factor status')}</span>
               <Skeleton h={40} />
             </div>
           )}
@@ -1685,10 +1686,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             <button
               onClick={startEnroll}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)', border: '1px solid rgba(207,247,35,0.3)' }}
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.3))' }}
             >
               <ShieldCheck size={14} strokeWidth={2} />
-              Enable 2FA
+              {t('Enable 2FA')}
             </button>
           )}
 
@@ -1697,14 +1698,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               {qrCode && (
                 <>
                   <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Scan this QR code with your authenticator app (e.g. Google Authenticator):
+                    {t('Scan this QR code with your authenticator app (e.g. Google Authenticator):')}
                   </div>
                   <div className="flex justify-center">
-                    <img src={qrCode} alt="2FA QR Code" className="rounded-xl" style={{ width: 160, height: 160, background: '#fff', padding: 8 }} />
+                    <img src={qrCode} alt={t('2FA QR Code')} className="rounded-xl" style={{ width: 160, height: 160, background: '#fff', padding: 8 }} />
                   </div>
                   {totpSecret && (
                     <div className="px-3 py-2 rounded-xl text-center" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                      <div className="text-[10px] font-black uppercase tracking-wide mb-1" style={{ color: 'var(--text-faint)' }}>Manual entry key</div>
+                      <div className="text-[10px] font-black uppercase tracking-wide mb-1" style={{ color: 'var(--text-faint)' }}>{t('Manual entry key')}</div>
                       <code className="text-xs font-mono break-all" style={{ color: 'var(--text-secondary)' }}>{totpSecret}</code>
                     </div>
                   )}
@@ -1713,7 +1714,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       type="text"
                       value={verifyCode}
                       onChange={e => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="Enter 6-digit code"
+                      placeholder={t('Enter 6-digit code')}
                       maxLength={6}
                       className="flex-1 bg-transparent text-sm outline-none text-center tracking-[0.3em] font-mono"
                       style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
@@ -1730,7 +1731,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
                     >
                       <Check size={14} strokeWidth={2.5} />
-                      Verify &amp; Activate
+                      {t('Verify & Activate')}
                     </button>
                     <button
                       onClick={() => { setEnrolling(false); setQrCode(''); setTotpSecret(''); setVerifyCode(''); setMfaError(''); }}
@@ -1748,7 +1749,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
                     <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                   </svg>
-                  <span className="text-xs">Setting up 2FA…</span>
+                  <span className="text-xs">{t('Setting up 2FA…')}</span>
                 </div>
               )}
             </div>
@@ -1757,37 +1758,37 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       </div>
 
       {/* ── YOUR LOOK ────────────────────────────────────────── */}
-      <SectionHeader label="Your look" id="appearance" />
+      <SectionHeader label={t('Language & display')} id="appearance" />
       <AppearancePicker user={user} />
 
       {/* ── NOTIFICATIONS ────────────────────────────────────── */}
-      <SectionHeader label="Notifications" id="notifications" />
+      <SectionHeader label={t('Notifications')} id="notifications" />
 
       <div className="rounded-xl overflow-hidden">
         {([
-          ['opportunities', 'New opportunities', 'When Signal invites you to a campaign.'],
-          ['campaigns', 'Campaign updates', 'Confirmations, revision requests and approvals.'],
-          ['analytics', 'Analytics verification', 'When Signal verifies your figures or needs an update.'],
+          ['opportunities', t('New opportunities by email'), t('When Signal invites you to a campaign.')],
+          ['campaigns', t('Campaign updates by email'), t('Confirmations, revision requests and approvals.')],
+          ['analytics', t('Analytics verification by email'), t('When Signal verifies your figures or needs an update.')],
         ] as const).map(([key, label, hint], i) => (
           <Row key={key} last={i === 2}>
             <span>
-              <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)', display: 'block' }}>{label} by email</span>
-              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{hint}{prefSaving === key ? ' · saving…' : ''}</span>
+              <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)', display: 'block' }}>{label}</span>
+              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{hint}{prefSaving === key ? ` · ${t('saving…')}` : ''}</span>
             </span>
-            <Toggle on={emailPrefs[key] !== false} onChange={v => void setPref(key, v)} label={`${label} by email`} />
+            <Toggle on={emailPrefs[key] !== false} onChange={v => void setPref(key, v)} label={label} />
           </Row>
         ))}
       </div>
       <p className="text-xs" style={{ color: 'var(--text-faint)', margin: '8px 4px 0', lineHeight: 1.6 }}>
-        Everything still appears in your Signal notifications. Emails about your application, payments and your account always send.
+        {t('Everything still appears in your Signal notifications. Emails about your application, payments and your account always send.')}
       </p>
 
       {/* ── DANGER ZONE ──────────────────────────────────────── */}
-      <SectionHeader label="Danger Zone" id="danger" />
+      <SectionHeader label={t('Danger Zone')} id="danger" />
 
       <div className="rounded-xl overflow-hidden">
         <Row last>
-          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Sign out of your account</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Sign out of your account')}</span>
           <button
             onClick={onLogout}
             className="text-sm font-semibold px-4 py-2 rounded-xl transition-opacity hover:opacity-80"
@@ -1797,7 +1798,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               border: '1px solid rgba(240,68,56,0.25)',
             }}
           >
-            Sign Out
+            {t('Sign Out')}
           </button>
         </Row>
       </div>
@@ -1830,13 +1831,13 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         >
           {saving ? (
             <svg className="animate-spin" width={14} height={14} viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.35)" strokeWidth="3" />
-              <path d="M12 2a10 10 0 0 1 10 10" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="12" cy="12" r="10" style={{ stroke: 'var(--lt-onaccent-wash, rgba(255,255,255,0.35))' }} strokeWidth="3" />
+              <path d="M12 2a10 10 0 0 1 10 10" style={{ stroke: 'var(--lt-ink, #fff)' }} strokeWidth="3" strokeLinecap="round" />
             </svg>
           ) : (
             <Check size={14} strokeWidth={2.5} />
           )}
-          {saving ? 'Saving…' : 'Save Profile'}
+          {saving ? t('Saving…') : t('Save Profile')}
         </motion.button>
       </div>
 

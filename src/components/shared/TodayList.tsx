@@ -20,11 +20,12 @@ import { getCreatorCampaigns, flattenDeliverables } from '../../lib/db';
 import { listDealCards } from '../../lib/dealCards';
 import { listMySlots, measurableFrom } from '../../lib/slots';
 import AliveIcon from './AliveIcon';
+import { t, tk } from '../../lib/i18n';
 
 const TONE: Record<TodayItem['when'], { label: string; color: string }> = {
-  overdue: { label: 'Overdue', color: 'var(--danger)' },
-  today: { label: 'Today', color: 'var(--accent-text)' },
-  soon: { label: 'Tomorrow', color: 'var(--text-faint)' },
+  overdue: { label: tk('Overdue'), color: 'var(--danger)' },
+  today: { label: tk('Today'), color: 'var(--accent-text)' },
+  soon: { label: tk('Tomorrow'), color: 'var(--text-faint)' },
 };
 
 export default function TodayList({ userId, staff, onNavigate, onCount }: {
@@ -104,14 +105,14 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   const dateText = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <section aria-label="Today" style={{ borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
+    <section aria-label={t('Today')} style={{ borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
       <header style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Today</h2>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Today')}</h2>
           <div style={{ fontSize: 12.5, color: 'var(--text-faint)', marginTop: 2 }}>{dateText}</div>
         </div>
         {items !== null && open > 0 && (
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)' }}>{open} to do</span>
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)' }}>{t('{n} to do', { n: open })}</span>
         )}
       </header>
 
@@ -119,12 +120,12 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
         <div style={{ display: 'grid', gap: 8 }}>{[0, 1].map(k => <div key={k} className="skeleton" style={{ height: 40, borderRadius: 10 }} />)}</div>
       ) : (
         <>
-          {failed && <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-faint)' }}>Dates didn’t load — your own list is below. <button type="button" onClick={() => void load()} style={{ background: 'none', border: 'none', color: 'var(--accent-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 13 }}>Retry</button></p>}
+          {failed && <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-faint)' }}>{t('Dates didn’t load — your own list is below.')} <button type="button" onClick={() => void load()} style={{ background: 'none', border: 'none', color: 'var(--accent-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 13 }}>{t('Retry')}</button></p>}
 
           {items.length === 0 && mine.length === 0 && !failed && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 2px 12px', color: 'var(--text-faint)' }}>
               <AliveIcon icon={CalendarCheck} size={22} />
-              <span style={{ fontSize: 13.5 }}>Nothing due today. Add something below if you like.</span>
+              <span style={{ fontSize: 13.5 }}>{t('Nothing due today. Add something below if you like.')}</span>
             </div>
           )}
 
@@ -140,7 +141,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                     {it.who && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>{it.who}</span>}
                   </span>
                   <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: TONE[it.when].color, flexShrink: 0 }}>
-                    {TONE[it.when].label}
+                    {t(TONE[it.when].label)}
                   </span>
                 </button>
               </li>
@@ -150,27 +151,27 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
           {/* Your own */}
           <ul style={{ listStyle: 'none', margin: items.length ? '12px 0 0' : 0, padding: 0, display: 'grid', gap: 4 }}>
             <AnimatePresence initial={false}>
-              {mine.map(t => (
-                <motion.li key={t.id} layout={!reduce}
+              {mine.map(td => (
+                <motion.li key={td.id} layout={!reduce}
                   initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, height: 0 }}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
-                  <button type="button" role="checkbox" aria-checked={!!t.done_at} aria-label={t.done_at ? `Not done: ${t.body}` : `Done: ${t.body}`}
-                    onClick={() => void toggle(t)}
+                  <button type="button" role="checkbox" aria-checked={!!td.done_at} aria-label={td.done_at ? t('Not done: {task}', { task: td.body }) : t('Done: {task}', { task: td.body })}
+                    onClick={() => void toggle(td)}
                     style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
-                             border: `1.5px solid ${t.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
-                             background: t.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
-                    {t.done_at && <Check size={14} strokeWidth={3} />}
+                             border: `1.5px solid ${td.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
+                             background: td.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
+                    {td.done_at && <Check size={14} strokeWidth={3} />}
                   </button>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: t.done_at ? 'var(--text-faint)' : 'var(--text-primary)',
-                                 textDecoration: t.done_at ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>
-                    {t.body}
-                    {t.due_on && t.due_on !== today && !t.done_at && (
-                      <span style={{ color: t.due_on < today ? 'var(--warning)' : 'var(--text-faint)', fontSize: 12 }}>
-                        {' · '}{t.due_on < today ? 'from ' : ''}{new Date(`${t.due_on}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: td.done_at ? 'var(--text-faint)' : 'var(--text-primary)',
+                                 textDecoration: td.done_at ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>
+                    {td.body}
+                    {td.due_on && td.due_on !== today && !td.done_at && (
+                      <span style={{ color: td.due_on < today ? 'var(--warning)' : 'var(--text-faint)', fontSize: 12 }}>
+                        {' · '}{td.due_on < today ? `${t('from')} ` : ''}{new Date(`${td.due_on}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
                       </span>
                     )}
                   </span>
-                  <button type="button" aria-label={`Remove: ${t.body}`} onClick={() => void remove(t)}
+                  <button type="button" aria-label={t('Remove: {task}', { task: td.body })} onClick={() => void remove(td)}
                     style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
                     <X size={14} />
                   </button>
@@ -180,10 +181,10 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
           </ul>
 
           <form onSubmit={e => { e.preventDefault(); void add(); }} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <label htmlFor={`todo-${userId}`} className="sr-only">Add a to-do</label>
-            <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="Add a to-do — e.g. “film the reel thursday”"
+            <label htmlFor={`todo-${userId}`} className="sr-only">{t('Add a to-do')}</label>
+            <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder={t('Add a to-do — e.g. “film the reel thursday”')}
               style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
-            <button type="submit" aria-label="Add to-do" disabled={!draft.trim()}
+            <button type="submit" aria-label={t('Add to-do')} disabled={!draft.trim()}
               style={{ width: 40, minHeight: 40, borderRadius: 10, border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',
                        background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)', color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)' }}>
               <Plus size={16} />

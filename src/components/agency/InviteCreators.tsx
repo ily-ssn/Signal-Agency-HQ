@@ -22,6 +22,7 @@ import type { Profile } from '../../types';
 import { SIGNAL_STAGE_LABEL } from '../../types';
 import { getInvitableCreators, inviteCreatorToOpportunity } from '../../lib/db';
 import { Card, Button, Skeleton } from '../shared/ui';
+import { t } from '../../lib/i18n';
 
 interface Props {
   opportunityId: string;
@@ -107,7 +108,7 @@ export default function InviteCreators({
     for (const id of picked) {
       const res = await inviteCreatorToOpportunity(opportunityId, id, user, message.trim() || undefined);
       if (res.ok) ok += 1;
-      else if (!firstError) firstError = res.reason ?? 'That invitation was refused.';
+      else if (!firstError) firstError = res.reason ?? t('That invitation was refused.');
     }
     setBusy(false);
     setSent(ok);
@@ -116,7 +117,7 @@ export default function InviteCreators({
     setError(
       ok === 0
         ? firstError
-        : `${ok} of ${picked.size} invitations sent. ${firstError}`,
+        : `${t('{ok} of {total} invitations sent.', { ok, total: picked.size })} ${firstError}`,
     );
   }
 
@@ -125,14 +126,13 @@ export default function InviteCreators({
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
         <div>
           <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Invite creators
+            {t('Invite creators')}
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.6 }}>
-            They get a notification and can register interest. An invitation is
-            not a commitment on either side.
+            {t('They get a notification and can register interest. An invitation is not a commitment on either side.')}
           </p>
         </div>
-        <Button tone="ghost" onClick={onCancel} aria-label="Close">
+        <Button tone="ghost" onClick={onCancel} aria-label={t('Close')}>
           <X size={15} aria-hidden />
         </Button>
       </div>
@@ -151,8 +151,8 @@ export default function InviteCreators({
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search by name, handle or niche"
-          aria-label="Search creators"
+          placeholder={t('Search by name, handle or niche')}
+          aria-label={t('Search creators')}
           style={FIELD}
         />
       </div>
@@ -164,8 +164,8 @@ export default function InviteCreators({
       ) : candidates.length === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0, lineHeight: 1.6 }}>
           {search.trim()
-            ? 'Nobody matches that.'
-            : 'Everyone on the roster is already on this campaign. Approve more applications, or source someone new.'}
+            ? t('Nobody matches that.')
+            : t('Everyone on the roster is already on this campaign. Approve more applications, or source someone new.')}
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-2)', maxHeight: 340, overflowY: 'auto' }}>
@@ -203,9 +203,9 @@ export default function InviteCreators({
                     {c.full_name}
                   </span>
                   <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    {(c.niches?.length ? c.niches.join(', ') : c.niche) ?? 'No niche set'}
-                    {' · '}{compact(reachOf(c))} reach
-                    {c.signal_stage && ` · ${SIGNAL_STAGE_LABEL[c.signal_stage]}`}
+                    {(c.niches?.length ? c.niches.join(', ') : c.niche) ?? t('No niche set')}
+                    {' · '}{t('{n} reach', { n: compact(reachOf(c)) })}
+                    {c.signal_stage && ` · ${t(SIGNAL_STAGE_LABEL[c.signal_stage])}`}
                   </span>
                 </span>
 
@@ -225,13 +225,13 @@ export default function InviteCreators({
               textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
             }}
           >
-            A note with the invitation
+            {t('A note with the invitation')}
           </label>
           <textarea
             id="invite-message"
             value={message}
             onChange={e => setMessage(e.target.value)}
-            placeholder={`Why you thought of them for ${campaignTitle}. Optional, but it is the difference between an invitation and a mailshot.`}
+            placeholder={t('Why you thought of them for {campaign}. Optional, but it is the difference between an invitation and a mailshot.', { campaign: campaignTitle })}
             style={{
               width: '100%', minHeight: 76, boxSizing: 'border-box', resize: 'vertical',
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -244,11 +244,11 @@ export default function InviteCreators({
             <Button onClick={() => void send()} disabled={busy}>
               <Send size={14} strokeWidth={2} aria-hidden />
               {busy
-                ? `Sending${sent > 0 ? ` (${sent}/${picked.size})` : ''}…`
-                : `Invite ${picked.size} creator${picked.size === 1 ? '' : 's'}`}
+                ? (sent > 0 ? t('Sending ({sent}/{total})…', { sent, total: picked.size }) : t('Sending…'))
+                : (picked.size === 1 ? t('Invite {n} creator', { n: picked.size }) : t('Invite {n} creators', { n: picked.size }))}
             </Button>
             <Button tone="ghost" onClick={() => setPicked(new Set())} disabled={busy}>
-              Clear
+              {t('Clear')}
             </Button>
           </div>
         </div>

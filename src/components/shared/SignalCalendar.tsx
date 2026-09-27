@@ -18,8 +18,9 @@ import {
   byDay, dayKey, getCalendar, monthGrid, KIND_COLOR, KIND_LABEL, type CalEvent, type CalKind,
 } from '../../lib/calendar';
 import { Picker } from './formKit';
+import { t, tk } from '../../lib/i18n';
 
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_NAMES = [tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat'), tk('Sun')];
 
 const CSS = `
 .scal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -90,28 +91,28 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
           <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>{monthLabel}</h1>
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', lineHeight: 1.6 }}>
             {staff
-              ? creator ? 'Shaded days are booked. The plain days are free to book.' : 'Every creator’s campaigns, deadlines, go-live days and Slots. Pick a creator to see when they’re free.'
-              : 'Everything you’re booked for: content due, go-live days, and your Slots.'}
+              ? creator ? t('Shaded days are booked. The plain days are free to book.') : t('Every creator’s campaigns, deadlines, go-live days and Slots. Pick a creator to see when they’re free.')
+              : t('Everything you’re booked for: content due, go-live days, and your Slots.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button type="button" aria-label="Previous month" style={navBtn} onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
+          <button type="button" aria-label={t('Previous month')} style={navBtn} onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
           <button type="button" style={{ ...navBtn, width: 'auto', padding: '0 14px', fontSize: 13, fontWeight: 700, fontFamily: 'inherit' }}
-            onClick={() => { setCursor(new Date(now.getFullYear(), now.getMonth(), 1)); setPicked(todayKey); }}>Today</button>
-          <button type="button" aria-label="Next month" style={navBtn} onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
-          <button type="button" aria-label="Refresh" style={navBtn} onClick={() => void load()}><RefreshCw size={15} /></button>
+            onClick={() => { setCursor(new Date(now.getFullYear(), now.getMonth(), 1)); setPicked(todayKey); }}>{t('Today')}</button>
+          <button type="button" aria-label={t('Next month')} style={navBtn} onClick={() => setCursor(c => new Date(c.getFullYear(), c.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
+          <button type="button" aria-label={t('Refresh')} style={navBtn} onClick={() => void load()}><RefreshCw size={15} /></button>
         </div>
       </header>
 
       {staff && (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
           <div style={{ minWidth: 240, flex: '0 1 320px' }}>
-            <Picker value={creator} onChange={setCreator} placeholder="Everyone"
-              options={[{ value: '', label: 'Everyone' }, ...(creators ?? []).map(c => ({ value: c.id, label: c.name }))]} />
+            <Picker value={creator} onChange={setCreator} placeholder={t('Everyone')}
+              options={[{ value: '', label: t('Everyone') }, ...(creators ?? []).map(c => ({ value: c.id, label: c.name }))]} />
           </div>
           {crmLayer && !creator && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--text-secondary)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={showCrm} onChange={e => setShowCrm(e.target.checked)} /> Show CRM follow-ups
+              <input type="checkbox" checked={showCrm} onChange={e => setShowCrm(e.target.checked)} /> {t('Show CRM follow-ups')}
             </label>
           )}
         </div>
@@ -122,7 +123,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
       <div style={{ border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', background: 'var(--surface-card)' }}>
         <div className="scal-grid">
           {DAY_NAMES.map(d => (
-            <div key={d} style={{ padding: '8px 6px', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{d}</div>
+            <div key={d} style={{ padding: '8px 6px', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t(d)}</div>
           ))}
         </div>
         <div className="scal-grid" aria-busy={events === null}>
@@ -136,7 +137,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
             const shade = staff && creator && booked.length > 0;
             return (
               <button key={k} type="button" className="scal-cell" onClick={() => setPicked(k)}
-                aria-label={`${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length ? `${list.length} item${list.length === 1 ? '' : 's'}` : 'nothing booked'}${shade ? ', booked' : ''}`}
+                aria-label={`${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length ? (list.length === 1 ? t('{n} item', { n: list.length }) : t('{n} items', { n: list.length })) : t('nothing booked')}${shade ? `, ${t('booked')}` : ''}`}
                 aria-pressed={picked === k}
                 style={{
                   opacity: inMonth ? 1 : 0.45,
@@ -148,9 +149,9 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                     background: isToday ? 'var(--accent)' : 'transparent', color: isToday ? 'var(--on-accent)' : 'var(--text-primary)',
                   }}>{d.getDate()}</span>
                   {staff && !creator && bookedPeople > 0 && (
-                    <span className="scal-more" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--text-secondary)' }}>{bookedPeople} booked</span>
+                    <span className="scal-more" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--text-secondary)' }}>{t('{n} booked', { n: bookedPeople })}</span>
                   )}
-                  {shade && <span className="scal-more" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-text)' }}>Booked</span>}
+                  {shade && <span className="scal-more" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-text)' }}>{t('Booked')}</span>}
                 </span>
                 {list.slice(0, 3).map((e, n) => (
                   <span key={n} className="scal-chip" style={{
@@ -160,7 +161,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                     {staff && !creator && e.creator_name ? `${e.creator_name.split(' ')[0]} · ` : ''}{e.kind === 'campaign' ? e.title : e.detail}
                   </span>
                 ))}
-                {list.length > 3 && <span className="scal-more" style={{ fontSize: 11, color: 'var(--text-faint)' }}>+{list.length - 3} more</span>}
+                {list.length > 3 && <span className="scal-more" style={{ fontSize: 11, color: 'var(--text-faint)' }}>{t('+{n} more', { n: list.length - 3 })}</span>}
                 <span className="scal-dots" aria-hidden>
                   {list.slice(0, 4).map((e, n) => <span key={n} style={{ width: 6, height: 6, borderRadius: 999, background: KIND_COLOR[e.kind] }} />)}
                 </span>
@@ -174,19 +175,19 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, margin: '12px 2px 0', fontSize: 12, color: 'var(--text-secondary)' }}>
           {kinds.map(k => (
             <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: KIND_COLOR[k] }} /> {KIND_LABEL[k]}
+              <span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: KIND_COLOR[k] }} /> {t(KIND_LABEL[k])}
             </span>
           ))}
         </div>
       )}
 
       {/* The picked day, in full */}
-      <section aria-label="The selected day" style={{ marginTop: 18, borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
+      <section aria-label={t('The selected day')} style={{ marginTop: 18, borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
         <h2 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
           {new Date(`${picked}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </h2>
         {pickedEvents.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>{staff && creator ? 'Free — nothing booked.' : 'Nothing on this day.'}</p>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>{staff && creator ? t('Free — nothing booked.') : t('Nothing on this day.')}</p>
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
             {pickedEvents.map((e, n) => (
@@ -198,11 +199,11 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{e.title}</span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>
-                      {e.detail}{staff && e.creator_name ? ` · ${e.creator_name}` : ''}{e.kind === 'campaign' ? ` · until ${new Date(`${e.ends_on}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}
+                      {e.detail}{staff && e.creator_name ? ` · ${e.creator_name}` : ''}{e.kind === 'campaign' ? ` · ${t('until {date}', { date: new Date(`${e.ends_on}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) })}` : ''}
                     </span>
                   </span>
                   <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: e.booked ? 'var(--accent-text)' : 'var(--text-faint)' }}>
-                    {e.booked ? 'Booked' : 'Tentative'}
+                    {e.booked ? t('Booked') : t('Tentative')}
                   </span>
                 </button>
               </li>

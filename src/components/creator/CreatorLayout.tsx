@@ -10,7 +10,7 @@ import {
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
   ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
-import { Handshake as HandshakeIcon, CalendarClock, CalendarRange } from 'lucide-react';
+import { Handshake as HandshakeIcon, CalendarClock, CalendarRange, Newspaper } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { rememberPage } from '../../lib/sessionCache';
@@ -18,6 +18,7 @@ import { useRoute, isAppPage } from '../../lib/router';
 import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
+import { t, tk } from '../../lib/i18n';
 import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification, deleteNotifications } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
@@ -38,6 +39,7 @@ const Performance            = React.lazy(lazyRetry(() => import('./Performance'
 const CreatorProfile         = React.lazy(lazyRetry(() => import('./CreatorProfile')));
 const Growth                 = React.lazy(lazyRetry(() => import('./Growth')));
 const Support                = React.lazy(lazyRetry(() => import('./Support')));
+const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
 import FeedbackDialog from '../shared/FeedbackDialog';
 const CreatorOnboarding      = React.lazy(lazyRetry(() => import('./CreatorOnboarding')));
 
@@ -60,6 +62,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
   content:       FileVideo,
   earnings:      Wallet,
   performance:   BarChart3,
+  news:          Newspaper,
   'media-kit':   ImageIcon,
   profile:       UserRound,
   growth:        Sparkles,
@@ -72,10 +75,10 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
 // glyphs; the rest are one tap away behind More.
 const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'content', 'earnings'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
-  home: 'Home', notifications: 'Alerts', opportunities: 'Opps', proposals: 'Deals', slots: 'Slots', schedule: 'Calendar',
-  deals: 'Campaigns', content: 'Content', earnings: 'Money',
-  performance: 'Stats', 'media-kit': 'Kit', profile: 'Profile',
-  growth: 'Growth', support: 'Support', settings: 'Settings',
+  home: tk('Home'), notifications: tk('Alerts'), opportunities: tk('Opps'), proposals: tk('Deals'), slots: tk('Slots'), schedule: tk('Calendar'),
+  deals: tk('Campaigns'), content: tk('Content'), earnings: tk('Money'),
+  performance: tk('Stats'), 'media-kit': tk('Kit'), profile: tk('Profile'),
+  growth: tk('Growth'), support: tk('Support'), settings: tk('Settings'), news: tk('News'),
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -89,10 +92,10 @@ function avatarInitial(name: string): string {
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t('{n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 function notifAccent(type: string): string {
@@ -183,8 +186,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               id: 'welcome-local',
               user_id: user.id,
               type: 'info',
-              title: 'Welcome to Signal!',
-              message: "You're in. We'll keep you updated on deals, training, and opportunities right here.",
+              title: t('Welcome to Signal!'),
+              message: t("You're in. We'll keep you updated on deals, training, and opportunities right here."),
               is_read: false,
               created_at: new Date().toISOString(),
             }]);
@@ -200,7 +203,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       setNotifications(prev => [n, ...prev]);
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
-      toast(n.title, 'info', isAppPage(n.action_page) ? { label: 'View', run: () => openNotificationRef.current?.(n) } : undefined);
+      toast(n.title, 'info', isAppPage(n.action_page) ? { label: t('View'), run: () => openNotificationRef.current?.(n) } : undefined);
     });
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
@@ -241,11 +244,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     const snapshot = notifications;
     if (snapshot.length === 0) return;
     setNotifications([]);
-    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+    withUndo(snapshot.length === 1 ? t('Cleared {n} notification', { n: snapshot.length }) : t('Cleared {n} notifications', { n: snapshot.length }), async () => {
       const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
       if (ids.length && !(await deleteNotifications(user.id, ids))) {
         setNotifications(snapshot);
-        toast('Those didn’t clear. Try again.', 'error');
+        toast(t('Those didn’t clear. Try again.'), 'error');
       }
     }, () => setNotifications(snapshot));
   }
@@ -327,6 +330,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         </S>
       );
       case 'support':       return <S fallback={F}><Support user={user} /></S>;
+      case 'news':          return <S fallback={F}><NewsPage niche={user.niche ?? user.niches?.[0]} /></S>;
       case 'settings':      return <S fallback={F}><CreatorSettings user={user} onLogout={onLogout} /></S>;
     }
   }
@@ -402,7 +406,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       letterSpacing: '0.1em', textTransform: 'uppercase',
                       color: sectionColor,
                     }}>
-                      {item.section}
+                      {t(item.section)}
                     </div>
                   )}
                   <motion.div whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }}>
@@ -440,7 +444,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         strokeWidth={isActive ? 2.2 : 1.8}
                         style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }}
                       />
-                      <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                      <span style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>
                     </button>
                   </motion.div>
                 </React.Fragment>
@@ -473,7 +477,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 {user.full_name}
               </div>
               <div style={{ fontSize: 11, color: userEmailColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.email || 'creator'}
+                {user.email || t('creator')}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
@@ -489,7 +493,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
           >
             <MessageSquarePlus size={13} strokeWidth={1.8} />
-            Send feedback
+            {t('Send feedback')}
           </button>
           <button
             onClick={onLogout}
@@ -499,7 +503,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
           >
             <LogOut size={13} strokeWidth={1.8} />
-            Sign out
+            {t('Sign out')}
           </button>
         </div>
       </aside>
@@ -538,7 +542,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
             <div className="flex items-center gap-2">
               {/* Search and Ask Signal — phones had no way into the palette. */}
-              <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Search or ask Signal"
+              <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t('Search or ask Signal')}
                 className="pressable w-10 h-10 flex items-center justify-center rounded-xl"
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
                 <Search size={19} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
@@ -546,7 +550,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               {/* Notification bell — navigates to notifications page on mobile */}
               <motion.button
                 onClick={() => navigate('notifications')}
-                aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                 className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
@@ -593,7 +597,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             {/* Page title left, search and actions right — the same bar as
                 the management side, so the two read as one product. */}
             <span className="syne text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-              {CREATOR_NAV.find(n => n.id === activePage)?.label ?? ''}
+              {t(CREATOR_NAV.find(n => n.id === activePage)?.label ?? '')}
             </span>
             <div className="flex items-center gap-3">
             {/* Search */}
@@ -610,7 +614,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
             >
               <Search size={14} />
-              <span className="flex-1 text-left">Search or jump to...</span>
+              <span className="flex-1 text-left">{t('Search or jump to...')}</span>
               <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
             <div className="flex items-center gap-2">
@@ -623,7 +627,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? t('Switch to light mode') : t('Switch to dark mode')}
               >
                 {theme === 'dark'
                   ? <Sun size={15} strokeWidth={1.8} />
@@ -635,7 +639,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               <div className="relative" ref={notifRef}>
                 <motion.button
                   onClick={() => setNotifOpen(o => !o)}
-                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                  aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                   aria-expanded={notifOpen}
                   className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                   style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
@@ -687,14 +691,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         border: '1px solid var(--border-hi)',
                         backdropFilter: 'blur(24px)',
                         WebkitBackdropFilter: 'blur(24px)',
-                        boxShadow: '0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2)',
+                        boxShadow: 'var(--lt-shadow-pop, 0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2))',
                         zIndex: 'var(--z-popover)',
                       }}
                     >
                       {/* Header */}
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px 12px', borderBottom: '1px solid var(--border)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
+                          <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Notifications')}</span>
                           {unreadCount > 0 && (
                             <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
                               {unreadCount}
@@ -707,7 +711,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                               onClick={markAllRead}
                               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)' }}
                             >
-                              Mark all as read
+                              {t('Mark all as read')}
                             </button>
                           )}
                           {notifications.length > 0 && (
@@ -715,7 +719,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                               onClick={clearAll}
                               style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}
                             >
-                              Clear all
+                              {t('Clear all')}
                             </button>
                           )}
                           <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--text-faint)' }}>
@@ -729,7 +733,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         {notifications.length === 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '36px 16px', color: 'var(--text-faint)' }}>
                             <Bell size={20} strokeWidth={1.5} />
-                            <span style={{ fontSize: 13 }}>All caught up</span>
+                            <span style={{ fontSize: 13 }}>{t('All caught up')}</span>
                           </div>
                         ) : notifications.slice(0, 8).map((n, i) => {
                           const GRADS: Record<string, string> = {
@@ -754,18 +758,18 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                                 display: 'flex', alignItems: 'flex-start', gap: 12,
                                 padding: '13px 18px',
                                 borderBottom: i < notifications.length - 1 ? '1px solid var(--border)' : 'none',
-                                background: n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)',
+                                background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
                                 cursor: 'pointer', transition: 'background 0.12s',
                               }}
                               onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'rgba(207,247,35,0.03)')}
+                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
                             >
                               {/* Round gradient avatar */}
                               <div style={{
                                 width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
                                 background: GRADS[n.type] ?? GRADS.info,
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: '#fff', fontSize: 14, fontWeight: 800,
+                                color: GRADS[n.type] === 'var(--accent)' ? 'var(--lt-ink, #fff)' : '#fff', fontSize: 14, fontWeight: 800,
                               }}>
                                 {n.title.trim().charAt(0).toUpperCase()}
                               </div>
@@ -815,7 +819,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
                         }}
                       >
-                        View all notifications →
+                        {t('View all notifications →')}
                       </button>
                     </motion.div>
                   )}
@@ -867,7 +871,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           <CommandPalette
             onClose={() => setPaletteOpen(false)}
             onNavigate={(page: string) => { navigate(page as CreatorPage); setPaletteOpen(false); }}
-            pages={CREATOR_NAV.map(n => ({ id: n.id, label: n.label }))}
+            pages={CREATOR_NAV.map(n => ({ id: n.id, label: t(n.label) }))}
             askSignal={askSignal}
           />
         </React.Suspense>
@@ -895,7 +899,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     inset: 0,
                     borderRadius: 14,
                     background: 'var(--accent-dim)',
-                    border: '1px solid rgba(207,247,35,0.18)',
+                    border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
                   }}
                 />
               )}
@@ -922,7 +926,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   opacity: isActive ? 1 : 0.65,
                 }}
               >
-                {MOBILE_TAB_LABELS[tab]}
+                {t(MOBILE_TAB_LABELS[tab])}
               </span>
             </button>
           );

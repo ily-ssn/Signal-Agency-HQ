@@ -34,7 +34,7 @@ import CreatorVerification from './CreatorVerification';
 import { useStoredState } from '../../lib/useStoredState';
 import { getFigureAges, staleFor } from '../../lib/admin';
 import { CreatorTimeline } from './adminKit';
-import { usePresenceRecord, AlsoHere } from './presence';
+import { usePresenceRecord, AlsoHere, HereFaces, announce, useColleagueDid, useOpenRequest } from './presence';
 import AliveIcon from '../shared/AliveIcon';
 import RemoveCreator from './RemoveCreator';
 import { AiBadge } from '../shared/AiPanel';
@@ -191,15 +191,22 @@ export default function Roster({ user }: Props) {
     return chips;
   }, [aiFilters]);
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     const [r, ev, ag] = await Promise.all([getRoster(), getOpenEvidenceCounts(), getFigureAges()]);
     setRows(r);
+    // The open profile follows the fresh data, so a colleague's change shows.
+    setOpen(o => (o ? r.find(x => x.id === o.id) ?? o : o));
     setToReview(ev);
     setAges(ag);
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
+  useColleagueDid('roster', () => { void load(true); });
+  useOpenRequest('roster', !loading, id => {
+    const c = rows.find(x => x.id === id);
+    if (c) setOpen(c);
+  });
 
   const niches = useMemo(() => {
     const all = new Set<string>();
@@ -445,6 +452,7 @@ export default function Roster({ user }: Props) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 15, fontWeight: 700, color: F.text }}>{c.full_name}</span>
+                  <HereFaces page="roster" record={c.id} />
                   {toReview[c.id] > 0 && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
@@ -578,7 +586,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
       aria-label={`${c.full_name} on the roster`}
       onClick={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'rgba(0,0,0,0.62)',
+        position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'var(--lt-scrim, rgba(0,0,0,0.62))',
         display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: S[4],
       }}
     >
@@ -591,7 +599,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
           width: '100%', maxWidth: 620, maxHeight: '86svh', overflowY: 'auto',
           background: F.surface, border: `1px solid ${F.lineHi}`,
           borderRadius: R.card, padding: S[5], margin: 'auto',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
+          boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.55))',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: S[4], marginBottom: S[5] }}>
@@ -682,7 +690,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
             : c.available_for_paid ? 'Yes, taking paid work' : 'Not right now'}
         </Row>
 
-        <div style={{ margin: `${S[3]}px 0` }}><AlsoHere page="roster" record={c.id} what="this creator" /></div>
+        <div style={{ margin: `${S[3]}px 0` }}><AlsoHere page="roster" record={c.id} /></div>
         <CreatorVerification creatorId={c.id} />
 
         <div style={{ marginTop: S[5] }}>
@@ -692,7 +700,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
         <div style={{ marginTop: S[5] }}>
           {c.signal_stage === 'inactive'
             ? <button type="button" onClick={() => void setSignalStage(c.id, null, staffId).then(r => {
-                  if (r.ok) { toast(`${c.full_name} is back on the roster`); onRemoved(); } else toast(r.error ?? 'That did not save.', 'error');
+                  if (r.ok) { toast(`${c.full_name} is back on the roster`); announce('restored', 'roster', c.id); onRemoved(); } else toast(r.error ?? 'That did not save.', 'error');
                 })}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
                          border: `1px solid ${F.line}`, background: 'transparent', color: F.text, fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -700,7 +708,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
               </button>
             : removing
             ? <RemoveCreator name={c.full_name} userId={c.id} campaigns={c.total_campaigns} staffId={staffId}
-                onRemoved={onRemoved} onCancel={() => setRemoving(false)} />
+                onRemoved={() => { announce('removed', 'roster', c.id); onRemoved(); }} onCancel={() => setRemoving(false)} />
             : <button type="button" onClick={() => setRemoving(true)}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
                          border: `1px solid ${F.line}`, background: 'transparent', color: 'var(--danger)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>

@@ -8,20 +8,21 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { kickEmail } from './db';
+import { t, tk } from './i18n';
 
 export type DeliverableKind =
   | 'tiktok_video' | 'instagram_reel' | 'instagram_post' | 'instagram_story'
   | 'youtube_video' | 'youtube_short' | 'ugc_video' | 'event_appearance';
 
 export const DELIVERABLES: { kind: DeliverableKind; one: string; many: string }[] = [
-  { kind: 'tiktok_video', one: 'TikTok video', many: 'TikTok videos' },
-  { kind: 'instagram_reel', one: 'Instagram Reel', many: 'Instagram Reels' },
-  { kind: 'instagram_post', one: 'Instagram post', many: 'Instagram posts' },
-  { kind: 'instagram_story', one: 'Instagram story', many: 'Instagram stories' },
-  { kind: 'youtube_video', one: 'YouTube video', many: 'YouTube videos' },
-  { kind: 'youtube_short', one: 'YouTube Short', many: 'YouTube Shorts' },
-  { kind: 'ugc_video', one: 'UGC video (not posted)', many: 'UGC videos (not posted)' },
-  { kind: 'event_appearance', one: 'Event appearance', many: 'Event appearances' },
+  { kind: 'tiktok_video', one: tk('TikTok video'), many: tk('TikTok videos') },
+  { kind: 'instagram_reel', one: tk('Instagram Reel'), many: tk('Instagram Reels') },
+  { kind: 'instagram_post', one: tk('Instagram post'), many: tk('Instagram posts') },
+  { kind: 'instagram_story', one: tk('Instagram story'), many: tk('Instagram stories') },
+  { kind: 'youtube_video', one: tk('YouTube video'), many: tk('YouTube videos') },
+  { kind: 'youtube_short', one: tk('YouTube Short'), many: tk('YouTube Shorts') },
+  { kind: 'ugc_video', one: tk('UGC video (not posted)'), many: tk('UGC videos (not posted)') },
+  { kind: 'event_appearance', one: tk('Event appearance'), many: tk('Event appearances') },
 ];
 
 export interface DealTerms {
@@ -81,18 +82,18 @@ export function money(pence: number, ccy: DealTerms['currency'] = 'GBP'): string
 export function deliverablesText(d: DealTerms['deliverables']): string {
   return d.map(x => {
     const def = DELIVERABLES.find(k => k.kind === x.kind);
-    return `${x.qty} ${x.qty === 1 ? def?.one ?? x.kind : def?.many ?? x.kind}`;
+    return `${x.qty} ${x.qty === 1 ? (def ? t(def.one) : x.kind) : (def ? t(def.many) : x.kind)}`;
   }).join(' + ');
 }
 
-export function usageText(t: Pick<DealTerms, 'usage_organic' | 'usage_paid' | 'usage_months'>): string {
-  const kinds = [t.usage_organic && 'Organic', t.usage_paid && 'Paid ads'].filter(Boolean).join(' + ') || 'No usage rights';
-  if (!t.usage_organic && !t.usage_paid) return kinds;
-  return t.usage_months > 0 ? `${kinds} · ${t.usage_months} month${t.usage_months === 1 ? '' : 's'}` : `${kinds} · no time limit set`;
+export function usageText(terms: Pick<DealTerms, 'usage_organic' | 'usage_paid' | 'usage_months'>): string {
+  const kinds = [terms.usage_organic && t('Organic'), terms.usage_paid && t('Paid ads')].filter(Boolean).join(' + ') || t('No usage rights');
+  if (!terms.usage_organic && !terms.usage_paid) return kinds;
+  return terms.usage_months > 0 ? `${kinds} · ${terms.usage_months === 1 ? t('{n} month', { n: terms.usage_months }) : t('{n} months', { n: terms.usage_months })}` : `${kinds} · ${t('no time limit set')}`;
 }
 
-export function exclusivityText(t: Pick<DealTerms, 'exclusivity_category' | 'exclusivity_days'>): string {
-  return t.exclusivity_days > 0 && t.exclusivity_category ? `${t.exclusivity_category} · ${t.exclusivity_days} days` : 'None';
+export function exclusivityText(terms: Pick<DealTerms, 'exclusivity_category' | 'exclusivity_days'>): string {
+  return terms.exclusivity_days > 0 && terms.exclusivity_category ? `${terms.exclusivity_category} · ${t('{n} days', { n: terms.exclusivity_days })}` : t('None');
 }
 
 export function deadlineText(iso: string): string {
@@ -101,15 +102,15 @@ export function deadlineText(iso: string): string {
 }
 
 /** The card as rows a person reads, in the order a deal is discussed. */
-export function termRows(t: DealTerms): { key: string; label: string; value: string }[] {
+export function termRows(terms: DealTerms): { key: string; label: string; value: string }[] {
   return [
-    { key: 'deliverables', label: 'Deliverables', value: deliverablesText(t.deliverables) },
-    { key: 'fee', label: 'Fee', value: t.fee_pence > 0 ? money(t.fee_pence, t.currency) : 'Not set yet' },
-    { key: 'usage', label: 'Usage', value: usageText(t) },
-    { key: 'exclusivity', label: 'Exclusivity', value: exclusivityText(t) },
-    { key: 'revisions', label: 'Revision rounds', value: String(t.revisions) },
-    { key: 'deadline', label: 'Deadline', value: deadlineText(t.deadline) },
-    { key: 'payment', label: 'Payment', value: t.payment_days === 0 ? 'On delivery' : `Net ${t.payment_days}` },
+    { key: 'deliverables', label: t('Deliverables'), value: deliverablesText(terms.deliverables) },
+    { key: 'fee', label: t('Fee'), value: terms.fee_pence > 0 ? money(terms.fee_pence, terms.currency) : t('Not set yet') },
+    { key: 'usage', label: t('Usage'), value: usageText(terms) },
+    { key: 'exclusivity', label: t('Exclusivity'), value: exclusivityText(terms) },
+    { key: 'revisions', label: t('Revision rounds'), value: String(terms.revisions) },
+    { key: 'deadline', label: t('Deadline'), value: deadlineText(terms.deadline) },
+    { key: 'payment', label: t('Payment'), value: terms.payment_days === 0 ? t('On delivery') : t('Net {n}', { n: terms.payment_days }) },
   ];
 }
 
@@ -131,14 +132,14 @@ export function defaultTerms(): DealTerms {
 
 /** Whose move, in plain words, from the viewer's side. */
 export function turnText(card: Pick<DealCard, 'status' | 'turn'>, viewer: 'brand' | 'creator'): string {
-  if (card.status === 'agreed') return 'Agreed';
-  if (card.status === 'declined') return 'Declined';
-  if (card.status === 'withdrawn') return 'Withdrawn';
-  return card.turn === viewer ? 'Your move' : 'Waiting on the other side';
+  if (card.status === 'agreed') return t('Agreed');
+  if (card.status === 'declined') return t('Declined');
+  if (card.status === 'withdrawn') return t('Withdrawn');
+  return card.turn === viewer ? t('Your move') : t('Waiting on the other side');
 }
 
 const clean = (m: string | undefined) =>
-  m && !/violates|syntax|function|relation|permission denied|jwt/i.test(m) ? m : 'That did not go through. Try again.';
+  m && !/violates|syntax|function|relation|permission denied|jwt/i.test(m) ? m : t('That did not go through. Try again.');
 
 // ── Brand side (no account; the link is the key) ────────────────────────────
 export async function proposeDeal(body: {
@@ -150,7 +151,7 @@ export async function proposeDeal(body: {
     if (!r.ok || !j.ok) return { ok: false, error: j.error, errors: j.errors };
     return { ok: true, token: j.token ?? null };
   } catch {
-    return { ok: false, error: 'Could not reach Signal. Check your connection and try again.' };
+    return { ok: false, error: t('Could not reach Signal. Check your connection and try again.') };
   }
 }
 
@@ -167,7 +168,7 @@ export async function brandRespond(token: string, version: number, action: DealA
   });
   if (error) throw new Error(clean(error.message));
   void fetch('/api/deals/nudge', { method: 'POST' }).catch(() => undefined);
-  if (!data) throw new Error('That didn’t go through. Refresh and try again.');
+  if (!data) throw new Error(t('That didn’t go through. Refresh and try again.'));
   return data as DealCard;
 }
 
@@ -185,7 +186,7 @@ export async function respondDealCard(id: string, version: number, action: DealA
   });
   if (error) throw new Error(clean(error.message));
   kickEmail();
-  if (!data) throw new Error('That didn’t go through. Refresh and try again.');
+  if (!data) throw new Error(t('That didn’t go through. Refresh and try again.'));
   return data as DealCard;
 }
 

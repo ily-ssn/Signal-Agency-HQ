@@ -16,6 +16,7 @@ import TermsEditor from './TermsEditor';
 import { publicOpenSlots, slotDate, forecastText, formatLabel, commercialLabel, type OpenSlot } from '../../lib/slots';
 import { CalendarClock } from 'lucide-react';
 import DealCardView from './DealCardView';
+import { t } from '../../lib/i18n';
 import '../creator/kit.css';
 import './deal.css';
 
@@ -49,7 +50,7 @@ export function DealComposer() {
       if (!s) return;
       setSlot(s);
       // What the slot is — never a price: the brand proposes the fee (050).
-      setTerms(t => ({ ...t, deliverables: [{ kind: s.format, qty: 1 }], deadline: s.goes_live_on }));
+      setTerms(prev => ({ ...prev, deliverables: [{ kind: s.format, qty: 1 }], deadline: s.goes_live_on }));
       setF(v => ({ ...v, title: v.title || s.concept }));
     });
   }, [slotId, username]);
@@ -61,23 +62,23 @@ export function DealComposer() {
     }, () => setCreator({ name: username, ok: false }));
   }, [username]);
 
-  const first = (creator?.name ?? '').split(' ')[0] || 'the creator';
+  const first = (creator?.name ?? '').split(' ')[0] || t('the creator');
 
   async function send(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setError(''); setErrors({});
     const r = await proposeDeal({ username, ...f, terms, slot_id: slot?.id ?? null });
     setBusy(false);
-    if (r.ok === false) { setErrors(r.errors ?? {}); setError(r.error ?? (r.errors ? 'Check the highlighted fields.' : 'That did not send.')); return; }
+    if (r.ok === false) { setErrors(r.errors ?? {}); setError(r.error ?? (r.errors ? t('Check the highlighted fields.') : t('That did not send.'))); return; }
     if (r.token) window.location.assign(`/deal/${r.token}`);
   }
 
   if (creator && !creator.ok) {
     return (
-      <Shell kicker="Deal Card">
-        <h1 className="sk-h">Not <em>available</em></h1>
-        <p className="sk-lede">@{username} isn&rsquo;t taking proposals through Signal right now.</p>
-        <p style={{ marginTop: 20 }}><a className="sk-chip sk-chip--ink" href="/brands">Talk to Signal instead</a></p>
+      <Shell kicker={t('Deal Card')}>
+        <h1 className="sk-h">{t('Not')} <em>{t('available')}</em></h1>
+        <p className="sk-lede">{t('@{username} isn’t taking proposals through Signal right now.', { username })}</p>
+        <p style={{ marginTop: 20 }}><a className="sk-chip sk-chip--ink" href="/brands">{t('Talk to Signal instead')}</a></p>
       </Shell>
     );
   }
@@ -90,12 +91,11 @@ export function DealComposer() {
   );
 
   return (
-    <Shell kicker="Deal Card">
-      <p className="sk-kicker">Start a partnership</p>
-      <h1 className="sk-h" style={{ marginBottom: 12 }}>Work with <em>{first}</em></h1>
+    <Shell kicker={t('Deal Card')}>
+      <p className="sk-kicker">{t('Start a partnership')}</p>
+      <h1 className="sk-h" style={{ marginBottom: 12 }}>{t('Work with')} <em>{first}</em></h1>
       <p className="sk-lede" style={{ marginBottom: 28 }}>
-        Put the terms on one card instead of an email thread. {first} and Signal can accept it, change any term, or decline — and
-        you&rsquo;ll see exactly what changed at every step.
+        {t('Put the terms on one card instead of an email thread. {name} and Signal can accept it, change any term, or decline — and you’ll see exactly what changed at every step.', { name: first })}
       </p>
       <form className="dc" onSubmit={send} noValidate>
         <div className="dc-card">
@@ -103,19 +103,19 @@ export function DealComposer() {
             <div className="dc-slot" style={{ marginBottom: 4 }}>
               <CalendarClock size={16} aria-hidden />
               <span>
-                Booking {first}&rsquo;s slot: <strong>{slotDate(slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong> · {formatLabel(slot.format)}
+                {t('Booking {name}’s slot:', { name: first })} <strong>{slotDate(slot.goes_live_on, { weekday: 'long', day: 'numeric', month: 'long' })}</strong> · {formatLabel(slot.format)}
                 {' '}· &ldquo;{slot.concept}&rdquo;{slot.category ? ` · ${slot.category}` : ''} · {commercialLabel(slot.commercial_format)}
-                {' '}· forecast {forecastText(slot.forecast_low, slot.forecast_high)}. Propose your fee and terms below.
+                {' '}· {t('forecast {range}. Propose your fee and terms below.', { range: forecastText(slot.forecast_low, slot.forecast_high) })}
               </span>
             </div>
           )}
           <div className="dc-edit" style={{ borderTop: 'none' }}>
             <div className="dc-grid2">
-              {field('company', 'Company', { autoComplete: 'organization', maxLength: 160 })}
-              {field('contact', 'Your name', { autoComplete: 'name', maxLength: 120 })}
+              {field('company', t('Company'), { autoComplete: 'organization', maxLength: 160 })}
+              {field('contact', t('Your name'), { autoComplete: 'name', maxLength: 120 })}
             </div>
-            {field('email', 'Work email — your private link goes here', { type: 'email', autoComplete: 'email', maxLength: 200 })}
-            {field('title', 'Campaign', { placeholder: 'e.g. Summer Skin Launch', maxLength: 160 })}
+            {field('email', t('Work email — your private link goes here'), { type: 'email', autoComplete: 'email', maxLength: 200 })}
+            {field('title', t('Campaign'), { placeholder: t('e.g. Summer Skin Launch'), maxLength: 160 })}
             {/* Bots fill this in; people never see it. */}
             <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.company_url_confirm}
               onChange={e => setF({ ...f, company_url_confirm: e.target.value })}
@@ -123,15 +123,15 @@ export function DealComposer() {
           </div>
           <TermsEditor terms={terms} onChange={setTerms} withNotes />
           <div className="dc-edit">
-            <dl className="dc-rows" aria-label="Summary">
-              {termRows(terms).slice(0, 3).map(r => <div key={r.key} className="dc-row"><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
+            <dl className="dc-rows" aria-label={t('Summary')}>
+              {termRows(terms).slice(0, 3).map(r => <div key={r.key} className="dc-row"><dt>{t(r.label)}</dt><dd>{r.value}</dd></div>)}
             </dl>
             {error && <p className="dc-error" role="alert">{error}</p>}
             <button className="dc-btn dc-btn--lime" type="submit" disabled={busy}>
-              {busy ? <Loader2 size={16} className="animate-spin" /> : null} Send proposal <ArrowRight size={16} />
+              {busy ? <Loader2 size={16} className="animate-spin" /> : null} {t('Send proposal')} <ArrowRight size={16} />
             </button>
             <p style={{ margin: 0, fontSize: 12.5, color: 'var(--dc-mute)' }}>
-              Agreeing a card is agreement in principle; Signal follows up with the agreement. We&rsquo;ll email you a private link to this card.
+              {t('Agreeing a card is agreement in principle; Signal follows up with the agreement. We’ll email you a private link to this card.')}
             </p>
           </div>
         </div>
@@ -147,22 +147,22 @@ export function BrandDealPage() {
   useEffect(() => { void getBrandCard(token).then(setCard); }, [token]);
 
   if (card === undefined) {
-    return <Shell kicker="Deal Card"><div className="sk-skel" style={{ height: 420, borderRadius: 24 }} aria-busy="true" /></Shell>;
+    return <Shell kicker={t('Deal Card')}><div className="sk-skel" style={{ height: 420, borderRadius: 24 }} aria-busy="true" /></Shell>;
   }
   if (card === null) {
     return (
-      <Shell kicker="Deal Card">
-        <h1 className="sk-h">Link <em>not found</em></h1>
-        <p className="sk-lede">This Deal Card link isn&rsquo;t valid. Use the button in the most recent email Signal sent you.</p>
+      <Shell kicker={t('Deal Card')}>
+        <h1 className="sk-h">{t('Link')} <em>{t('not found')}</em></h1>
+        <p className="sk-lede">{t('This Deal Card link isn’t valid. Use the button in the most recent email Signal sent you.')}</p>
       </Shell>
     );
   }
   return (
-    <Shell kicker="Deal Card · private link">
+    <Shell kicker={t('Deal Card · private link')}>
       <DealCardView card={card} viewer="brand"
         onRespond={async (action, terms, note) => { setCard(await brandRespond(token, card.version, action, terms, note)); }} />
       <p style={{ marginTop: 18, fontSize: 12.5, color: 'var(--sk-faint)' }}>
-        This page is your private link. Anyone with it can respond on your behalf — don&rsquo;t share it.
+        {t('This page is your private link. Anyone with it can respond on your behalf — don’t share it.')}
       </p>
     </Shell>
   );

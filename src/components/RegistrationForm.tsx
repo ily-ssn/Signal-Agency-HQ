@@ -41,6 +41,7 @@ import { createPendingProfile, createPendingRegistration } from '../lib/db';
 import {
   F, S, R, ring, Field, FormKitStyles, PrimaryButton, SignalWordmark,
 } from './shared/formKit';
+import { t } from '../lib/i18n';
 
 interface Props {
   authUser: User;
@@ -195,7 +196,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
     });
 
     if (!ok.ok) {
-      setError(ok.reason ?? 'We could not save your registration. Please try again.');
+      setError(ok.reason ?? t('We could not save your registration. Please try again.'));
       setBusy(false);
       return;
     }
@@ -274,15 +275,13 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               fontSize: 'clamp(34px, 4vw, 46px)', fontWeight: 800, letterSpacing: '-0.03em',
               lineHeight: 1.05, margin: `${S[4]}px 0 ${S[4]}px`, maxWidth: '14ch',
             }}>
-              Finish your account
+              {t('Finish your account')}
             </h1>
             <p style={{ fontSize: 16, color: C.dim, lineHeight: 1.65, margin: 0, maxWidth: '38ch' }}>
-              Three quick things, then your application — which saves as you go,
-              so you can stop and come back to it.
+              {t('Three quick things, then your application — which saves as you go, so you can stop and come back to it.')}
             </p>
             <p style={{ fontSize: 14, color: C.faint, lineHeight: 1.6, margin: `${S[5]}px 0 0`, maxWidth: '38ch' }}>
-              Signal reads every application itself. No automated screening, and no
-              commitment either way until we have both said yes.
+              {t('Signal reads every application itself. No automated screening, and no commitment either way until we have both said yes.')}
             </p>
           </div>
         )}
@@ -304,10 +303,10 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em',
               lineHeight: 1.12, margin: `${S[3]}px 0 ${S[2]}px`,
             }}>
-              Finish your account
+              {t('Finish your account')}
             </h1>
             <p style={{ fontSize: 14.5, color: C.dim, lineHeight: 1.6, margin: 0 }}>
-              Three quick things, then your application — which saves as you go.
+              {t('Three quick things, then your application — which saves as you go.')}
             </p>
           </header>}
 
@@ -324,13 +323,13 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                 <div className="truncate" style={{ fontSize: 14, fontWeight: 600 }}>
                   {googleName || authUser.email}
                 </div>
-                <div style={{ fontSize: 12, color: C.faint }}>Signed in with Google</div>
+                <div style={{ fontSize: 12, color: C.faint }}>{t('Signed in with Google')}</div>
               </div>
               <span style={{
                 marginLeft: 'auto', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4,
                 fontSize: 11, fontWeight: 700, color: C.ok,
               }}>
-                <Check size={13} strokeWidth={2.6} aria-hidden /> Verified
+                <Check size={13} strokeWidth={2.6} aria-hidden /> {t('Verified')}
               </span>
             </div>
           )}
@@ -338,20 +337,20 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
           <div style={{ display: 'flex', flexDirection: 'column', gap: S[6] }}>
             <Field
               accent={active.tint}
-              label="What should we call you?"
+              label={t('What should we call you?')}
               icon={<UserIcon size={16} strokeWidth={1.8} aria-hidden />}
               value={fullName}
               onChange={e => setFullName(e.target.value)}
-              placeholder="John Doe"
+              placeholder="Alex Morgan"
               autoComplete="name"
             />
 
             {/* Where you post. Brand colour does the recognising. */}
             <div>
               <span style={{ display: 'block', fontSize: 14, fontWeight: 600, marginBottom: S[2] }}>
-                Where do you post most?
+                {t('Where do you post most?')}
               </span>
-              <div role="radiogroup" aria-label="Where do you post most"
+              <div role="radiogroup" aria-label={t('Where do you post most')}
                 style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: S[2] }}>
                 {PLATFORMS.map(({ key, Mark, tint, fill, on }) => {
                   const selected = key === primaryPlatform;
@@ -395,14 +394,14 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
 
             <Field
               accent={active.tint}
-              label="Your main creator handle"
-              hint={`The one people find you by on ${primaryPlatform}.`}
+              label={t('Your main creator handle')}
+              hint={t('The one people find you by on {platform}.', { platform: primaryPlatform })}
               icon={<span style={{ display: 'flex', color: active.key === 'TikTok' ? C.text : active.tint }}>
                 <active.Mark size={17} />
               </span>}
               value={handle}
               onChange={e => setHandle(e.target.value.replace(/^@/, ''))}
-              placeholder="johndoe"
+              placeholder="@yourname"
               autoComplete="off"
               spellCheck={false}
             />
@@ -448,12 +447,12 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
             }}
           >
-            {busy ? 'Saving…' : <>Next steps <ArrowRight size={16} strokeWidth={2.2} aria-hidden /></>}
+            {busy ? t('Saving…') : <>{t('Next steps')} <ArrowRight size={16} strokeWidth={2.2} aria-hidden /></>}
           </button>
 
           {!canSubmit && (
             <p style={{ fontSize: 12.5, color: C.faint, margin: `${S[2]}px 0 0`, textAlign: 'center' }}>
-              Your name and a handle, and we can carry on.
+              {t('Your name and a handle, and we can carry on.')}
             </p>
           )}
 
@@ -464,11 +463,10 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             fontSize: 12, lineHeight: 1.6, textAlign: 'center',
             color: C.faint, margin: `${S[4]}px 0 0`,
           }}>
-            By submitting you agree we may process your information as set out in
-            our{' '}
+            {t('By submitting you agree we may process your information as set out in our')}{' '}
             <a href="/privacy" target="_blank" rel="noopener noreferrer"
               style={{ color: C.dim, textDecoration: 'underline', textUnderlineOffset: 2 }}>
-              Privacy Policy
+              {t('Privacy Policy')}
             </a>.
           </p>
         </form>
@@ -488,7 +486,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
             onFocus={e => { e.currentTarget.style.color = C.text; e.currentTarget.style.boxShadow = focusRing; }}
             onBlur={e => { e.currentTarget.style.color = C.faint; e.currentTarget.style.boxShadow = 'none'; }}
           >
-            <LogOut size={13} aria-hidden /> Sign out
+            <LogOut size={13} aria-hidden /> {t('Sign out')}
           </button>
         </div>
         </div>

@@ -30,7 +30,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { BulkBar, bulkButton, SavedReplyPicker } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
-import { usePresenceRecord } from './presence';
+import { usePresenceRecord, AlsoHere, HereFaces, announce, useColleagueDid, useOpenRequest } from './presence';
 import AliveIcon from '../shared/AliveIcon';
 import { AiBadge } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
@@ -39,9 +39,9 @@ interface Props { user: Profile }
 
 const STATUS_TONE: Record<GrowthRequest['status'], string> = {
   open: 'var(--warning)',
-  in_progress: '#3987e5',
+  in_progress: 'var(--lt-info, #3987e5)',
   answered: 'var(--success)',
-  closed: 'rgba(255,255,255,0.38)',
+  closed: 'var(--lt-text-faint, rgba(255,255,255,0.38))',
 };
 
 const STATUS_LABEL: Record<GrowthRequest['status'], string> = {
@@ -61,7 +61,7 @@ function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
   return (
     <span style={{
       fontSize: 11, fontWeight: 700, letterSpacing: '0.03em', color: tone,
-      background: 'rgba(255,255,255,0.04)', border: `1px solid color-mix(in srgb, ${tone} 27%, transparent)`,
+      background: 'var(--lt-wash, rgba(255,255,255,0.04))', border: `1px solid color-mix(in srgb, ${tone} 27%, transparent)`,
       padding: '3px 9px', borderRadius: R.pill, whiteSpace: 'nowrap',
     }}>
       {children}
@@ -116,13 +116,21 @@ export default function GrowthInbox({ user }: Props) {
     }
   }
 
-  async function load() {
-    setLoading(true);
+  async function load(quiet = false) {
+    if (!quiet) setLoading(true);
     setRows(await getAllGrowthRequests().catch(() => []));
     setLoading(false);
   }
 
   useEffect(() => { void load(); }, []);
+  // A colleague answered or moved one: show it without a refresh.
+  useColleagueDid('growth-inbox', () => { void load(true); });
+  useOpenRequest('growth-inbox', !loading, id => {
+    const r = rows.find(x => x.id === id);
+    if (!r) return;
+    if (filter === 'open' && r.status !== 'open' && r.status !== 'in_progress') setFilter('all');
+    setOpenId(id); setDraft(r.response ?? ''); setSuggestNote(''); setNeedsOwner(false);
+  });
 
   const shown = useMemo(
     () => filter === 'open'
@@ -142,6 +150,7 @@ export default function GrowthInbox({ user }: Props) {
     if (!ok) { setError("That didn't save. Try again."); return; }
     setDraft('');
     setOpenId(null);
+    announce('answered', 'growth-inbox', id);
     queuesChanged();
     await load();
   }
@@ -151,8 +160,9 @@ export default function GrowthInbox({ user }: Props) {
     const ok = await answerGrowthRequest(id, { status });
     setBusy(false);
     if (!ok) { setError("That didn't save. Try again."); return; }
+    announce(status, 'growth-inbox', id);
     queuesChanged();
-    await load();
+    await load(true);
   }
 
   async function moveMany(status: GrowthRequest['status']) {
@@ -162,6 +172,7 @@ export default function GrowthInbox({ user }: Props) {
     setBusy(false);
     const failed = oks.filter(ok => !ok).length;
     setPicked(new Set(ids.filter((_, i) => !oks[i])));
+    ids.forEach((id, i) => { if (oks[i]) announce(status, 'growth-inbox', id); });
     toast(failed ? `${ids.length - failed} updated, ${failed} did not save` : `${ids.length} updated`, failed ? 'error' : 'ok');
     queuesChanged();
     await load();
@@ -275,9 +286,10 @@ export default function GrowthInbox({ user }: Props) {
                         {r.creator_name}
                       </span>
                       {r.creator_membership && (
-                        <Chip tone="rgba(255,255,255,0.45)">{MEMBERSHIP_LABEL[r.creator_membership]}</Chip>
+                        <Chip tone="var(--lt-text-faint, rgba(255,255,255,0.45))">{MEMBERSHIP_LABEL[r.creator_membership]}</Chip>
                       )}
                       <Chip tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Chip>
+                      <HereFaces page="growth-inbox" record={r.id} />
                       <span style={{ fontSize: 12, color: F.faint }}>
                         {GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind} · {when(r.created_at)}
                       </span>
@@ -293,6 +305,7 @@ export default function GrowthInbox({ user }: Props) {
 
                 {isOpen && (
                   <div style={{ padding: `0 ${S[4]}px ${S[4]}px`, borderTop: `1px solid ${F.line}`, paddingTop: S[4] }}>
+                    <AlsoHere page="growth-inbox" record={r.id} style={{ marginBottom: S[3] }} />
                     <textarea
                       value={draft}
                       onChange={e => setDraft(e.target.value)}

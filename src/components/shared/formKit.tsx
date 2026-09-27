@@ -28,6 +28,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { COUNTRIES, DIAL_CODES, dialCode, flagUrl, citiesForCountryName, isoForCountryName } from '../../lib/geo';
+import { t } from '../../lib/i18n';
 
 // ── Tokens ────────────────────────────────────────────────────
 
@@ -56,7 +57,11 @@ export const F = {
 export const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48 } as const;
 export const R = { card: 28, control: 16, panel: 20, pill: 999 } as const;
 
-export const ring = (colour: string) => `0 0 0 2px ${F.page}, 0 0 0 4px ${colour}`;
+// An acid ring on paper measures ~1.1:1 — no ring at all — so on the light
+// theme the accent ring drops to --lt-focus (the legible olive). Dark keeps
+// the acid exactly: --lt-focus is undefined there.
+export const ring = (colour: string) =>
+  `0 0 0 2px ${F.page}, 0 0 0 4px ${colour === F.accent ? `var(--lt-focus, ${colour})` : colour}`;
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 /** The shake a required field does when it is empty and you pressed on. */
@@ -136,7 +141,7 @@ export function RequiredLegend() {
   return (
     <p style={{ fontSize: 12.5, color: F.faint, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
       <span aria-hidden style={{ color: F.accentText, fontSize: 15, lineHeight: 1 }}>•</span>
-      Needed before this can go in.
+      {t('Needed before this can go in.')}
     </p>
   );
 }
@@ -249,7 +254,7 @@ export interface Option {
  * countries, searchable matters more than native.
  */
 export function Picker({
-  label, hint, value, onChange, options, placeholder = 'Select…',
+  label, hint, value, onChange, options, placeholder = t('Select…'),
   accent = F.accent, required, invalid, disabled, searchable = true, emptyText,
 }: {
   label?: string;
@@ -350,7 +355,7 @@ export function Picker({
             background: F.surface, border: `1px solid ${F.lineHi}`, borderRadius: R.panel,
             // A shadow, because this floats. The rest of the form uses
             // hairlines, and that is the whole distinction (R10).
-            boxShadow: '0 18px 48px rgba(0,0,0,0.55)',
+            boxShadow: 'var(--lt-shadow-pop, 0 18px 48px rgba(0,0,0,0.55))',
             overflow: 'hidden',
           }}>
             {searchable && options.length > 8 && (
@@ -363,15 +368,15 @@ export function Picker({
                   autoFocus
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="Search"
-                  aria-label={`Search ${label ?? 'options'}`}
+                  placeholder={t('Search')}
+                  aria-label={label ? t('Search {label}', { label }) : t('Search options')}
                   style={{
                     flex: 1, minWidth: 0, background: 'none', border: 'none', outline: 'none',
                     color: F.text, fontSize: 14.5, fontFamily: 'inherit',
                   }}
                 />
                 {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search"
+                  <button type="button" onClick={() => setQuery('')} aria-label={t('Clear search')}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: F.faint, display: 'flex', padding: 2 }}>
                     <X size={14} aria-hidden />
                   </button>
@@ -381,7 +386,7 @@ export function Picker({
             <div style={{ maxHeight: 264, overflowY: 'auto' }}>
               {shown.length === 0 && (
                 <p style={{ fontSize: 13.5, color: F.faint, padding: `${S[4]}px`, margin: 0 }}>
-                  {emptyText ?? 'Nothing matches that.'}
+                  {emptyText ?? t('Nothing matches that.')}
                 </p>
               )}
               {shown.map(o => {
@@ -460,16 +465,16 @@ export function CountryField(props: {
 }) {
   return (
     <Picker
-      label={props.label ?? 'Country'}
+      label={props.label ?? t('Country')}
       hint={props.hint}
       value={props.value}
       onChange={props.onChange}
       options={COUNTRY_OPTIONS}
-      placeholder="Select a country"
+      placeholder={t('Select a country')}
       accent={props.accent}
       required={props.required}
       invalid={props.invalid}
-      emptyText="No country by that name."
+      emptyText={t('No country by that name.')}
     />
   );
 }
@@ -478,7 +483,7 @@ export function CountryField(props: {
 export const OTHER_CITY = '__other__';
 
 export function CityField({
-  country, value, onChange, accent, required, invalid, label = 'City or region',
+  country, value, onChange, accent, required, invalid, label = t('City or region'),
 }: {
   country: string; value: string; onChange: (v: string) => void;
   accent?: string; required?: boolean; invalid?: boolean; label?: string;
@@ -500,7 +505,7 @@ export function CityField({
         value=""
         onChange={() => {}}
         options={[]}
-        placeholder="Pick a country first"
+        placeholder={t('Pick a country first')}
         disabled
         accent={accent}
         required={required}
@@ -515,7 +520,7 @@ export function CityField({
           label={label}
           value={value}
           onChange={e => onChange(e.target.value)}
-          placeholder={country === 'United Kingdom' ? 'Manchester' : 'Where you are based'}
+          placeholder={country === 'United Kingdom' ? 'Manchester' : t('Where you are based')}
           accent={accent}
           required={required}
           invalid={invalid}
@@ -531,7 +536,7 @@ export function CityField({
               textUnderlineOffset: 2,
             }}
           >
-            Pick from the list instead
+            {t('Pick from the list instead')}
           </button>
         )}
       </div>
@@ -545,14 +550,14 @@ export function CityField({
       onChange={v => { if (v === OTHER_CITY) { setFreeText(true); onChange(''); } else onChange(v); }}
       options={[
         ...cities.map(c => ({ value: c, label: c })),
-        { value: OTHER_CITY, label: 'Somewhere else — let me type it' },
+        { value: OTHER_CITY, label: t('Somewhere else — let me type it') },
       ]}
-      placeholder={country ? 'Select a city' : 'Pick a country first'}
+      placeholder={country ? t('Select a city') : t('Pick a country first')}
       accent={accent}
       required={required}
       invalid={invalid}
       disabled={!country}
-      emptyText="Not on the list — choose “Somewhere else”."
+      emptyText={t('Not on the list — choose “Somewhere else”.')}
     />
   );
 }
@@ -566,12 +571,12 @@ const DIAL_OPTIONS: Option[] = COUNTRIES
  * A dialling code beside the rest of the number.
  *
  * Split rather than one free-text box, because a phone number typed as
- * "0773537511" is unreachable from outside the country and nobody notices
+ * "07700900123" is unreachable from outside the country and nobody notices
  * until someone tries to ring it. The code defaults to the country already
  * chosen elsewhere on the form — so for most people it is already right.
  */
 export function PhoneField({
-  iso, rest, onIso, onRest, accent = F.accent, required, invalid, label = 'Phone', hint,
+  iso, rest, onIso, onRest, accent = F.accent, required, invalid, label = t('Phone'), hint,
   lockedTo,
 }: {
   iso: string; rest: string;
@@ -595,7 +600,7 @@ export function PhoneField({
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 148px) minmax(0, 1fr)', gap: S[2] }}>
         {lockedTo ? (
           <div
-            aria-label={`Dialling code for ${lockedTo}`}
+            aria-label={t('Dialling code for {country}', { country: lockedTo })}
             style={{
               ...controlBase,
               display: 'flex', alignItems: 'center', gap: S[2], padding: `0 ${S[3]}px`,
@@ -610,9 +615,9 @@ export function PhoneField({
             value={iso}
             onChange={onIso}
             options={DIAL_OPTIONS}
-            placeholder="Code"
+            placeholder={t('Code')}
             accent={accent}
-            emptyText="No country by that name."
+            emptyText={t('No country by that name.')}
           />
         )}
         <input
@@ -623,8 +628,8 @@ export function PhoneField({
           onBlur={() => setFocused(false)}
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder="77 353 7511"
-          aria-label={`${label}, without the country code`}
+          placeholder="7700 900123"
+          aria-label={t('{label}, without the country code', { label })}
           aria-required={required}
           style={{
             ...controlBase,
@@ -654,7 +659,7 @@ export function Stepper({ steps, current, onJump, accent = F.accent }: {
   accent?: string;
 }) {
   return (
-    <nav aria-label="Progress" style={{ display: 'flex', alignItems: 'flex-start', gap: 0, width: '100%' }}>
+    <nav aria-label={t('Progress')} style={{ display: 'flex', alignItems: 'flex-start', gap: 0, width: '100%' }}>
       {steps.map((label, i) => {
         const done = i < current;
         const now = i === current;
@@ -667,7 +672,7 @@ export function Stepper({ steps, current, onJump, accent = F.accent }: {
                 disabled={!reachable}
                 onClick={() => reachable && onJump(i)}
                 aria-current={now ? 'step' : undefined}
-                aria-label={`Step ${i + 1}: ${label}${done ? ', done' : ''}`}
+                aria-label={done ? t('Step {n}: {label}, done', { n: i + 1, label }) : t('Step {n}: {label}', { n: i + 1, label })}
                 style={{
                   width: 32, height: 32, borderRadius: R.pill, flexShrink: 0,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -753,7 +758,7 @@ export function QuietButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      onFocus={e => (e.currentTarget.style.boxShadow = ring('rgba(244,244,242,0.6)'))}
+      onFocus={e => (e.currentTarget.style.boxShadow = ring('var(--lt-text-faint, rgba(244,244,242,0.6))'))}
       onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
       style={{
         height: 54, padding: `0 ${S[5]}px`, borderRadius: R.pill,
@@ -789,7 +794,7 @@ export function ChipGroup({
           <span aria-live="polite" style={{
             fontSize: 12, color: atMax ? accent : F.faint, fontVariantNumeric: 'tabular-nums', flexShrink: 0,
           }}>
-            {selected.length} of {max}
+            {t('{n} of {max}', { n: selected.length, max })}
           </span>
         )}
       </div>
@@ -813,11 +818,11 @@ export function ChipGroup({
                 cursor: blocked ? 'not-allowed' : 'pointer',
                 border: `1px solid ${on ? F.text : F.line}`,
                 background: on ? F.text : 'transparent',
-                color: on ? F.page : blocked ? 'rgba(244,244,242,0.28)' : F.dim,
+                color: on ? F.page : blocked ? 'var(--lt-disabled, rgba(244,244,242,0.28))' : F.dim,
                 transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
               }}
             >
-              {o}
+              {t(o)}
             </button>
           );
         })}

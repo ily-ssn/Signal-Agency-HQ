@@ -26,6 +26,7 @@ import { formatPence } from '../../lib/commission';
 import { Card, Button, Skeleton } from '../shared/ui';
 import AiPanel, { AiList } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
+import { t } from '../../lib/i18n';
 
 interface Props { opportunityId: string }
 
@@ -86,7 +87,7 @@ function WriteUp({ data }: { data: { summary: string; highlights: string[] } }) 
   async function copy() {
     const text = [data.summary, ...data.highlights.map(h => `• ${h}`)].join('\n');
     try { await navigator.clipboard.writeText(text); setCopied(true); setErr(''); }
-    catch { setErr('Copy did not work — select the text instead.'); }
+    catch { setErr(t('Copy did not work — select the text instead.')); }
   }
   return (
     <div>
@@ -97,7 +98,7 @@ function WriteUp({ data }: { data: { summary: string; highlights: string[] } }) 
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999,
                    border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
                    fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-          {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+          {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? t('Copied') : t('Copy')}
         </button>
         {err && <span role="alert" style={{ fontSize: 12, color: 'var(--text-faint)' }}>{err}</span>}
       </div>
@@ -123,7 +124,7 @@ export default function CampaignReport({ opportunityId }: Props) {
       <div style={{ marginBottom: 'var(--s-4)' }}>
         <Button tone="secondary" onClick={() => setOpen(true)}>
           <BarChart3 size={14} strokeWidth={2} aria-hidden />
-          Campaign results
+          {t('Campaign results')}
         </Button>
       </div>
     );
@@ -133,49 +134,49 @@ export default function CampaignReport({ opportunityId }: Props) {
     <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 'var(--s-3)' }}>
         <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-          Campaign results
+          {t('Campaign results')}
         </h3>
-        <Button tone="ghost" onClick={() => setOpen(false)}>Hide</Button>
+        <Button tone="ghost" onClick={() => setOpen(false)}>{t('Hide')}</Button>
       </div>
 
       {loading ? (
         <div style={{ marginTop: 'var(--s-4)' }}><Skeleton h={80} /></div>
       ) : !report || report.totals.creators === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 'var(--s-3) 0 0', lineHeight: 1.6 }}>
-          Nobody is confirmed on this campaign yet, so there is nothing to report.
+          {t('Nobody is confirmed on this campaign yet, so there is nothing to report.')}
         </p>
       ) : (
         <>
           <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 var(--s-4)', lineHeight: 1.6 }}>
-            {report.totals.reported} of {report.totals.creators} creators have reported.
+            {t('{reported} of {creators} creators have reported.', { reported: report.totals.reported, creators: report.totals.creators })}
             {report.totals.reported < report.totals.creators
-              && ' Totals below cover only those, so read them as a partial picture.'}
+              && ' ' + t('Totals below cover only those, so read them as a partial picture.')}
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
-            <Metric label="Views" value={compact(report.totals.views)} />
-            <Metric label="Reach" value={compact(report.totals.reach)} />
-            <Metric label="Impressions" value={compact(report.totals.impressions)} />
-            <Metric label="Engagements" value={compact(report.totals.engagements)} />
-            <Metric label="Clicks" value={compact(report.totals.clicks)} />
-            <Metric label="Spend" value={formatPence(report.totals.spendPence)} />
+            <Metric label={t('Views')} value={compact(report.totals.views)} />
+            <Metric label={t('Reach')} value={compact(report.totals.reach)} />
+            <Metric label={t('Impressions')} value={compact(report.totals.impressions)} />
+            <Metric label={t('Engagements')} value={compact(report.totals.engagements)} />
+            <Metric label={t('Clicks')} value={compact(report.totals.clicks)} />
+            <Metric label={t('Spend')} value={formatPence(report.totals.spendPence)} />
             <Metric
-              label="CPM"
+              label={t('CPM')}
               value={report.cpmPence != null ? formatPence(report.cpmPence) : '—'}
-              hint={report.cpmPence == null ? 'needs spend and delivery' : undefined}
+              hint={report.cpmPence == null ? t('needs spend and delivery') : undefined}
             />
             <Metric
-              label="Engagement"
+              label={t('Engagement')}
               value={report.engagementRate != null ? `${report.engagementRate.toFixed(2)}%` : '—'}
             />
           </div>
 
           <div style={{ marginBottom: 'var(--s-4)' }}>
             <AiPanel<{ summary: string; highlights: string[] }>
-              title="Write the summary"
-              action="Draft"
+              title={t('Write the summary')}
+              action={t('Draft')}
               compact
-              note="Every number comes from this report. A draft — check it before it goes to the brand."
+              note={t('Every number comes from this report. A draft — check it before it goes to the brand.')}
               run={() => staffAi<{ summary: string; highlights: string[] }>('report_writeup', { facts: reportFacts(report) })}
             >
               {data => <WriteUp data={data} />}
@@ -199,11 +200,11 @@ export default function CampaignReport({ opportunityId }: Props) {
                   </span>
                   <span className="num" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
                     {reported
-                      ? `${compact(c.views ?? c.impressions ?? 0)} views · ${compact(c.engagements ?? 0)} engagements`
-                      : 'No results reported yet'}
+                      ? t('{views} views · {engagements} engagements', { views: compact(c.views ?? c.impressions ?? 0), engagements: compact(c.engagements ?? 0) })
+                      : t('No results reported yet')}
                   </span>
                   {c.source && (
-                    <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>via {c.source}</span>
+                    <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{t('via {source}', { source: c.source })}</span>
                   )}
                   {c.live_url && (
                     <a
@@ -215,7 +216,7 @@ export default function CampaignReport({ opportunityId }: Props) {
                         fontSize: 12.5, fontWeight: 600, color: 'var(--accent-text)',
                       }}
                     >
-                      Live post <ExternalLink size={12} strokeWidth={2} aria-hidden />
+                      {t('Live post')} <ExternalLink size={12} strokeWidth={2} aria-hidden />
                     </a>
                   )}
                 </div>

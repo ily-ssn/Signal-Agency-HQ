@@ -32,6 +32,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../../lib/i18n';
 
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 const SCRIPT_ID = 'cf-turnstile-script';
@@ -144,7 +145,7 @@ export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Pr
       <div ref={ref} />
       {failed && (
         <p role="alert" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.5 }}>
-          Couldn&rsquo;t run the bot check. Retry it, allow challenges.cloudflare.com, or use Continue with Google.
+          {t('Couldn’t run the bot check. Retry it, allow challenges.cloudflare.com, or use Continue with Google.')}
         </p>
       )}
     </div>

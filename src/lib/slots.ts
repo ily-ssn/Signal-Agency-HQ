@@ -6,6 +6,7 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { DELIVERABLES, type DeliverableKind } from './dealCards';
+import { t, tk } from './i18n';
 
 export type SlotFormat = Extract<DeliverableKind,
   'tiktok_video' | 'instagram_reel' | 'instagram_post' | 'instagram_story' | 'youtube_video' | 'youtube_short'>;
@@ -15,13 +16,13 @@ export type CommercialFormat = 'dedicated' | 'integrated' | 'product_placement' 
 
 /** What kind of partnership a slot suits (050). Public; the price is not. */
 export const COMMERCIAL_FORMATS: { id: CommercialFormat; label: string }[] = [
-  { id: 'open', label: 'Open to discuss' },
-  { id: 'dedicated', label: 'Dedicated to the brand' },
-  { id: 'integrated', label: 'Brand integrated into the piece' },
-  { id: 'product_placement', label: 'Product placement' },
+  { id: 'open', label: tk('Open to discuss') },
+  { id: 'dedicated', label: tk('Dedicated to the brand') },
+  { id: 'integrated', label: tk('Brand integrated into the piece') },
+  { id: 'product_placement', label: tk('Product placement') },
 ];
 export function commercialLabel(c: CommercialFormat | null | undefined): string {
-  return COMMERCIAL_FORMATS.find(x => x.id === c)?.label ?? 'Open to discuss';
+  return t(COMMERCIAL_FORMATS.find(x => x.id === c)?.label ?? 'Open to discuss');
 }
 
 export interface Slot {
@@ -58,7 +59,8 @@ export interface OpenSlot {
 export interface ForecastRecord { measured: number; in_range: number; above: number; below: number; verified: number }
 
 export function formatLabel(f: SlotFormat): string {
-  return DELIVERABLES.find(d => d.kind === f)?.one ?? f;
+  const one = DELIVERABLES.find(d => d.kind === f)?.one;
+  return one ? t(one) : f;
 }
 
 export function platformOf(f: SlotFormat): 'instagram' | 'tiktok' | 'youtube' {
@@ -72,7 +74,7 @@ export function views(n: number): string {
 }
 
 export function forecastText(low: number, high: number): string {
-  return `${views(low)}–${views(high)} views`;
+  return t('{low}–{high} views', { low: views(low), high: views(high) });
 }
 
 export function slotDate(iso: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }): string {
@@ -96,11 +98,13 @@ export function outcome(s: Pick<Slot, 'actual_views' | 'forecast_low' | 'forecas
 /** "7 of 9 forecasts landed in range" — or nothing until there is history. */
 export function accuracyText(r: ForecastRecord | null | undefined): string | null {
   if (!r || r.measured === 0) return null;
-  return `${r.in_range} of ${r.measured} forecast${r.measured === 1 ? '' : 's'} landed in range`;
+  return r.measured === 1
+    ? t('{n} of {total} forecast landed in range', { n: r.in_range, total: r.measured })
+    : t('{n} of {total} forecasts landed in range', { n: r.in_range, total: r.measured });
 }
 
 const clean = (m: string | undefined) =>
-  m && !/violates|syntax|function|relation|permission denied|jwt/i.test(m) ? m : 'That did not save. Try again.';
+  m && !/violates|syntax|function|relation|permission denied|jwt/i.test(m) ? m : t('That did not save. Try again.');
 
 // ── Creator ─────────────────────────────────────────────────────────────────
 export async function listMySlots(userId: string): Promise<Slot[]> {
@@ -122,7 +126,7 @@ export async function saveSlot(s: {
     p_category: s.category ?? null, p_commercial: s.commercial_format ?? 'open',
   });
   if (error) throw new Error(clean(error.message));
-  if (!data) throw new Error('That didn’t save. Refresh and try again.');
+  if (!data) throw new Error(t('That didn’t save. Refresh and try again.'));
   return data as Slot;
 }
 
@@ -134,7 +138,7 @@ export async function cancelSlot(id: string): Promise<void> {
 export async function measureSlot(id: string, url: string, viewsN: number | null): Promise<Slot> {
   const { data, error } = await supabase.rpc('slot_measure', { p_id: id, p_url: url, p_views: viewsN });
   if (error) throw new Error(clean(error.message));
-  if (!data) throw new Error('That didn’t save. Refresh and try again.');
+  if (!data) throw new Error(t('That didn’t save. Refresh and try again.'));
   return data as Slot;
 }
 
@@ -149,7 +153,7 @@ export async function slotInventory(days = 56): Promise<Slot[]> {
 export async function verifySlot(id: string, viewsN: number): Promise<Slot> {
   const { data, error } = await supabase.rpc('slot_verify', { p_id: id, p_views: viewsN });
   if (error) throw new Error(clean(error.message));
-  if (!data) throw new Error('That didn’t save. Refresh and try again.');
+  if (!data) throw new Error(t('That didn’t save. Refresh and try again.'));
   return data as Slot;
 }
 

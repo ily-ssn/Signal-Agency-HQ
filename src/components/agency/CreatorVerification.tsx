@@ -22,6 +22,7 @@ import {
   getCreatorMetrics, evidenceUrl, reviewMetric, reviewEvidence,
   type CreatorMetric, type CreatorEvidence,
 } from '../../lib/metrics';
+import { t } from '../../lib/i18n';
 
 const btn = (primary = false): React.CSSProperties => ({
   minHeight: 36, padding: '0 14px', borderRadius: R.pill, cursor: 'pointer', fontFamily: 'inherit',
@@ -66,20 +67,20 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
   return (
     <section aria-labelledby="verify-title" style={{ marginTop: S[5], paddingTop: S[5], borderTop: `1px solid ${F.line}` }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S[3], flexWrap: 'wrap', marginBottom: S[3] }}>
-        <h3 id="verify-title" style={{ fontSize: 15, fontWeight: 800, color: F.text, margin: 0 }}>Analytics &amp; verification</h3>
+        <h3 id="verify-title" style={{ fontSize: 15, fontWeight: 800, color: F.text, margin: 0 }}>{t('Analytics & verification')}</h3>
         {state === 'ready' && (
           <span style={{ fontSize: 12.5, color: F.faint }}>
-            {counts.verified} verified · {counts.unverified} unchecked · {counts.needs} need updating
-            {counts.last && <> · last checked {formatDay(counts.last)}</>}
-            {counts.stale > 0 && <span style={{ color: 'var(--warning)' }}> · {counts.stale} due a refresh</span>}
+            {t('{verified} verified · {unchecked} unchecked · {needs} need updating', { verified: counts.verified, unchecked: counts.unverified, needs: counts.needs })}
+            {counts.last && <> · {t('last checked {date}', { date: formatDay(counts.last) })}</>}
+            {counts.stale > 0 && <span style={{ color: 'var(--warning)' }}> · {t('{n} due a refresh', { n: counts.stale })}</span>}
           </span>
         )}
       </div>
 
-      {state === 'loading' && <p style={{ fontSize: 13, color: F.faint }}>Loading…</p>}
+      {state === 'loading' && <p style={{ fontSize: 13, color: F.faint }}>{t('Loading…')}</p>}
       {state === 'error' && (
         <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>
-          Could not load analytics. <button onClick={() => { setState('loading'); void load(); }} style={{ ...btn(), minHeight: 28 }}>Try again</button>
+          {t('Could not load analytics.')} <button onClick={() => { setState('loading'); void load(); }} style={{ ...btn(), minHeight: 28 }}>{t('Try again')}</button>
         </p>
       )}
 
@@ -88,7 +89,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
           {open.length > 0 && (
             <div style={{ display: 'grid', gap: S[3] }}>
               <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--warning)', margin: 0 }}>
-                Waiting for review · {open.length}
+                {t('Waiting for review · {n}', { n: open.length })}
               </p>
               {open.map(e => (
                 <EvidenceReview key={e.id} ev={e} metrics={metrics.filter(m => m.platform === e.platform && e.metric_keys.includes(m.metric))} onDone={load} />
@@ -97,11 +98,11 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
           )}
 
           {metrics.length === 0 ? (
-            <p style={{ fontSize: 13.5, color: F.faint, margin: 0 }}>No figures yet. The creator adds them under Profile → Your analytics.</p>
+            <p style={{ fontSize: 13.5, color: F.faint, margin: 0 }}>{t('No figures yet. The creator adds them under Profile → Your analytics.')}</p>
           ) : (
             PLATFORMS.filter(p => metrics.some(m => m.platform === p.id)).map(p => (
               <div key={p.id}>
-                <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>{p.label}</p>
+                <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>{t(p.label)}</p>
                 {p.metrics.map(d => {
                   const m = metrics.find(x => x.platform === p.id && x.metric === d.key);
                   if (!m) return null;
@@ -113,15 +114,15 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
 
           {past.length > 0 && (
             <details>
-              <summary style={{ fontSize: 13, color: F.dim, cursor: 'pointer' }}>Earlier evidence ({past.length})</summary>
+              <summary style={{ fontSize: 13, color: F.dim, cursor: 'pointer' }}>{t('Earlier evidence ({n})', { n: past.length })}</summary>
               <ul style={{ listStyle: 'none', margin: `${S[2]}px 0 0`, padding: 0, display: 'grid', gap: 6 }}>
                 {past.map(e => (
                   <li key={e.id} style={{ fontSize: 12.5, color: F.dim, display: 'flex', gap: S[2], flexWrap: 'wrap', alignItems: 'center' }}>
                     <span title={formatDay(e.created_at)}>{platformDef(e.platform).label} · {relTime(e.created_at)}</span>
                     <span style={{ color: e.status === 'accepted' ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>
-                      {e.status === 'accepted' ? 'Accepted' : e.status === 'rejected' ? 'Rejected' : 'More requested'}
+                      {e.status === 'accepted' ? t('Accepted') : e.status === 'rejected' ? t('Rejected') : t('More requested')}
                     </span>
-                    {e.reviewed_by && names[e.reviewed_by] && <span style={{ color: F.faint }}>by {names[e.reviewed_by]}</span>}
+                    {e.reviewed_by && names[e.reviewed_by] && <span style={{ color: F.faint }}>{t('by {name}', { name: names[e.reviewed_by] })}</span>}
                     {e.review_note && <span style={{ color: F.faint }}>“{e.review_note}”</span>}
                     <OpenFile path={e.file_path} />
                   </li>
@@ -135,7 +136,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
   );
 }
 
-function OpenFile({ path, label = 'Open file' }: { path: string; label?: string }) {
+function OpenFile({ path, label }: { path: string; label?: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <button disabled={busy} onClick={async () => {
@@ -144,7 +145,7 @@ function OpenFile({ path, label = 'Open file' }: { path: string; label?: string 
       setBusy(false);
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
     }} style={{ background: 'none', border: 'none', padding: 0, color: F.accentText, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-      {label} <ExternalLink size={12} aria-hidden />
+      {label ?? t('Open file')} <ExternalLink size={12} aria-hidden />
     </button>
   );
 }
@@ -167,25 +168,25 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
       const raw = values[m.id];
       const v = def && raw !== undefined ? fromInput(def, raw) : { value_num: null, value_text: null };
       const r = await reviewMetric(m.id, 'verify', { ...v, evidenceId: ev.id });
-      if (!r.ok) { setBusy(false); setError(r.error ?? 'Could not verify.'); return; }
+      if (!r.ok) { setBusy(false); setError(r.error ?? t('Could not verify.')); return; }
     }
     const r = await reviewEvidence(ev.id, 'accept');
     setBusy(false);
-    if (!r.ok) { setError(r.error ?? 'Could not accept.'); return; }
-    toast(metrics.length === 1 ? 'Figure verified' : `${metrics.length} figures verified`);
+    if (!r.ok) { setError(r.error ?? t('Could not accept.')); return; }
+    toast(metrics.length === 1 ? t('Figure verified') : t('{n} figures verified', { n: metrics.length }));
     await onDone();
   }
 
   const [scheduled, setScheduled] = useState(false);
   function decline() {
     if (!mode) return;
-    if (!note.trim()) { setError('Tell the creator why, so they can fix it.'); return; }
+    if (!note.trim()) { setError(t('Tell the creator why, so they can fix it.')); return; }
     setError('');
     const action = mode, text = note.trim();
     setScheduled(true);
-    withUndo(action === 'reject' ? 'Rejecting — the creator will be told why' : 'Sending your request to the creator', async () => {
+    withUndo(action === 'reject' ? t('Rejecting — the creator will be told why') : t('Sending your request to the creator'), async () => {
       const r = await reviewEvidence(ev.id, action, text);
-      if (!r.ok) { setScheduled(false); setError(r.error ?? 'Could not save.'); toast('That didn’t save — try again', 'error'); return; }
+      if (!r.ok) { setScheduled(false); setError(r.error ?? t('Could not save.')); toast(t('That didn’t save — try again'), 'error'); return; }
       await onDone();
     }, () => setScheduled(false));
   }
@@ -198,26 +199,26 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr)', gap: S[4] }}>
         <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${F.line}`, background: F.surface, aspectRatio: '9 / 16', display: 'grid', placeItems: 'center' }}>
           {isImage && preview
-            ? <a href={preview} target="_blank" rel="noopener noreferrer" aria-label="Open the screenshot full size">
-                <img src={preview} alt={`${platformDef(ev.platform).label} analytics screenshot`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            ? <a href={preview} target="_blank" rel="noopener noreferrer" aria-label={t('Open the screenshot full size')}>
+                <img src={preview} alt={t('{platform} analytics screenshot', { platform: platformDef(ev.platform).label })} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               </a>
             : <div style={{ textAlign: 'center', padding: S[2] }}><FileText size={22} aria-hidden style={{ color: F.faint }} /><div style={{ marginTop: 6 }}><OpenFile path={ev.file_path} /></div></div>}
         </div>
         <div style={{ display: 'grid', gap: S[2], alignContent: 'start', minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: 13.5, color: F.text, fontWeight: 700 }}>
-            {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }} title={formatDay(ev.created_at)}>· sent {relTime(ev.created_at)}</span>
+            {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }} title={formatDay(ev.created_at)}>· {t('sent {when}', { when: relTime(ev.created_at) })}</span>
           </p>
           {(() => { const w = waitingLabel(ev.created_at); return w.late
             ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: 'var(--warning)', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 99 }}>{w.text}</span>
             : null; })()}
           {ev.note && <p style={{ margin: 0, fontSize: 12.5, color: F.dim }}>“{ev.note}”</p>}
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>Confirm each figure matches the screenshot — correct it if not.</p>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>{t('Confirm each figure matches the screenshot — correct it if not.')}</p>
           {metrics.map(m => {
             const def = metricDef(m.platform, m.metric);
             if (!def) return null;
             return (
               <label key={m.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.1fr)', gap: S[2], alignItems: 'center', fontSize: 13, color: F.dim }}>
-                {def.label}
+                {t(def.label)}
                 {def.kind === 'gender' || def.kind === 'countries'
                   ? <span style={{ color: F.text }}>{formatValue(def, m) || '—'}</span>
                   : <input style={box} value={values[m.id] ?? toInput(def, m)} onChange={e => setValues(v => ({ ...v, [m.id]: e.target.value }))} />}
@@ -231,7 +232,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
         {mode && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden' }}>
             <textarea style={{ ...box, minHeight: 70 }} autoFocus value={note} onChange={e => setNote(e.target.value)}
-              placeholder={mode === 'reject' ? 'Why this can’t be used — the creator sees this.' : 'What else is needed — the creator sees this.'} />
+              placeholder={mode === 'reject' ? t('Why this can’t be used — the creator sees this.') : t('What else is needed — the creator sees this.')} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -242,18 +243,18 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
           <>
             <button style={btn(true)} disabled={busy} onClick={decline}>
               {busy && <Loader2 size={13} className="animate-spin" aria-hidden />}
-              {mode === 'reject' ? 'Reject evidence' : 'Send request'}
+              {mode === 'reject' ? t('Reject evidence') : t('Send request')}
             </button>
-            <button style={btn()} onClick={() => { setMode(null); setNote(''); setError(''); }}>Cancel</button>
+            <button style={btn()} onClick={() => { setMode(null); setNote(''); setError(''); }}>{t('Cancel')}</button>
           </>
         ) : (
           <>
             <button style={btn(true)} disabled={busy || !metrics.length} onClick={verifyAll}>
               {busy ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <ShieldCheck size={14} aria-hidden />}
-              Verify {metrics.length === 1 ? 'figure' : `${metrics.length} figures`}
+              {metrics.length === 1 ? t('Verify figure') : t('Verify {n} figures', { n: metrics.length })}
             </button>
-            <button style={btn()} onClick={() => setMode('request_info')}>Request more</button>
-            <button style={btn()} onClick={() => setMode('reject')}>Reject</button>
+            <button style={btn()} onClick={() => setMode('request_info')}>{t('Request more')}</button>
+            <button style={btn()} onClick={() => setMode('reject')}>{t('Reject')}</button>
           </>
         )}
       </div>
@@ -271,10 +272,10 @@ function FigureRow({ m, name, onDone }: { key?: React.Key; m: CreatorMetric; nam
     if (!note.trim()) return;
     const text = note.trim();
     setBusy(true); setFlagging(false); setNote('');
-    withUndo('Asking the creator to update this figure', async () => {
+    withUndo(t('Asking the creator to update this figure'), async () => {
       const r = await reviewMetric(m.id, 'needs_update', { note: text });
       setBusy(false);
-      if (!r.ok) { toast('That didn’t save — try again', 'error'); return; }
+      if (!r.ok) { toast(t('That didn’t save — try again'), 'error'); return; }
       await onDone();
     }, () => setBusy(false));
   }
@@ -282,25 +283,25 @@ function FigureRow({ m, name, onDone }: { key?: React.Key; m: CreatorMetric; nam
     <div style={{ padding: '8px 0', borderBottom: `1px solid ${F.line}`, display: 'grid', gap: 6 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: S[3], alignItems: 'center' }}>
         <span style={{ fontSize: 13, color: F.dim, minWidth: 0 }}>
-          {def.label} <b style={{ color: F.text, fontWeight: 700, marginLeft: 6 }}>{formatValue(def, m) || '—'}</b>
+          {t(def.label)} <b style={{ color: F.text, fontWeight: 700, marginLeft: 6 }}>{formatValue(def, m) || '—'}</b>
         </span>
-        <span title={m.status === 'verified' && name ? `Verified by ${name}` : undefined}><MetricState m={m} compact /></span>
+        <span title={m.status === 'verified' && name ? t('Verified by {name}', { name }) : undefined}><MetricState m={m} compact /></span>
       </div>
       {m.status === 'verified' && (name || m.verified_evidence_id) && (
         <span style={{ fontSize: 11.5, color: F.faint }}>
-          {name ? `by ${name}` : ''}{m.verified_evidence_id ? ' · from submitted evidence' : ' · checked without evidence'}
+          {name ? t('by {name}', { name }) : ''}{m.verified_evidence_id ? ` · ${t('from submitted evidence')}` : ` · ${t('checked without evidence')}`}
         </span>
       )}
       {m.status === 'needs_update' && m.review_note && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{m.review_note}</span>}
       {flagging ? (
         <div style={{ display: 'flex', gap: S[2] }}>
-          <input style={box} autoFocus value={note} onChange={e => setNote(e.target.value)} placeholder="What needs updating?" />
-          <button style={btn(true)} disabled={busy || !note.trim()} onClick={flag}>Send</button>
-          <button style={btn()} onClick={() => setFlagging(false)}>Cancel</button>
+          <input style={box} autoFocus value={note} onChange={e => setNote(e.target.value)} placeholder={t('What needs updating?')} />
+          <button style={btn(true)} disabled={busy || !note.trim()} onClick={flag}>{t('Send')}</button>
+          <button style={btn()} onClick={() => setFlagging(false)}>{t('Cancel')}</button>
         </div>
       ) : m.status !== 'needs_update' && (
         <button onClick={() => setFlagging(true)} style={{ justifySelf: 'start', background: 'none', border: 'none', padding: 0, color: F.faint, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>
-          Ask for an update
+          {t('Ask for an update')}
         </button>
       )}
     </div>

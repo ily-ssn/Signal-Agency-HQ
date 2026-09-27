@@ -2,8 +2,18 @@
  * "2 hours ago", "in 3 days", "4 months ago" — the way people talk about
  * time. Callers keep the exact date in a title so nothing is lost.
  */
-const rtf = typeof Intl !== 'undefined' && 'RelativeTimeFormat' in Intl
-  ? new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' }) : null;
+import { t, currentLocale } from './i18n';
+
+// Built per interface language (en-GB for English), and only when asked for.
+let rtfCache: { loc: string; f: Intl.RelativeTimeFormat | null } | null = null;
+function rtfNow(): Intl.RelativeTimeFormat | null {
+  const loc = currentLocale();
+  if (!rtfCache || rtfCache.loc !== loc) {
+    rtfCache = { loc, f: typeof Intl !== 'undefined' && 'RelativeTimeFormat' in Intl
+      ? new Intl.RelativeTimeFormat(loc, { numeric: 'auto' }) : null };
+  }
+  return rtfCache.f;
+}
 
 const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3_600], ['minute', 60],
@@ -11,10 +21,11 @@ const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
 
 export function relTime(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return '';
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return '';
-  const secs = Math.round((t - now) / 1000);
-  if (Math.abs(secs) < 45) return 'just now';
+  const at = new Date(iso).getTime();
+  if (!Number.isFinite(at)) return '';
+  const secs = Math.round((at - now) / 1000);
+  if (Math.abs(secs) < 45) return t('just now');
+  const rtf = rtfNow();
   for (const [unit, size] of UNITS) {
     if (Math.abs(secs) >= size || unit === 'minute') {
       const v = Math.round(secs / size);
@@ -71,7 +82,7 @@ export function addBusinessDays(iso: string, n: number): number {
 export function waitingLabel(iso: string | null | undefined, now = Date.now(), limit = 2): { text: string; late: boolean } {
   const d = businessDaysSince(iso, now);
   return {
-    text: d === 0 ? 'Waiting since today' : `Waiting ${d} working day${d === 1 ? '' : 's'}`,
+    text: d === 0 ? t('Waiting since today') : d === 1 ? t('Waiting {n} working day', { n: d }) : t('Waiting {n} working days', { n: d }),
     late: !!iso && now > addBusinessDays(iso, limit),
   };
 }

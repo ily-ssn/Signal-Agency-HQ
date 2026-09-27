@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import './public.css';
 import './legal.css';
 import { LEGAL_DOCS, LAST_UPDATED, LEGAL_EMAIL, OPERATOR } from './legalContent';
+import { currentLang, t, tk } from '../../lib/i18n';
 
 /**
  * Renders /privacy, /terms and /cookies.
@@ -14,9 +15,9 @@ import { LEGAL_DOCS, LAST_UPDATED, LEGAL_EMAIL, OPERATOR } from './legalContent'
  */
 
 const FOOTER_LINKS = [
-  { href: '/privacy', label: 'Privacy' },
-  { href: '/terms', label: 'Terms' },
-  { href: '/cookies', label: 'Cookies' },
+  { href: '/privacy', label: tk('Privacy') },
+  { href: '/terms', label: tk('Terms') },
+  { href: '/cookies', label: tk('Cookies') },
 ];
 
 export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cookies' }) {
@@ -36,11 +37,11 @@ export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cooki
   return (
     <div className="signal-public signal-legal">
       <a href="#legal-main" className="pub-skip">
-        Skip to content
+        {t('Skip to content')}
       </a>
 
       <header className="legal-head pub-ink">
-        <a href="/" className="pub-wordmark" style={{ textDecoration: 'none' }} aria-label="Signal — home">
+        <a href="/" className="pub-wordmark" style={{ textDecoration: 'none' }} aria-label={t('Signal — home')}>
           <span className="pub-display" style={{ fontSize: 20, letterSpacing: '-0.04em', color: 'var(--pub-on-ink)' }}>
             Signal
           </span>
@@ -59,7 +60,7 @@ export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cooki
           }}
         >
           <ArrowLeft aria-hidden="true" style={{ width: 14, height: 14 }} />
-          Back to Signal
+          {t('Back to Signal')}
         </a>
       </header>
 
@@ -74,7 +75,10 @@ export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cooki
           <p className="pub-lede" style={{ color: 'var(--pub-on-paper-mute)', margin: '0 0 18px' }}>
             {doc.standfirst}
           </p>
-          <p className="legal-meta">Last updated {LAST_UPDATED}</p>
+          <p className="legal-meta">{t('Last updated {date}', { date: LAST_UPDATED })}</p>
+          {currentLang() !== 'en' && (
+            <p className="legal-meta">{t('This policy is available in English only. The English version is the one that applies.')}</p>
+          )}
 
           <div className="legal-columns">
             <nav className="legal-toc" aria-labelledby="legal-toc-heading">
@@ -83,7 +87,7 @@ export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cooki
                 className="pub-kicker"
                 style={{ color: 'var(--pub-on-paper-faint)', margin: 0 }}
               >
-                Contents
+                {t('Contents')}
               </p>
               <ol>
                 {doc.sections.map((section, i) => (
@@ -127,7 +131,7 @@ export default function LegalPage({ slug }: { slug: 'privacy' | 'terms' | 'cooki
           </span>
           {FOOTER_LINKS.filter((l) => l.href !== `/${slug}`).map((link) => (
             <a key={link.href} href={link.href}>
-              {link.label}
+              {t(link.label)}
             </a>
           ))}
           <a href={`mailto:${LEGAL_EMAIL}`}>{LEGAL_EMAIL}</a>

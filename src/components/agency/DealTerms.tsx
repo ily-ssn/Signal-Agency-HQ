@@ -22,6 +22,7 @@ import { setDealTerms } from '../../lib/db';
 import { formatPence, proposedCommissionPct, splitCommission } from '../../lib/commission';
 import { parsePoundsToPence } from '../../lib/templates/invoice';
 import { Button } from '../shared/ui';
+import { t } from '../../lib/i18n';
 
 interface Props {
   campaignCreatorId: string;
@@ -64,13 +65,13 @@ export default function DealTerms({
 
   async function save() {
     if (pence <= 0 && !direct) {
-      setError('Enter the agreed fee.');
+      setError(t('Enter the agreed fee.'));
       return;
     }
     setBusy(true); setError('');
     const res = await setDealTerms(campaignCreatorId, pence, effectivePct, direct);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     setOpen(false);
     onSaved();
   }
@@ -80,12 +81,12 @@ export default function DealTerms({
       <div style={{ marginTop: 8 }}>
         {feePence != null ? (
           <p className="num" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: 0, lineHeight: 1.6 }}>
-            {formatPence(feePence, currency ?? 'GBP')} fee
+            {t('{fee} fee', { fee: formatPence(feePence, currency ?? 'GBP') })}
             {commissionPct != null && (() => {
               const s = splitCommission(feePence, commissionPct);
-              return ` · ${commissionPct}% to Signal (${formatPence(s.signalFeePence)}) · creator keeps ${formatPence(s.creatorNetPence)}`;
+              return ` · ${t('{pct}% to Signal ({signal}) · creator keeps {net}', { pct: commissionPct, signal: formatPence(s.signalFeePence), net: formatPence(s.creatorNetPence) })}`;
             })()}
-            {paidDirectByBrand && ' · brand pays the creator directly'}
+            {paidDirectByBrand && ` · ${t('brand pays the creator directly')}`}
             {' '}
             <button
               type="button"
@@ -95,13 +96,13 @@ export default function DealTerms({
                 font: 'inherit', fontWeight: 700, color: 'var(--accent-text)',
               }}
             >
-              Edit
+              {t('Edit')}
             </button>
           </p>
         ) : (
           <Button tone="secondary" onClick={() => setOpen(true)}>
             <PencilLine size={14} strokeWidth={2} aria-hidden />
-            Set the fee
+            {t('Set the fee')}
           </Button>
         )}
       </div>
@@ -114,8 +115,8 @@ export default function DealTerms({
       border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--s-3)' }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Deal terms</span>
-        <Button tone="ghost" onClick={() => setOpen(false)} aria-label="Close">
+        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Deal terms')}</span>
+        <Button tone="ghost" onClick={() => setOpen(false)} aria-label={t('Close')}>
           <X size={14} aria-hidden />
         </Button>
       </div>
@@ -128,7 +129,7 @@ export default function DealTerms({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--s-3)' }}>
         <div>
-          <label style={LABEL} htmlFor={`fee-${campaignCreatorId}`}>Agreed fee (£)</label>
+          <label style={LABEL} htmlFor={`fee-${campaignCreatorId}`}>{t('Agreed fee (£)')}</label>
           <input
             id={`fee-${campaignCreatorId}`}
             value={fee}
@@ -139,13 +140,13 @@ export default function DealTerms({
           />
         </div>
         <div>
-          <label style={LABEL} htmlFor={`pct-${campaignCreatorId}`}>Signal's rate (%)</label>
+          <label style={LABEL} htmlFor={`pct-${campaignCreatorId}`}>{t('Signal\'s rate (%)')}</label>
           <input
             id={`pct-${campaignCreatorId}`}
             value={pct}
             onChange={e => setPct(e.target.value)}
             inputMode="decimal"
-            placeholder={pence > 0 ? `${proposedCommissionPct(pence)} (from the band)` : 'Set a fee first'}
+            placeholder={pence > 0 ? t('{pct} (from the band)', { pct: proposedCommissionPct(pence) }) : t('Set a fee first')}
             style={FIELD}
           />
         </div>
@@ -161,7 +162,7 @@ export default function DealTerms({
           onChange={e => setDirect(e.target.checked)}
           style={{ width: 17, height: 17, accentColor: 'var(--accent)' }}
         />
-        The brand pays this creator directly
+        {t('The brand pays this creator directly')}
       </label>
 
       {pence > 0 && (
@@ -169,11 +170,11 @@ export default function DealTerms({
           fontSize: 13, color: 'var(--text-primary)', margin: 'var(--s-3) 0 0',
           paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)', lineHeight: 1.6,
         }}>
-          Signal {formatPence(split.signalFeePence)} · creator keeps{' '}
+          {t('Signal {amount} · creator keeps', { amount: formatPence(split.signalFeePence) })}{' '}
           <strong>{formatPence(split.creatorNetPence)}</strong>
           {direct && (
             <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)', marginTop: 4 }}>
-              Paid directly, so Signal invoices the brand for its {effectivePct}% only.
+              {t('Paid directly, so Signal invoices the brand for its {pct}% only.', { pct: effectivePct })}
             </span>
           )}
         </p>
@@ -181,9 +182,9 @@ export default function DealTerms({
 
       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
         <Button onClick={() => void save()} disabled={busy}>
-          {busy ? 'Saving…' : 'Save terms'}
+          {busy ? t('Saving…') : t('Save terms')}
         </Button>
-        <Button tone="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+        <Button tone="ghost" onClick={() => setOpen(false)} disabled={busy}>{t('Cancel')}</Button>
       </div>
     </div>
   );

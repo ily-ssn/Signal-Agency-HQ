@@ -41,6 +41,14 @@ import type { Opportunity } from '../../types';
 import { Page, PageHeader, Card, Button } from '../shared/ui';
 import { staffAi } from '../../lib/staffAi';
 import { AiBadge } from '../shared/AiPanel';
+import { t, tk } from '../../lib/i18n';
+
+// Shown through t(): invoice statuses and the warnings from invoiceWarnings().
+void [
+  tk('draft'), tk('issued'), tk('paid'), tk('void'),
+  tk('Invoice number'), tk('Who it is billed to'), tk('Issue date'), tk('Due date'),
+  tk('At least one line item'), tk('Payment details'), tk('A due date that is not before the issue date'),
+];
 
 interface Props { user: Profile }
 
@@ -115,16 +123,16 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
     try {
       const r = await staffAi<{ subject: string; message: string }>('chase_draft', { kind: 'invoice_chase', facts });
       if (r.ok && r.data?.message) { setDraft(r.data); setState('done'); }
-      else { setErr(r.error ?? 'No draft this time.'); setState('failed'); }
+      else { setErr(r.error ?? t('No draft this time.')); setState('failed'); }
     } catch {
-      setErr('No draft this time.'); setState('failed');
+      setErr(t('No draft this time.')); setState('failed');
     }
   }
 
   async function copy() {
     if (!draft) return;
     const text = draft.subject ? `${draft.subject}\n\n${draft.message}` : draft.message;
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setErr('Copy did not work — select the text instead.'); }
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setErr(t('Copy did not work — select the text instead.')); }
   }
 
   const btn: React.CSSProperties = {
@@ -136,32 +144,32 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
   if (state === 'idle') {
     return (
       <button type="button" onClick={() => void run()} style={btn}>
-        <AiBadge /> Draft a chase email
+        <AiBadge /> {t('Draft a chase email')}
       </button>
     );
   }
 
   return (
-    <section aria-label={`Draft chase for ${row.invoice_number ?? row.bill_to}`} style={{
+    <section aria-label={t('Draft chase for {invoice}', { invoice: row.invoice_number ?? row.bill_to })} style={{
       flex: '1 1 100%', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <AiBadge />
         <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
-          Chase email to {row.bill_to}
+          {t('Chase email to {name}', { name: row.bill_to })}
         </span>
         {state === 'busy' && (
           <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-faint)' }}>
-            <Loader2 size={14} className="animate-spin" aria-hidden /> Drafting…
+            <Loader2 size={14} className="animate-spin" aria-hidden /> {t('Drafting…')}
           </span>
         )}
         {(state === 'done' || state === 'failed') && (
-          <button type="button" onClick={() => void run()} aria-label="Draft again" title="Draft again"
+          <button type="button" onClick={() => void run()} aria-label={t('Draft again')} title={t('Draft again')}
             style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
             <RotateCcw size={14} />
           </button>
         )}
-        <button type="button" onClick={() => { setState('idle'); setDraft(null); setErr(''); }} aria-label="Close draft" title="Close"
+        <button type="button" onClick={() => { setState('idle'); setDraft(null); setErr(''); }} aria-label={t('Close draft')} title={t('Close')}
           style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
           <X size={14} />
         </button>
@@ -174,10 +182,10 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
           <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.message}</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
             <button type="button" onClick={() => void copy()} style={btn}>
-              {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+              {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? t('Copied') : t('Copy')}
             </button>
             <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-              A draft only — nothing is sent and the invoice is not marked. Check it, then send it yourself.
+              {t('A draft only — nothing is sent and the invoice is not marked. Check it, then send it yourself.')}
             </span>
           </div>
         </div>
@@ -265,7 +273,7 @@ export default function InvoiceStudio({ user }: Props) {
     const campaign = campaigns.find(c => c.id === opportunityId);
     setBusy(false);
     if (lines.length === 0) {
-      setError('No billable fees on that campaign yet. Set the fees on the campaign first.');
+      setError(t('No billable fees on that campaign yet. Set the fees on the campaign first.'));
       return;
     }
     setInv(v => ({
@@ -277,7 +285,7 @@ export default function InvoiceStudio({ user }: Props) {
   }, [campaigns]);
 
   const persist = useCallback(async () => {
-    if (!inv.billTo.trim()) { setError('Who is this billed to?'); return; }
+    if (!inv.billTo.trim()) { setError(t('Who is this billed to?')); return; }
     setBusy(true); setError(''); setNote('');
     const res = await saveInvoice(
       {
@@ -297,22 +305,22 @@ export default function InvoiceStudio({ user }: Props) {
       user.id,
     );
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     setEditingId(res.id ?? null);
-    setNote('Saved.');
+    setNote(t('Saved.'));
     await reload();
   }, [inv, editingId, linkedCampaign, user.id, reload]);
 
   const issue = useCallback(async () => {
-    if (!editingId) { setError('Save the draft first.'); return; }
+    if (!editingId) { setError(t('Save the draft first.')); return; }
     setBusy(true); setError(''); setNote('');
     const res = await issueInvoice(editingId);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     // The NUMBER comes back from the database, which is the only place it is
     // allocated. Two people drafting at once cannot produce the same one.
     if (res.number) setInv(v => ({ ...v, invoiceNumber: res.number! }));
-    setNote(`Issued as ${res.number}.`);
+    setNote(t('Issued as {number}.', { number: res.number }));
     await reload();
   }, [editingId, reload]);
 
@@ -343,29 +351,29 @@ export default function InvoiceStudio({ user }: Props) {
     setBusy(true); setError('');
     const res = await setInvoiceStatus(row.id, status);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     await reload();
   }, [reload]);
 
   return (
     <Page width="wide">
       <PageHeader
-        title="Invoices"
-        subtitle="Fill in the details and download a Signal invoice. The document on the right is exactly what the client receives."
+        title={t('Invoices')}
+        subtitle={t('Fill in the details and download a Signal invoice. The document on the right is exactly what the client receives.')}
         actions={
           <>
             <Button tone="secondary" onClick={reset}>
-              <RotateCcw size={14} strokeWidth={2} aria-hidden /> New
+              <RotateCcw size={14} strokeWidth={2} aria-hidden /> {t('New')}
             </Button>
             <Button tone="secondary" onClick={() => void persist()} disabled={busy}>
               <Save size={14} strokeWidth={2} aria-hidden />
-              {editingId ? 'Update draft' : 'Save draft'}
+              {editingId ? t('Update draft') : t('Save draft')}
             </Button>
             <Button tone="secondary" onClick={() => void issue()} disabled={busy || !editingId}>
-              <Check size={14} strokeWidth={2.2} aria-hidden /> Issue
+              <Check size={14} strokeWidth={2.2} aria-hidden /> {t('Issue')}
             </Button>
             <Button onClick={download}>
-              <Printer size={15} strokeWidth={2.2} aria-hidden /> Download PDF
+              <Printer size={15} strokeWidth={2.2} aria-hidden /> {t('Download PDF')}
             </Button>
           </>
         }
@@ -389,14 +397,14 @@ export default function InvoiceStudio({ user }: Props) {
         the campaign it bills for come to disagree.
       */}
       <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
-        <label style={{ ...labelStyle }} htmlFor="inv-campaign">Build from a campaign</label>
+        <label style={{ ...labelStyle }} htmlFor="inv-campaign">{t('Build from a campaign')}</label>
         <select
           id="inv-campaign"
           value={linkedCampaign}
           onChange={e => void prefillFrom(e.target.value)}
           style={{ ...fieldStyle, minHeight: 44 }}
         >
-          <option value="">Not linked to a campaign</option>
+          <option value="">{t('Not linked to a campaign')}</option>
           {campaigns.map(c => (
             <option key={c.id} value={c.id}>{c.title} — {c.brand_name}</option>
           ))}
@@ -406,7 +414,7 @@ export default function InvoiceStudio({ user }: Props) {
       {saved.length > 0 && (
         <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
           <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 var(--s-3)' }}>
-            Invoices
+            {t('Invoices')}
           </h3>
           <div style={{ display: 'grid', gap: 'var(--s-2)' }}>
             {saved.slice(0, 12).map(row => (
@@ -422,19 +430,19 @@ export default function InvoiceStudio({ user }: Props) {
                 <FileText size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
                 <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                   <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                    {row.invoice_number ?? 'Draft'} · {row.bill_to}
+                    {row.invoice_number ?? t('Draft')} · {row.bill_to}
                   </p>
                   <p className="num" style={{ fontSize: 12, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-                    {formatPence(row.total_pence)} · {row.status}
-                    {row.due_date && row.status === 'issued' && ` · due ${row.due_date}`}
+                    {formatPence(row.total_pence)} · {t(row.status)}
+                    {row.due_date && row.status === 'issued' && ` · ${t('due {date}', { date: row.due_date })}`}
                   </p>
                 </div>
-                <Button tone="ghost" onClick={() => void openSaved(row)} disabled={busy}>Open</Button>
+                <Button tone="ghost" onClick={() => void openSaved(row)} disabled={busy}>{t('Open')}</Button>
                 {row.status === 'issued' && (
-                  <Button tone="ghost" onClick={() => void mark(row, 'paid')} disabled={busy}>Mark paid</Button>
+                  <Button tone="ghost" onClick={() => void mark(row, 'paid')} disabled={busy}>{t('Mark paid')}</Button>
                 )}
                 {row.status !== 'void' && row.status !== 'paid' && (
-                  <Button tone="ghost" onClick={() => void mark(row, 'void')} disabled={busy}>Void</Button>
+                  <Button tone="ghost" onClick={() => void mark(row, 'void')} disabled={busy}>{t('Void')}</Button>
                 )}
                 {row.status === 'issued' && <InvoiceChaseDraft row={row} />}
               </div>
@@ -445,26 +453,26 @@ export default function InvoiceStudio({ user }: Props) {
 
       <div className="email-studio">
         {/* ── Fields ─────────────────────────────────────────── */}
-        <section aria-label="Invoice details" style={{ minWidth: 0 }}>
+        <section aria-label={t('Invoice details')} style={{ minWidth: 0 }}>
           <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--s-3)' }}>
-              <Field label="Invoice number">
+              <Field label={t('Invoice number')}>
                 <input style={fieldStyle} value={inv.invoiceNumber} placeholder="SIG-001"
                   onChange={e => setInv(v => ({ ...v, invoiceNumber: e.target.value }))} />
               </Field>
-              <Field label="Billed to">
-                <input style={fieldStyle} value={inv.billTo} placeholder="Brand or client name"
+              <Field label={t('Billed to')}>
+                <input style={fieldStyle} value={inv.billTo} placeholder={t('Brand or client name')}
                   onChange={e => setInv(v => ({ ...v, billTo: e.target.value }))} />
               </Field>
-              <Field label="Issue date">
+              <Field label={t('Issue date')}>
                 <input style={fieldStyle} type="date" value={inv.issueDate}
                   onChange={e => setInv(v => ({ ...v, issueDate: e.target.value }))} />
               </Field>
-              <Field label="Due date">
+              <Field label={t('Due date')}>
                 <input style={fieldStyle} type="date" value={inv.dueDate}
                   onChange={e => setInv(v => ({ ...v, dueDate: e.target.value }))} />
               </Field>
-              <Field label="Client address" span={2}>
+              <Field label={t('Client address')} span={2}>
                 <textarea style={{ ...fieldStyle, minHeight: 64, resize: 'vertical' }} value={inv.billToAddress}
                   onChange={e => setInv(v => ({ ...v, billToAddress: e.target.value }))} />
               </Field>
@@ -473,7 +481,7 @@ export default function InvoiceStudio({ user }: Props) {
 
           {/* Line items */}
           <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
-            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>Line items</p>
+            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>{t('Line items')}</p>
             <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
               {inv.items.map((item, i) => (
                 <div key={i} style={{
@@ -482,18 +490,18 @@ export default function InvoiceStudio({ user }: Props) {
                   gap: 'var(--s-2)', alignItems: 'end',
                 }}>
                   <div style={{ minWidth: 0 }}>
-                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`desc-${i}`}>Description</label>
+                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`desc-${i}`}>{t('Description')}</label>
                     <input id={`desc-${i}`} style={fieldStyle} value={item.description}
-                      placeholder="Campaign management"
+                      placeholder={t('Campaign management')}
                       onChange={e => setItem(i, { description: e.target.value })} />
                   </div>
                   <div>
-                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`qty-${i}`}>Qty</label>
+                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`qty-${i}`}>{t('Qty')}</label>
                     <input id={`qty-${i}`} style={fieldStyle} type="number" min="0" step="0.5" value={item.quantity}
                       onChange={e => setItem(i, { quantity: parseFloat(e.target.value) || 0 })} />
                   </div>
                   <div>
-                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`rate-${i}`}>Rate</label>
+                    <label style={{ ...labelStyle, fontSize: 9 }} htmlFor={`rate-${i}`}>{t('Rate')}</label>
                     <input id={`rate-${i}`} style={fieldStyle} inputMode="decimal" placeholder="£0.00"
                       value={rateText[i] ?? ''}
                       onChange={e => {
@@ -506,7 +514,7 @@ export default function InvoiceStudio({ user }: Props) {
                     type="button"
                     onClick={() => removeItem(i)}
                     disabled={inv.items.length === 1}
-                    aria-label={`Remove line ${i + 1}`}
+                    aria-label={t('Remove line {n}', { n: i + 1 })}
                     style={{
                       height: 36, width: 34, borderRadius: 'var(--r-md)',
                       background: 'transparent', border: '1px solid var(--border)',
@@ -523,34 +531,34 @@ export default function InvoiceStudio({ user }: Props) {
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'var(--s-4)', gap: 'var(--s-3)', flexWrap: 'wrap' }}>
               <Button tone="secondary" onClick={addItem}>
-                <Plus size={14} strokeWidth={2.4} aria-hidden /> Add line
+                <Plus size={14} strokeWidth={2.4} aria-hidden /> {t('Add line')}
               </Button>
               <p className="num" style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                 {formatPence(totals.totalPence)}
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', marginLeft: 8 }}>total</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-faint)', marginLeft: 8 }}>{t('total')}</span>
               </p>
             </div>
           </Card>
 
           <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-4)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--s-3)' }}>
-              <Field label="Adjustment label">
+              <Field label={t('Adjustment label')}>
                 <input style={fieldStyle} value={inv.adjustmentLabel}
                   onChange={e => setInv(v => ({ ...v, adjustmentLabel: e.target.value }))} />
               </Field>
-              <Field label="Adjustment (− for discount)">
+              <Field label={t('Adjustment (− for discount)')}>
                 <input style={fieldStyle} inputMode="decimal" placeholder="£0.00"
                   onChange={e => setInv(v => ({ ...v, adjustmentPence: parsePoundsToPence(e.target.value) }))} />
               </Field>
-              <Field label="Account name"><input style={fieldStyle} value={inv.accountName}
+              <Field label={t('Account name')}><input style={fieldStyle} value={inv.accountName}
                 onChange={e => setInv(v => ({ ...v, accountName: e.target.value }))} /></Field>
-              <Field label="Bank"><input style={fieldStyle} value={inv.bankName}
+              <Field label={t('Bank')}><input style={fieldStyle} value={inv.bankName}
                 onChange={e => setInv(v => ({ ...v, bankName: e.target.value }))} /></Field>
-              <Field label="Sort code"><input style={fieldStyle} value={inv.sortCode} placeholder="00-00-00"
+              <Field label={t('Sort code')}><input style={fieldStyle} value={inv.sortCode} placeholder="00-00-00"
                 onChange={e => setInv(v => ({ ...v, sortCode: e.target.value }))} /></Field>
-              <Field label="Account number"><input style={fieldStyle} value={inv.accountNumber} placeholder="12345678"
+              <Field label={t('Account number')}><input style={fieldStyle} value={inv.accountNumber} placeholder="12345678"
                 onChange={e => setInv(v => ({ ...v, accountNumber: e.target.value }))} /></Field>
-              <Field label="Notes" span={2}>
+              <Field label={t('Notes')} span={2}>
                 <textarea style={{ ...fieldStyle, minHeight: 60, resize: 'vertical' }} value={inv.notes}
                   onChange={e => setInv(v => ({ ...v, notes: e.target.value }))} />
               </Field>
@@ -569,10 +577,10 @@ export default function InvoiceStudio({ user }: Props) {
                 style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 1 }} />
               <div>
                 <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                  Still needed before sending
+                  {t('Still needed before sending')}
                 </p>
                 <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '5px 0 0', lineHeight: 1.6 }}>
-                  {warnings.join(' · ')}
+                  {warnings.map(w => t(w)).join(' · ')}
                 </p>
               </div>
             </Card>
@@ -580,8 +588,8 @@ export default function InvoiceStudio({ user }: Props) {
         </section>
 
         {/* ── The document ───────────────────────────────────── */}
-        <section aria-label="Invoice preview" style={{ minWidth: 0 }}>
-          <p style={{ ...labelStyle, marginBottom: 'var(--s-2)' }}>What the client receives</p>
+        <section aria-label={t('Invoice preview')} style={{ minWidth: 0 }}>
+          <p style={{ ...labelStyle, marginBottom: 'var(--s-2)' }}>{t('What the client receives')}</p>
           <iframe
             ref={frameRef}
             // No allow-scripts: the document is markup and nothing else.
@@ -589,7 +597,7 @@ export default function InvoiceStudio({ user }: Props) {
             // which is how Download stays the same document as the preview.
             sandbox="allow-modals"
             srcDoc={previewHtml}
-            title="Invoice preview"
+            title={t('Invoice preview')}
             style={{
               width: '100%', height: 900, border: '1px solid var(--border)',
               borderRadius: 'var(--r-md)', background: '#f4f3ef', display: 'block',

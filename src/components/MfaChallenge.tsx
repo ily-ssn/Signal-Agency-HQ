@@ -22,6 +22,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { EASE_OUT } from './shared/ui';
+import { t } from '../lib/i18n';
 
 interface Props {
   onVerified: () => void;
@@ -38,15 +39,15 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
   const inFlight = useRef('');
 
   useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
   }, []);
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     if (busy) return;
     const digits = code.replace(/\D/g, '');
-    if (digits.length !== 6) { setError('Enter the six digits from your authenticator app.'); return; }
+    if (digits.length !== 6) { setError(t('Enter the six digits from your authenticator app.')); return; }
     // setBusy does not take effect synchronously, so it cannot stop a second
     // call in the same tick — and a TOTP code is single-use, so the second
     // verify would fail and report a perfectly good code as wrong.
@@ -63,7 +64,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
     if (listErr || !factor) {
       setBusy(false);
       inFlight.current = '';
-      setError('We could not find your authenticator. Sign out and try again.');
+      setError(t('We could not find your authenticator. Sign out and try again.'));
       return;
     }
 
@@ -71,7 +72,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
     if (challenge.error || !challenge.data) {
       setBusy(false);
       inFlight.current = '';
-      setError(challenge.error?.message ?? 'That did not work. Try again.');
+      setError(challenge.error?.message ?? t('That did not work. Try again.'));
       return;
     }
 
@@ -89,7 +90,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
       // worth naming rather than repeating Supabase's wording.
       setError(
         /invalid|incorrect/i.test(verifyErr.message)
-          ? 'That code is not right, or it has already rotated. Try the current one.'
+          ? t('That code is not right, or it has already rotated. Try the current one.')
           : verifyErr.message,
       );
       inputRef.current?.focus();
@@ -118,7 +119,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
       transition={{ duration: 0.3, ease: EASE_OUT }}
       role="dialog"
       aria-modal="true"
-      aria-label="Two-factor authentication"
+      aria-label={t('Two-factor authentication')}
       style={{
         position: 'fixed', inset: 0, zIndex: 'var(--z-auth)', isolation: 'isolate',
         background: 'var(--bg-base)',
@@ -139,13 +140,13 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
           fontSize: 24, fontWeight: 900, letterSpacing: '-0.02em',
           color: 'var(--text-primary)', margin: '0 0 8px',
         }}>
-          Confirm it is you
+          {t('Confirm it is you')}
         </h1>
         <p style={{
           fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6,
           margin: '0 0 var(--s-6)',
         }}>
-          Open your authenticator app and enter the current six-digit code for Signal.
+          {t('Open your authenticator app and enter the current six-digit code for Signal.')}
         </p>
 
         <form onSubmit={submit} style={{ display: 'grid', gap: 'var(--s-4)' }}>
@@ -155,7 +156,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
             onChange={e => onChange(e.target.value)}
             inputMode="numeric"
             autoComplete="one-time-code"
-            aria-label="Six-digit authentication code"
+            aria-label={t('Six-digit authentication code')}
             placeholder="000000"
             disabled={busy}
             style={{
@@ -176,7 +177,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
           )}
 
           {busy && (
-            <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0 }}>Checking…</p>
+            <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0 }}>{t('Checking…')}</p>
           )}
         </form>
 
@@ -190,7 +191,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
               fontSize: 13, fontWeight: 600, color: 'var(--text-faint)',
             }}
           >
-            Sign out instead
+            {t('Sign out instead')}
           </button>
         </div>
       </div>

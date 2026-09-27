@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { applyAppearance, resetAppearance } from './lib/appearance';
 import { setUserTimeZone } from './lib/clock';
+import { currentLang, hasChosenLanguage, isLangCode, setLanguage, useLanguage, t } from './lib/i18n';
+import { saveUiPrefs } from './lib/uiPrefs';
 import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
@@ -157,25 +159,24 @@ const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 function Reconnecting({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
   const [wait, setWait] = useState(10);
   useEffect(() => {
-    const t = setTimeout(() => { setWait(w => Math.min(w * 2, 120)); onRetry(); }, wait * 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => { setWait(w => Math.min(w * 2, 120)); onRetry(); }, wait * 1000);
+    return () => clearTimeout(timer);
   }, [wait, onRetry]);
   return (
     <div role="status" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, background: 'var(--page, #0b0b0d)' }}>
       <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: 12 }}>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #f4f4f5)' }}>Reconnecting…</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #f4f4f5)' }}>{t('Reconnecting…')}</div>
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--text-secondary, #a1a1aa)' }}>
-          Signal is slow to respond right now. You’re still signed in and nothing has happened to your account —
-          we’ll keep trying.
+          {t('Signal is slow to respond right now. You’re still signed in and nothing has happened to your account — we’ll keep trying.')}
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
           <button type="button" onClick={onRetry}
             style={{ minHeight: 44, padding: '0 20px', borderRadius: 999, border: 'none', background: 'var(--accent, #cff723)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
-            Try now
+            {t('Try now')}
           </button>
           <button type="button" onClick={onSignOut}
             style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, border: '1px solid var(--border, #27272a)', background: 'transparent', color: 'var(--text-secondary, #a1a1aa)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-            Sign out
+            {t('Sign out')}
           </button>
         </div>
       </div>
@@ -184,6 +185,8 @@ function Reconnecting({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: 
 }
 
 function AuthenticatedApp() {
+  // Language changes remount the screen below (key), so every t() re-reads.
+  const lang = useLanguage();
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -341,7 +344,7 @@ function AuthenticatedApp() {
             clearSessionHint();
             setPendingAuthUser(null);
             setUser(null);
-            setAuthError('Your session ended. Please sign in again.');
+            setAuthError(t('Your session ended. Please sign in again.'));
             setLoading(false);
             return;
           }
@@ -356,7 +359,7 @@ function AuthenticatedApp() {
             clearSessionHint();
             setPendingAuthUser(null);
             setUser(null);
-            setAuthError('That Signal account no longer exists. You can sign up again with the same email.');
+            setAuthError(t('That Signal account no longer exists. You can sign up again with the same email.'));
             setLoading(false);
             return;
           }
@@ -390,8 +393,13 @@ function AuthenticatedApp() {
           }
           // Times across the dashboard: 24-hour, in their own zone (lib/clock).
           setUserTimeZone((profile as { timezone?: string | null }).timezone);
-          // Their own look (057), on every device.
+          // Their font (057), on every device.
           applyAppearance(profile.ui_prefs);
+          // Their language (058): the account's wins; a choice made on this
+          // device before the account had one is saved to it.
+          const savedLang = profile.ui_prefs?.lang;
+          if (isLangCode(savedLang)) { if (savedLang !== currentLang()) void setLanguage(savedLang); }
+          else if (hasChosenLanguage() && currentLang() !== 'en') void saveUiPrefs(profile.id, { lang: currentLang() });
           identifyUser(profile.id, {
             role: profile.role,
             signal_stage: profile.signal_stage ?? undefined,
@@ -567,10 +575,10 @@ function AuthenticatedApp() {
           </div>
 
           <h1 className="text-2xl font-black tracking-tight mb-3" style={{ color: '#f1f5f9' }}>
-            Access Denied
+            {t('Access Denied')}
           </h1>
           <p className="text-sm leading-relaxed mb-8" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            This portal is for Signal Agency staff only. Your Google account is not authorised.
+            {t('This portal is for Signal Agency staff only. Your Google account is not authorised.')}
           </p>
 
           <div className="flex flex-col gap-3">
@@ -584,7 +592,7 @@ function AuthenticatedApp() {
                 textDecoration: 'none',
               }}
             >
-              Contact Our Team
+              {t('Contact Our Team')}
             </a>
             <button
               type="button"
@@ -597,7 +605,7 @@ function AuthenticatedApp() {
                 color: '#f1f5f9',
               }}
             >
-              Creator Login
+              {t('Creator Login')}
             </button>
           </div>
 
@@ -610,7 +618,7 @@ function AuthenticatedApp() {
             className="mt-5 text-xs"
             style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.30)', cursor: 'pointer' }}
           >
-            Try a different account
+            {t('Try a different account')}
           </button>
         </motion.div>
       </div>
@@ -618,13 +626,14 @@ function AuthenticatedApp() {
   }
 
   if (!user && reconnecting) return <Reconnecting onRetry={() => retryRef.current()} onSignOut={() => { void supabase.auth.signOut(); setReconnecting(false); }} />;
-  if (!user) return <Login initialError={authError} />;
+  if (!user) return <React.Fragment key={lang}><Login initialError={authError} /></React.Fragment>;
 
   // User registered but awaiting admin approval
   if (user.approval_status === 'pending' || user.approval_status === 'rejected') {
     return (
       <React.Suspense fallback={<LoadingSpinner />}>
         <PendingApproval
+          key={lang}
           user={user}
           onLogout={handleLogout}
           onRefresh={async () => {
@@ -639,19 +648,19 @@ function AuthenticatedApp() {
   }
 
   if (showWelcome) {
-    return <WelcomeScreen user={user} onDismiss={(updated, go) => {
+    return <React.Fragment key={lang}><WelcomeScreen user={user} onDismiss={(updated, go) => {
       setUser(u => (u ? { ...u, ...updated, welcomed_at: new Date().toISOString() } : u));
       setShowWelcome(false);
       if (go && isAppPage(go)) navigate(go);
-    }} />;
+    }} /></React.Fragment>;
   }
 
   return (
     <>
       <SettleAppUrl />
       {isCreator(user)
-        ? <CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} />
-        : <AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} />}
+        ? <React.Fragment key={lang}><CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Fragment>
+        : <React.Fragment key={`a-${lang}`}><AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Fragment>}
     </>
   );
 }
@@ -783,6 +792,7 @@ function isAuthCallback(): boolean {
 
 // ── App ───────────────────────────────────────────────────────
 export default function App() {
+  useLanguage(); // public pages re-render in the new language too
   const path = window.location.pathname;
 
   // /apply is the front door for a new creator. It is not its own page: a

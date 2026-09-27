@@ -12,6 +12,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { t } from './i18n';
 
 /** The bucket both images live in. Public: a media kit is shown to brands. */
 const BUCKET = 'avatars';
@@ -45,10 +46,10 @@ export async function uploadProfileImage(
   kind: 'avatar' | 'banner' | 'post',
 ): Promise<UploadResult> {
   if (!ALLOWED.includes(file.type as typeof ALLOWED[number])) {
-    return { ok: false, error: 'Use a JPG, PNG, WebP or GIF.' };
+    return { ok: false, error: t('Use a JPG, PNG, WebP or GIF.') };
   }
   if (file.size > MAX_BYTES) {
-    return { ok: false, error: 'Images must be under 4MB.' };
+    return { ok: false, error: t('Images must be under 4MB.') };
   }
 
   // Namespaced by user id, so one person's upload can never overwrite
@@ -66,12 +67,12 @@ export async function uploadProfileImage(
     // A missing bucket is the one failure a person cannot fix themselves, so
     // it is named rather than hidden behind "try again".
     if (/bucket/i.test(error.message)) {
-      return { ok: false, error: 'Image storage is not set up yet. Tell Signal.' };
+      return { ok: false, error: t('Image storage is not set up yet. Tell Signal.') };
     }
-    return { ok: false, error: "Couldn't upload that image. Try again, or a different file." };
+    return { ok: false, error: t("Couldn't upload that image. Try again, or a different file.") };
   }
 
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-  if (!data?.publicUrl) return { ok: false, error: 'Uploaded, but the link came back empty.' };
+  if (!data?.publicUrl) return { ok: false, error: t('Uploaded, but the link came back empty.') };
   return { ok: true, url: data.publicUrl };
 }

@@ -7,18 +7,19 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
+import { t, tk } from '../../lib/i18n';
 
 export const GO_KEYS: Record<string, { page: string; label: string }> = {
-  o: { page: 'overview', label: 'Overview' },
-  a: { page: 'registrations', label: 'Applications' },
-  r: { page: 'roster', label: 'Roster' },
-  c: { page: 'approval', label: 'Content Approval' },
-  m: { page: 'comms', label: 'Messages' },
-  g: { page: 'growth-inbox', label: 'Growth Requests' },
-  p: { page: 'payouts', label: 'Payouts' },
-  e: { page: 'email', label: 'Email' },
-  b: { page: 'bugs', label: 'Bugs & Errors' },
-  k: { page: 'crm-creators', label: 'Creators (CRM)' },
+  o: { page: 'overview', label: tk('Overview') },
+  a: { page: 'registrations', label: tk('Applications') },
+  r: { page: 'roster', label: tk('Roster') },
+  c: { page: 'approval', label: tk('Content Approval') },
+  m: { page: 'comms', label: tk('Messages') },
+  g: { page: 'growth-inbox', label: tk('Growth Requests') },
+  p: { page: 'payouts', label: tk('Payouts') },
+  e: { page: 'email', label: tk('Email') },
+  b: { page: 'bugs', label: tk('Bugs & Errors') },
+  k: { page: 'crm-creators', label: tk('Creators (CRM)') },
 };
 
 export function isTyping(t: EventTarget | null): boolean {
@@ -62,22 +63,22 @@ export default function ShortcutHelp({ open, onClose }: { open: boolean; onClose
     return () => document.removeEventListener('keydown', esc);
   }, [open, onClose]);
   const rows: [ReactNode, string][] = [
-    [<><Kbd>/</Kbd> or <Kbd>⌘</Kbd> <Kbd>K</Kbd></>, 'Search or jump anywhere'],
-    ...Object.entries(GO_KEYS).map(([k, v]) => [<><Kbd>g</Kbd> <Kbd>{k}</Kbd></>, v.label] as [ReactNode, string]),
-    [<Kbd>?</Kbd>, 'Show this list'],
-    [<Kbd>Esc</Kbd>, 'Close a panel or dialog'],
+    [<><Kbd>/</Kbd> {t('or')} <Kbd>⌘</Kbd> <Kbd>K</Kbd></>, t('Search or jump anywhere')],
+    ...Object.entries(GO_KEYS).map(([k, v]) => [<><Kbd>g</Kbd> <Kbd>{k}</Kbd></>, t(v.label)] as [ReactNode, string]),
+    [<Kbd>?</Kbd>, t('Show this list')],
+    [<Kbd>Esc</Kbd>, t('Close a panel or dialog')],
   ];
   return (
     <AnimatePresence>
       {open && (
         <motion.div role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" onClick={onClose}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', background: 'var(--lt-scrim, rgba(0,0,0,0.55))', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <motion.div onClick={e => e.stopPropagation()} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 12, opacity: 0 }}
             style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', borderRadius: 20, background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <h2 id="shortcuts-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Keyboard shortcuts</h2>
-              <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer' }}><X size={16} /></button>
+              <h2 id="shortcuts-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Keyboard shortcuts')}</h2>
+              <button onClick={onClose} aria-label={t('Close')} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer' }}><X size={16} /></button>
             </div>
             <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '10px 16px', alignItems: 'center' }}>
               {rows.map(([k, label], i) => (

@@ -27,6 +27,13 @@ import {
 } from '../../lib/emailTemplate';
 import { Card } from '../shared/ui';
 import { EmailDelivery } from './adminKit';
+import { t, tk } from '../../lib/i18n';
+
+// Template names and descriptions from lib/emailTemplate, shown through t().
+void [
+  tk('Message'), tk('An ordinary email on Signal letterhead.'),
+  tk('Creator invitation'), tk('Invite a creator to a first conversation.'),
+];
 
 interface Props {
   user: Profile;
@@ -154,13 +161,12 @@ export default function EmailStudio({ user }: Props) {
   return (
     <div className="page-pad mobile-nav-pad" style={{ maxWidth: 1400, margin: '0 auto' }}>
       <header style={{ marginBottom: 'var(--s-6)' }}>
-        <p style={{ ...labelStyle, marginBottom: 8 }}>Studio</p>
+        <p style={{ ...labelStyle, marginBottom: 8 }}>{t('Studio')}</p>
         <h1 className="syne" style={{ fontSize: 26, fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
-          Email
+          {t('Email')}
         </h1>
         <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '8px 0 0', maxWidth: '60ch', lineHeight: 1.6 }}>
-          Write the message. The letterhead, the footer and the layout are
-          fixed, so anything Signal sends looks like Signal.
+          {t('Write the message. The letterhead, the footer and the layout are fixed, so anything Signal sends looks like Signal.')}
         </p>
       </header>
 
@@ -169,19 +175,19 @@ export default function EmailStudio({ user }: Props) {
 
       <div className="email-studio">
         {/* ── Editor ─────────────────────────────────────────── */}
-        <section aria-label="Email settings" style={{ minWidth: 0 }}>
+        <section aria-label={t('Email settings')} style={{ minWidth: 0 }}>
           <Card style={{ padding: 'var(--s-4)', marginBottom: 'var(--s-5)' }}>
-            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>Type</p>
-            <div role="radiogroup" aria-label="Email type" style={{ display: 'grid', gap: 'var(--s-2)' }}>
-              {EMAIL_TEMPLATES.map(t => {
-                const active = t.id === templateId;
+            <p style={{ ...labelStyle, marginBottom: 'var(--s-3)' }}>{t('Type')}</p>
+            <div role="radiogroup" aria-label={t('Email type')} style={{ display: 'grid', gap: 'var(--s-2)' }}>
+              {EMAIL_TEMPLATES.map(tpl => {
+                const active = tpl.id === templateId;
                 return (
                   <button
-                    key={t.id}
+                    key={tpl.id}
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => chooseTemplate(t.id)}
+                    onClick={() => chooseTemplate(tpl.id)}
                     style={{
                       textAlign: 'left', padding: 'var(--s-3)', cursor: 'pointer',
                       borderRadius: 'var(--r-md)', fontFamily: 'inherit',
@@ -190,10 +196,10 @@ export default function EmailStudio({ user }: Props) {
                     }}
                   >
                     <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 3 }}>
-                      {t.title}
+                      {t(tpl.title)}
                     </span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      {t.description}
+                      {t(tpl.description)}
                     </span>
                   </button>
                 );
@@ -201,17 +207,17 @@ export default function EmailStudio({ user }: Props) {
             </div>
           </Card>
 
-          <Field label="Recipient first name" hint="Used in the greeting. Left blank, the email opens with “Hi,”.">
+          <Field label={t('Recipient first name')} hint={t('Used in the greeting. Left blank, the email opens with “Hi,”.')}>
             <input
               style={fieldStyle}
               value={vars.recipientFirstName}
               onChange={(e) => setVars((v) => ({ ...v, recipientFirstName: e.target.value }))}
-              placeholder="Maya"
+              placeholder="Alex"
               autoComplete="off"
             />
           </Field>
 
-          <Field label="Subject" hint="Pasted into Gmail's subject line separately — it is not part of the email body.">
+          <Field label={t('Subject')} hint={t('Pasted into Gmail\'s subject line separately — it is not part of the email body.')}>
             <input
               style={fieldStyle}
               value={vars.subject}
@@ -219,7 +225,7 @@ export default function EmailStudio({ user }: Props) {
             />
           </Field>
 
-          <Field label="Message" hint="Leave a blank line between paragraphs.">
+          <Field label={t('Message')} hint={t('Leave a blank line between paragraphs.')}>
             <textarea
               style={{ ...fieldStyle, minHeight: 210, resize: 'vertical', lineHeight: 1.6 }}
               value={bodyText}
@@ -238,29 +244,29 @@ export default function EmailStudio({ user }: Props) {
                 style={{ width: 15, height: 15, accentColor: 'var(--accent)' }}
               />
               <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
-                Include a button
+                {t('Include a button')}
               </span>
             </label>
           </div>
 
           {vars.showCta && (
             <>
-              <Field label="Button text">
+              <Field label={t('Button text')}>
                 <input style={fieldStyle} value={vars.ctaLabel}
                   onChange={(e) => setVars((v) => ({ ...v, ctaLabel: e.target.value }))} />
               </Field>
-              <Field label="Button link" hint="Must start with http:// or https://, or it falls back to the booking page.">
+              <Field label={t('Button link')} hint={t('Must start with http:// or https://, or it falls back to the booking page.')}>
                 <input style={fieldStyle} value={vars.ctaUrl}
                   onChange={(e) => setVars((v) => ({ ...v, ctaUrl: e.target.value }))} />
               </Field>
             </>
           )}
 
-          <Field label="Sign-off">
+          <Field label={t('Sign-off')}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s-2)' }}>
-              <input style={fieldStyle} value={vars.signOff} aria-label="Closing"
+              <input style={fieldStyle} value={vars.signOff} aria-label={t('Closing')}
                 onChange={(e) => setVars((v) => ({ ...v, signOff: e.target.value }))} />
-              <input style={fieldStyle} value={vars.senderName} aria-label="Your name"
+              <input style={fieldStyle} value={vars.senderName} aria-label={t('Your name')}
                 onChange={(e) => setVars((v) => ({ ...v, senderName: e.target.value }))} />
             </div>
           </Field>
@@ -277,8 +283,8 @@ export default function EmailStudio({ user }: Props) {
               }}
             >
               {copyState === 'copied'
-                ? <><Check size={16} strokeWidth={2.4} aria-hidden /> Copied</>
-                : <><Copy size={16} strokeWidth={2.2} aria-hidden /> Copy email</>}
+                ? <><Check size={16} strokeWidth={2.4} aria-hidden /> {t('Copied')}</>
+                : <><Copy size={16} strokeWidth={2.2} aria-hidden /> {t('Copy email')}</>}
             </button>
 
             <button
@@ -291,7 +297,7 @@ export default function EmailStudio({ user }: Props) {
                 border: '1px solid var(--border)', cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
               }}
             >
-              <RotateCcw size={15} strokeWidth={2} aria-hidden /> Reset
+              <RotateCcw size={15} strokeWidth={2} aria-hidden /> {t('Reset')}
             </button>
           </div>
 
@@ -304,38 +310,38 @@ export default function EmailStudio({ user }: Props) {
                 animate={{ opacity: 1, y: 0 }}
                 style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}
               >
-                Open Gmail, click into the message body and press{' '}
+                {t('Open Gmail, click into the message body and press')}{' '}
                 <kbd style={{
                   fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5,
                   padding: '2px 7px', borderRadius: 'var(--r-sm)',
                   background: 'var(--bg-elevated)', border: '1px solid var(--border)',
                   color: 'var(--text-primary)',
-                }}>{shortcut}</kbd>. Subject line:{' '}
+                }}>{shortcut}</kbd>. {t('Subject line:')}{' '}
                 <strong style={{ color: 'var(--text-primary)' }}>{vars.subject}</strong>
               </motion.p>
             )}
             {copyState === 'manual' && (
               <p style={{ fontSize: 13, color: 'var(--warning)', margin: 0, lineHeight: 1.6 }}>
-                This browser blocked the copy. Click the preview, select all and copy manually.
+                {t('This browser blocked the copy. Click the preview, select all and copy manually.')}
               </p>
             )}
             {copyState === 'failed' && (
               <p style={{ fontSize: 13, color: 'var(--danger)', margin: 0, lineHeight: 1.6 }}>
-                Could not copy. Check that the page has clipboard permission and try again.
+                {t('Could not copy. Check that the page has clipboard permission and try again.')}
               </p>
             )}
           </div>
         </section>
 
         {/* ── Live preview ───────────────────────────────────── */}
-        <section aria-label="Email preview" style={{ minWidth: 0 }}>
+        <section aria-label={t('Email preview')} style={{ minWidth: 0 }}>
           <div style={{
             display: 'flex', alignItems: 'center', gap: 7,
             marginBottom: 'var(--s-2)', color: 'var(--text-faint)',
           }}>
             <Mail size={13} strokeWidth={2} aria-hidden />
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-              What they receive
+              {t('What they receive')}
             </span>
           </div>
           <iframe
@@ -344,7 +350,7 @@ export default function EmailStudio({ user }: Props) {
             // preview anyway.
             sandbox=""
             srcDoc={previewHtml}
-            title="Email preview"
+            title={t('Email preview')}
             style={{
               width: '100%', height: 760, border: '1px solid var(--border)',
               borderRadius: 'var(--r-md)', background: '#e9e8e3', display: 'block',

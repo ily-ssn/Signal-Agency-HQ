@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, ShieldCheck, ShieldOff, X } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { Card, Skeleton, Button } from './ui';
+import { t } from '../../lib/i18n';
 
 interface Factor { id: string; status?: string; friendly_name?: string }
 
@@ -50,7 +51,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
     });
     if (err || !data?.totp) {
       setEnrolling(false);
-      setError(err?.message ?? 'Could not start setup.');
+      setError(err?.message ?? t('Could not start setup.'));
       return;
     }
     setQrCode(data.totp.qr_code);
@@ -76,12 +77,12 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
 
     const pending = factors.find(f => f.status !== 'verified')
       ?? (await supabase.auth.mfa.listFactors()).data?.totp?.find(f => f.status !== 'verified');
-    if (!pending) { setBusy(false); setError('Setup expired. Start again.'); return; }
+    if (!pending) { setBusy(false); setError(t('Setup expired. Start again.')); return; }
 
     const challenge = await supabase.auth.mfa.challenge({ factorId: pending.id });
     if (challenge.error || !challenge.data) {
       setBusy(false);
-      setError(challenge.error?.message ?? 'Could not verify that code.');
+      setError(challenge.error?.message ?? t('Could not verify that code.'));
       return;
     }
     const { error: err } = await supabase.auth.mfa.verify({
@@ -92,7 +93,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
       setCode('');
       setError(
         /invalid|incorrect/i.test(err.message)
-          ? 'That code is not right, or it has already rotated. Try the current one.'
+          ? t('That code is not right, or it has already rotated. Try the current one.')
           : err.message,
       );
       return;
@@ -117,10 +118,10 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
         <div>
           <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Two-factor authentication
+            {t('Two-factor authentication')}
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0', lineHeight: 1.6 }}>
-            A six-digit code from an authenticator app, asked for every time you sign in.
+            {t('A six-digit code from an authenticator app, asked for every time you sign in.')}
           </p>
         </div>
         {enabled && (
@@ -130,7 +131,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
             padding: '3px 8px', borderRadius: 'var(--r-pill)',
             border: '1px solid var(--border)', color: 'var(--success)',
           }}>
-            <ShieldCheck size={11} strokeWidth={2.5} aria-hidden /> On
+            <ShieldCheck size={11} strokeWidth={2.5} aria-hidden /> {t('On')}
           </span>
         )}
       </div>
@@ -143,7 +144,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
 
       {loading && (
         <div role="status" aria-live="polite">
-          <span className="sr-only">Checking two-factor status</span>
+          <span className="sr-only">{t('Checking two-factor status')}</span>
           <Skeleton h={40} />
         </div>
       )}
@@ -160,22 +161,22 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
             <ShieldCheck size={14} strokeWidth={2} style={{ color: 'var(--success)' }} aria-hidden />
-            Authenticator app
+            {t('Authenticator app')}
           </span>
           {confirmRemove === f.id ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                Turn it off? Your password alone will open the account.
+                {t('Turn it off? Your password alone will open the account.')}
               </span>
               <Button tone="secondary" onClick={() => void remove(f.id)} disabled={busy}>
-                {busy ? 'Removing…' : 'Turn off'}
+                {busy ? t('Removing…') : t('Turn off')}
               </Button>
-              <Button tone="ghost" onClick={() => setConfirmRemove(null)}>Keep it</Button>
+              <Button tone="ghost" onClick={() => setConfirmRemove(null)}>{t('Keep it')}</Button>
             </span>
           ) : (
             <Button tone="ghost" onClick={() => { setError(''); setConfirmRemove(f.id); }}>
               <ShieldOff size={13} strokeWidth={2} aria-hidden />
-              Turn off
+              {t('Turn off')}
             </Button>
           )}
         </div>
@@ -184,7 +185,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
       {!loading && !enabled && !enrolling && (
         <Button onClick={startEnroll}>
           <ShieldCheck size={14} strokeWidth={2} aria-hidden />
-          Turn on two-factor
+          {t('Turn on two-factor')}
         </Button>
       )}
 
@@ -193,14 +194,14 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
           {qrCode ? (
             <>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
-                Scan this with your authenticator app, then enter the code it shows.
+                {t('Scan this with your authenticator app, then enter the code it shows.')}
               </p>
               <div style={{ display: 'flex', justifyContent: 'center' }}>
                 {/* White plate behind the QR regardless of theme — a code
                     inverted on a dark surface will not scan on some readers. */}
                 <img
                   src={qrCode}
-                  alt="QR code for setting up two-factor authentication"
+                  alt={t('QR code for setting up two-factor authentication')}
                   style={{ width: 168, height: 168, background: '#fff', padding: 8, borderRadius: 'var(--r-md)' }}
                 />
               </div>
@@ -210,7 +211,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
                   background: 'var(--bg-elevated)', border: '1px solid var(--border)',
                 }}>
                   <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 4 }}>
-                    Or enter this key by hand
+                    {t('Or enter this key by hand')}
                   </div>
                   <code style={{ fontSize: 12.5, wordBreak: 'break-all', color: 'var(--text-secondary)' }}>{secret}</code>
                 </div>
@@ -220,7 +221,7 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
                 onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                aria-label="Six-digit code from your authenticator app"
+                aria-label={t('Six-digit code from your authenticator app')}
                 placeholder="000000"
                 style={{
                   width: '100%', height: 48, textAlign: 'center',
@@ -233,16 +234,16 @@ export default function TwoFactorCard({ onChange }: { onChange?: (enabled: boole
               <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
                 <Button onClick={() => void verifyEnroll()} disabled={code.length !== 6 || busy}>
                   <Check size={14} strokeWidth={2.5} aria-hidden />
-                  {busy ? 'Checking…' : 'Verify and turn on'}
+                  {busy ? t('Checking…') : t('Verify and turn on')}
                 </Button>
                 <Button tone="ghost" onClick={cancelEnroll}>
-                  <X size={14} aria-hidden /> Cancel
+                  <X size={14} aria-hidden /> {t('Cancel')}
                 </Button>
               </div>
             </>
           ) : (
             <div role="status" aria-live="polite">
-              <span className="sr-only">Preparing two-factor setup</span>
+              <span className="sr-only">{t('Preparing two-factor setup')}</span>
               <Skeleton h={168} />
             </div>
           )}

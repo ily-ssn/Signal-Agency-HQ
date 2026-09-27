@@ -1,99 +1,63 @@
 /**
- * "Your look" — pick an accent colour and a font for your own dashboard.
- * Changes show instantly (a live preview of the real thing) and save to your
- * account, so your phone and laptop match. Any colour stays readable:
- * lib/appearance works out safe text colours for it.
+ * "Language & display" — the interface language and one of two fonts.
+ * Both apply instantly and save to the account, so phone and laptop match.
+ * (Dark / light is the switch in the menu. Colours of your own go on your
+ * media kit, which is what brands see.)
  */
-import { useState } from 'react';
-import { Check, Loader2, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { Profile } from '../../types';
-import { updateProfile } from '../../lib/db';
-import { ACCENTS, FONTS, applyAppearance, parseHex, type Appearance } from '../../lib/appearance';
+import { FONTS, applyAppearance, loadFont, type Appearance } from '../../lib/appearance';
+import { saveUiPrefs } from '../../lib/uiPrefs';
+import { t } from '../../lib/i18n';
+import LanguagePicker from './LanguagePicker';
 import { toast } from './Toaster';
 
 export default function AppearancePicker({ user, onSaved }: { user: Profile; onSaved?: (a: Appearance) => void }) {
   const saved: Appearance = (user as Profile & { ui_prefs?: Appearance }).ui_prefs ?? {};
-  const [look, setLook] = useState<Appearance>(saved);
-  const [custom, setCustom] = useState(saved.accent && !ACCENTS.some(a => a.hex === saved.accent) ? saved.accent : '');
-  const [busy, setBusy] = useState(false);
-  const dirty = (look.accent ?? null) !== (saved.accent ?? null) || (look.font ?? null) !== (saved.font ?? null);
+  const [font, setFont] = useState<string>(saved.font ?? 'montserrat');
+  useEffect(() => { FONTS.forEach(loadFont); }, []); // so each option previews in itself
 
-  function preview(next: Appearance) { setLook(next); applyAppearance(next); }
-
-  async function save() {
-    setBusy(true);
-    const ok = await updateProfile(user.id, { ui_prefs: { accent: look.accent ?? null, font: look.font ?? null } } as Partial<Profile>);
-    setBusy(false);
-    if (!ok) { toast('That didn’t save. Try again.', 'error'); return; }
-    onSaved?.(look);
-    toast('Your look is saved — on every device');
+  async function pickFont(id: string) {
+    setFont(id);
+    const value = id === 'montserrat' ? null : id;
+    applyAppearance({ font: value });
+    const ok = await saveUiPrefs(user.id, { font: value });
+    if (!ok) { toast(t('That didn’t save. Try again.'), 'error'); return; }
+    onSaved?.({ ...saved, font: value });
   }
-  function reset() { setCustom(''); preview({}); }
 
-  const accent = look.accent ?? '#cff723';
   return (
-    <section aria-label="Your look" style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 20, display: 'grid', gap: 16 }}>
+    <section aria-label={t('Language & display')} style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 20, display: 'grid', gap: 18 }}>
       <div>
-        <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>Your look</h2>
+        <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Language & display')}</h2>
         <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          Make the dashboard yours — only you see it. Text always stays readable, whatever you pick.
+          {t('Saved to your account, so every device you use matches.')}
         </p>
       </div>
 
-      {/* Live preview: the real tokens, so what you see is what you get. */}
-      <div aria-hidden style={{ borderRadius: 14, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 14, display: 'grid', gap: 8 }}>
-        <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>Good morning, {(user.full_name || 'there').split(' ')[0]}.</span>
-        <span style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>Content due today: <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>Spring Serum</span></span>
-        <span style={{ display: 'flex', gap: 8 }}>
-          <span style={{ padding: '8px 14px', borderRadius: 999, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13 }}>Review feedback</span>
-          <span style={{ padding: '8px 14px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)', fontWeight: 700, fontSize: 13 }}>2 to do</span>
-        </span>
-      </div>
+      <LanguagePicker userId={user.id} />
 
-      <div role="radiogroup" aria-label="Accent colour">
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>Accent colour</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          {ACCENTS.map(a => {
-            const on = (look.accent ?? '#cff723').toLowerCase() === a.hex;
+      <div role="radiogroup" aria-label={t('Font')} style={{ display: 'grid', gap: 8 }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Font')}</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+          {FONTS.map(f => {
+            const on = font === f.id;
             return (
-              <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={a.label} title={a.label}
-                onClick={() => { setCustom(''); preview({ ...look, accent: a.id === 'signal' ? null : a.hex }); }}
-                style={{ width: 36, height: 36, borderRadius: 999, background: a.hex, cursor: 'pointer', display: 'grid', placeItems: 'center',
-                         border: on ? '2px solid var(--text-primary)' : '2px solid transparent', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.15)' }}>
-                {on && <Check size={15} color={parseHex(a.hex) && (parseHex(a.hex)![0] * 0.299 + parseHex(a.hex)![1] * 0.587 + parseHex(a.hex)![2] * 0.114) > 150 ? '#0a0a0a' : '#fff'} />}
+              <button key={f.id} type="button" role="radio" aria-checked={on} onClick={() => void pickFont(f.id)}
+                style={{
+                  display: 'grid', gap: 4, textAlign: 'start', padding: '12px 14px', borderRadius: 14, cursor: 'pointer',
+                  border: on ? '2px solid var(--accent-text)' : '1px solid var(--border)', background: 'var(--bg-surface)',
+                  color: 'var(--text-primary)', fontFamily: f.stack,
+                }}>
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 15, fontWeight: 800 }}>
+                  {f.label}{on && <Check size={15} aria-hidden />}
+                </span>
+                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{f.id === 'montserrat' ? t('Signal’s own') : t('Plainer, very easy to read')}</span>
               </button>
             );
           })}
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)' }}>
-            <input type="color" aria-label="Your own colour" value={custom || accent}
-              onChange={e => { setCustom(e.target.value); preview({ ...look, accent: e.target.value }); }}
-              style={{ width: 36, height: 36, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer' }} />
-            Your own
-          </label>
         </div>
-      </div>
-
-      <label style={{ display: 'grid', gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Font</span>
-        <select value={look.font ?? 'montserrat'} onChange={e => preview({ ...look, font: e.target.value === 'montserrat' ? null : e.target.value })}
-          style={{ minHeight: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 15, fontFamily: 'inherit' }}>
-          {FONTS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-        </select>
-      </label>
-
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        {dirty && (
-          <button type="button" onClick={() => void save()} disabled={busy}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 18px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save my look
-          </button>
-        )}
-        {(look.accent || look.font) && (
-          <button type="button" onClick={reset}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
-            <RotateCcw size={13} /> Back to Signal’s look
-          </button>
-        )}
       </div>
     </section>
   );

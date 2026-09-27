@@ -19,13 +19,14 @@ import type { Profile } from '../../types';
 import { getTeam, removeTeamMember, type TeamMember } from '../../lib/db';
 import { Page, PageHeader, Card, Skeleton, EmptyState, Button } from '../shared/ui';
 import { confirmMatches } from './adminKit';
+import { t, tk } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: 'Founder',
-  admin: 'Manager',
-  ops: 'Coordinator',
+  owner: tk('Founder'),
+  admin: tk('Manager'),
+  ops: tk('Coordinator'),
 };
 
 function initials(name: string): string {
@@ -34,15 +35,15 @@ function initials(name: string): string {
 }
 
 function lastSeen(iso: string | null): string {
-  if (!iso) return 'Never signed in';
+  if (!iso) return t('Never signed in');
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 5) return 'Online now';
-  if (m < 60) return `Active ${m}m ago`;
+  if (m < 5) return t('Online now');
+  if (m < 60) return t('Active {n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `Active ${h}h ago`;
+  if (h < 24) return t('Active {n}h ago', { n: h });
   const d = Math.floor(h / 24);
-  return d < 30 ? `Active ${d}d ago` : 'Inactive';
+  return d < 30 ? t('Active {n}d ago', { n: d }) : t('Inactive');
 }
 
 export default function Team({ user }: Props) {
@@ -69,17 +70,17 @@ export default function Team({ user }: Props) {
     setBusyId(null);
     setConfirmId(null);
     if (res.ok) await load();
-    else setError(res.error ?? "Couldn't remove that person.");
+    else setError(res.error ?? t("Couldn't remove that person."));
   }
 
   return (
     <Page>
       <PageHeader
-        title="Team"
+        title={t('Team')}
         subtitle={
           isOwner
-            ? 'Everyone with access to Signal HQ. Removing someone revokes their access immediately and keeps their history.'
-            : 'Everyone with access to Signal HQ.'
+            ? t('Everyone with access to Signal HQ. Removing someone revokes their access immediately and keeps their history.')
+            : t('Everyone with access to Signal HQ.')
         }
       />
 
@@ -100,8 +101,8 @@ export default function Team({ user }: Props) {
       ) : team.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No team members"
-          body="Staff accounts appear here once someone signs in with an agency role."
+          title={t('No team members')}
+          body={t('Staff accounts appear here once someone signs in with an agency role.')}
         />
       ) : (
         <Card style={{ padding: 0, overflow: 'hidden' }}>
@@ -144,10 +145,10 @@ export default function Team({ user }: Props) {
                         color: m.role === 'owner' ? 'var(--accent-text)' : 'var(--text-secondary)',
                         border: '1px solid var(--border)',
                       }}>
-                        {ROLE_LABEL[m.role] ?? m.role}
+                        {ROLE_LABEL[m.role] ? t(ROLE_LABEL[m.role]) : m.role}
                       </span>
                       {self && (
-                        <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>You</span>
+                        <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{t('You')}</span>
                       )}
                     </span>
                     {m.bio && (
@@ -168,15 +169,15 @@ export default function Team({ user }: Props) {
                       // the first click is how the wrong person gets removed.
                       <span style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         <input value={typed} onChange={e => setTyped(e.target.value)} autoFocus autoComplete="off"
-                          placeholder={`Type ${m.full_name || m.email} to confirm`}
-                          aria-label={`Type ${m.full_name || m.email} to confirm removing their access`}
+                          placeholder={t('Type {name} to confirm', { name: m.full_name || m.email })}
+                          aria-label={t('Type {name} to confirm removing their access', { name: m.full_name || m.email })}
                           style={{ minHeight: 34, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12.5, fontFamily: 'inherit', width: 220 }} />
                         <Button
                           tone="secondary"
                           onClick={() => { setConfirmId(null); setTyped(''); }}
                           style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5 }}
                         >
-                          Cancel
+                          {t('Cancel')}
                         </Button>
                         <Button
                           onClick={() => void remove(m.id)}
@@ -186,18 +187,18 @@ export default function Team({ user }: Props) {
                             background: 'var(--danger)', color: '#fff',
                           }}
                         >
-                          {busyId === m.id ? 'Removing…' : 'Remove'}
+                          {busyId === m.id ? t('Removing…') : t('Remove')}
                         </Button>
                       </span>
                     ) : (
                       <Button
                         tone="ghost"
                         onClick={() => { setConfirmId(m.id); setTyped(''); }}
-                        aria-label={`Remove ${m.full_name || m.email} from the team`}
+                        aria-label={t('Remove {name} from the team', { name: m.full_name || m.email })}
                         style={{ minHeight: 34, padding: '0 10px' }}
                       >
                         <Trash2 size={14} strokeWidth={2} aria-hidden />
-                        Remove
+                        {t('Remove')}
                       </Button>
                     )
                   )}
@@ -214,7 +215,7 @@ export default function Team({ user }: Props) {
           fontSize: 12.5, color: 'var(--text-faint)', marginTop: 'var(--s-4)',
         }}>
           <ShieldCheck size={14} strokeWidth={2} aria-hidden />
-          Only the founder can add or remove team members.
+          {t('Only the founder can add or remove team members.')}
         </p>
       )}
     </Page>

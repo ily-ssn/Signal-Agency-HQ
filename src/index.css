@@ -159,7 +159,9 @@ body, #root {
 
 /* Apple-style focus rings */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  /* --accent-text IS the accent on ink; on paper it is the legible olive,
+     because an acid ring on paper (~1.1:1) is no ring at all. */
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -226,7 +228,7 @@ button, a, [role="button"] {
   --accent-dim: rgba(207,247,35,0.22);
   --accent-text: #4a5600;
   --success: #12805c;
-  --warning: #a35c00;
+  --warning: #935200;
   --danger:  #b42318;
 
   --surface-card:  #ffffff;
@@ -236,6 +238,43 @@ button, a, [role="button"] {
   --text-dim:      rgba(10,10,10,0.66);
   --line:          rgba(10,10,10,0.09);
   --line-hi:       rgba(10,10,10,0.18);
+
+  /* ── Light-only overrides for older components ──
+     Some components still carry their dark literal inline (a white wash, a
+     black scrim, a heavy drop shadow). They read these as
+     `var(--lt-x, <dark literal>)`: undefined in dark, so dark keeps its
+     exact value; defined here, so paper gets a value built for paper. */
+  --lt-scrim:        rgba(10,10,10,0.32);
+  --lt-shadow-pop:   0 12px 32px rgba(10,10,10,0.10), 0 2px 6px rgba(10,10,10,0.05);
+  --lt-shadow-modal: 0 24px 64px rgba(10,10,10,0.16), 0 0 0 1px rgba(10,10,10,0.05);
+  --lt-shadow-sm:    0 1px 2px rgba(10,10,10,0.06);
+  --lt-wash:         rgba(10,10,10,0.035);
+  --lt-wash-hi:      rgba(10,10,10,0.06);
+  --lt-track:        rgba(10,10,10,0.16);
+  --lt-line:         rgba(10,10,10,0.10);
+  --lt-line-hi:      rgba(10,10,10,0.16);
+  --lt-text:         var(--text-primary);
+  --lt-text-dim:     var(--text-secondary);
+  --lt-text-faint:   var(--text-faint);
+  --lt-disabled:     rgba(10,10,10,0.34);
+  --lt-danger:       var(--danger);
+  --lt-info:         #0369a1;
+  /* Text/washes on an acid fill: ink, never white. */
+  --lt-ink:          #0a0a0a;
+  --lt-scheme:       light;
+  --lt-surface:      #ffffff;
+  --lt-onaccent-wash: rgba(10,10,10,0.12);
+  --lt-focus:        var(--accent-text);
+  --lt-accent-line:  rgba(74,86,0,0.32);
+  --lt-accent-wash:  rgba(207,247,35,0.14);
+  /* The accent as a small MARK (a dot, a 3px rule) on paper: acid is
+     invisible at that size, so it deepens to a yellow-green that still
+     reads as the accent (~3:1 on white). */
+  --lt-accent-mark:  #7f9c00;
+  /* Recharts axis/grid/cursor. */
+  --lt-chart-grid:   rgba(10,10,10,0.07);
+  --lt-chart-axis:   rgba(10,10,10,0.55);
+  --lt-chart-cursor: rgba(10,10,10,0.04);
 }
 
 /* Screens designed dark on purpose (the application flow) keep the dark
@@ -248,6 +287,12 @@ button, a, [role="button"] {
   --success: #3ecf8e; --warning: #f5a524; --danger: #fa7268;
   --surface-card: #17171c; --surface-inset: #101014; --surface-hover: #1c1c22; --page: #0b0b0e;
   --text-dim: rgba(244,244,242,0.62); --line: rgba(255,255,255,0.08); --line-hi: rgba(255,255,255,0.18);
+  /* `initial` makes var(--lt-x, fallback) take the dark fallback again. */
+  --lt-scrim: initial; --lt-shadow-pop: initial; --lt-shadow-modal: initial; --lt-shadow-sm: initial;
+  --lt-wash: initial; --lt-wash-hi: initial; --lt-track: initial; --lt-line: initial; --lt-line-hi: initial;
+  --lt-text: initial; --lt-text-dim: initial; --lt-text-faint: initial; --lt-disabled: initial; --lt-danger: initial; --lt-info: initial; --lt-ink: initial; --lt-scheme: initial; --lt-surface: initial; --lt-onaccent-wash: initial;
+  --lt-focus: initial; --lt-accent-line: initial; --lt-accent-wash: initial; --lt-accent-mark: initial;
+  --lt-chart-grid: initial; --lt-chart-axis: initial; --lt-chart-cursor: initial;
   color-scheme: dark;
 }
 
@@ -699,6 +744,52 @@ button, a, [role="button"] {
   background: rgba(244,243,239,0.86);
   border-bottom-color: rgba(10,10,10,0.08);
 }
+
+/* The rest of the utility classes, on paper. Every rule above them was
+   written for ink: white washes that vanish on white, black shadows that
+   read as smudges, a sheet handle you cannot see. */
+[data-theme="light"] .glass {
+  border-color: var(--border);
+}
+[data-theme="light"] .card-elevated {
+  box-shadow: 0 1px 2px rgba(10,10,10,0.04), 0 4px 14px rgba(10,10,10,0.04);
+}
+[data-theme="light"] .card-elevated:hover {
+  box-shadow: 0 2px 6px rgba(10,10,10,0.06), 0 8px 24px rgba(10,10,10,0.06);
+}
+[data-theme="light"] .card-border {
+  background: var(--bg-surface);
+  border-color: var(--border);
+}
+[data-theme="light"] .glass-card {
+  background: var(--bg-surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(10,10,10,0.04), 0 4px 16px rgba(10,10,10,0.04);
+}
+[data-theme="light"] .accent-border { border-color: rgba(74,86,0,0.32); }
+[data-theme="light"] .xp-bar { background: rgba(10,10,10,0.07); }
+[data-theme="light"] .skeleton {
+  background: linear-gradient(90deg,
+    rgba(10,10,10,0.05) 25%,
+    rgba(10,10,10,0.09) 50%,
+    rgba(10,10,10,0.05) 75%
+  );
+  background-size: 200% 100%;
+}
+[data-theme="light"] .ios-row { border-bottom-color: var(--border); }
+[data-theme="light"] .ios-row:active { background: rgba(10,10,10,0.04); }
+[data-theme="light"] .bottom-sheet-backdrop { background: rgba(10,10,10,0.32); }
+[data-theme="light"] .bottom-sheet {
+  border-top-color: var(--border);
+  box-shadow: 0 -8px 32px rgba(10,10,10,0.10);
+}
+[data-theme="light"] .bottom-sheet-handle { background: rgba(10,10,10,0.18); }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(10,10,10,0.22); }
+[data-theme="light"] ::selection { background: rgba(207,247,35,0.55); color: #0a0a0a; }
+[data-theme="light"] input[type="date"],
+[data-theme="light"] input[type="time"],
+[data-theme="light"] input[type="datetime-local"],
+[data-theme="light"] select { color-scheme: light; }
 
 /* Stepper: on narrow screens name only the current step (formKit Stepper). */
 @media (max-width: 560px) {

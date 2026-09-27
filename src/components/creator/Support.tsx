@@ -23,6 +23,9 @@ import {
 } from '../../lib/db';
 import { Page, PageHeader, Card, Skeleton, EASE_OUT } from '../shared/ui';
 import FeedbackDialog from '../shared/FeedbackDialog';
+import { useTyping, TypingNote } from '../shared/typing';
+import { firstName } from '../../lib/livePresence';
+import { t } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
@@ -52,6 +55,14 @@ export default function Support({ user }: Props) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
+  // "Eirine is typing…" while a manager writes back. Their own name only
+  // goes out on this creator's private channel (058).
+  const { typists, onInput: typingInput, onSend: typingStop } = useTyping(user.id, {
+    id: user.id, name: firstName(user.full_name), role: 'creator',
+  });
+  const staffTyping = typists.filter(x => x.role === 'staff');
+  const typingText = staffTyping.length === 0 ? null : staffTyping
+    .map(x => (x.name ? t('{name} is typing…', { name: x.name }) : t('Signal is typing…'))).join(' · ');
 
   const load = useCallback(async () => {
     const [rows, cards] = await Promise.all([getSupportThread(user.id), getSupportStaffCards(user.id)]);
@@ -94,6 +105,7 @@ export default function Support({ user }: Props) {
     };
     setMessages(m => [...m, optimistic]);
     setDraft('');
+    typingStop();
 
     const ok = await sendSupportMessage(user.id, user.id, text);
     if (!ok) {
@@ -224,6 +236,7 @@ export default function Support({ user }: Props) {
           )}
         </div>
 
+        <TypingNote text={typingText} />
         <form
           onSubmit={send}
           style={{
@@ -235,7 +248,8 @@ export default function Support({ user }: Props) {
           <textarea
             id="support-draft"
             value={draft}
-            onChange={e => setDraft(e.target.value)}
+            onChange={e => { setDraft(e.target.value); if (e.target.value.trim()) typingInput(); else typingStop(); }}
+            onBlur={typingStop}
             onKeyDown={e => {
               // Enter sends, Shift+Enter breaks the line — what a messaging
               // app does, and what people try first.

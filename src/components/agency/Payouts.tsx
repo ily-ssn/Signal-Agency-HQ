@@ -30,15 +30,16 @@ import { navigate } from '../../lib/router';
 import { staffAi } from '../../lib/staffAi';
 import { AiBadge } from '../shared/AiPanel';
 import WhyTip from './WhyTip';
+import { t, tk } from '../../lib/i18n';
 
 interface Props { user: Profile }
 
 const STATUS_LABEL: Record<PayoutStatus, string> = {
-  owed: 'Owed',
-  scheduled: 'Scheduled',
-  sent: 'Sent',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
+  owed: tk('Owed'),
+  scheduled: tk('Scheduled'),
+  sent: tk('Sent'),
+  failed: tk('Failed'),
+  cancelled: tk('Cancelled'),
 };
 
 const STATUS_TONE: Record<PayoutStatus, string> = {
@@ -88,16 +89,16 @@ function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
     try {
       const r = await staffAi<{ subject: string; message: string }>('chase_draft', { kind: 'payout_update', facts });
       if (r.ok && r.data?.message) { setDraft(r.data); setState('done'); }
-      else { setErr(r.error ?? 'No draft this time.'); setState('failed'); }
+      else { setErr(r.error ?? t('No draft this time.')); setState('failed'); }
     } catch {
-      setErr('No draft this time.'); setState('failed');
+      setErr(t('No draft this time.')); setState('failed');
     }
   }
 
   async function copy() {
     if (!draft) return;
     const text = draft.subject ? `${draft.subject}\n\n${draft.message}` : draft.message;
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setErr('Copy did not work — select the text instead.'); }
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setErr(t('Copy did not work — select the text instead.')); }
   }
 
   const btn: React.CSSProperties = {
@@ -109,33 +110,33 @@ function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
   if (state === 'idle') {
     return (
       <button type="button" onClick={() => void run()} style={btn}>
-        <AiBadge /> Draft update to creator
+        <AiBadge /> {t('Draft update to creator')}
       </button>
     );
   }
 
   return (
-    <section aria-label={`Draft update to ${row.creator_name}`} style={{
+    <section aria-label={t('Draft update to {name}', { name: row.creator_name })} style={{
       flex: '1 1 100%', marginTop: 'var(--s-2)', borderRadius: 16, border: '1px solid var(--border)',
       background: 'var(--bg-surface)', padding: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <AiBadge />
         <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>
-          Update to {row.creator_name}
+          {t('Update to {name}', { name: row.creator_name })}
         </span>
         {state === 'busy' && (
           <span role="status" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-faint)' }}>
-            <Loader2 size={14} className="animate-spin" aria-hidden /> Drafting…
+            <Loader2 size={14} className="animate-spin" aria-hidden /> {t('Drafting…')}
           </span>
         )}
         {(state === 'done' || state === 'failed') && (
-          <button type="button" onClick={() => void run()} aria-label="Draft again" title="Draft again"
+          <button type="button" onClick={() => void run()} aria-label={t('Draft again')} title={t('Draft again')}
             style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
             <RotateCcw size={14} />
           </button>
         )}
-        <button type="button" onClick={() => { setState('idle'); setDraft(null); setErr(''); }} aria-label="Close draft" title="Close"
+        <button type="button" onClick={() => { setState('idle'); setDraft(null); setErr(''); }} aria-label={t('Close draft')} title={t('Close')}
           style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
           <X size={14} />
         </button>
@@ -148,10 +149,10 @@ function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
           <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.message}</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
             <button type="button" onClick={() => void copy()} style={btn}>
-              {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+              {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? t('Copied') : t('Copy')}
             </button>
             <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>
-              A draft only — nothing is sent. Check it, then send it yourself.
+              {t('A draft only — nothing is sent. Check it, then send it yourself.')}
             </span>
           </div>
         </div>
@@ -190,7 +191,7 @@ export default function Payouts({ user }: Props) {
     setBusy(row.id); setError('');
     const res = await setPayoutStatus(row.id, status, refs[row.id]?.trim() || undefined);
     setBusy(null);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
     queuesChanged();
     await load();
   }
@@ -199,7 +200,7 @@ export default function Payouts({ user }: Props) {
     setBusy(row.id); setError('');
     const res = await setPayoutDue(row.id, due);
     setBusy(null);
-    if (!res.ok) { setError(res.error ?? 'That date did not save.'); return; }
+    if (!res.ok) { setError(res.error ?? t('That date did not save.')); return; }
     setRows(prev => prev.map(p => (p.id === row.id ? { ...p, due_on: due } : p)));
     queuesChanged();
   }
@@ -209,8 +210,8 @@ export default function Payouts({ user }: Props) {
   return (
     <Page>
       <PageHeader
-        title="Payouts"
-        subtitle="What Signal owes creators, from the fee and rate agreed on each deal."
+        title={t('Payouts')}
+        subtitle={t('What Signal owes creators, from the fee and rate agreed on each deal.')}
       />
 
       {error && (
@@ -222,21 +223,21 @@ export default function Payouts({ user }: Props) {
       {rows.length === 0 ? (
         <EmptyState
           icon={Wallet}
-          title="Nothing to pay yet"
-          body="A payout is created from a campaign once the fee is set and the work is done. Set fees on the campaign page."
-          action={<Button tone="secondary" onClick={() => navigate('campaigns')}>Open campaigns</Button>}
+          title={t('Nothing to pay yet')}
+          body={t('A payout is created from a campaign once the fee is set and the work is done. Set fees on the campaign page.')}
+          action={<Button tone="secondary" onClick={() => navigate('campaigns')}>{t('Open campaigns')}</Button>}
         />
       ) : (
         <>
           <StatStrip
             primary={{
-              label: 'Owed to creators',
+              label: t('Owed to creators'),
               value: formatPence(totals.owedPence),
               tone: totals.owedCount > 0 ? 'warning' : 'default',
             }}
             stats={[
-              { label: 'Awaiting payment', value: totals.owedCount },
-              { label: 'Commission on paid work', value: formatPence(totals.earnedPence), tone: 'success' },
+              { label: t('Awaiting payment'), value: totals.owedCount },
+              { label: t('Commission on paid work'), value: formatPence(totals.earnedPence), tone: 'success' },
             ]}
           />
 
@@ -254,14 +255,14 @@ export default function Payouts({ user }: Props) {
                         padding: '2px 7px', borderRadius: 'var(--r-pill)',
                         border: '1px solid var(--border)', color: STATUS_TONE[r.status],
                       }}>
-                        {STATUS_LABEL[r.status]}
+                        {t(STATUS_LABEL[r.status])}
                       </span>
                       {isOverdue(r) && (
                         <span style={{
                           fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',
                           padding: '2px 7px', borderRadius: 'var(--r-pill)', border: '1px solid var(--danger)', color: 'var(--danger)',
                         }}>
-                          Past due date
+                          {t('Past due date')}
                         </span>
                       )}
                     </div>
@@ -271,12 +272,11 @@ export default function Payouts({ user }: Props) {
                       </p>
                     )}
                     <p className="num" style={{ fontSize: 12.5, color: 'var(--text-faint)', margin: '6px 0 0', lineHeight: 1.6 }}>
-                      {formatPence(r.gross_fee_pence, r.currency)} fee · {r.commission_pct}% to Signal
-                      ({formatPence(r.commission_pence, r.currency)})
+                      {t('{fee} fee · {pct}% to Signal ({commission})', { fee: formatPence(r.gross_fee_pence, r.currency), pct: r.commission_pct, commission: formatPence(r.commission_pence, r.currency) })}
                     </p>
                     {r.reference && (
                       <p className="num" style={{ fontSize: 12, color: 'var(--text-faint)', margin: '2px 0 0' }}>
-                        Reference {r.reference}
+                        {t('Reference {reference}', { reference: r.reference })}
                       </p>
                     )}
                   </div>
@@ -286,7 +286,7 @@ export default function Payouts({ user }: Props) {
                       fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
                       color: 'var(--text-faint)', margin: 0,
                     }}>
-                      Creator receives
+                      {t('Creator receives')}
                     </p>
                     <p className="num" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-primary)', margin: '2px 0 0' }}>
                       {formatPence(r.net_pence, r.currency)}
@@ -300,14 +300,14 @@ export default function Payouts({ user }: Props) {
                     marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)',
                   }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                      Due
+                      {t('Due')}
                       <input
                         type="date"
                         value={r.due_on ?? ''}
                         onChange={e => void setDue(r, e.target.value || null)}
                         disabled={busy === r.id}
-                        aria-label={`Date ${r.creator_name} is due to be paid`}
-                        title="From their agreement. A payout is only overdue once this date passes."
+                        aria-label={t('Date {name} is due to be paid', { name: r.creator_name })}
+                        title={t('From their agreement. A payout is only overdue once this date passes.')}
                         style={{
                           minHeight: 44, boxSizing: 'border-box', padding: '0 10px',
                           background: 'var(--bg-surface)', border: `1px solid ${isOverdue(r) ? 'var(--danger)' : 'var(--border)'}`,
@@ -317,13 +317,13 @@ export default function Payouts({ user }: Props) {
                     </label>
                     <WhyTip topic="payout_due" />
                     {!r.due_on && (
-                      <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>No due date recorded</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{t('No due date recorded')}</span>
                     )}
                     <input
                       value={refs[r.id] ?? ''}
                       onChange={e => setRefs(m => ({ ...m, [r.id]: e.target.value }))}
-                      placeholder="Payment reference"
-                      aria-label={`Payment reference for ${r.creator_name}`}
+                      placeholder={t('Payment reference')}
+                      aria-label={t('Payment reference for {name}', { name: r.creator_name })}
                       style={{
                         flex: '1 1 160px', minHeight: 44, boxSizing: 'border-box', padding: '0 11px',
                         background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -333,11 +333,11 @@ export default function Payouts({ user }: Props) {
                     />
                     <Button onClick={() => void move(r, 'sent')} disabled={busy === r.id}>
                       <Check size={14} strokeWidth={2.4} aria-hidden />
-                      {busy === r.id ? 'Saving…' : 'Mark sent'}
+                      {busy === r.id ? t('Saving…') : t('Mark sent')}
                     </Button>
                     {r.status !== 'scheduled' && (
                       <Button tone="secondary" onClick={() => void move(r, 'scheduled')} disabled={busy === r.id}>
-                        Schedule
+                        {t('Schedule')}
                       </Button>
                     )}
                     {(r.status === 'owed' || r.status === 'scheduled') && <PayoutUpdateDraft row={r} />}
@@ -350,7 +350,7 @@ export default function Payouts({ user }: Props) {
                     marginTop: 'var(--s-3)', paddingTop: 'var(--s-3)', borderTop: '1px solid var(--border)',
                   }}>
                     <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', alignSelf: 'center' }}>
-                      Sent{r.sent_at ? ` on ${new Date(r.sent_at).toLocaleDateString('en-GB')}` : ''}.
+                      {r.sent_at ? t('Sent on {date}.', { date: new Date(r.sent_at).toLocaleDateString('en-GB') }) : t('Sent.')}
                     </span>
                     {/*
                       A payment can bounce after it is marked sent. Moving it
@@ -359,7 +359,7 @@ export default function Payouts({ user }: Props) {
                     */}
                     <Button tone="ghost" onClick={() => void move(r, 'failed')} disabled={busy === r.id}>
                       <RotateCcw size={13} strokeWidth={2} aria-hidden />
-                      It bounced
+                      {t('It bounced')}
                     </Button>
                   </div>
                 )}
@@ -369,8 +369,7 @@ export default function Payouts({ user }: Props) {
 
           <p style={{ fontSize: 11.5, color: 'var(--text-faint)', margin: 'var(--s-4) 0 0', lineHeight: 1.6 }}>
             <BanknoteArrowUp size={12} strokeWidth={2} aria-hidden style={{ verticalAlign: '-2px' }} />
-            {' '}Marking a payout sent records that it left Signal. It does not move money —
-            that still happens in your bank.
+            {' '}{t('Marking a payout sent records that it left Signal. It does not move money — that still happens in your bank.')}
           </p>
         </>
       )}

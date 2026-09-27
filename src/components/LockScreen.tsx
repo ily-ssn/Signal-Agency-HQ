@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabaseClient';
 import { appRootUrl } from '../lib/routes';
 import { EASE_OUT } from './shared/ui';
 import type { Profile } from '../types';
+import { t, currentLocale } from '../lib/i18n';
 
 interface LockScreenProps {
   user: Profile;
@@ -65,7 +66,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
 
   const initials = user.full_name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
   const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const dateStr = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateStr = now.toLocaleDateString(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -78,8 +79,8 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
   // Focus the password box only once it is actually shown.
   useEffect(() => {
     if (expired && provider === 'email') {
-      const t = setTimeout(() => inputRef.current?.focus(), 250);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => inputRef.current?.focus(), 250);
+      return () => clearTimeout(timer);
     }
   }, [expired, provider]);
 
@@ -110,10 +111,10 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
       if (refreshed.session) { onUnlock(); return; }
 
       setExpired(true);
-      setError('Your session has expired. Sign in to continue.');
+      setError(t('Your session has expired. Sign in to continue.'));
     } catch {
       setExpired(true);
-      setError('Could not restore your session. Sign in to continue.');
+      setError(t('Could not restore your session. Sign in to continue.'));
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         password,
       });
       if (err) {
-        setError('Incorrect password. Try again.');
+        setError(t('Incorrect password. Try again.'));
         setPassword('');
         triggerShake();
         inputRef.current?.focus();
@@ -145,7 +146,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         onUnlock();
       }
     } catch {
-      setError('Something went wrong. Try again.');
+      setError(t('Something went wrong. Try again.'));
       triggerShake();
     } finally {
       setLoading(false);
@@ -159,7 +160,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
       transition={{ duration: 0.3, ease: EASE_OUT }}
       role="dialog"
       aria-modal="true"
-      aria-label="Session locked"
+      aria-label={t('Session locked')}
       style={{
         position: 'fixed', inset: 0,
         // Above the app's own layers (tab bar 50, notification panel 100) and
@@ -225,7 +226,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               {user.full_name}
             </span>
             <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>
-              {expired ? 'Session expired' : 'Locked after inactivity'}
+              {expired ? t('Session expired') : t('Locked after inactivity')}
             </span>
           </span>
         </motion.div>
@@ -251,7 +252,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               }}
             >
               <Unlock size={16} strokeWidth={2.2} aria-hidden />
-              {loading ? 'Resuming…' : 'Resume'}
+              {loading ? t('Resuming…') : t('Resume')}
             </button>
           ) : provider === 'google' ? (
             <button
@@ -269,11 +270,11 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
               </svg>
-              Continue with Google
+              {t('Continue with Google')}
             </button>
           ) : (
             <form onSubmit={handleUnlock}>
-              <label htmlFor="lock-password" className="sr-only">Password</label>
+              <label htmlFor="lock-password" className="sr-only">{t('Password')}</label>
               <motion.div
                 // The shake is the error arriving before you have read it.
                 // Skipped entirely under reduced motion, where the message
@@ -293,7 +294,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                   type={showPw ? 'text' : 'password'}
                   value={password}
                   onChange={e => { setPassword(e.target.value); setError(''); }}
-                  placeholder="Password"
+                  placeholder={t('Password')}
                   autoComplete="current-password"
                   aria-invalid={!!error}
                   aria-describedby={error ? 'lock-error' : undefined}
@@ -308,7 +309,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                   type="button"
                   onClick={() => setShowPw(v => !v)}
                   aria-pressed={showPw}
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  aria-label={showPw ? t('Hide password') : t('Show password')}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer',
                     color: 'var(--text-faint)', padding: '0 12px', height: 46,
@@ -332,7 +333,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                     transition: 'background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out)',
                   }}
                 >
-                  {loading ? 'Unlocking…' : 'Unlock'}
+                  {loading ? t('Unlocking…') : t('Unlock')}
                 </button>
               </motion.div>
             </form>
@@ -367,7 +368,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               }}
             >
               <LogOut size={13} strokeWidth={2} aria-hidden />
-              Sign out instead
+              {t('Sign out instead')}
             </button>
           </div>
         </motion.div>

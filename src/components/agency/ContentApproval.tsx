@@ -22,7 +22,8 @@ import { aiTask } from '../../lib/ai';
 import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
 import { useStoredState } from '../../lib/useStoredState';
 import { SavedReplyPicker } from './adminKit';
-import { AlsoHere, usePresenceRecord } from './presence';
+import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest, momentText } from './presence';
+import { toast } from '../shared/Toaster';
 import { queuesChanged } from '../../lib/admin';
 import { navigate } from '../../lib/router';
 import AiPanel from '../shared/AiPanel';
@@ -123,6 +124,17 @@ export default function ContentApproval({ user }: Props) {
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
 
+  // A colleague decided a piece: reload, and if it was the one open here,
+  // say who so nobody decides it twice.
+  useColleagueDid('approval', m => {
+    if (m.record_id === openId) { toast(momentText(m), 'info'); closePanel(); }
+    void load();
+  });
+  useOpenRequest('approval', !loading, id => {
+    const it = items.find(x => x.id === id);
+    if (it) void openReview(it);
+  });
+
   const counts = useMemo(() => ({
     pending: items.filter(i => i.status === 'pending').length,
     approved: items.filter(i => i.status === 'approved').length,
@@ -172,6 +184,7 @@ export default function ContentApproval({ user }: Props) {
     if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
     setFeedback('');
     closePanel();
+    announce(decision, 'approval', id);
     queuesChanged();
     await load();
   }
@@ -265,6 +278,7 @@ export default function ContentApproval({ user }: Props) {
                           {s.label}
                         </span>
                         <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>{when(it.created_at)}</span>
+                        <HereFaces page="approval" record={it.id} />
                       </div>
 
                       <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
@@ -480,7 +494,7 @@ export default function ContentApproval({ user }: Props) {
                       />
                       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-2)', flexWrap: 'wrap', alignItems: 'center' }}>
                         <SavedReplyPicker current={feedback} name={it.creator_name} onInsert={setFeedback} />
-                        <AlsoHere page="approval" record={it.id} what="this piece" />
+                        <AlsoHere page="approval" record={it.id} />
                       </div>
                       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                         <Button onClick={() => void decide(it.id, 'approved')} disabled={busy}>

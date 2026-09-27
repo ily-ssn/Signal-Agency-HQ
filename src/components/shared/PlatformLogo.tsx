@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../../lib/i18n';
 
 interface Props {
   platform: string;
@@ -122,8 +123,8 @@ export default function PlatformLogo({ platform, size = 16, className }: Props) 
   // Fallback — grey square with first letter
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" className={className}>
-      <rect width="24" height="24" rx="5.5" fill="rgba(255,255,255,0.1)" />
-      <text x="12" y="16" textAnchor="middle" fontSize="11" fill="white" fontFamily="sans-serif" fontWeight="bold">
+      <rect width="24" height="24" rx="5.5" style={{ fill: 'var(--lt-wash-hi, rgba(255,255,255,0.1))' }} />
+      <text x="12" y="16" textAnchor="middle" fontSize="11" style={{ fill: 'var(--lt-text, white)' }} fontFamily="sans-serif" fontWeight="bold">
         {(platform?.[0] ?? '?').toUpperCase()}
       </text>
     </svg>
@@ -134,13 +135,13 @@ export default function PlatformLogo({ platform, size = 16, className }: Props) 
 export function PlatformBadge({ platform, size = 14 }: { platform: string; size?: number }) {
   const labels: Record<string, string> = {
     instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube',
-    x: 'X', twitter: 'X', threads: 'Threads', linkedin: 'LinkedIn', multi: 'Multi',
+    x: 'X', twitter: 'X', threads: 'Threads', linkedin: 'LinkedIn', multi: t('Multi'),
   };
   const label = labels[platform?.toLowerCase()] ?? platform;
   return (
     <span
       className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full"
-      style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--text-secondary)', border: '1px solid rgba(255,255,255,0.07)' }}
+      style={{ background: 'var(--lt-wash, rgba(255,255,255,0.06))', color: 'var(--text-secondary)', border: '1px solid var(--lt-line, rgba(255,255,255,0.07))' }}
     >
       <PlatformLogo platform={platform} size={size} />
       {label}

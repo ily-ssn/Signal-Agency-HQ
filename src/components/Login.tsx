@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import LanguagePicker from './shared/LanguagePicker';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
@@ -7,6 +8,7 @@ import EditorialImage from './public/EditorialImage';
 import Turnstile, { turnstileEnabled } from './shared/Turnstile';
 import { captchaOptions, isCaptchaRefusal, readyToSubmit, CAPTCHA_REFUSED, CAPTCHA_PENDING } from '../lib/captcha';
 import type { EditorialAsset } from './public/EditorialImage';
+import { t, tk } from '../lib/i18n';
 import './public/public.css';
 import './public/portal.css';
 
@@ -50,13 +52,13 @@ const APPLY_FORM = '/apply';
 function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('invalid login credentials')) {
-    return 'Wrong email or password. If you signed up with Google, use the Google button instead.';
+    return t('Wrong email or password. If you signed up with Google, use the Google button instead.');
   }
   if (m.includes('email not confirmed')) {
-    return 'Please confirm your email first — check your inbox for the verification link.';
+    return t('Please confirm your email first — check your inbox for the verification link.');
   }
   if (m.includes('failed to fetch') || m.includes('network')) {
-    return 'Could not reach the login server. Check your connection and try again.';
+    return t('Could not reach the login server. Check your connection and try again.');
   }
   return message;
 }
@@ -75,8 +77,8 @@ function GoogleIcon() {
 type LoginType = 'influencer' | 'agency';
 
 const TABS: Array<{ id: LoginType; label: string }> = [
-  { id: 'influencer', label: 'Creator' },
-  { id: 'agency', label: 'Agency' },
+  { id: 'influencer', label: tk('Creator') },
+  { id: 'agency', label: tk('Agency') },
 ];
 
 // Entrance vocabulary shared with the public site: short rise, no overshoot.
@@ -119,22 +121,24 @@ function LoginForm({
 
   return (
     <div className="portal-form-shell">
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
+        <LanguagePicker compact id="login-language" />
+      </div>
       {!isSupabaseConfigured && (
         <div className="portal-warning" role="status">
-          Login is unavailable: this deployment is missing its Supabase configuration
-          (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY environment variables).
+          {t('Login is unavailable: this deployment is missing its Supabase configuration (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY environment variables).')}
         </div>
       )}
 
       <motion.div {...riseIn(prefersReduced, 0.04)}>
         <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 16px' }}>
-          Member access
+          {t('Member access')}
         </p>
         <h1
           className="pub-display"
           style={{ fontSize: 'clamp(34px, 6vw, 46px)', margin: '0 0 14px', color: 'var(--pub-on-ink)' }}
         >
-          Welcome back.
+          {t('Welcome back.')}
         </h1>
         <p
           style={{
@@ -146,8 +150,8 @@ function LoginForm({
           }}
         >
           {isInfluencer
-            ? 'Sign in to your Signal account.'
-            : 'Staff access only. Sign in with your agency email or continue with Google.'}
+            ? t('Sign in to your Signal account.')
+            : t('Staff access only. Sign in with your agency email or continue with Google.')}
         </p>
       </motion.div>
 
@@ -158,7 +162,7 @@ function LoginForm({
           between tabs, neither of which exists here, so a screen reader was
           being told "tab 1 of 2" and then finding nothing to enter. A grouped
           pair of pressed buttons describes what this control actually is. */}
-      <div className="portal-tabs" role="group" aria-label="Account type">
+      <div className="portal-tabs" role="group" aria-label={t('Account type')}>
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -167,7 +171,7 @@ function LoginForm({
             className="portal-tab"
             onClick={() => setLoginType(tab.id)}
           >
-            {tab.label}
+            {t(tab.label)}
             {loginType === tab.id && (
               <motion.span
                 layoutId="portal-tab-rule"
@@ -186,7 +190,7 @@ function LoginForm({
       >
         <div>
           <label className="portal-label" htmlFor="portal-email">
-            Email
+            {t('Email')}
           </label>
           <input
             id="portal-email"
@@ -202,7 +206,7 @@ function LoginForm({
 
         <div>
           <label className="portal-label" htmlFor="portal-password">
-            Password
+            {t('Password')}
           </label>
           <div style={{ position: 'relative' }}>
             <input
@@ -222,7 +226,7 @@ function LoginForm({
               onClick={() => setShowPass(!showPass)}
               aria-pressed={showPass}
             >
-              {showPass ? 'Hide' : 'Show'}
+              {showPass ? t('Hide') : t('Show')}
             </button>
           </div>
         </div>
@@ -263,7 +267,7 @@ function LoginForm({
             <button type="button" onClick={retryCaptcha} className="portal-link"
               style={{ background: 'none', border: 'none', padding: 0, marginTop: 4, cursor: 'pointer',
                        fontFamily: 'inherit', fontSize: 12.5, color: 'var(--accent)' }}>
-              Retry bot check
+              {t('Retry bot check')}
             </button>
           )}
         </div>
@@ -280,11 +284,11 @@ function LoginForm({
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              {signingUp ? 'Creating your account…' : 'Signing in…'}
+              {signingUp ? t('Creating your account…') : t('Signing in…')}
             </>
           ) : (
             <>
-              {signingUp ? 'Create account and apply' : 'Sign in'}
+              {signingUp ? t('Create account and apply') : t('Sign in')}
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </>
           )}
@@ -293,7 +297,7 @@ function LoginForm({
 
       <motion.div {...riseIn(prefersReduced, 0.16)}>
         <div className="portal-or">
-          <span>or</span>
+          <span>{t('or')}</span>
         </div>
 
         <button
@@ -304,7 +308,7 @@ function LoginForm({
           style={{ opacity: busy ? 0.65 : 1, cursor: busy ? 'not-allowed' : 'pointer' }}
         >
           <GoogleIcon />
-          Continue with Google
+          {t('Continue with Google')}
         </button>
 
         {/* Someone who forgets their password had nowhere to go: the portal
@@ -328,7 +332,7 @@ function LoginForm({
               cursor: busy ? 'not-allowed' : 'pointer',
             }}
           >
-            Forgotten your password?
+            {t('Forgotten your password?')}
           </button>
         </p>
         {resetNote && (
@@ -356,7 +360,7 @@ function LoginForm({
                 /apply — which, on /apply, was the page you were already on.
                 A loop with no way out for the one person it was written for.
                 It is a MODE SWITCH now, not a link. */}
-            {signingUp ? 'Already have an account? ' : 'Not on the roster yet? '}
+            {signingUp ? t('Already have an account?') : t('Not on the roster yet?')}{' '}
             <button
               type="button"
               onClick={() => { setSigningUp(!signingUp); setErrorText(''); }}
@@ -375,7 +379,7 @@ function LoginForm({
                 textUnderlineOffset: 3,
               }}
             >
-              {signingUp ? 'Sign in instead' : 'Apply to Signal'}
+              {signingUp ? t('Sign in instead') : t('Apply to Signal')}
             </button>
           </p>
         )}
@@ -408,7 +412,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const resetCaptcha = () => { setCaptchaToken(''); setCaptchaDown(false); setCaptchaKey(k => k + 1); };
   /** Supabase's error, or ours if it was the CAPTCHA that refused. */
   const authError = (message: string) =>
-    isCaptchaRefusal(message) ? CAPTCHA_REFUSED : friendlyAuthError(message);
+    isCaptchaRefusal(message) ? t(CAPTCHA_REFUSED) : friendlyAuthError(message);
   const prefersReduced = useReducedMotion();
 
   /**
@@ -438,7 +442,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   // app or the public site set last.
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Sign in — Signal';
+    document.title = t('Sign in — Signal');
     return () => {
       document.title = previous;
     };
@@ -457,7 +461,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     // The token goes to Supabase, which verifies it — see src/lib/captcha.ts
     // for why this page no longer checks it itself.
     if (!readyToSubmit(turnstileEnabled, captchaToken, captchaDown)) {
-      setErrorText(CAPTCHA_PENDING);
+      setErrorText(t(CAPTCHA_PENDING));
       return;
     }
 
@@ -486,7 +490,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       // plainly — otherwise the page looks like it did nothing.
       if (!data.session) {
         setNotice(
-          `Check ${email} for a link to confirm your address. Once you have, come back and your application is waiting.`,
+          t('Check {email} for a link to confirm your address. Once you have, come back and your application is waiting.', { email }),
         );
       }
       return;
@@ -534,11 +538,11 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     setErrorText('');
     const addr = email.trim();
     if (!addr) {
-      setResetNote('Enter your email above first, then press this again.');
+      setResetNote(t('Enter your email above first, then press this again.'));
       return;
     }
     if (!readyToSubmit(turnstileEnabled, captchaToken, captchaDown)) {
-      setResetNote(CAPTCHA_PENDING);
+      setResetNote(t(CAPTCHA_PENDING));
       return;
     }
     setBusy(true);
@@ -549,8 +553,8 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
     resetCaptcha();
     // Only a CAPTCHA refusal is reported; any other outcome gets the same
     // answer, so this box cannot be used to learn who has an account.
-    if (isCaptchaRefusal(res?.error?.message)) { setResetNote(CAPTCHA_REFUSED); return; }
-    setResetNote(`If ${addr} has a Signal account, a reset link is on its way. Check your spam folder too.`);
+    if (isCaptchaRefusal(res?.error?.message)) { setResetNote(t(CAPTCHA_REFUSED)); return; }
+    setResetNote(t('If {email} has a Signal account, a reset link is on its way. Check your spam folder too.', { email: addr }));
   };
 
   const formProps = { email, setEmail, password, setPassword, showPass, setShowPass, busy, errorText, loginType, setLoginType, handleLogin, handleGoogleLogin, handleReset, resetNote, setCaptchaToken, setCaptchaDown, signingUp, setSigningUp, notice, setErrorText, captchaKey, captchaDown, retryCaptcha: resetCaptcha };
@@ -574,7 +578,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       {/* ── Paper: authentication ──────────────────────────────── */}
       <motion.div className="portal-auth" {...riseIn(prefersReduced)}>
         <div className="portal-auth-top">
-          <a href="/" aria-label="Signal — home" className="pub-wordmark" style={{ textDecoration: 'none' }}>
+          <a href="/" aria-label={t('Signal — home')} className="pub-wordmark" style={{ textDecoration: 'none' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
               <img
                 src="/brand/generated/signal-mark.webp"
@@ -612,15 +616,15 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
         <div className="portal-auth-foot">
           <a href="/" className="portal-back">
             <ArrowLeft aria-hidden="true" style={{ width: 14, height: 14 }} />
-            Back to Signal
+            {t('Back to Signal')}
           </a>
           {/* Reachable without signing in, which is the point. */}
-          <nav aria-label="Legal" style={{ display: 'flex', flexWrap: 'wrap', gap: '0 18px' }}>
+          <nav aria-label={t('Legal')} style={{ display: 'flex', flexWrap: 'wrap', gap: '0 18px' }}>
             <a href="/privacy" className="portal-legal-link">
-              Privacy
+              {t('Privacy')}
             </a>
             <a href="/terms" className="portal-legal-link">
-              Terms
+              {t('Terms')}
             </a>
           </nav>
         </div>
@@ -673,11 +677,11 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
           transition={prefersReduced ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.3 }}
         >
           <p className="pub-display portal-statement-title">
-            Creator culture
+            {t('Creator culture')}
             <br />
-            moves fast.
+            {t('moves fast.')}
           </p>
-          <p className="portal-statement-sub">Signal helps you move with it.</p>
+          <p className="portal-statement-sub">{t('Signal helps you move with it.')}</p>
         </motion.div>
       </div>
     </div>

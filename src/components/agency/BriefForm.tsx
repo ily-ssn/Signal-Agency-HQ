@@ -27,6 +27,7 @@ import { aiTask } from '../../lib/ai';
 import { Card, Button } from '../shared/ui';
 import AiPanel, { AiList } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
+import { t } from '../../lib/i18n';
 
 type BriefCheck = { missing: string[]; vague: string[]; questions: string[] };
 
@@ -116,7 +117,7 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
 
     if (!res.ok || !res.data) {
       // Never blocking: the form is still perfectly usable by hand.
-      setNote(res.error ?? 'No draft this time — fill it in below.');
+      setNote(res.error ?? t('No draft this time — fill it in below.'));
       return;
     }
 
@@ -135,13 +136,15 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
     });
     setAiFilled(filled);
     setNote(filled.size > 0
-      ? `Filled ${filled.size} field${filled.size === 1 ? '' : 's'} — check each one before saving.`
-      : 'Nothing in those notes it could use with confidence.');
+      ? (filled.size === 1
+          ? t('Filled {n} field — check each one before saving.', { n: filled.size })
+          : t('Filled {n} fields — check each one before saving.', { n: filled.size }))
+      : t('Nothing in those notes it could use with confidence.'));
   }
 
   async function save() {
     if (!d.title.trim() || !d.brand_name.trim()) {
-      setError('A title and a brand are needed.');
+      setError(t('A title and a brand are needed.'));
       return;
     }
     setSaving(true); setError('');
@@ -172,7 +175,7 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
       },
     }, user);
     setSaving(false);
-    if (!id) { setError('That did not save. Check your connection and try again.'); return; }
+    if (!id) { setError(t('That did not save. Check your connection and try again.')); return; }
     onCreated(id);
   }
 
@@ -188,24 +191,22 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
           fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px',
         }}>
           <Sparkles size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--accent-text)' }} />
-          Start from your call notes
+          {t('Start from your call notes')}
         </h3>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 var(--s-4)', lineHeight: 1.6 }}>
-          Optional. Paste whatever you wrote during the call and it fills what it
-          can — only blank fields, never anything you have typed. It will not
-          guess at budgets, dates or rights; those are yours to enter.
+          {t('Optional. Paste whatever you wrote during the call and it fills what it can — only blank fields, never anything you have typed. It will not guess at budgets, dates or rights; those are yours to enter.')}
         </p>
         <textarea
           value={notes}
           onChange={e => setNotes(e.target.value)}
-          placeholder="Vivien Lauren — SS26 drop, want UK fashion creators, OOTD and flat lays, live before 20 Oct…"
-          aria-label="Call notes"
+          placeholder={t('Brand name — new collection, want UK fashion creators, outfit videos and flat lays, live before 20 Oct…')}
+          aria-label={t('Call notes')}
           style={{ ...AREA, minHeight: 110 }}
         />
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
           <Button onClick={() => void runDraft()} disabled={drafting || notes.trim().length < 20}>
             <Sparkles size={14} strokeWidth={2} aria-hidden />
-            {drafting ? 'Reading…' : 'Draft the brief'}
+            {drafting ? t('Reading…') : t('Draft the brief')}
           </Button>
           {note && (
             <span role="status" style={{ fontSize: 12.5, color: 'var(--text-faint)' }}>{note}</span>
@@ -222,48 +223,48 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
         )}
 
         <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
-          <Field label="Campaign title">
+          <Field label={t('Campaign title')}>
             <input value={d.title} onChange={e => set('title', e.target.value)}
               placeholder="SS26 Styling Edit" style={{ ...FIELD, ...aiStyle('title') }} />
           </Field>
 
-          <Field label="Brand">
+          <Field label={t('Brand')}>
             <input value={d.brand_name} onChange={e => set('brand_name', e.target.value)}
-              placeholder="Vivien Lauren" style={FIELD} />
+              placeholder={t('Brand name')} style={FIELD} />
           </Field>
 
-          <Field label="Objective">
+          <Field label={t('Objective')}>
             <textarea value={d.objective} onChange={e => set('objective', e.target.value)}
-              placeholder="What the brand wants this campaign to achieve."
+              placeholder={t('What the brand wants this campaign to achieve.')}
               style={{ ...AREA, ...aiStyle('objective') }} />
           </Field>
 
-          <Field label="Target audience">
+          <Field label={t('Target audience')}>
             <input value={d.target_audience} onChange={e => set('target_audience', e.target.value)}
-              placeholder="UK women 18–30, fashion" style={{ ...FIELD, ...aiStyle('target_audience') }} />
+              placeholder={t('UK women 18–30, fashion')} style={{ ...FIELD, ...aiStyle('target_audience') }} />
           </Field>
 
-          <Field label="Market">
+          <Field label={t('Market')}>
             <input value={d.target_market} onChange={e => set('target_market', e.target.value)}
-              placeholder="United Kingdom" style={{ ...FIELD, ...aiStyle('target_market') }} />
+              placeholder={t('United Kingdom')} style={{ ...FIELD, ...aiStyle('target_market') }} />
           </Field>
 
-          <Field label="Product or service">
+          <Field label={t('Product or service')}>
             <textarea value={d.product_service} onChange={e => set('product_service', e.target.value)}
               style={{ ...AREA, ...aiStyle('product_service') }} />
           </Field>
 
-          <Field label="Required messages" hint="Anything the creator must say or show.">
+          <Field label={t('Required messages')} hint={t('Anything the creator must say or show.')}>
             <textarea value={d.required_messages} onChange={e => set('required_messages', e.target.value)}
               style={{ ...AREA, ...aiStyle('required_messages') }} />
           </Field>
 
-          <Field label="Prohibited claims" hint="Anything they must not say.">
+          <Field label={t('Prohibited claims')} hint={t('Anything they must not say.')}>
             <textarea value={d.prohibited_claims} onChange={e => set('prohibited_claims', e.target.value)}
               style={{ ...AREA, ...aiStyle('prohibited_claims') }} />
           </Field>
 
-          <Field label="Content deadline">
+          <Field label={t('Content deadline')}>
             <input type="date" value={d.deadline} onChange={e => set('deadline', e.target.value)} style={FIELD} />
           </Field>
 
@@ -272,29 +273,29 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
               nobody agreed, in a brief that goes to a creator. */}
           <div style={{ paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)' }}>
             <h4 style={{ ...LABEL, fontSize: 11, marginBottom: 'var(--s-4)' }}>
-              Rights — enter these yourself
+              {t('Rights — enter these yourself')}
             </h4>
             <div style={{ display: 'grid', gap: 'var(--s-4)' }}>
-              <Field label="Usage duration">
+              <Field label={t('Usage duration')}>
                 <input value={d.usage_duration} onChange={e => set('usage_duration', e.target.value)}
-                  placeholder="6 months" style={FIELD} />
+                  placeholder={t('6 months')} style={FIELD} />
               </Field>
-              <Field label="Territory">
+              <Field label={t('Territory')}>
                 <input value={d.usage_territory} onChange={e => set('usage_territory', e.target.value)}
-                  placeholder="UK & Ireland" style={FIELD} />
+                  placeholder={t('UK & Ireland')} style={FIELD} />
               </Field>
-              <Field label="Exclusivity category">
+              <Field label={t('Exclusivity category')}>
                 <input value={d.exclusivity_category} onChange={e => set('exclusivity_category', e.target.value)}
-                  placeholder="Fashion" style={FIELD} />
+                  placeholder={t('Fashion')} style={FIELD} />
               </Field>
-              <Field label="Exclusivity duration">
+              <Field label={t('Exclusivity duration')}>
                 <input value={d.exclusivity_duration} onChange={e => set('exclusivity_duration', e.target.value)}
-                  placeholder="30 days from live" style={FIELD} />
+                  placeholder={t('30 days from live')} style={FIELD} />
               </Field>
             </div>
           </div>
 
-          <Field label="Internal notes" hint="Staff only. Never shown to a creator or a brand.">
+          <Field label={t('Internal notes')} hint={t('Staff only. Never shown to a creator or a brand.')}>
             <textarea value={d.internal_notes} onChange={e => set('internal_notes', e.target.value)}
               style={AREA} />
           </Field>
@@ -302,7 +303,7 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
 
         {/* AI check — reads the form, never fills it, never blocks saving. */}
         <div style={{ marginTop: 'var(--s-6)' }}>
-          <AiPanel<BriefCheck> title="Check this brief" action="Check"
+          <AiPanel<BriefCheck> title={t('Check this brief')} action={t('Check')}
             run={() => staffAi<BriefCheck>('brief_check', { brief: {
               title: d.title, brand: d.brand_name, objective: d.objective, target_audience: d.target_audience,
               market: d.target_market, product_service: d.product_service, deadline: d.deadline,
@@ -311,13 +312,13 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
               required_messages: d.required_messages, prohibited_claims: d.prohibited_claims,
               reporting_expected: d.reporting_expected,
             } })}
-            note="AI can get things wrong — it only checks. Nothing is filled in, and you can save either way.">
+            note={t('AI can get things wrong — it only checks. Nothing is filled in, and you can save either way.')}>
             {r => (
               <div style={{ display: 'grid', gap: 10 }}>
-                {r.missing.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Missing</strong><AiList items={r.missing} tone="warn" /></div>}
-                {r.vague.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Vague</strong><AiList items={r.vague} /></div>}
-                {r.questions.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>Creators will ask</strong><AiList items={r.questions} /></div>}
-                {!r.missing.length && !r.vague.length && !r.questions.length && <span>Nothing obvious missing.</span>}
+                {r.missing.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>{t('Missing')}</strong><AiList items={r.missing} tone="warn" /></div>}
+                {r.vague.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>{t('Vague')}</strong><AiList items={r.vague} /></div>}
+                {r.questions.length > 0 && <div><strong style={{ color: 'var(--text-primary)' }}>{t('Creators will ask')}</strong><AiList items={r.questions} /></div>}
+                {!r.missing.length && !r.vague.length && !r.questions.length && <span>{t('Nothing obvious missing.')}</span>}
               </div>
             )}
           </AiPanel>
@@ -326,10 +327,10 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
         <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-4)', flexWrap: 'wrap' }}>
           <Button onClick={() => void save()} disabled={saving || !d.title.trim() || !d.brand_name.trim()}>
             <Check size={15} strokeWidth={2.2} aria-hidden />
-            {saving ? 'Saving…' : 'Create campaign'}
+            {saving ? t('Saving…') : t('Create campaign')}
           </Button>
           <Button tone="ghost" onClick={onCancel}>
-            <X size={14} aria-hidden /> Cancel
+            <X size={14} aria-hidden /> {t('Cancel')}
           </Button>
         </div>
       </Card>

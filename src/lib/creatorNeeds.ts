@@ -9,26 +9,27 @@
  * The keys below must match support_interests_ok() in 055.
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { tk } from './i18n';
 
 export const SUPPORT_INTERESTS: { key: string; label: string }[] = [
-  { key: 'brand_deals', label: 'Brand deals / paid opportunities' },
-  { key: 'brand_outreach', label: 'Brand outreach' },
-  { key: 'negotiation', label: 'Negotiation and rates' },
-  { key: 'contracts', label: 'Contracts / usage rights' },
-  { key: 'content_strategy', label: 'Content strategy' },
-  { key: 'reach', label: 'Improving views and reach' },
-  { key: 'engagement', label: 'Improving engagement' },
-  { key: 'analytics', label: 'Analytics and performance reports' },
-  { key: 'video_editing', label: 'Video editing' },
-  { key: 'design', label: 'Graphic / design support' },
-  { key: 'portfolio', label: 'Creator portfolio / website support' },
-  { key: 'collaborations', label: 'Creator collaborations' },
-  { key: 'campaign_management', label: 'Campaign management' },
+  { key: 'brand_deals', label: tk('Brand deals / paid opportunities') },
+  { key: 'brand_outreach', label: tk('Brand outreach') },
+  { key: 'negotiation', label: tk('Negotiation and rates') },
+  { key: 'contracts', label: tk('Contracts / usage rights') },
+  { key: 'content_strategy', label: tk('Content strategy') },
+  { key: 'reach', label: tk('Improving views and reach') },
+  { key: 'engagement', label: tk('Improving engagement') },
+  { key: 'analytics', label: tk('Analytics and performance reports') },
+  { key: 'video_editing', label: tk('Video editing') },
+  { key: 'design', label: tk('Graphic / design support') },
+  { key: 'portfolio', label: tk('Creator portfolio / website support') },
+  { key: 'collaborations', label: tk('Creator collaborations') },
+  { key: 'campaign_management', label: tk('Campaign management') },
   // Never a promise: Signal may offer selective support where it decides it's
   // appropriate and commercially justified. Not a fund, salary or loan.
-  { key: 'production_support', label: 'Financial / production support where eligible' },
-  { key: 'career_growth', label: 'General career growth' },
-  { key: 'other', label: 'Other' },
+  { key: 'production_support', label: tk('Financial / production support where eligible') },
+  { key: 'career_growth', label: tk('General career growth') },
+  { key: 'other', label: tk('Other') },
 ];
 const LABEL = new Map(SUPPORT_INTERESTS.map(i => [i.key, i.label]));
 

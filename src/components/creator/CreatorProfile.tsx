@@ -37,6 +37,7 @@ import {
 } from '../shared/dashKit';
 import AnalyticsPanel from './AnalyticsPanel';
 import NeedsEditor from './NeedsEditor';
+import { t } from '../../lib/i18n';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
@@ -50,9 +51,9 @@ function Label({ children, privateField }: { children: React.ReactNode; privateF
     }}>
       {children}
       {privateField && (
-        <span title="Only Signal sees this — it is never on your media kit"
+        <span title={t('Only Signal sees this — it is never on your media kit')}
               style={{ display: 'inline-flex', color: D.faint }}>
-          <Lock size={10} strokeWidth={2.4} aria-label="Private to Signal" />
+          <Lock size={10} strokeWidth={2.4} aria-label={t('Private to Signal')} />
         </span>
       )}
     </span>
@@ -252,7 +253,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
 
     setSaving(false);
     if (!ok) {
-      setError(`Signal couldn't save that. Try again, or contact ${SIGNAL_EMAIL}.`);
+      setError(t('Signal couldn\'t save that. Try again, or contact {email}.', { email: SIGNAL_EMAIL }));
       return;
     }
     setSaved(true);
@@ -262,9 +263,9 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
   return (
     <Page>
       <PageHead
-        eyebrow="Profile"
-        title="Everything Signal knows about you"
-        lede="This is the working record we match you from. Some of it becomes your media kit; the rest stays between you and Signal."
+        eyebrow={t('Profile')}
+        title={t('Everything Signal knows about you')}
+        lede={t('This is the working record we match you from. Some of it becomes your media kit; the rest stays between you and Signal.')}
         action={
           <button
             onClick={save}
@@ -280,7 +281,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
           >
             {saving && <Loader2 size={14} className="animate-spin" aria-hidden />}
             {saved && <Check size={15} strokeWidth={2.6} aria-hidden />}
-            {saved ? 'Saved' : saving ? 'Saving' : 'Save changes'}
+            {saved ? t('Saved') : saving ? t('Saving') : t('Save changes')}
           </button>
         }
       />
@@ -297,15 +298,15 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
         <Card tone="hero">
           <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em',
                       textTransform: 'uppercase', color: 'rgba(20,20,10,0.62)', margin: 0 }}>
-            Your status
+            {t('Your status')}
           </p>
           <h2 className="syne" style={{ fontSize: 'clamp(20px, 2.4vw, 26px)', fontWeight: 800,
                                         color: D.onAccent, margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em' }}>
-            {MEMBERSHIP_LABEL[membership]}
+            {t(MEMBERSHIP_LABEL[membership])}
           </h2>
           <p style={{ fontSize: 14.5, color: 'rgba(20,20,10,0.72)', margin: `${S[2]}px 0 0`,
                       lineHeight: 1.6, maxWidth: '52ch' }}>
-            {MEMBERSHIP_BLURB[membership]}
+            {t(MEMBERSHIP_BLURB[membership])}
           </p>
           {membership !== 'managed' && (
             <button
@@ -316,7 +317,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
                 color: D.onAccent, fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
               }}
             >
-              What Managed Creators get
+              {t('What Managed Creators get')}
             </button>
           )}
         </Card>
@@ -328,54 +329,54 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
       </motion.div>
 
       <Grid min={340}>
-        <Section title="You" lede="The parts a brand sees first.">
-          <Field label="Name" value={draft.full_name} onChange={v => set('full_name', v)}
-                 placeholder="Your full name" />
-          <AreaField label="Bio" value={draft.bio} onChange={v => set('bio', v)}
-                     placeholder="What you make, and who for."
-                     hint="This goes on your media kit. Two sentences beats ten." />
-          <Field label="Based in" value={draft.location} onChange={v => set('location', v)}
-                 placeholder="London, United Kingdom" />
-          <Field label="Timezone" value={draft.timezone} onChange={v => set('timezone', v)}
+        <Section title={t('You')} lede={t('The parts a brand sees first.')}>
+          <Field label={t('Name')} value={draft.full_name} onChange={v => set('full_name', v)}
+                 placeholder={t('Your full name')} />
+          <AreaField label={t('Bio')} value={draft.bio} onChange={v => set('bio', v)}
+                     placeholder={t('What you make, and who for.')}
+                     hint={t('This goes on your media kit. Two sentences beats ten.')} />
+          <Field label={t('Based in')} value={draft.location} onChange={v => set('location', v)}
+                 placeholder={t('London, United Kingdom')} />
+          <Field label={t('Timezone')} value={draft.timezone} onChange={v => set('timezone', v)}
                  placeholder="Europe/London"
-                 hint="So a brand does not schedule a call at 3am your time." />
-          <ListField label="Niches" value={draft.niches} onChange={v => set('niches', v)}
-                     placeholder="Beauty, Lifestyle" hint="Comma separated. These drive what gets sent to you." />
-          <ListField label="Languages" value={draft.languages} onChange={v => set('languages', v)}
-                     placeholder="English, Shona" />
-          <ListField label="Formats you make" value={draft.content_formats}
+                 hint={t('So a brand does not schedule a call at 3am your time.')} />
+          <ListField label={t('Niches')} value={draft.niches} onChange={v => set('niches', v)}
+                     placeholder={t('Beauty, Lifestyle')} hint={t('Comma separated. These drive what gets sent to you.')} />
+          <ListField label={t('Languages')} value={draft.languages} onChange={v => set('languages', v)}
+                     placeholder={t('English, Shona')} />
+          <ListField label={t('Formats you make')} value={draft.content_formats}
                      onChange={v => set('content_formats', v)}
-                     placeholder="Reels, Shorts, UGC, Livestream" />
+                     placeholder={t('Reels, Shorts, UGC, Livestream')} />
         </Section>
 
-        <Section title="Where you post" lede="Handles without the @ — Signal adds it.">
+        <Section title={t('Where you post')} lede={t('Handles without the @ — Signal adds it.')}>
           <Field label="Instagram" value={draft.instagram_handle}
-                 onChange={v => set('instagram_handle', v)} placeholder="yourhandle" />
+                 onChange={v => set('instagram_handle', v)} placeholder={t('yourhandle')} />
           <Field label="TikTok" value={draft.tiktok_handle}
-                 onChange={v => set('tiktok_handle', v)} placeholder="yourhandle" />
+                 onChange={v => set('tiktok_handle', v)} placeholder={t('yourhandle')} />
           <Field label="YouTube" value={draft.youtube_handle}
-                 onChange={v => set('youtube_handle', v)} placeholder="yourchannel" />
-          <Field label="Website" value={draft.website_url}
+                 onChange={v => set('youtube_handle', v)} placeholder={t('yourchannel')} />
+          <Field label={t('Website')} value={draft.website_url}
                  onChange={v => set('website_url', v)} placeholder="https://" />
-          <Field label="Portfolio" value={draft.portfolio_url}
+          <Field label={t('Portfolio')} value={draft.portfolio_url}
                  onChange={v => set('portfolio_url', v)} placeholder="https://"
-                 hint="A reel, a Drive folder, anything that shows the work." />
+                 hint={t('A reel, a Drive folder, anything that shows the work.')} />
         </Section>
 
         {/* Figures live in "Your analytics" now: per platform, with whether
             Signal has checked each one (migration 041). */}
         <AnalyticsPanel user={user} />
 
-        <Section title="What you charge"
-                 lede="Your floor stays private. The rate card is what goes on the kit.">
-          <Field label="Lowest fee you will take (£)" value={draft.min_rate_pence}
+        <Section title={t('What you charge')}
+                 lede={t('Your floor stays private. The rate card is what goes on the kit.')}>
+          <Field label={t('Lowest fee you will take (£)')} value={draft.min_rate_pence}
                  onChange={v => set('min_rate_pence', v)} placeholder="450" privateField
-                 hint="Signal will not put you forward below this. Never shown to a brand." />
-          <AreaField label="Rate card" value={draft.rate_card} onChange={v => set('rate_card', v)}
-                     placeholder={'IG Reel — £1,200\nTikTok video — £900\nStory set — £400'}
-                     rows={4} hint="One per line. Edit how it looks on the Media Kit page." />
+                 hint={t('Signal will not put you forward below this. Never shown to a brand.')} />
+          <AreaField label={t('Rate card')} value={draft.rate_card} onChange={v => set('rate_card', v)}
+                     placeholder={t('IG Reel — £1,200\nTikTok video — £900\nStory set — £400')}
+                     rows={4} hint={t('One per line. Edit how it looks on the Media Kit page.')} />
           <div>
-            <Label privateField>Taking paid work right now</Label>
+            <Label privateField>{t('Taking paid work right now')}</Label>
             <button
               onClick={() => set('available_for_paid', !draft.available_for_paid)}
               role="switch" aria-checked={draft.available_for_paid}
@@ -387,7 +388,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
             >
               <span style={{
                 width: 42, height: 24, borderRadius: R.pill, flexShrink: 0, padding: 3,
-                background: draft.available_for_paid ? D.accent : 'rgba(255,255,255,0.12)',
+                background: draft.available_for_paid ? D.accent : 'var(--lt-track, rgba(255,255,255,0.12))',
                 display: 'flex', justifyContent: draft.available_for_paid ? 'flex-end' : 'flex-start',
                 transition: 'background 160ms ease',
               }}>
@@ -395,48 +396,46 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
               </span>
               <span style={{ fontSize: 14, color: D.text }}>
                 {draft.available_for_paid
-                  ? 'Yes — send me opportunities'
-                  : 'Paused — hold opportunities for now'}
+                  ? t('Yes — send me opportunities')
+                  : t('Paused — hold opportunities for now')}
               </span>
             </button>
           </div>
         </Section>
 
-        <Section title="Brands"
-                 lede="Who you have worked with, who you want, and who you will not.">
-          <AreaField label="Worked with" value={draft.previous_brands}
+        <Section title={t('Brands')}
+                 lede={t('Who you have worked with, who you want, and who you will not.')}>
+          <AreaField label={t('Worked with')} value={draft.previous_brands}
                      onChange={v => set('previous_brands', v)}
                      placeholder="Gymshark, MyProtein, Glossier"
-                     hint="This one does go on your media kit." />
-          <AreaField label="Brands you actually want" value={draft.dream_brands}
+                     hint={t('This one does go on your media kit.')} />
+          <AreaField label={t('Brands you actually want')} value={draft.dream_brands}
                      onChange={v => set('dream_brands', v)} privateField
                      placeholder="Nike, Aesop, Rhode"
-                     hint="Signal goes after these for you. A brand never sees this list." />
-          <ListField label="Will not work with" value={draft.excluded_categories}
+                     hint={t('Signal goes after these for you. A brand never sees this list.')} />
+          <ListField label={t('Will not work with')} value={draft.excluded_categories}
                      onChange={v => set('excluded_categories', v)} privateField
-                     placeholder="Gambling, Fast fashion, Vaping"
-                     hint="Anything in here is filtered out before it reaches you." />
+                     placeholder={t('Gambling, Fast fashion, Vaping')}
+                     hint={t('Anything in here is filtered out before it reaches you.')} />
         </Section>
 
-        <Section title="Where you are heading"
-                 lede="What you tell us here shapes what we bring you.">
-          <AreaField label="Your goal" value={draft.creator_goal}
+        <Section title={t('Where you are heading')}
+                 lede={t('What you tell us here shapes what we bring you.')}>
+          <AreaField label={t('Your goal')} value={draft.creator_goal}
                      onChange={v => set('creator_goal', v)} privateField rows={4}
-                     placeholder="Go full time by next summer. Two retainers rather than ten one-offs."
-                     hint="Your manager reads this. Be specific — it is more useful than ambitious." />
+                     placeholder={t('Go full time by next summer. Two retainers rather than ten one-offs.')}
+                     hint={t('Your manager reads this. Be specific — it is more useful than ambitious.')} />
         </Section>
       </Grid>
 
       {/* ── The outward-facing half ── */}
       <motion.div variants={rise}>
         <Card>
-          <SectionTitle action="Media Kit" onAction={() => onNavigate?.('media-kit')}>
-            What a brand sees
+          <SectionTitle action={t('Media Kit')} onAction={() => onNavigate?.('media-kit')}>
+            {t('What a brand sees')}
           </SectionTitle>
           <p style={{ fontSize: 14, color: D.dim, margin: 0, lineHeight: 1.65, maxWidth: '62ch' }}>
-            Your name, bio, following, rate card and the brands you have worked with become your
-            media kit. Your floor price, your dream brands, the categories you have ruled out and
-            your goal never leave Signal.
+            {t('Your name, bio, following, rate card and the brands you have worked with become your media kit. Your floor price, your dream brands, the categories you have ruled out and your goal never leave Signal.')}
           </p>
           {user.username && (
             <a

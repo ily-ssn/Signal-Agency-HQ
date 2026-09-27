@@ -26,15 +26,16 @@ import {
 } from '../shared/dashKit';
 import AiPanel from '../shared/AiPanel';
 import { creatorAi } from '../../lib/creatorAi';
+import { t, tk } from '../../lib/i18n';
 
 interface Props { user: Profile; onNavigate?: (p: CreatorPage) => void }
 
 const STATE_LABEL: Record<DeliverableItem['state'], string> = {
-  not_started: 'Not started',
-  in_review: 'With the brand',
-  changes_requested: 'Changes asked for',
-  approved: 'Approved',
-  live: 'Live',
+  not_started: tk('Not started'),
+  in_review: tk('With the brand'),
+  changes_requested: tk('Changes asked for'),
+  approved: tk('Approved'),
+  live: tk('Live'),
 };
 
 const STATE_TONE: Record<DeliverableItem['state'], 'quiet' | 'waiting' | 'late' | 'live'> = {
@@ -55,20 +56,20 @@ function daysUntil(iso: string | null): number | null {
 
 function dueLabel(iso: string | null): { text: string; tone: 'quiet' | 'waiting' | 'late' } {
   const d = daysUntil(iso);
-  if (d === null) return { text: 'No date set', tone: 'quiet' };
-  if (d < 0) return { text: `${Math.abs(d)}d overdue`, tone: 'late' };
-  if (d === 0) return { text: 'Due today', tone: 'late' };
-  if (d <= 3) return { text: `${d}d left`, tone: 'late' };
-  if (d <= 10) return { text: `${d}d left`, tone: 'waiting' };
+  if (d === null) return { text: t('No date set'), tone: 'quiet' };
+  if (d < 0) return { text: t('{n}d overdue', { n: Math.abs(d) }), tone: 'late' };
+  if (d === 0) return { text: t('Due today'), tone: 'late' };
+  if (d <= 3) return { text: t('{n}d left', { n: d }), tone: 'late' };
+  if (d <= 10) return { text: t('{n}d left', { n: d }), tone: 'waiting' };
   return { text: new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), tone: 'quiet' };
 }
 
 /** The rights line, only when there is something to say. */
 function rightsLine(u: DeliverableItem['usage']): string | null {
   const parts: string[] = [];
-  if (u.organic) parts.push('Organic');
-  if (u.paid) parts.push('Paid media');
-  if (u.whitelisting) parts.push('Whitelisting');
+  if (u.organic) parts.push(t('Organic'));
+  if (u.paid) parts.push(t('Paid media'));
+  if (u.whitelisting) parts.push(t('Whitelisting'));
   if (parts.length === 0) return null;
   const tail = [u.duration, u.territory].filter(Boolean).join(', ');
   return tail ? `${parts.join(' · ')} — ${tail}` : parts.join(' · ');
@@ -79,7 +80,7 @@ function DeliverableCard({ item, onOpen }: { key?: React.Key; item: DeliverableI
   const rights = rightsLine(item.usage);
 
   return (
-    <Card onClick={onOpen} label={`${item.label} for ${item.brand}`}>
+    <Card onClick={onOpen} label={t('{label} for {brand}', { label: item.label, brand: item.brand })}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[3] }}>
         <div style={{ minWidth: 0 }}>
           <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.04em',
@@ -94,7 +95,7 @@ function DeliverableCard({ item, onOpen }: { key?: React.Key; item: DeliverableI
             {item.campaignTitle}
           </p>
         </div>
-        <Pill tone={STATE_TONE[item.state]}>{STATE_LABEL[item.state]}</Pill>
+        <Pill tone={STATE_TONE[item.state]}>{t(STATE_LABEL[item.state])}</Pill>
       </div>
 
       {/* What the brand asked for, when they asked. This is the whole reason
@@ -132,7 +133,7 @@ function DeliverableCard({ item, onOpen }: { key?: React.Key; item: DeliverableI
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5,
                      fontSize: 12.5, color: D.accentText, fontWeight: 600, textDecoration: 'none' }}
           >
-            <ExternalLink size={13} strokeWidth={2} aria-hidden /> See it live
+            <ExternalLink size={13} strokeWidth={2} aria-hidden /> {t('See it live')}
           </a>
         )}
       </div>
@@ -147,7 +148,7 @@ function revisionFeedback(c: CreatorCampaignView): string[] {
     if (s.status !== 'revision_requested') continue;
     const rec = s as unknown as Record<string, unknown>;
     if (typeof s.feedback === 'string' && s.feedback.trim()) out.push(s.feedback.trim());
-    if (typeof rec.brand_feedback === 'string' && rec.brand_feedback.trim()) out.push(`From the brand: ${rec.brand_feedback.trim()}`);
+    if (typeof rec.brand_feedback === 'string' && rec.brand_feedback.trim()) out.push(t('From the brand: {feedback}', { feedback: rec.brand_feedback.trim() }));
   }
   return out;
 }
@@ -158,8 +159,8 @@ function RevisionChecklist({ c }: { key?: React.Key; c: CreatorCampaignView }) {
   const [done, setDone] = useState<Record<number, boolean>>({});
   return (
     <AiPanel<{ items: string[] }>
-      title={`Turn feedback into a checklist · ${c.campaign_brand || c.campaign_title}`}
-      action="Make checklist"
+      title={t('Turn feedback into a checklist · {name}', { name: c.campaign_brand || c.campaign_title })}
+      action={t('Make checklist')}
       run={() => { setDone({}); return creatorAi('revision_checklist', { feedback }); }}
     >
       {d => (
@@ -215,14 +216,14 @@ export default function Content({ user, onNavigate }: Props) {
   return (
     <Page>
       <PageHead
-        eyebrow="Content"
+        eyebrow={t('Content')}
         title={
-          overdue > 0 ? `${overdue} thing${overdue === 1 ? '' : 's'} overdue`
-          : needsWork > 0 ? `${needsWork} waiting on you`
-          : open.length > 0 ? `${open.length} piece${open.length === 1 ? '' : 's'} of work open`
-          : 'Nothing outstanding'
+          overdue > 0 ? (overdue === 1 ? t('{n} thing overdue', { n: overdue }) : t('{n} things overdue', { n: overdue }))
+          : needsWork > 0 ? t('{n} waiting on you', { n: needsWork })
+          : open.length > 0 ? (open.length === 1 ? t('{n} piece of work open', { n: open.length }) : t('{n} pieces of work open', { n: open.length }))
+          : t('Nothing outstanding')
         }
-        lede="Everything you owe, across every campaign, soonest first. Open one to see the brief and send your draft."
+        lede={t('Everything you owe, across every campaign, soonest first. Open one to see the brief and send your draft.')}
         action={
           all.length > 0 ? (
             <div style={{ display: 'flex', gap: 2, background: D.inset, padding: 3,
@@ -238,7 +239,7 @@ export default function Content({ user, onNavigate }: Props) {
                     color: filter === f ? D.onAccent : D.dim,
                   }}
                 >
-                  {f === 'open' ? 'Open' : 'Everything'}
+                  {f === 'open' ? t('Open') : t('Everything')}
                 </button>
               ))}
             </div>
@@ -257,17 +258,17 @@ export default function Content({ user, onNavigate }: Props) {
           <Card>
             <Empty
               icon={<FileVideo size={22} strokeWidth={1.6} />}
-              title={all.length === 0 ? 'No content owed yet' : 'All caught up'}
+              title={all.length === 0 ? t('No content owed yet') : t('All caught up')}
               body={all.length === 0
-                ? 'When a brand picks you for a campaign, everything you owe them shows up here with its deadline and rights.'
-                : 'Nothing is outstanding. Switch to Everything to see what you have already put live.'}
+                ? t('When a brand picks you for a campaign, everything you owe them shows up here with its deadline and rights.')
+                : t('Nothing is outstanding. Switch to Everything to see what you have already put live.')}
             />
           </Card>
         </motion.div>
       ) : (
         <motion.section variants={rise}>
-          <SectionTitle action="Campaigns" onAction={() => onNavigate?.('deals')}>
-            {filter === 'open' ? 'Owed' : 'Everything'}
+          <SectionTitle action={t('Campaigns')} onAction={() => onNavigate?.('deals')}>
+            {filter === 'open' ? t('Owed') : t('Everything')}
           </SectionTitle>
           <Grid min={330}>
             {shown.map((item, i) => (

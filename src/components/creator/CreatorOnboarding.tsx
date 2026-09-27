@@ -50,6 +50,7 @@ import type { Profile } from '../../types';
 import { COUNTRIES, flagEmoji } from '../../lib/countries';
 import { EASE_OUT } from '../shared/ui';
 import { track } from '../../lib/observability';
+import { t, tk } from '../../lib/i18n';
 
 interface Props {
   user: Profile;
@@ -60,29 +61,29 @@ interface Props {
 type PrimaryPlatform = 'TikTok' | 'Instagram' | 'YouTube';
 
 const NICHES = [
-  'Lifestyle', 'Fashion', 'Beauty', 'Fitness', 'Food', 'Finance', 'Tech',
-  'Gaming', 'Travel', 'Comedy', 'Music', 'Education', 'Parenting', 'Sport',
+  tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
+  tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ];
 
 const TENURE_OPTIONS = [
-  'Less than 6 months', '6 months – 1 year', '1 – 2 years', '2 – 5 years', '5+ years',
+  tk('Less than 6 months'), tk('6 months – 1 year'), tk('1 – 2 years'), tk('2 – 5 years'), tk('5+ years'),
 ];
 
 const CONTENT_TYPES = [
-  'Short-form video', 'Long-form video', 'Photo & carousels',
-  'Stories', 'Podcasts & audio', 'Livestreams', 'Written',
+  tk('Short-form video'), tk('Long-form video'), tk('Photo & carousels'),
+  tk('Stories'), tk('Podcasts & audio'), tk('Livestreams'), tk('Written'),
 ];
 
 const GOALS = [
-  'Land my first paid brand deal',
-  'Earn more from the audience I have',
-  'Go full-time as a creator',
-  'Build my personal brand',
-  'Work with specific dream brands',
-  'Grow my audience',
+  tk('Land my first paid brand deal'),
+  tk('Earn more from the audience I have'),
+  tk('Go full-time as a creator'),
+  tk('Build my personal brand'),
+  tk('Work with specific dream brands'),
+  tk('Grow my audience'),
 ];
 
-const STEPS = ['You', 'Channels', 'Your work', 'Audience'] as const;
+const STEPS = [tk('You'), tk('Channels'), tk('Your work'), tk('Audience')] as const;
 const TOTAL_STEPS = STEPS.length;
 
 // ── Shared pieces ──────────────────────────────────────────────
@@ -158,7 +159,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function NextBtn({
-  onClick, disabled, label = 'Continue', icon,
+  onClick, disabled, label = t('Continue'), icon,
 }: { onClick: () => void; disabled?: boolean; label?: string; icon?: React.ReactNode }) {
   return (
     <button
@@ -197,7 +198,7 @@ function BackBtn({ onClick }: { onClick: () => void }) {
         background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
       }}
     >
-      <ChevronLeft size={15} aria-hidden /> Back
+      <ChevronLeft size={15} aria-hidden /> {t('Back')}
     </button>
   );
 }
@@ -213,7 +214,7 @@ function SkipBtn({ onClick, last }: { onClick: () => void; last?: boolean }) {
           color: 'var(--text-faint)', fontSize: 12.5, fontWeight: 600,
         }}
       >
-        {last ? 'Finish without this' : 'Skip for now'}
+        {last ? t('Finish without this') : t('Skip for now')}
       </button>
     </div>
   );
@@ -260,7 +261,7 @@ function ChipGroup({
               transition: 'border-color 150ms, background-color 150ms, color 150ms',
             }}
           >
-            {opt}
+            {t(opt)}
           </button>
         );
       })}
@@ -282,23 +283,23 @@ function StepPersonal({
     <div>
       <StepIcon><UserRound size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Welcome to Signal."
-        sub="Four short steps. It helps us put you in front of the right brands, and you can change any of it later."
+        title={t('Welcome to Signal.')}
+        sub={t('Four short steps. It helps us put you in front of the right brands, and you can change any of it later.')}
       />
 
       <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
-        <Field label="Your full name">
+        <Field label={t('Your full name')}>
           <input
             
             value={name}
             onChange={e => onName(e.target.value)}
             autoComplete="name"
-            placeholder="As you'd like brands to see it"
+            placeholder={t('As you\'d like brands to see it')}
             style={FIELD}
           />
         </Field>
 
-        <Field label="Where you're based">
+        <Field label={t('Where you\'re based')}>
           <div style={{ position: 'relative' }}>
             {known && (
               <span
@@ -317,7 +318,7 @@ function StepPersonal({
               onChange={e => onCountry(e.target.value)}
               style={{ ...FIELD, paddingLeft: known ? 40 : 13 }}
             >
-              <option value="">Select a country</option>
+              <option value="">{t('Select a country')}</option>
               {COUNTRIES.map(c => (
                 <option key={c.code} value={c.name}>{flagEmoji(c.code)}  {c.name}</option>
               ))}
@@ -325,7 +326,7 @@ function StepPersonal({
           </div>
         </Field>
 
-        <Field label="Your niches" hint="Pick as many as fit. The first is used as your main label.">
+        <Field label={t('Your niches')} hint={t('Pick as many as fit. The first is used as your main label.')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup
               options={NICHES}
@@ -374,7 +375,7 @@ function HandleField({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="yourhandle"
+          placeholder={t('yourhandle')}
           style={{ ...FIELD, paddingLeft: 28 }}
         />
       </div>
@@ -398,12 +399,12 @@ function StepSocial({
       <BackBtn onClick={onBack} />
       <StepIcon><Sparkles size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Where can we find you?"
-        sub="Add the channels you actually post on. Your main one decides which follower count we record on the next step."
+        title={t('Where can we find you?')}
+        sub={t('Add the channels you actually post on. Your main one decides which follower count we record on the next step.')}
       />
 
       <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
-        <Field label="Your main platform">
+        <Field label={t('Your main platform')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup
               options={PLATFORMS.map(p => p.label)}
@@ -441,18 +442,18 @@ function StepCareer({
       <BackBtn onClick={onBack} />
       <StepIcon><Sparkles size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="What do you make?"
-        sub="This is what we read before we put your name to a brief, so it is worth a minute."
+        title={t('What do you make?')}
+        sub={t('This is what we read before we put your name to a brief, so it is worth a minute.')}
       />
 
       <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
-        <Field label="How long you've been creating">
+        <Field label={t('How long you\'ve been creating')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup options={TENURE_OPTIONS} selected={tenure ? [tenure] : []} onSelect={onTenure} />
           </div>
         </Field>
 
-        <Field label="The formats you work in" hint="Pick as many as apply.">
+        <Field label={t('The formats you work in')} hint={t('Pick as many as apply.')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup
               options={CONTENT_TYPES}
@@ -463,10 +464,10 @@ function StepCareer({
           </div>
         </Field>
 
-        <Field label="Have you worked with brands before?">
+        <Field label={t('Have you worked with brands before?')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup
-              options={['Yes', 'Not yet']}
+              options={[tk('Yes'), tk('Not yet')]}
               selected={workedWithBrands === null ? [] : [workedWithBrands ? 'Yes' : 'Not yet']}
               onSelect={(v) => onWorkedWithBrands(v === 'Yes')}
               columns={2}
@@ -474,7 +475,7 @@ function StepCareer({
           </div>
         </Field>
 
-        <Field label="What you want from the next year">
+        <Field label={t('What you want from the next year')}>
           <div style={{ marginTop: 6 }}>
             <ChipGroup options={GOALS} selected={goal ? [goal] : []} onSelect={onGoal} />
           </div>
@@ -508,12 +509,12 @@ function StepAudience({
       <BackBtn onClick={onBack} />
       <StepIcon><BarChart2 size={20} strokeWidth={2} /></StepIcon>
       <StepTitle
-        title="Your audience"
-        sub={`Roughly is fine — we are after the shape of the channel, not an exact figure. Recorded against ${primaryPlatform}.`}
+        title={t('Your audience')}
+        sub={t('Roughly is fine — we are after the shape of the channel, not an exact figure. Recorded against {platform}.', { platform: primaryPlatform })}
       />
 
       <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
-        <Field label={`Followers on ${primaryPlatform}`}>
+        <Field label={t('Followers on {platform}', { platform: primaryPlatform })}>
           <input
             
             inputMode="numeric"
@@ -525,8 +526,8 @@ function StepAudience({
         </Field>
 
         <Field
-          label="Average engagement rate"
-          hint="Likes plus comments, divided by followers, times 100. Leave it blank if you are not sure."
+          label={t('Average engagement rate')}
+          hint={t('Likes plus comments, divided by followers, times 100. Leave it blank if you are not sure.')}
         >
           <div style={{ position: 'relative' }}>
             <input
@@ -557,14 +558,12 @@ function StepAudience({
           }}
         >
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
-            That is everything. Your profile goes to the Signal team, and briefs
-            we think fit you will appear under Opportunities. Nothing here is
-            shown publicly until you build a media kit.
+            {t('That is everything. Your profile goes to the Signal team, and briefs we think fit you will appear under Opportunities. Nothing here is shown publicly until you build a media kit.')}
           </p>
         </div>
       </div>
 
-      <NextBtn onClick={onFinish} label="Finish setup" icon={<Check size={16} aria-hidden />} />
+      <NextBtn onClick={onFinish} label={t('Finish setup')} icon={<Check size={16} aria-hidden />} />
       <SkipBtn onClick={onSkip} last />
     </div>
   );
@@ -661,10 +660,10 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
         <div style={{ marginBottom: 'var(--s-7)' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {STEPS[step]}
+              {t(STEPS[step])}
             </span>
             <span className="num" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-faint)' }}>
-              Step {step + 1} of {TOTAL_STEPS}
+              {t('Step {n} of {total}', { n: step + 1, total: TOTAL_STEPS })}
             </span>
           </div>
           <div
@@ -672,7 +671,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
             aria-valuemin={1}
             aria-valuemax={TOTAL_STEPS}
             aria-valuenow={step + 1}
-            aria-label="Onboarding progress"
+            aria-label={t('Onboarding progress')}
             style={{ position: 'relative', height: 3, background: 'var(--border-hi)', borderRadius: 999 }}
           >
             <motion.div

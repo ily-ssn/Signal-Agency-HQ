@@ -26,6 +26,14 @@ import { Chip } from './CrmTable';
 import { findSignalAccount, type LinkedAccount } from '../../../lib/db';
 import { getCrmInvite, inviteCrmCreator, type AirtableInvite } from '../../../lib/crm';
 import { toast } from '../../shared/Toaster';
+import { t, tk } from '../../../lib/i18n';
+
+// Airtable creator statuses (lib/crm/fields.ts), shown through t().
+void [
+  tk('Lead'), tk('Contacted'), tk('Interested'), tk('Application Submitted'), tk('Call Booked'),
+  tk('Qualified'), tk('Agreement Sent'), tk('Onboarded'), tk('Campaign Ready'),
+  tk('Active Campaign'), tk('Inactive'), tk('Rejected'),
+];
 
 interface Props { id: string; onBack: () => void; onChanged?: () => void }
 
@@ -42,7 +50,7 @@ function Label({ children, internal }: { children: React.ReactNode; internal?: b
       letterSpacing: '0.05em', textTransform: 'uppercase', color: F.faint, marginBottom: 6,
     }}>
       {children}
-      {internal && <Lock size={9} strokeWidth={2.6} aria-label="Internal only" />}
+      {internal && <Lock size={9} strokeWidth={2.6} aria-label={t('Internal only')} />}
     </span>
   );
 }
@@ -185,13 +193,13 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
   if (!rec) {
     return (
       <div className="page-pad mx-auto" style={{ maxWidth: 800, paddingTop: 60, textAlign: 'center' }}>
-        <p style={{ fontSize: 15, color: F.text }}>{error || 'That creator could not be found.'}</p>
+        <p style={{ fontSize: 15, color: F.text }}>{error || t('That creator could not be found.')}</p>
         <button onClick={onBack} style={{
           marginTop: S[4], height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
           background: F.accent, border: 'none', color: F.onAccent,
           fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
         }}>
-          Back to creators
+          {t('Back to creators')}
         </button>
       </div>
     );
@@ -212,7 +220,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
           display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0,
         }}
       >
-        <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> Creators
+        <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> {t('Creators')}
       </button>
 
       {/* ── Head ── */}
@@ -225,12 +233,12 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
             fontSize: 'clamp(22px, 2.6vw, 30px)', fontWeight: 800,
             letterSpacing: '-0.03em', color: F.text, margin: 0,
           }}>
-            {str(rec, C.name) || 'Unnamed creator'}
+            {str(rec, C.name) || t('Unnamed creator')}
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: S[2],
                         flexWrap: 'wrap', marginTop: S[2] }}>
             {str(rec, C.status) && (
-              <Chip tone={creatorStatusTone(str(rec, C.status))}>{str(rec, C.status)}</Chip>
+              <Chip tone={creatorStatusTone(str(rec, C.status))}>{t(str(rec, C.status))}</Chip>
             )}
             {handle && <span style={{ fontSize: 13.5, color: F.dim }}>@{handle}</span>}
             {str(rec, C.country) && (
@@ -251,7 +259,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                   alignItems: 'center', gap: 6,
                 }}
               >
-                <Mail size={14} strokeWidth={2} aria-hidden /> Email
+                <Mail size={14} strokeWidth={2} aria-hidden /> {t('Email')}
               </a>
               <button
                 onClick={async () => {
@@ -259,7 +267,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                     await navigator.clipboard.writeText(email);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1800);
-                  } catch { setError(`Copy it by hand: ${email}`); }
+                  } catch { setError(t('Copy it by hand: {email}', { email })); }
                 }}
                 style={{
                   height: 38, padding: `0 ${S[3]}px`, borderRadius: R.pill, cursor: 'pointer',
@@ -269,7 +277,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                 }}
               >
                 {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-                {copied ? 'Copied' : 'Copy email'}
+                {copied ? t('Copied') : t('Copy email')}
               </button>
             </>
           )}
@@ -287,7 +295,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                 alignItems: 'center', gap: 6,
               }}
             >
-              <ExternalLink size={14} strokeWidth={2} aria-hidden /> Media kit
+              <ExternalLink size={14} strokeWidth={2} aria-hidden /> {t('Media kit')}
             </a>
           )}
           <button
@@ -305,7 +313,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden />
               : saved ? <Check size={15} strokeWidth={2.6} aria-hidden />
               : <Save size={14} strokeWidth={2} aria-hidden />}
-            {saved ? 'Saved to CRM' : saving ? 'Saving' : 'Save'}
+            {saved ? t('Saved to CRM') : saving ? t('Saving') : t('Save')}
           </button>
         </div>
       </header>
@@ -320,13 +328,13 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
       {accountChecked && (
         <p style={{ fontSize: 12.5, color: F.faint, margin: 0 }}>
           {account
-            ? <>Signal account: <strong style={{ color: F.dim }}>@{account.username}</strong>
+            ? <>{t('Signal account:')} <strong style={{ color: F.dim }}>@{account.username}</strong>
                 {account.approval_status && account.approval_status !== 'approved'
-                  && ` · ${account.approval_status}`}</>
-            : 'No Signal account yet — this creator is in the CRM only, so there is no media kit to open.'}
+                  && ` · ${t(account.approval_status)}`}</>
+            : t('No Signal account yet — this creator is in the CRM only, so there is no media kit to open.')}
           {invite?.invited_at && (
-            <> · {invite.status === 'joined' ? `joined ${new Date(invite.joined_at ?? invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
-                  : `invited ${new Date(invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} — waiting for them to join`}</>
+            <> · {invite.status === 'joined' ? t('joined {date}', { date: new Date(invite.joined_at ?? invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) })
+                  : t('invited {date} — waiting for them to join', { date: new Date(invite.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) })}</>
           )}
         </p>
       )}
@@ -338,14 +346,14 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
         <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
           {!confirmInvite ? (
             <button onClick={() => setConfirmInvite(true)} disabled={!email}
-              title={email ? undefined : 'Add an email address to invite them'}
+              title={email ? undefined : t('Add an email address to invite them')}
               style={{ minHeight: 38, padding: '0 16px', borderRadius: R.pill, border: `1px solid ${F.lineHi}`, background: 'transparent',
                        color: email ? F.text : F.faint, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: email ? 'pointer' : 'default' }}>
-              {invite?.status === 'failed' ? 'Try the invitation again' : 'Invite to Signal'}
+              {invite?.status === 'failed' ? t('Try the invitation again') : t('Invite to Signal')}
             </button>
           ) : (
             <>
-              <span style={{ fontSize: 13, color: F.dim }}>Send a Signal invitation to <strong style={{ color: F.text }}>{email}</strong>?</span>
+              <span style={{ fontSize: 13, color: F.dim }}>{t('Send a Signal invitation to')} <strong style={{ color: F.text }}>{email}</strong>?</span>
               <button disabled={inviting} onClick={async () => {
                 if (!rec) return;
                 setInviting(true);
@@ -353,69 +361,69 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
                 setInviting(false); setConfirmInvite(false);
                 if ('error' in r) { setError(r.error); toast(r.error, 'error'); return; }
                 setInvite(r.invite);
-                toast(r.already ? 'Already invited — nothing was sent twice' : r.invited ? `Invitation sent to ${email}` : 'Linked to their existing Signal account');
+                toast(r.already ? t('Already invited — nothing was sent twice') : r.invited ? t('Invitation sent to {email}', { email }) : t('Linked to their existing Signal account'));
                 const a = await findSignalAccount({ airtableId: rec.id, email }).catch(() => null);
                 if (a) setAccount(a);
               }}
                 style={{ minHeight: 36, padding: '0 14px', borderRadius: R.pill, border: 'none', background: F.accent, color: F.onAccent,
                          fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: inviting ? 'default' : 'pointer' }}>
-                {inviting ? 'Sending…' : 'Send invitation'}
+                {inviting ? t('Sending…') : t('Send invitation')}
               </button>
               <button onClick={() => setConfirmInvite(false)} disabled={inviting}
                 style={{ minHeight: 36, padding: '0 12px', borderRadius: R.pill, border: `1px solid ${F.line}`, background: 'transparent', color: F.dim, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>
-                Cancel
+                {t('Cancel')}
               </button>
             </>
           )}
-          {invite?.status === 'failed' && invite.last_error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>Last attempt: {invite.last_error}</span>}
+          {invite?.status === 'failed' && invite.last_error && <span style={{ fontSize: 12, color: 'var(--danger)' }}>{t('Last attempt: {error}', { error: invite.last_error })}</span>}
         </div>
       )}
 
       {/* ── Signal's working relationship — the editable half ── */}
-      <Card title="Signal relationship">
+      <Card title={t('Signal relationship')}>
         <div>
-          <Label internal>Creator status</Label>
+          <Label internal>{t('Creator status')}</Label>
           <select value={draft[C.status] ?? ''} onChange={e => set(C.status, e.target.value)}
                   style={{ ...field, cursor: 'pointer' }}>
-            <option value="">Not set</option>
-            {CREATOR_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            <option value="">{t('Not set')}</option>
+            {CREATOR_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
           </select>
         </div>
         <div>
-          <Label internal>Representation</Label>
+          <Label internal>{t('Representation')}</Label>
           <input value={draft[C.representation] ?? ''}
                  onChange={e => set(C.representation, e.target.value)} style={field} />
         </div>
         <div>
-          <Label internal>Assigned manager</Label>
+          <Label internal>{t('Assigned manager')}</Label>
           <input value={draft[C.manager] ?? ''}
                  onChange={e => set(C.manager, e.target.value)} style={field} />
         </div>
         <div>
-          <Label internal>Last contact</Label>
+          <Label internal>{t('Last contact')}</Label>
           <input type="date" value={(draft[C.lastContact] ?? '').slice(0, 10)}
                  onChange={e => set(C.lastContact, e.target.value)} style={field} />
         </div>
         <div>
-          <Label internal>Next action</Label>
-          <input value={draft[C.nextAction] ?? ''} placeholder="Send the agreement"
+          <Label internal>{t('Next action')}</Label>
+          <input value={draft[C.nextAction] ?? ''} placeholder={t('Send the agreement')}
                  onChange={e => set(C.nextAction, e.target.value)} style={field} />
         </div>
         <div>
-          <Label internal>Next action date</Label>
+          <Label internal>{t('Next action date')}</Label>
           <input type="date" value={(draft[C.nextActionDate] ?? '').slice(0, 10)}
                  onChange={e => set(C.nextActionDate, e.target.value)} style={field} />
         </div>
       </Card>
 
-      <Card title="Commercial">
+      <Card title={t('Commercial')}>
         <div>
-          <Label>Typical rate</Label>
+          <Label>{t('Typical rate')}</Label>
           <input value={draft[C.typicalRate] ?? ''} inputMode="decimal"
                  onChange={e => set(C.typicalRate, e.target.value)} style={field} />
         </div>
         <div>
-          <Label internal>Minimum rate</Label>
+          <Label internal>{t('Minimum rate')}</Label>
           <input value={draft[C.minimumRate] ?? ''} inputMode="decimal"
                  onChange={e => set(C.minimumRate, e.target.value)} style={field} />
         </div>
@@ -424,20 +432,20 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
               rates (15 / 12.5 / 10) are guidance, not something this screen
               applies for you — a rate agreed at a different number must not
               be silently corrected. */}
-          <Label internal>Signal commission %</Label>
+          <Label internal>{t('Signal commission %')}</Label>
           <input value={draft[C.commissionPct] ?? ''} inputMode="decimal"
                  onChange={e => set(C.commissionPct, e.target.value)} style={field} />
         </div>
-        <Read label="Previous brand deals" value={str(rec, C.previousDeals)} />
+        <Read label={t('Previous brand deals')} value={str(rec, C.previousDeals)} />
       </Card>
 
       {/* ── Read-only: the creator's own information ── */}
-      <Card title="Identity">
-        <Read label="Email" value={email} />
-        <Read label="Handle" value={handle && `@${handle}`} />
-        <Read label="Country" value={str(rec, C.country)} />
-        <Read label="Niche" value={str(rec, C.niche)} />
-        <Read label="Profile URLs" value={
+      <Card title={t('Identity')}>
+        <Read label={t('Email')} value={email} />
+        <Read label={t('Handle')} value={handle && `@${handle}`} />
+        <Read label={t('Country')} value={str(rec, C.country)} />
+        <Read label={t('Niche')} value={str(rec, C.niche)} />
+        <Read label={t('Profile URLs')} value={
           str(rec, C.profileUrls).split(/[\s,]+/).filter(Boolean).map((u, i) => (
             <a key={i} href={u.startsWith('http') ? u : `https://${u}`}
                target="_blank" rel="noreferrer"
@@ -448,29 +456,29 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
         } />
       </Card>
 
-      <Card title="Audience">
-        <Read label="Followers" value={num(rec, C.followers)?.toLocaleString('en-GB')} />
-        <Read label="Typical views" value={num(rec, C.typicalViews)?.toLocaleString('en-GB')} />
-        <Read label="Engagement" value={str(rec, C.engagement)} />
-        <Read label="Audience countries" value={str(rec, C.audienceCountries)} />
+      <Card title={t('Audience')}>
+        <Read label={t('Followers')} value={num(rec, C.followers)?.toLocaleString('en-GB')} />
+        <Read label={t('Typical views')} value={num(rec, C.typicalViews)?.toLocaleString('en-GB')} />
+        <Read label={t('Engagement')} value={str(rec, C.engagement)} />
+        <Read label={t('Audience countries')} value={str(rec, C.audienceCountries)} />
       </Card>
 
-      <Card title="What the creator wants" cols={1}>
-        <Read label="Dream brands" value={str(rec, C.dreamBrands)} internal />
-        <Read label="Brand exclusions" value={str(rec, C.exclusions)} internal />
-        <Read label="12-month goal" value={str(rec, C.goal)} internal />
+      <Card title={t('What the creator wants')} cols={1}>
+        <Read label={t('Dream brands')} value={str(rec, C.dreamBrands)} internal />
+        <Read label={t('Brand exclusions')} value={str(rec, C.exclusions)} internal />
+        <Read label={t('12-month goal')} value={str(rec, C.goal)} internal />
       </Card>
 
       <section style={{
         background: F.surface, border: `1px solid ${F.line}`,
         borderRadius: R.card, padding: S[5],
       }}>
-        <Label internal>Internal notes</Label>
+        <Label internal>{t('Internal notes')}</Label>
         <textarea
           value={draft[C.notes] ?? ''}
           onChange={e => set(C.notes, e.target.value)}
           rows={6}
-          placeholder="What Signal knows. Never shown to the creator or a brand."
+          placeholder={t('What Signal knows. Never shown to the creator or a brand.')}
           style={{ ...field, resize: 'vertical', lineHeight: 1.65 }}
         />
       </section>

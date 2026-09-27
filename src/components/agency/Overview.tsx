@@ -15,6 +15,8 @@
  * zero dressed as a measurement.
  */
 
+import TwoFactorNudge from '../shared/TwoFactorNudge';
+import { Spotlight } from '../shared/Spotlight';
 import { fmtDateTime } from '../../lib/clock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
@@ -39,6 +41,7 @@ import { getQueueCounts, needsToday, getIntegrationHealth, type QueueCounts, typ
 import { writeStored } from '../../lib/useStoredState';
 import { AirtableSyncPanel } from './adminKit';
 import { isAnalyticsConfigured, isErrorReportingConfigured } from '../../lib/observability';
+import { t, tk } from '../../lib/i18n';
 // The CRM half. Loaded lazily and isolated on purpose: it reads Airtable,
 // which can be slow, rate limited or unconfigured, and none of that should
 // be able to empty the Supabase-backed dashboard around it.
@@ -49,7 +52,7 @@ interface Props {
   onNavigate?: (page: AgencyPage) => void;
 }
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS = [tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat'), tk('Sun')];
 
 /** Monday-first index for a date, because a week starts on Monday here. */
 function dayIndex(iso: string): number {
@@ -100,18 +103,18 @@ export default function Overview({ user, onNavigate }: Props) {
    */
   const today = useMemo(() => needsToday(queues), [queues]);
   const CTA: Record<string, string> = {
-    bugs: 'Read the reports', registrations: 'Read the applications', comms: 'Open messages', approval: 'Review content',
-    roster: 'Check screenshots', 'growth-inbox': 'Answer requests', payouts: 'Open payouts', email: 'See what failed',
-    'deal-cards': 'Open proposals',
+    bugs: t('Read the reports'), registrations: t('Read the applications'), comms: t('Open messages'), approval: t('Review content'),
+    roster: t('Check screenshots'), 'growth-inbox': t('Answer requests'), payouts: t('Open payouts'), email: t('See what failed'),
+    'deal-cards': t('Open proposals'),
   };
   const first = today[0]
-    ? { text: today[0].text, cta: CTA[today[0].page] ?? 'Open', page: today[0].page as AgencyPage }
+    ? { text: today[0].text, cta: CTA[today[0].page] ?? t('Open'), page: today[0].page as AgencyPage }
     : null;
 
   const week = useMemo(() => {
     const counts = new Array(7).fill(0);
     for (const a of apps) if (withinWeek(a.created_at)) counts[dayIndex(a.created_at)]++;
-    return DAYS.map((day, i) => ({ day, value: counts[i] }));
+    return DAYS.map((day, i) => ({ day: t(day), value: counts[i] }));
   }, [apps]);
 
   const split = useMemo(() => {
@@ -119,9 +122,9 @@ export default function Overview({ user, onNavigate }: Props) {
     const free = roster.filter(r => r.live_campaigns === 0 && r.approval_status === 'approved').length;
     const pending = roster.filter(r => r.approval_status !== 'approved').length;
     return [
-      { label: 'On a campaign', value: live, colour: SERIES[0] },
-      { label: 'Free to book', value: free, colour: SERIES[1] },
-      { label: 'Not yet approved', value: pending, colour: SERIES[2] },
+      { label: t('On a campaign'), value: live, colour: SERIES[0] },
+      { label: t('Free to book'), value: free, colour: SERIES[1] },
+      { label: t('Not yet approved'), value: pending, colour: SERIES[2] },
     ];
   }, [roster]);
 
@@ -160,7 +163,7 @@ export default function Overview({ user, onNavigate }: Props) {
 
   const go = (p: AgencyPage) => () => onNavigate?.(p);
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greet = hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
 
   if (loading) {
     return (
@@ -191,7 +194,7 @@ export default function Overview({ user, onNavigate }: Props) {
           fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
           color: D.text, margin: `${S[1]}px 0 0`, lineHeight: 1.1,
         }}>
-          {first ? first.text : 'Nothing is waiting on you'}
+          {first ? first.text : t('Nothing is waiting on you')}
         </h1>
         {first ? (
           <button
@@ -210,8 +213,7 @@ export default function Overview({ user, onNavigate }: Props) {
           </button>
         ) : (
           <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '46ch' }}>
-            Every application is read, every payout is settled and nothing has
-            broken. A good morning to start something.
+            {t('Every application is read, every payout is settled and nothing has broken. A good morning to start something.')}
           </p>
         )}
       </motion.header>
@@ -219,10 +221,10 @@ export default function Overview({ user, onNavigate }: Props) {
       {/* ── Morning briefing: a draft read of the queues above, nothing more ── */}
       <motion.div variants={rise}>
         <AiPanel<{ headline: string; first: string[]; also: string[] }>
-          title="Morning briefing"
-          action="Brief me"
+          title={t('Morning briefing')}
+          action={t('Brief me')}
           compact
-          note="Written from today’s queues on this page. AI can get things wrong — check it against the real thing."
+          note={t('Written from today’s queues on this page. AI can get things wrong — check it against the real thing.')}
           run={() => staffAi<{ headline: string; first: string[]; also: string[] }>('briefing', { facts: briefingFacts })}
         >
           {b => (
@@ -230,13 +232,13 @@ export default function Overview({ user, onNavigate }: Props) {
               <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)' }}>{b.headline}</p>
               {b.first.length > 0 && (
                 <>
-                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Do first</p>
+                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t('Do first')}</p>
                   <AiList items={b.first} />
                 </>
               )}
               {b.also.length > 0 && (
                 <>
-                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>Also</p>
+                  <p style={{ margin: '10px 0 0', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t('Also')}</p>
                   <AiList items={b.also} />
                 </>
               )}
@@ -254,21 +256,21 @@ export default function Overview({ user, onNavigate }: Props) {
       {today.length > 1 && (
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle>Needs you today</SectionTitle>
+            <SectionTitle>{t('Needs you today')}</SectionTitle>
             <div>
-              {today.map(t => (
+              {today.map(q => (
                 <Row
-                  key={t.key}
-                  title={t.text}
-                  sub={t.key === 'stale_figures' ? 'Ask them to refresh their figures'
-                    : t.key === 'payouts' ? (queues.payouts?.undated ? 'Record each due date on the Payouts page, from the agreement' : queues.payouts?.next_due ? `Next due ${new Date(queues.payouts.next_due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Waiting to be sent')
-                    : t.key === 'airtable' ? 'Retry below, under Integrations'
-                    : t.days > 0 ? `Oldest has waited ${t.days === 1 ? '1 working day' : `${t.days} working days`}` : 'Came in today'}
-                  right={<Pill tone={t.tone}>{t.tone === 'late' ? 'Overdue' : 'Waiting'}</Pill>}
+                  key={q.key}
+                  title={q.text}
+                  sub={q.key === 'stale_figures' ? t('Ask them to refresh their figures')
+                    : q.key === 'payouts' ? (queues.payouts?.undated ? t('Record each due date on the Payouts page, from the agreement') : queues.payouts?.next_due ? t('Next due {date}', { date: new Date(queues.payouts.next_due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }) : t('Waiting to be sent'))
+                    : q.key === 'airtable' ? t('Retry below, under Integrations')
+                    : q.days > 0 ? (q.days === 1 ? t('Oldest has waited 1 working day') : t('Oldest has waited {n} working days', { n: q.days })) : t('Came in today')}
+                  right={<Pill tone={q.tone}>{q.tone === 'late' ? t('Overdue') : t('Waiting')}</Pill>}
                   onClick={() => {
                     // Land on the roster already showing who is out of date.
-                    if (t.key === 'stale_figures') writeStored('roster.filter', 'stale');
-                    onNavigate?.(t.page as AgencyPage);
+                    if (q.key === 'stale_figures') writeStored('roster.filter', 'stale');
+                    onNavigate?.(q.page as AgencyPage);
                   }}
                 />
               ))}
@@ -283,31 +285,37 @@ export default function Overview({ user, onNavigate }: Props) {
           and it is right. */}
       <Grid min={150}>
         <Stat
-          label="Creators on the roster"
+          label={t('Creators on the roster')}
           value={roster.length}
           tone="hero"
           onOpen={go('roster')}
-          hint={roster.length === 0 ? 'Approve an application to begin' : `${split[0].value} on a campaign right now`}
+          hint={roster.length === 0 ? t('Approve an application to begin') : t('{n} on a campaign right now', { n: split[0].value })}
         />
         <Stat
-          label="Applications waiting"
+          label={t('Applications waiting')}
           value={waiting.length}
           onOpen={go('registrations')}
-          hint={waiting.length === 0 ? 'The queue is empty' : 'Oldest first'}
+          hint={waiting.length === 0 ? t('The queue is empty') : t('Oldest first')}
         />
         <Stat
-          label="Campaigns running"
+          label={t('Campaigns running')}
           value={liveCampaigns.length}
           onOpen={go('campaigns')}
-          hint={campaigns.length === 0 ? 'No campaigns yet' : `${campaigns.length} in total`}
+          hint={campaigns.length === 0 ? t('No campaigns yet') : t('{n} in total', { n: campaigns.length })}
         />
         <Stat
-          label="Payouts owed"
+          label={t('Payouts owed')}
           value={owed.length}
           onOpen={go('payouts')}
-          hint={owed.length === 0 ? 'Everyone has been paid' : 'Waiting to be sent'}
+          hint={owed.length === 0 ? t('Everyone has been paid') : t('Waiting to be sent')}
         />
       </Grid>
+
+      {/* ── Two-step sign-in, recommended until it's on ── */}
+      <TwoFactorNudge staff onSetUp={go('security')} />
+
+      {/* ── Spotlight: what's moving on the platforms, below the work ── */}
+      <Spotlight onOpenNews={go('news')} />
 
       {/* ── The week, and who is working ── */}
       <div style={{
@@ -315,39 +323,39 @@ export default function Overview({ user, onNavigate }: Props) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
       }}>
         <Card>
-          <SectionTitle action="Applications" onAction={go('registrations')}>
-            Applications this week
+          <SectionTitle action={t('Applications')} onAction={go('registrations')}>
+            {t('Applications this week')}
           </SectionTitle>
           {apps.length === 0 ? (
             <Empty
               icon={<Inbox size={26} strokeWidth={1.4} />}
-              title="Nothing yet"
-              body="Applications appear here the moment somebody submits one."
-              action={{ label: 'Open the public creators page', onClick: () => window.open('/creators', '_blank', 'noopener') }}
+              title={t('Nothing yet')}
+              body={t('Applications appear here the moment somebody submits one.')}
+              action={{ label: t('Open the public creators page'), onClick: () => window.open('/creators', '_blank', 'noopener') }}
             />
           ) : (
             <WeekBars
               data={week}
-              label="Applications received each day this week"
-              format={n => (n === 1 ? '1 application' : `${n} applications`)}
+              label={t('Applications received each day this week')}
+              format={n => (n === 1 ? t('1 application') : t('{n} applications', { n }))}
             />
           )}
         </Card>
 
         <Card>
-          <SectionTitle action="Roster" onAction={go('roster')}>Who is working</SectionTitle>
+          <SectionTitle action={t('Roster')} onAction={go('roster')}>{t('Who is working')}</SectionTitle>
           {roster.length === 0 ? (
             <Empty
               icon={<Users size={26} strokeWidth={1.4} />}
-              title="No roster yet"
-              body="Approve an application and the creator appears here."
-              action={{ label: 'Read applications', onClick: go('registrations') }}
+              title={t('No roster yet')}
+              body={t('Approve an application and the creator appears here.')}
+              action={{ label: t('Read applications'), onClick: go('registrations') }}
             />
           ) : (
             <Ring
               segments={split}
               centreValue={String(roster.length)}
-              centreLabel="creators"
+              centreLabel={t('creators')}
             />
           )}
         </Card>
@@ -359,12 +367,12 @@ export default function Overview({ user, onNavigate }: Props) {
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
       }}>
         <Card>
-          <SectionTitle action="All" onAction={go('registrations')}>Waiting on a decision</SectionTitle>
+          <SectionTitle action={t('All')} onAction={go('registrations')}>{t('Waiting on a decision')}</SectionTitle>
           {waiting.length === 0 ? (
             <Empty
               icon={<CheckCircle2 size={26} strokeWidth={1.4} />}
-              title="Nobody is waiting"
-              body="Every application has been read and decided on."
+              title={t('Nobody is waiting')}
+              body={t('Every application has been read and decided on.')}
             />
           ) : (
             <div>
@@ -374,7 +382,7 @@ export default function Overview({ user, onNavigate }: Props) {
                   initials={(a.full_name || '?').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()}
                   title={a.full_name || a.email}
                   sub={[a.primary_platform, a.instagram_handle && `@${a.instagram_handle}`].filter(Boolean).join(' · ')}
-                  right={<Pill tone="waiting">Waiting</Pill>}
+                  right={<Pill tone="waiting">{t('Waiting')}</Pill>}
                   onClick={go('registrations')}
                 />
               ))}
@@ -383,12 +391,12 @@ export default function Overview({ user, onNavigate }: Props) {
         </Card>
 
         <Card>
-          <SectionTitle action="All" onAction={go('bugs')}>Faults</SectionTitle>
+          <SectionTitle action={t('All')} onAction={go('bugs')}>{t('Faults')}</SectionTitle>
           {openBugs.length === 0 ? (
             <Empty
               icon={<Bug size={26} strokeWidth={1.4} />}
-              title="Nothing has broken"
-              body="Crashes and errors land here automatically, with the full report."
+              title={t('Nothing has broken')}
+              body={t('Crashes and errors land here automatically, with the full report.')}
             />
           ) : (
             <div>
@@ -396,7 +404,7 @@ export default function Overview({ user, onNavigate }: Props) {
                 <Row
                   key={b.id}
                   title={b.message}
-                  sub={b.user_email ?? 'Signed out'}
+                  sub={b.user_email ?? t('Signed out')}
                   right={<Pill tone={b.kind === 'crash' ? 'late' : 'waiting'}>{b.kind}</Pill>}
                   onClick={go('bugs')}
                 />
@@ -421,7 +429,7 @@ export default function Overview({ user, onNavigate }: Props) {
 }
 
 const HEALTH_LABELS: Record<string, string> = {
-  airtable: 'Airtable CRM', email: 'Email', crons: 'Scheduled jobs', ai: 'AI drafting', sentry: 'Error reporting', analytics: 'Analytics',
+  airtable: tk('Airtable CRM'), email: tk('Email'), crons: tk('Scheduled jobs'), ai: tk('AI drafting'), sentry: tk('Error reporting'), analytics: tk('Analytics'),
 };
 
 /**
@@ -433,32 +441,32 @@ function HealthStrip({ health }: { health: Record<string, HealthCheck> | null | 
   const checks: Record<string, HealthCheck> = {
     ...(health ?? {}),
     sentry: isErrorReportingConfigured
-      ? { ok: true, note: 'Crashes are reported' } : { ok: false, note: 'VITE_SENTRY_DSN is not set' },
+      ? { ok: true, note: t('Crashes are reported') } : { ok: false, note: t('{name} is not set', { name: 'VITE_SENTRY_DSN' }) },
     analytics: isAnalyticsConfigured
-      ? { ok: true, note: 'Collecting, with consent' } : { ok: null, note: 'Not configured (optional)' },
+      ? { ok: true, note: t('Collecting, with consent') } : { ok: null, note: t('Not configured (optional)') },
   };
   return (
-    <motion.section variants={rise} aria-label="Integration health">
+    <motion.section variants={rise} aria-label={t('Integration health')}>
       <Card>
-        <SectionTitle>Integrations</SectionTitle>
+        <SectionTitle>{t('Integrations')}</SectionTitle>
         {health === null && (
           <p style={{ margin: `0 0 ${S[3]}px`, fontSize: 13, color: D.dim }}>
-            The Signal server did not answer the health check, so the services behind it are unknown right now.
+            {t('The Signal server did not answer the health check, so the services behind it are unknown right now.')}
           </p>
         )}
         <div style={{ display: 'grid', gap: S[2], gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
           {Object.entries(HEALTH_LABELS).map(([k, label]) => {
             const c = checks[k];
             const colour = !c ? D.faint : c.ok === true ? 'var(--success, #3fb950)' : c.ok === false ? 'var(--danger, #f0685e)' : D.faint;
-            const note = !c ? (health === undefined ? 'Checking…' : 'Unknown')
-              : c.note.startsWith('Last sent ') ? `Last sent ${fmtDateTime(c.note.slice(10), { day: 'numeric', month: 'short' })}` : c.note;
+            const note = !c ? (health === undefined ? t('Checking…') : t('Unknown'))
+              : c.note.startsWith('Last sent ') ? t('Last sent {date}', { date: fmtDateTime(c.note.slice(10), { day: 'numeric', month: 'short' }) }) : t(c.note);
             return (
               <div key={k} style={{ display: 'flex', gap: S[2], alignItems: 'flex-start', padding: `${S[2]}px ${S[3]}px`, borderRadius: R.control, border: `1px solid ${D.line}` }}>
                 <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 99, background: colour, flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: D.text }}>{label}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: D.text }}>{t(label)}</div>
                   <div style={{ fontSize: 12.5, color: D.dim, lineHeight: 1.45 }}>
-                    <span className="sr-only">{c?.ok === true ? 'Working. ' : c?.ok === false ? 'Problem. ' : ''}</span>{note}
+                    <span className="sr-only">{c?.ok === true ? `${t('Working.')} ` : c?.ok === false ? `${t('Problem.')} ` : ''}</span>{note}
                   </div>
                 </div>
               </div>

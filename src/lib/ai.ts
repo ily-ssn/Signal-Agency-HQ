@@ -11,6 +11,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { t } from './i18n';
 
 export interface AiTaskResult<T> {
   ok: boolean;
@@ -26,7 +27,7 @@ export async function aiTask<T>(
 ): Promise<AiTaskResult<T>> {
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return { ok: false, error: 'Sign in to use this.' };
+    if (!session?.access_token) return { ok: false, error: t('Sign in to use this.') };
 
     const res = await fetch('/api/ai/task', {
       method: 'POST',
@@ -40,11 +41,11 @@ export async function aiTask<T>(
     if (!res.ok) {
       // 429 is the shared rate limiter, and saying so is more useful than a
       // generic failure — it tells the person to wait rather than retry.
-      if (res.status === 429) return { ok: false, error: 'Too many requests just now. Give it a minute.' };
-      return { ok: false, error: 'The assistant is unavailable right now.' };
+      if (res.status === 429) return { ok: false, error: t('Too many requests just now. Give it a minute.') };
+      return { ok: false, error: t('The assistant is unavailable right now.') };
     }
     return await res.json() as AiTaskResult<T>;
   } catch {
-    return { ok: false, error: 'Could not reach the assistant.' };
+    return { ok: false, error: t('Could not reach the assistant.') };
   }
 }

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ACCENTS, accentVars, contrast, parseHex, readableOn } from './appearance';
+import { accentVars, contrast, parseHex, readableOn } from './appearance';
 
 const rgb = (h: string) => parseHex(h)!;
+
+const ACCENTS = ['#cff723', '#ff7a59', '#9b7bff', '#38bdf8', '#34d399', '#fbbf24', '#2563eb', '#e7c9a0'].map(hex => ({ hex, label: hex }));
 
 describe('any accent stays readable', () => {
   for (const theme of ['light', 'dark'] as const) {

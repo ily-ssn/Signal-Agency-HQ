@@ -21,21 +21,22 @@ import {
 import CrmTable, { Chip, DueCell, Muted, type Column } from './CrmTable';
 import CreatorDetail from './CreatorDetail';
 import { useStoredState } from '../../../lib/useStoredState';
+import { t, tk } from '../../../lib/i18n';
 
 interface Props { onNavigate: (p: AgencyPage, id?: string | null) => void; openId?: string | null }
 
 /** Tabs, in pipeline order. `all` deliberately hides the archived statuses. */
 const VIEWS = [
-  { id: 'all',       label: 'All' },
-  { id: 'leads',     label: 'Leads' },
-  { id: 'contacted', label: 'Contacted' },
-  { id: 'interested',label: 'Interested' },
-  { id: 'apps',      label: 'Applications' },
-  { id: 'qualified', label: 'Qualified' },
-  { id: 'onboarded', label: 'Onboarded' },
-  { id: 'ready',     label: 'Campaign Ready' },
-  { id: 'active',    label: 'Active Campaign' },
-  { id: 'archive',   label: 'Archive' },
+  { id: 'all',       label: tk('All') },
+  { id: 'leads',     label: tk('Leads') },
+  { id: 'contacted', label: tk('Contacted') },
+  { id: 'interested',label: tk('Interested') },
+  { id: 'apps',      label: tk('Applications') },
+  { id: 'qualified', label: tk('Qualified') },
+  { id: 'onboarded', label: tk('Onboarded') },
+  { id: 'ready',     label: tk('Campaign Ready') },
+  { id: 'active',    label: tk('Active Campaign') },
+  { id: 'archive',   label: tk('Archive') },
 ];
 
 const VIEW_STATUS: Record<string, string | undefined> = {
@@ -126,10 +127,10 @@ export default function Creators({ onNavigate, openId }: Props) {
 
   const columns: Column[] = [
     {
-      key: 'name', label: 'Creator', width: '22%', sortField: C.name,
+      key: 'name', label: t('Creator'), width: '22%', sortField: C.name,
       render: r => (
         <span>
-          <span style={{ fontWeight: 600 }}>{str(r, C.name) || 'Unnamed'}</span>
+          <span style={{ fontWeight: 600 }}>{str(r, C.name) || t('Unnamed')}</span>
           {str(r, C.handle) && (
             <span style={{ display: 'block', fontSize: 12, opacity: 0.6 }}>
               @{str(r, C.handle).replace(/^@/, '')}
@@ -139,23 +140,23 @@ export default function Creators({ onNavigate, openId }: Props) {
       ),
     },
     {
-      key: 'status', label: 'Status', width: '13%',
+      key: 'status', label: t('Status'), width: '13%',
       render: r => {
         const s = str(r, C.status);
-        return s ? <Chip tone={creatorStatusTone(s)}>{s}</Chip> : <Muted>{''}</Muted>;
+        return s ? <Chip tone={creatorStatusTone(s)}>{t(s)}</Chip> : <Muted>{''}</Muted>;
       },
     },
-    { key: 'niche', label: 'Niche', width: '12%', hideBelow: 1180,
+    { key: 'niche', label: t('Niche'), width: '12%', hideBelow: 1180,
       render: r => <Muted>{str(r, C.niche)}</Muted> },
-    { key: 'country', label: 'Country', width: '10%', hideBelow: 1320,
+    { key: 'country', label: t('Country'), width: '10%', hideBelow: 1320,
       render: r => <Muted>{str(r, C.country)}</Muted> },
-    { key: 'followers', label: 'Followers', width: '9%', align: 'right', sortField: C.followers,
+    { key: 'followers', label: t('Followers'), width: '9%', align: 'right', sortField: C.followers,
       render: r => <Muted>{compact(num(r, C.followers))}</Muted> },
-    { key: 'manager', label: 'Manager', width: '11%', hideBelow: 1060,
+    { key: 'manager', label: t('Manager'), width: '11%', hideBelow: 1060,
       render: r => <Muted>{str(r, C.manager)}</Muted> },
-    { key: 'action', label: 'Next action', width: '15%', hideBelow: 900,
+    { key: 'action', label: t('Next action'), width: '15%', hideBelow: 900,
       render: r => <Muted>{str(r, C.nextAction)}</Muted> },
-    { key: 'due', label: 'Due', width: '10%', sortField: C.nextActionDate,
+    { key: 'due', label: t('Due'), width: '10%', sortField: C.nextActionDate,
       render: r => <DueCell iso={str(r, C.nextActionDate)} /> },
   ];
 
@@ -176,20 +177,20 @@ export default function Creators({ onNavigate, openId }: Props) {
 
   return (
     <CrmTable
-      title="Creators"
-      lede="The operational roster, live from the CRM. The Roster, under Signal, is the separate list of creators who have a Signal account."
+      title={t('Creators')}
+      lede={t('The operational roster, live from the CRM. The Roster, under Signal, is the separate list of creators who have a Signal account.')}
       columns={columns}
       records={records}
       loading={loading}
       error={error}
       search={search}
       onSearch={setSearch}
-      searchPlaceholder="Name, handle, email or niche…"
-      views={VIEWS}
+      searchPlaceholder={t('Name, handle, email or niche…')}
+      views={VIEWS.map(v => ({ ...v, label: t(v.label) }))}
       view={view}
       onView={setView}
       filters={[
-        { id: 'status', label: 'Any status', options: CREATOR_STATUSES },
+        { id: 'status', label: t('Any status'), options: CREATOR_STATUSES },
       ]}
       filterValues={filters}
       onFilter={(id, v) => setFilters(f => ({ ...f, [id]: v }))}
@@ -209,12 +210,12 @@ export default function Creators({ onNavigate, openId }: Props) {
       }}
       onPrev={() => setPageIndex(i => Math.max(0, i - 1))}
       note={!loading && !error && records.length > 0
-        ? `${records.length} shown${overdue > 0 ? ` · ${overdue} overdue follow-up${overdue === 1 ? '' : 's'}` : ''}`
+        ? `${t('{n} shown', { n: records.length })}${overdue > 0 ? ` · ${overdue === 1 ? t('{n} overdue follow-up', { n: overdue }) : t('{n} overdue follow-ups', { n: overdue })}` : ''}`
         : undefined}
-      emptyTitle={debounced ? 'Nobody matches that' : 'No creators in this view'}
+      emptyTitle={debounced ? t('Nobody matches that') : t('No creators in this view')}
       emptyBody={debounced
-        ? 'Try a shorter search, or clear the filters.'
-        : 'Creators appear here as they are added to the CRM.'}
+        ? t('Try a shorter search, or clear the filters.')
+        : t('Creators appear here as they are added to the CRM.')}
     />
   );
 }

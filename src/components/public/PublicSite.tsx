@@ -10,6 +10,7 @@ import { PlatformCollage, OpportunityPreview, WorkspacePreview } from './Product
 import { motionVariants, clipVariants, rise, riseSmall, fade, stagger, inView } from './motion';
 import EditorialImage from './EditorialImage';
 import CreatorWall from './CreatorWall';
+import { t, tk } from '../../lib/i18n';
 
 /**
  * Signal — public website.
@@ -92,7 +93,7 @@ function Hero() {
             className="pub-kicker"
             style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 28px' }}
           >
-            Creator partnerships agency · Brands &amp; creators
+            {t('Creator partnerships agency · Brands & creators')}
           </motion.p>
 
           {/* Clip-reveal, line by line. The <br/> is replaced by two block
@@ -108,7 +109,7 @@ function Hero() {
                 style={{ display: 'block' }}
                 variants={clipVariants(prefersReduced)}
               >
-                Creator partnerships,
+                {t('Creator partnerships,')}
               </motion.span>
             </span>
             <span className="pub-clip">
@@ -116,7 +117,7 @@ function Hero() {
                 style={{ display: 'block' }}
                 variants={clipVariants(prefersReduced)}
               >
-                without the chasing.
+                {t('without the chasing.')}
               </motion.span>
             </span>
           </h1>
@@ -126,10 +127,7 @@ function Hero() {
             className="pub-lede"
             style={{ color: 'var(--pub-on-ink-mute)', margin: '0 0 40px' }}
           >
-            Signal works for both sides of a creator partnership. We help brands
-            find creators who genuinely fit, and help creators land and run the
-            work — handling the sourcing, negotiation, contracts and
-            coordination in between.
+            {t('Signal works for both sides of a creator partnership. We help brands find creators who genuinely fit, and help creators land and run the work — handling the sourcing, negotiation, contracts and coordination in between.')}
           </motion.p>
 
           <motion.div
@@ -140,11 +138,11 @@ function Hero() {
                 deliberately NOT here: the hero's job is to say what Signal
                 is and send each reader to the page written for them. */}
             <a href={BRANDS_PAGE} className="pub-btn pub-btn-solid">
-              I&rsquo;m a brand
+              {t('I’m a brand')}
               <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
             </a>
             <a href={CREATORS_PAGE} className="pub-btn pub-btn-outline">
-              I&rsquo;m a creator
+              {t('I’m a creator')}
             </a>
           </motion.div>
         </motion.div>
@@ -166,20 +164,20 @@ function Hero() {
 const SIDES = [
   {
     href: BRANDS_PAGE,
-    kicker: 'For brands',
-    title: 'The right creators, without the workload.',
-    problem: 'Finding creators who genuinely fit, then agreeing rates, briefs and contracts with each one, quietly eats a team\'s week.',
-    answer: 'Signal sources and checks the creators, organises what you need to judge them, and runs the partnership. Your team approves the work.',
-    cta: 'How we work with brands',
+    kicker: tk('For brands'),
+    title: tk('The right creators, without the workload.'),
+    problem: tk('Finding creators who genuinely fit, then agreeing rates, briefs and contracts with each one, quietly eats a team\'s week.'),
+    answer: tk('Signal sources and checks the creators, organises what you need to judge them, and runs the partnership. Your team approves the work.'),
+    cta: tk('How we work with brands'),
     image: 'office-editorial' as const,
   },
   {
     href: CREATORS_PAGE,
-    kicker: 'For creators',
-    title: 'Brand deals, without the admin.',
-    problem: 'Chasing emails, decoding contracts and negotiating every detail takes time away from the thing you are actually good at.',
-    answer: 'Signal brings you opportunities that fit and handles the negotiation, paperwork and back-and-forth. Non-exclusive, no joining fee, and every deal is your call.',
-    cta: 'How we work with creators',
+    kicker: tk('For creators'),
+    title: tk('Brand deals, without the admin.'),
+    problem: tk('Chasing emails, decoding contracts and negotiating every detail takes time away from the thing you are actually good at.'),
+    answer: tk('Signal brings you opportunities that fit and handles the negotiation, paperwork and back-and-forth. Non-exclusive, no joining fee, and every deal is your call.'),
+    cta: tk('How we work with creators'),
     image: 'creator-desk' as const,
   },
 ];
@@ -190,9 +188,9 @@ function SidesSpread() {
     <section id="what" className="pub-paper pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="What Signal does"
-          title={<>One agency.<br />Both sides of the deal.</>}
-          lede="Most agencies work for the brand or for the creator. Signal sits between them and does the work that usually falls through the gap — so both sides get a partnership that is properly matched, agreed and run."
+          kicker={t('What Signal does')}
+          title={<>{t('One agency.')}<br />{t('Both sides of the deal.')}</>}
+          lede={t('Most agencies work for the brand or for the creator. Signal sits between them and does the work that usually falls through the gap — so both sides get a partnership that is properly matched, agreed and run.')}
           onInk={false}
         />
         <motion.div
@@ -208,12 +206,12 @@ function SidesSpread() {
                 <EditorialImage asset={side.image} alt="" sizes="(max-width: 767px) 100vw, 50vw" ratio="16 / 9" position="50% 35%" />
               </div>
               <div className="pub-side-body">
-                <p className="pub-kicker" style={{ margin: '0 0 14px', color: 'var(--pub-on-paper-faint)' }}>{side.kicker}</p>
-                <h3 className="pub-display pub-side-title">{side.title}</h3>
-                <p className="pub-side-problem">{side.problem}</p>
-                <p className="pub-side-answer">{side.answer}</p>
+                <p className="pub-kicker" style={{ margin: '0 0 14px', color: 'var(--pub-on-paper-faint)' }}>{t(side.kicker)}</p>
+                <h3 className="pub-display pub-side-title">{t(side.title)}</h3>
+                <p className="pub-side-problem">{t(side.problem)}</p>
+                <p className="pub-side-answer">{t(side.answer)}</p>
                 <span className="pub-side-cta">
-                  {side.cta}
+                  {t(side.cta)}
                   <ArrowRight aria-hidden="true" className="pub-side-arrow" />
                 </span>
               </div>
@@ -228,14 +226,14 @@ function SidesSpread() {
 // ── Marquee ────────────────────────────────────────────────────────────────
 
 const MARQUEE_ITEMS = [
-  'Representation',
-  'Brand partnerships',
-  'Campaign management',
-  'Content workflows',
-  'Usage rights',
-  'Payments',
-  'Performance',
-  'Media kits',
+  tk('Representation'),
+  tk('Brand partnerships'),
+  tk('Campaign management'),
+  tk('Content workflows'),
+  tk('Usage rights'),
+  tk('Payments'),
+  tk('Performance'),
+  tk('Media kits'),
 ];
 
 function MarqueeRow() {
@@ -255,7 +253,7 @@ function MarqueeRow() {
             whiteSpace: 'nowrap',
           }}
         >
-          {item}
+          {t(item)}
           <span style={{ fontSize: '0.5em', color: 'var(--pub-on-ink-faint)' }}>&#9679;</span>
         </span>
       ))}
@@ -291,34 +289,34 @@ function Marquee() {
  */
 const PROCESS_STEPS: Array<{ step: string; title: string; body: string }> = [
   {
-    step: 'Brief',
-    title: 'You tell us the objective',
-    body: 'Audience, budget, timing, and what the campaign has to achieve. A call, or a form — whichever is quicker for you.',
+    step: tk('Brief'),
+    title: tk('You tell us the objective'),
+    body: tk('Audience, budget, timing, and what the campaign has to achieve. A call, or a form — whichever is quicker for you.'),
   },
   {
-    step: 'Match',
-    title: 'We source the creators',
-    body: 'From people we already work with, and from research against your brief. You get a shortlist with the reasoning, not a spreadsheet of follower counts.',
+    step: tk('Match'),
+    title: tk('We source the creators'),
+    body: tk('From people we already work with, and from research against your brief. You get a shortlist with the reasoning, not a spreadsheet of follower counts.'),
   },
   {
-    step: 'Create',
-    title: 'We run the production',
-    body: 'Terms, deliverables, deadlines and usage rights agreed up front, in writing. Creators work to one brief that everybody has actually read.',
+    step: tk('Create'),
+    title: tk('We run the production'),
+    body: tk('Terms, deliverables, deadlines and usage rights agreed up front, in writing. Creators work to one brief that everybody has actually read.'),
   },
   {
-    step: 'Approve',
-    title: 'You review in one place',
-    body: 'Every submission, every version, with your feedback consolidated into one instruction. No chasing a creator who has gone quiet.',
+    step: tk('Approve'),
+    title: tk('You review in one place'),
+    body: tk('Every submission, every version, with your feedback consolidated into one instruction. No chasing a creator who has gone quiet.'),
   },
   {
-    step: 'Launch',
-    title: 'Content goes live',
-    body: 'Scheduled against your dates, with the rights you agreed and nothing you did not.',
+    step: tk('Launch'),
+    title: tk('Content goes live'),
+    body: tk('Scheduled against your dates, with the rights you agreed and nothing you did not.'),
   },
   {
-    step: 'Measure',
-    title: 'You get the results',
-    body: 'Live links and the figures behind them, sourced and dated. What we cannot verify, we say we cannot verify.',
+    step: tk('Measure'),
+    title: tk('You get the results'),
+    body: tk('Live links and the figures behind them, sourced and dated. What we cannot verify, we say we cannot verify.'),
   },
 ];
 
@@ -329,15 +327,15 @@ function ProcessSpread() {
     <section id="process" className="pub-ink pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="How it works"
+          kicker={t('How it works')}
           title={
             <>
-              Brief to results,
+              {t('Brief to results,')}
               <br />
-              without the chasing.
+              {t('without the chasing.')}
             </>
           }
-          lede="One managed relationship instead of a dozen separate conversations. You approve the work; Signal does everything around it."
+          lede={t('One managed relationship instead of a dozen separate conversations. You approve the work; Signal does everything around it.')}
           onInk
         />
 
@@ -355,13 +353,13 @@ function ProcessSpread() {
               className="pub-process-step"
             >
               <p className="pub-kicker pub-process-num" style={{ color: 'var(--pub-signal)' }}>
-                {String(i + 1).padStart(2, '0')} &middot; {s.step}
+                {String(i + 1).padStart(2, '0')} &middot; {t(s.step)}
               </p>
               <h3 className="pub-process-title" style={{ color: 'var(--pub-on-ink)' }}>
-                {s.title}
+                {t(s.title)}
               </h3>
               <p className="pub-process-body" style={{ color: 'var(--pub-on-ink-mute)' }}>
-                {s.body}
+                {t(s.body)}
               </p>
             </motion.li>
           ))}
@@ -369,7 +367,7 @@ function ProcessSpread() {
 
         <div style={{ marginTop: 48, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           <a href={BRAND_BRIEF} className="pub-btn pub-btn-outline">
-            Send us a brief
+            {t('Send us a brief')}
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
         </div>
@@ -383,36 +381,36 @@ function ProcessSpread() {
 
 const CREATOR_ITEMS = [
   {
-    title: 'Representation',
-    body: 'A team negotiating on your behalf, holding the line on rate, rights and terms.',
+    title: tk('Representation'),
+    body: tk('A team negotiating on your behalf, holding the line on rate, rights and terms.'),
   },
   {
-    title: 'Opportunities',
-    body: 'Partnerships that fit what you actually make — with deliverables and usage stated up front.',
+    title: tk('Opportunities'),
+    body: tk('Partnerships that fit what you actually make — with deliverables and usage stated up front.'),
   },
   {
-    title: 'Campaign management',
-    body: 'Briefs, timelines and approvals tracked in one place instead of scattered across DMs.',
+    title: tk('Campaign management'),
+    body: tk('Briefs, timelines and approvals tracked in one place instead of scattered across DMs.'),
   },
   {
-    title: 'Content workflows',
-    body: 'Submit, review and revise deliverables against a brief without losing the thread.',
+    title: tk('Content workflows'),
+    body: tk('Submit, review and revise deliverables against a brief without losing the thread.'),
   },
   {
-    title: 'Payments',
-    body: 'See what is agreed, what is due and what has cleared.',
+    title: tk('Payments'),
+    body: tk('See what is agreed, what is due and what has cleared.'),
   },
   {
-    title: 'Performance',
-    body: 'Results per campaign, so the next negotiation starts from evidence.',
+    title: tk('Performance'),
+    body: tk('Results per campaign, so the next negotiation starts from evidence.'),
   },
   {
-    title: 'Media kit',
-    body: 'A current, shareable kit generated from your profile rather than rebuilt every quarter.',
+    title: tk('Media kit'),
+    body: tk('A current, shareable kit generated from your profile rather than rebuilt every quarter.'),
   },
   {
-    title: 'Education',
-    body: 'Practical resources on rates, rights and running a creator business.',
+    title: tk('Education'),
+    body: tk('Practical resources on rates, rights and running a creator business.'),
   },
 ];
 
@@ -423,15 +421,15 @@ function CreatorSpread() {
     <section id="creators" className="pub-paper pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="For creators"
+          kicker={t('For creators')}
           title={
             <>
-              Build a career,
+              {t('Build a career,')}
               <br />
-              not just a following.
+              {t('not just a following.')}
             </>
           }
-          lede="Signal represents creators the way a management company should — commercially, contractually and day to day. The platform is how that work stays visible to you."
+          lede={t('Signal represents creators the way a management company should — commercially, contractually and day to day. The platform is how that work stays visible to you.')}
           onInk={false}
         />
 
@@ -465,7 +463,7 @@ function CreatorSpread() {
 
         <div style={{ marginTop: 56 }}>
           <a href={CREATORS_PAGE} className="pub-btn pub-btn-outline-inv">
-            How Signal works for creators
+            {t('How Signal works for creators')}
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
         </div>
@@ -481,15 +479,15 @@ function PlatformSpread() {
     <section id="platform" className="pub-ink pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="The platform"
+          kicker={t('The platform')}
           title={
             <>
-              An agency you can
+              {t('An agency you can')}
               <br />
-              actually log into.
+              {t('actually log into.')}
             </>
           }
-          lede="Most agencies run on email threads and spreadsheets you never see. Signal runs on a platform built for the work — so creators and brands share one view of every campaign."
+          lede={t('Most agencies run on email threads and spreadsheets you never see. Signal runs on a platform built for the work — so creators and brands share one view of every campaign.')}
           onInk
         />
 
@@ -503,28 +501,28 @@ function PlatformSpread() {
 
 const BRAND_ITEMS = [
   {
-    title: 'Creator discovery',
-    body: 'Matched on what a creator makes and who they reach, not follower count alone.',
+    title: tk('Creator discovery'),
+    body: tk('Matched on what a creator makes and who they reach, not follower count alone.'),
   },
   {
-    title: 'Campaign strategy',
-    body: 'Creator-led concepts developed with the people who will make them.',
+    title: tk('Campaign strategy'),
+    body: tk('Creator-led concepts developed with the people who will make them.'),
   },
   {
-    title: 'Briefs & coordination',
-    body: 'One brief, one timeline, one point of contact across every creator on the campaign.',
+    title: tk('Briefs & coordination'),
+    body: tk('One brief, one timeline, one point of contact across every creator on the campaign.'),
   },
   {
-    title: 'Content approval',
-    body: 'Review and approve deliverables in a tracked queue, with revisions kept in context.',
+    title: tk('Content approval'),
+    body: tk('Review and approve deliverables in a tracked queue, with revisions kept in context.'),
   },
   {
-    title: 'Usage rights',
-    body: 'Rights and exclusivity agreed in writing before anything is produced.',
+    title: tk('Usage rights'),
+    body: tk('Rights and exclusivity agreed in writing before anything is produced.'),
   },
   {
-    title: 'Reporting',
-    body: 'Campaign performance reported back through the platform.',
+    title: tk('Reporting'),
+    body: tk('Campaign performance reported back through the platform.'),
   },
 ];
 
@@ -535,15 +533,15 @@ function BrandSpread() {
     <section id="brands" className="pub-paper pub-section">
       <div className="pub-shell">
         <SectionHead
-          kicker="For brands"
+          kicker={t('For brands')}
           title={
             <>
-              Find creators
+              {t('Find creators')}
               <br />
-              who actually fit.
+              {t('who actually fit.')}
             </>
           }
-          lede="One managed relationship with Signal, instead of a dozen separate conversations. We handle the creators, the contracts and the campaign — you approve the work."
+          lede={t('One managed relationship with Signal, instead of a dozen separate conversations. We handle the creators, the contracts and the campaign — you approve the work.')}
           onInk={false}
         />
 
@@ -571,7 +569,7 @@ function BrandSpread() {
 
         <div style={{ marginTop: 56 }}>
           <a href={BRANDS_PAGE} className="pub-btn pub-btn-solid-inv">
-            How Signal works for brands
+            {t('How Signal works for brands')}
             <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
           </a>
         </div>
@@ -599,7 +597,7 @@ function AboutSpread() {
             className="pub-kicker"
             style={{ margin: '0 0 22px', color: 'var(--pub-on-ink-faint)' }}
           >
-            About
+            {t('About')}
           </motion.p>
           <motion.h2
             variants={motionVariants(rise, prefersReduced)}
@@ -610,7 +608,7 @@ function AboutSpread() {
                not change meaning when the display face is swapped. */
             style={{ margin: 0, maxWidth: '7em', color: 'var(--pub-on-ink)' }}
           >
-            We work between creators and brands.
+            {t('We work between creators and brands.')}
           </motion.h2>
         </motion.div>
 
@@ -626,18 +624,14 @@ function AboutSpread() {
             className="pub-lede"
             style={{ color: 'var(--pub-on-ink-mute)', margin: 0 }}
           >
-            Signal is a creator management and influencer marketing agency. We
-            represent creators, develop campaigns with brands, and run the work
-            in between — briefs, content, rights, payment and reporting.
+            {t('Signal is a creator management and influencer marketing agency. We represent creators, develop campaigns with brands, and run the work in between — briefs, content, rights, payment and reporting.')}
           </motion.p>
           <motion.p
             variants={motionVariants(rise, prefersReduced)}
             className="pub-lede"
             style={{ color: 'var(--pub-on-ink-mute)', margin: '20px 0 0' }}
           >
-            The difference is that all of it happens somewhere both sides can
-            see. That is the platform, and it is the reason working with Signal
-            is less work than working without one.
+            {t('The difference is that all of it happens somewhere both sides can see. That is the platform, and it is the reason working with Signal is less work than working without one.')}
           </motion.p>
         </motion.div>
 
@@ -720,44 +714,42 @@ function JoinSpread() {
             className="pub-display pub-cta-title"
             style={{ margin: '0 0 40px', color: 'var(--pub-on-ink)' }}
           >
-            Two ways in.
+            {t('Two ways in.')}
           </motion.h2>
 
           <div className="pub-doors">
             <motion.div variants={motionVariants(rise, prefersReduced)} className="pub-door">
               <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 14px' }}>
-                Brands
+                {t('Brands')}
               </p>
               <p
                 className="pub-display"
                 style={{ fontSize: 26, margin: '0 0 12px', color: 'var(--pub-on-ink)' }}
               >
-                Start a campaign.
+                {t('Start a campaign.')}
               </p>
               <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--pub-on-ink-mute)', margin: '0 0 24px' }}>
-                Tell us the product, the audience and the timing. We come back
-                with creators who fit, and the reasoning behind each one.
+                {t('Tell us the product, the audience and the timing. We come back with creators who fit, and the reasoning behind each one.')}
               </p>
               <a href={BRAND_BRIEF} className="pub-btn pub-btn-outline">
-                Send a brief
+                {t('Send a brief')}
               </a>
             </motion.div>
             <motion.div variants={motionVariants(rise, prefersReduced)} className="pub-door">
               <p className="pub-kicker" style={{ color: 'var(--pub-on-ink-faint)', margin: '0 0 14px' }}>
-                Creators
+                {t('Creators')}
               </p>
               <p
                 className="pub-display"
                 style={{ fontSize: 26, margin: '0 0 12px', color: 'var(--pub-on-ink)' }}
               >
-                Apply to join the roster.
+                {t('Apply to join the roster.')}
               </p>
               <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--pub-on-ink-mute)', margin: '0 0 24px' }}>
-                Non-exclusive, no joining fee. Send us your handles and what you
-                make — a person at Signal reads every application.
+                {t('Non-exclusive, no joining fee. Send us your handles and what you make — a person at Signal reads every application.')}
               </p>
               <a href={APPLY_FORM} className="pub-btn pub-btn-solid">
-                Apply to Signal
+                {t('Apply to Signal')}
                 <ArrowRight aria-hidden="true" style={{ width: 15, height: 15 }} />
               </a>
             </motion.div>
@@ -778,7 +770,7 @@ export default function PublicSite() {
     // this keeps the tab correct if a visitor arrives here from the app,
     // which sets its own document title.
     const previous = document.title;
-    document.title = 'Signal — Creator partnerships for brands and creators';
+    document.title = t('Signal — Creator partnerships for brands and creators');
     return () => {
       document.title = previous;
     };
@@ -787,7 +779,7 @@ export default function PublicSite() {
   return (
     <div className="signal-public">
       <a href="#main" className="pub-skip">
-        Skip to content
+        {t('Skip to content')}
       </a>
       {/* No primary CTA in the homepage nav: this page explains and routes. */}
       <PublicNav />

@@ -118,7 +118,15 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
   check('sidebar badge on Bugs', await page.locator('aside').getByRole('button', { name: /^Bugs & Errors 2 waiting, overdue/ }).isVisible());
   check('integration strip shows Airtable working', await page.getByText('Answering (120 ms)').isVisible());
   check('…and email failing, in words', await page.getByText('1 not delivered in the last day').isVisible());
-  check('presence: a colleague online is shown', await page.getByRole('group', { name: /Also online: Eirine Colleague/ }).isVisible());
+  // Live presence has no Realtime here, so this is the touch_presence
+  // fallback, which starts once the channel has not joined within 5 seconds.
+  check('presence: a colleague online is shown', await page.getByRole('group', { name: /Also online: Eirine Colleague/ }).waitFor({ timeout: 12000 }).then(() => true, () => false));
+  // Their face goes to where they are: the page, and the application they have open.
+  await page.getByRole('button', { name: /Go to where Eirine is/ }).click();
+  check('clicking a colleague’s face opens what they have open',
+    await page.getByText('Eirine is reviewing this').waitFor({ timeout: 8000 }).then(() => true, () => false) && page.url().endsWith('/dashboard/applications'));
+  await page.goto(`${BASE}/dashboard/overview`, { waitUntil: 'networkidle' });
+  await page.getByText('Needs you today').waitFor({ timeout: 10000 });
 
   // Shortcuts
   await page.keyboard.press('?');
@@ -148,9 +156,10 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 
   // Application detail: presence, changed-by, timeline, saved replies, type-to-confirm
   await page.goto(`${BASE}/dashboard/applications`, { waitUntil: 'networkidle' });
+  check('faces on the list row: who has it open', await page.getByRole('img', { name: 'Eirine is reviewing this' }).waitFor({ timeout: 12000 }).then(() => true, () => false));
   await page.getByRole('button', { name: 'Review application' }).first().click();
   await page.getByText('Delete the account').waitFor({ timeout: 8000 });
-  check('a colleague on the same application is named', await page.getByText('Eirine is also viewing this application').isVisible());
+  check('a colleague on the same application is named', await page.getByText('Eirine is reviewing this').isVisible());
   check('changed by: who and when', await page.getByText(/asked for more information by Eirine Colleague/).waitFor({ timeout: 5000 }).then(() => true, () => false));
   check('timeline shows the history with the actor', await page.getByText('Submitted an application').isVisible());
   await page.getByRole('button', { name: /Request more information/ }).click();

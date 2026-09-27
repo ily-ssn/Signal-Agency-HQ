@@ -8,6 +8,7 @@
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { post, type AiResult } from './creatorAi';
+import { t } from './i18n';
 
 export type StaffTask = 'ask_staff' | 'application_readout' | 'draft_decision' | 'suggest_reply' | 'catch_up' | 'brief_check'
   | 'content_review' | 'roster_search' | 'explain_deal_staff' | 'chase_draft' | 'report_writeup' | 'briefing' | 'support_summary';
@@ -21,7 +22,7 @@ export async function matchRationale(input: Record<string, unknown>): Promise<Ai
   const r = await post<unknown>('/api/ai/task', { task: 'match_rationale', input });
   const d = (r as { data?: unknown }).data as Record<string, unknown> | string | undefined;
   const text = typeof d === 'string' ? d : typeof d?.rationale === 'string' ? d.rationale : typeof d?.text === 'string' ? d.text : '';
-  return r.ok && text ? { ok: true, data: { rationale: text } } : { ok: false, error: r.error ?? 'No suggestion this time.' };
+  return r.ok && text ? { ok: true, data: { rationale: text } } : { ok: false, error: r.error ?? t('No suggestion this time.') };
 }
 
 // ── Result shapes ─────────────────────────────────────────────────────────────
@@ -35,7 +36,7 @@ export interface PlaybookQuestion { id: string; question: string; asked_by: stri
 export async function listPlaybook(): Promise<PlaybookEntry[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase.from('playbook_entries').select('*').order('position');
-  if (error) { console.error('[playbook]', error.message); throw new Error('The Playbook didn’t load.'); }
+  if (error) { console.error('[playbook]', error.message); throw new Error(t('The Playbook didn’t load.')); }
   return (data ?? []) as PlaybookEntry[];
 }
 export async function savePlaybookEntry(id: string, body: string): Promise<boolean> {

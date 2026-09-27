@@ -29,7 +29,10 @@ import type { Deal } from '../../types';
 import { flagForLocation } from '../../lib/countries';
 import { Page, PageHeader, Card, Skeleton, EmptyState, EASE_OUT } from '../shared/ui';
 import { SavedReplyPicker } from './adminKit';
-import { AlsoHere, usePresenceRecord } from './presence';
+import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest } from './presence';
+import { useTyping, TypingNote } from '../shared/typing';
+import { firstName } from '../../lib/livePresence';
+import { t as tr } from '../../lib/i18n';
 import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
 
@@ -88,6 +91,15 @@ export default function SupportInbox({ user }: Props) {
   }, []);
 
   useEffect(() => { void loadThreads(); }, [loadThreads]);
+  // A colleague replied somewhere: the list re-sorts without a refresh.
+  useColleagueDid('comms', () => { void loadThreads(); });
+  useOpenRequest('comms', !loading, id => { if (threads.some(x => x.creator_id === id)) setOpenId(id); });
+
+  // Who is typing in the open thread: the creator, or a colleague about to
+  // answer the same message.
+  const { typists, onInput: typingInput, onSend: typingStop } = useTyping(openId, {
+    id: user.id, name: firstName(user.full_name), role: 'staff',
+  });
 
   const loadThread = useCallback(async (creatorId: string) => {
     setMessages(await getSupportThread(creatorId));
@@ -135,6 +147,7 @@ export default function SupportInbox({ user }: Props) {
     };
     setMessages(m => [...m, optimistic]);
     setDraft('');
+    typingStop();
 
     const ok = await sendSupportMessage(openId, user.id, text);
     if (!ok) {
@@ -143,12 +156,16 @@ export default function SupportInbox({ user }: Props) {
       setError("That didn't send. Try again.");
     } else {
       setNeedsOwner(false);
+      announce('replied', 'comms', openId);
       await loadThread(openId);
     }
     setSending(false);
   }
 
   const open = threads.find(t => t.creator_id === openId) ?? null;
+  const typingText = typists.length === 0 ? null : typists.map(x => (x.role === 'creator'
+    ? (firstName(open?.creator_name) ? tr('{name} is typing…', { name: firstName(open?.creator_name) }) : tr('The creator is typing…'))
+    : tr('{name} is replying…', { name: x.name || tr('A colleague') }))).join(' · ');
 
   /** The last 20 messages, in the shape the staff AI reads. */
   function aiMessages() {
@@ -267,6 +284,7 @@ export default function SupportInbox({ user }: Props) {
                               {t.unread}
                             </span>
                           )}
+                          <HereFaces page="comms" record={t.creator_id} size={18} />
                           <span style={{ fontSize: 10.5, color: 'var(--text-faint)', flexShrink: 0, marginLeft: t.unread > 0 ? 0 : 'auto' }}>
                             {timeAgo(t.last_at)}
                           </span>
@@ -293,7 +311,7 @@ export default function SupportInbox({ user }: Props) {
               <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                 {open?.creator_name ?? 'Conversation'}
               </p>
-              {openId && <div style={{ marginTop: 6 }}><AlsoHere page="comms" record={openId} what="this conversation" /></div>}
+              {openId && <div style={{ marginTop: 6 }}><AlsoHere page="comms" record={openId} /></div>}
               {/* What staff need to answer without leaving the message.
                   READ ONLY, deliberately: this is enough to help, and it is
                   not acting as the creator. Editing someone's account on
@@ -354,6 +372,7 @@ export default function SupportInbox({ user }: Props) {
                 <div ref={endRef} />
               </div>
             </div>
+            {openId && <TypingNote text={typingText} />}
 
             {openId && messages.length >= 4 && (
               <div key={openId} style={{ padding: 'var(--s-3) var(--s-3) 0', borderTop: '1px solid var(--border)' }}>
@@ -417,7 +436,8 @@ export default function SupportInbox({ user }: Props) {
               <textarea
                 id="reply-draft"
                 value={draft}
-                onChange={e => setDraft(e.target.value)}
+                onChange={e => { setDraft(e.target.value); if (e.target.value.trim()) typingInput(); else typingStop(); }}
+                onBlur={typingStop}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
                 placeholder="Reply — they’ll see it’s from you…"
                 rows={1}

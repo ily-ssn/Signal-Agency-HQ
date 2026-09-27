@@ -19,6 +19,7 @@ import type { OpportunityInterest } from './opportunities';
 import { track, feeBand } from './observability';
 import { SIGNAL_EMAIL } from './emailTemplate';
 import { suggestHandle, slugifyHandle } from './handle';
+import { t, tk } from './i18n';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Profiles
 // ─────────────────────────────────────────────────────────────────────────────
@@ -460,7 +461,7 @@ export async function getOpportunities(
     const { data, error } = await supabase.from('open_opportunities').select('*').order('deadline');
     if (error) {
       console.error('[db] getOpportunities:', error.message);
-      throw new Error('Opportunities could not be loaded.');
+      throw new Error(t('Opportunities could not be loaded.'));
     }
     return (data ?? []) as Opportunity[];
   }
@@ -469,7 +470,7 @@ export async function getOpportunities(
   // for opportunities the creator HAS acted on — wrong, not merely missing.
   if (interestRes.error || inviteRes.error) {
     console.error('[db] getOpportunities state:', (interestRes.error ?? inviteRes.error)?.message);
-    throw new Error('Opportunities could not be loaded.');
+    throw new Error(t('Opportunities could not be loaded.'));
   }
 
   const interests = new Map<string, OpportunityInterest>(
@@ -543,7 +544,7 @@ export async function setOpportunityInterest(
   status: 'interested' | 'declined' | 'withdrawn',
   declineReason?: string | null,
 ): Promise<ReviewResult> {
-  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
+  if (!isSupabaseConfigured) return { ok: false, reason: t('Not connected to the Signal database.') };
 
   const { data, error } = await supabase
     .from('opportunity_interests')
@@ -562,7 +563,7 @@ export async function setOpportunityInterest(
   }
   // RLS refusals affect zero rows without raising — treat that as denial
   if (!data || data.length === 0) {
-    return { ok: false, reason: 'This opportunity is no longer accepting responses.' };
+    return { ok: false, reason: t('This opportunity is no longer accepting responses.') };
   }
 
   await writeAudit({
@@ -682,7 +683,7 @@ export async function inviteCreatorToOpportunity(
   actor: Profile,
   message?: string,
 ): Promise<ReviewResult> {
-  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
+  if (!isSupabaseConfigured) return { ok: false, reason: t('Not connected to the Signal database.') };
 
   const { data, error } = await supabase
     .from('opportunity_invitations')
@@ -699,7 +700,7 @@ export async function inviteCreatorToOpportunity(
     return { ok: false, reason: error.message };
   }
   if (!data || data.length === 0) {
-    return { ok: false, reason: 'You do not have permission to invite creators to this opportunity.' };
+    return { ok: false, reason: t('You do not have permission to invite creators to this opportunity.') };
   }
 
   // The creator's notification and email are raised by the database with
@@ -818,9 +819,7 @@ export async function createPendingRegistration(
 export interface ReviewResult { ok: boolean; reason?: string }
 
 const NOT_STAFF_REASON =
-  'The database refused this change because your Supabase account is not staff. ' +
-  "Your profile row's role must be owner, admin or ops — being allow-listed in the app " +
-  'only grants access to the portal UI, not database permissions.';
+  tk("The database refused this change because your Supabase account is not staff. Your profile row's role must be owner, admin or ops — being allow-listed in the app only grants access to the portal UI, not database permissions.");
 
 // Postgres refuses at the GRANT layer before any RLS policy is consulted, so
 // this is NOT a "you aren't staff" problem and must not be reported as one.
@@ -836,14 +835,12 @@ export function isDeletedAccount(message: string): boolean {
 
 function explainWriteFailure(message: string): string {
   if (isDeletedAccount(message)) {
-    return 'This Signal account no longer exists — it was removed by Signal. '
-         + 'Sign out and sign up again to start a new application.';
+    return t('This Signal account no longer exists — it was removed by Signal. Sign out and sign up again to start a new application.');
   }
   if (/permission denied for table/i.test(message)) {
-    return 'The database has not granted this app permission to write to that table. ' +
-      'Run migration 009_restore_table_grants.sql in the Supabase SQL editor.';
+    return t('The database has not granted this app permission to write to that table. Run migration 009_restore_table_grants.sql in the Supabase SQL editor.');
   }
-  if (/row-level security|violates row-level/i.test(message)) return NOT_STAFF_REASON;
+  if (/row-level security|violates row-level/i.test(message)) return t(NOT_STAFF_REASON);
   return message;
 }
 
@@ -873,7 +870,7 @@ export async function approveRegistration(
   reviewedBy: string,
 ): Promise<ReviewResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  if (!userId) return { ok: false, reason: 'This registration has no linked account to approve.' };
+  if (!userId) return { ok: false, reason: t('This registration has no linked account to approve.') };
 
   // Update profiles FIRST — this is the critical operation that unlocks access.
   // `.select()` matters: an UPDATE blocked by RLS affects zero rows WITHOUT
@@ -891,7 +888,7 @@ export async function approveRegistration(
   }
   if (!data || data.length === 0) {
     console.error('[db] approveRegistration: 0 rows updated (RLS denied)');
-    return { ok: false, reason: NOT_STAFF_REASON };
+    return { ok: false, reason: t(NOT_STAFF_REASON) };
   }
 
   // Update pending_registrations as audit trail (non-critical, don't block on failure).
@@ -917,7 +914,7 @@ export async function rejectRegistration(
   notes?: string,
 ): Promise<ReviewResult> {
   if (!isSupabaseConfigured) return { ok: true };
-  if (!userId) return { ok: false, reason: 'This registration has no linked account to reject.' };
+  if (!userId) return { ok: false, reason: t('This registration has no linked account to reject.') };
 
   // See approveRegistration for why `.select()` is required here.
   const { data, error: profError } = await supabase
@@ -932,7 +929,7 @@ export async function rejectRegistration(
   }
   if (!data || data.length === 0) {
     console.error('[db] rejectRegistration: 0 rows updated (RLS denied)');
-    return { ok: false, reason: NOT_STAFF_REASON };
+    return { ok: false, reason: t(NOT_STAFF_REASON) };
   }
 
   // Audit trail — non-blocking; synthetic rows have no pending_registrations row
@@ -979,7 +976,7 @@ export async function createPendingProfile(authUserId: string, reg: {
   /** Every niche selected. `niche` is the first of these (migration 018). */
   niches?: string[];
 }): Promise<ReviewResult> {
-  if (!isSupabaseConfigured) return { ok: false, reason: 'Not connected to the Signal database.' };
+  if (!isSupabaseConfigured) return { ok: false, reason: t('Not connected to the Signal database.') };
   /**
    * The handle, which is also the media kit's public address.
    *
@@ -1292,7 +1289,7 @@ export async function listSupportThreads(): Promise<SupportThread[]> {
     if (!existing) {
       byThread.set(id, {
         creator_id: id,
-        creator_name: row.creator?.full_name ?? 'Creator',
+        creator_name: row.creator?.full_name ?? t('Creator'),
         creator_avatar: row.creator?.avatar_url ?? null,
         last_body: row.body,
         last_at: row.created_at,
@@ -1412,9 +1409,9 @@ export async function submitContent(
   campaignCreatorId?: string | null,
 ): Promise<{ ok: boolean; error?: string }> {
   const url = contentUrl.trim();
-  if (!url) return { ok: false, error: 'Add a link to your content.' };
+  if (!url) return { ok: false, error: t('Add a link to your content.') };
   if (!/^https?:\/\//i.test(url)) {
-    return { ok: false, error: 'The link needs to start with http:// or https://' };
+    return { ok: false, error: t('The link needs to start with http:// or https://') };
   }
   if (!isSupabaseConfigured) return { ok: true };
 
@@ -1444,7 +1441,7 @@ export async function submitContent(
   });
   if (error) {
     console.error('[db] submitContent:', error.message);
-    return { ok: false, error: "That didn't submit. Try again." };
+    return { ok: false, error: t("That didn't submit. Try again.") };
   }
   track('content_submitted', { campaign_id: campaignCreatorId ?? undefined, version });
   return { ok: true };
@@ -1515,7 +1512,7 @@ export async function getReviewQueue(status: 'pending' | 'all' = 'pending'): Pro
     ...r,
     brief_title: r.brief?.title ?? null,
     brief_deadline: r.brief?.deadline ?? null,
-    creator_name: r.creator?.full_name ?? 'Creator',
+    creator_name: r.creator?.full_name ?? t('Creator'),
     creator_avatar: r.creator?.avatar_url ?? null,
   })) as ReviewItem[];
 }
@@ -1535,7 +1532,7 @@ export async function reviewContent(
 ): Promise<{ ok: boolean; error?: string }> {
   const note = feedback.trim();
   if (decision === 'revision_requested' && !note) {
-    return { ok: false, error: 'Say what needs changing.' };
+    return { ok: false, error: t('Say what needs changing.') };
   }
   if (!isSupabaseConfigured) return { ok: true };
 
@@ -1550,7 +1547,7 @@ export async function reviewContent(
     .eq('id', submissionId);
   if (error) {
     console.error('[db] reviewContent:', error.message);
-    return { ok: false, error: "That didn't save. Try again." };
+    return { ok: false, error: t("That didn't save. Try again.") };
   }
   // The creator is notified by a trigger (migration 014) rather than from
   // here, so a review always notifies — including one made outside this UI.
@@ -1615,7 +1612,7 @@ export async function getCampaignCandidates(opportunityId: string): Promise<Camp
     const p = (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) as Record<string, unknown>;
     return {
       creator_id: String(r.creator_id),
-      full_name: String(p?.full_name ?? 'Unknown'),
+      full_name: String(p?.full_name ?? t('Unknown')),
       username: String(p?.username ?? ''),
       avatar_url: (p?.avatar_url as string) ?? null,
       niche: (p?.niche as string) ?? null,
@@ -1637,7 +1634,7 @@ export async function getCampaignCandidates(opportunityId: string): Promise<Camp
     if (out.some(c => c.creator_id === creatorId)) continue;
     out.push({
       creator_id: creatorId,
-      full_name: cc.creator_name ?? 'Sourced creator',
+      full_name: cc.creator_name ?? t('Sourced creator'),
       username: cc.creator_username ?? '',
       avatar_url: cc.creator_avatar ?? null,
       niche: cc.creator_niche ?? null,
@@ -1655,14 +1652,14 @@ export interface MutationResult { ok: boolean; error?: string }
 /** Not staff → the database refuses. Said in words a person can act on. */
 function rlsMessage(raw: string): string {
   if (/row-level security|permission denied|violates/i.test(raw)) {
-    return 'The database refused this change because your account is not Signal staff.';
+    return t('The database refused this change because your account is not Signal staff.');
   }
   // A dropped connection arrives as "TypeError: Failed to fetch", which was
   // being rendered verbatim into the UI — caught driving the fee form with
   // the network unreachable. It tells a staff member nothing and reads like
   // the page is broken rather than the connection.
   if (/failed to fetch|networkerror|load failed|fetch failed/i.test(raw)) {
-    return "Couldn't reach the server. Check your connection and try again.";
+    return t("Couldn't reach the server. Check your connection and try again.");
   }
   return raw;
 }
@@ -1817,7 +1814,7 @@ export async function setCampaignCreatorResult(
   const hasMetric = [result.views, result.reach, result.impressions, result.engagements, result.clicks]
     .some(v => v !== undefined && v !== null);
   if (hasMetric && !result.source?.trim()) {
-    return { ok: false, error: 'Say where these numbers came from before saving them.' };
+    return { ok: false, error: t('Say where these numbers came from before saving them.') };
   }
 
   const { error } = await supabase
@@ -1967,7 +1964,7 @@ export async function getCreatorCampaigns(creatorId: string): Promise<CreatorCam
     const o = (Array.isArray(r.opportunities) ? r.opportunities[0] : r.opportunities) as Record<string, unknown>;
     return {
       ...(r as unknown as CampaignCreator),
-      campaign_title:    String(o?.title ?? 'Campaign'),
+      campaign_title:    String(o?.title ?? t('Campaign')),
       // The brief's own words, for "Explain this brief" and the pre-submit
       // check (must include / avoid). Readable by the creator (031 grants).
       description:       (o?.description as string) ?? null,
@@ -2017,7 +2014,7 @@ export async function setBrandVerdict(
 ): Promise<MutationResult> {
   if (!isSupabaseConfigured) return { ok: true };
   if (verdict === 'revision_requested' && !feedback.trim()) {
-    return { ok: false, error: 'Say what needs to change before sending it back.' };
+    return { ok: false, error: t('Say what needs to change before sending it back.') };
   }
   const { error } = await supabase
     .from('content_approvals')
@@ -2208,7 +2205,7 @@ export async function createShareLink(
   label?: string,
   days = 30,
 ): Promise<{ ok: boolean; token?: string; error?: string }> {
-  if (!isSupabaseConfigured) return { ok: false, error: 'Not connected.' };
+  if (!isSupabaseConfigured) return { ok: false, error: t('Not connected.') };
   const { data, error } = await supabase.rpc('create_share_link', {
     p_opportunity_id: opportunityId,
     p_kind: kind,
@@ -2217,10 +2214,10 @@ export async function createShareLink(
   });
   if (error) {
     console.error('[db] createShareLink:', error.message);
-    return { ok: false, error: 'That link could not be created.' };
+    return { ok: false, error: t('That link could not be created.') };
   }
   const row = Array.isArray(data) ? data[0] : data;
-  return row?.token ? { ok: true, token: row.token } : { ok: false, error: 'No token came back.' };
+  return row?.token ? { ok: true, token: row.token } : { ok: false, error: t('No token came back.') };
 }
 
 export async function getShareLinks(opportunityId: string): Promise<ShareLink[]> {
@@ -2360,7 +2357,7 @@ export async function setDealTerms(
   // been sent. Saying so is the whole point — silently doing nothing here is
   // how a fee appears to change and does not.
   if (data !== true) {
-    return { ok: false, error: 'That fee is locked: a payout has already been sent against it.' };
+    return { ok: false, error: t('That fee is locked: a payout has already been sent against it.') };
   }
   return { ok: true };
 }
@@ -2456,7 +2453,7 @@ export async function getPayouts(status?: PayoutStatus): Promise<PayoutWithCreat
   if (error) { console.error('[db] getPayouts:', error.message); return []; }
   return ((data ?? []) as any[]).map(r => ({
     ...r,
-    creator_name: r.creator?.full_name ?? 'Creator',
+    creator_name: r.creator?.full_name ?? t('Creator'),
     campaign_title: r.deal?.opportunities?.title ?? null,
   })) as PayoutWithCreator[];
 }
@@ -2666,7 +2663,7 @@ export async function getCampaignReport(opportunityId: string): Promise<Campaign
   if (!campaign.data) return null;
 
   const creators: CampaignCreatorResult[] = ((rows.data ?? []) as any[]).map(r => ({
-    creator_name: r.profiles?.full_name ?? 'Creator',
+    creator_name: r.profiles?.full_name ?? t('Creator'),
     avatar_url: r.profiles?.avatar_url ?? null,
     live_url: r.live_url ?? null,
     views: r.metric_views, reach: r.metric_reach, impressions: r.metric_impressions,
@@ -2914,12 +2911,12 @@ export async function saveApplication(
     updateErr = retry.error;
   }
   if (updateErr && /confirm_adult/i.test(updateErr.message)) {
-    return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
+    return { ok: false, error: t('Tick the box to confirm you are 18 or over, then submit again.') };
   }
   if (updateErr && /signal_need:|support_other:/i.test(updateErr.message)) {
     return { ok: false, error: /support_other:/i.test(updateErr.message)
-      ? 'You ticked Other — tell us briefly what it is, then submit again.'
-      : 'Tell us the one thing you need most from Signal, then submit again.' };
+      ? t('You ticked Other — tell us briefly what it is, then submit again.')
+      : t('Tell us the one thing you need most from Signal, then submit again.') };
   }
 
   if (!updateErr && updated && updated.length > 0) { if (submit) kickEmail(); return { ok: true }; }
@@ -2958,7 +2955,7 @@ export async function saveApplication(
       '\n  columns sent:', Object.keys(patch).sort().join(', '),
       '\n  if this says "permission denied", the database has not had migration 030/031 yet.');
     if (/confirm_adult/i.test(error.message)) {
-      return { ok: false, error: 'Tick the box to confirm you are 18 or over, then submit again.' };
+      return { ok: false, error: t('Tick the box to confirm you are 18 or over, then submit again.') };
     }
     // A missing required field is the applicant's to fix, and naming it is
     // the difference between a form they can finish and one they cannot.
@@ -2967,17 +2964,17 @@ export async function saveApplication(
     const notNull = error.message.match(/null value in column "([a-z_]+)"/i);
     if (notNull) {
       const FIELD_NAMES: Record<string, string> = {
-        full_name: 'your name', email: 'your email address',
-        display_name: 'the name you go by', country: 'your country',
+        full_name: t('your name'), email: t('your email address'),
+        display_name: t('the name you go by'), country: t('your country'),
       };
       return {
         ok: false,
-        error: `Signal needs ${FIELD_NAMES[notNull[1]] ?? notNull[1].replace(/_/g, ' ')} before this can be saved.`,
+        error: t('Signal needs {what} before this can be saved.', { what: FIELD_NAMES[notNull[1]] ?? notNull[1].replace(/_/g, ' ') }),
       };
     }
     // A duplicate email is the one failure an applicant can act on.
     if (/unique_email_registration|duplicate key/i.test(error.message)) {
-      return { ok: false, error: 'There is already an application with that email address.' };
+      return { ok: false, error: t('There is already an application with that email address.') };
     }
     // NOT rlsMessage. That text — "your account is not Signal staff" — was
     // written for a STAFF action being refused. A creator saving their own
@@ -2999,8 +2996,7 @@ export async function saveApplication(
       if (status === 'approved' || status === 'rejected') {
         return {
           ok: false,
-          error: 'This application has already been decided, so it can no longer be edited. '
-               + 'Reopen it from your application status page to start a fresh one.',
+          error: t('This application has already been decided, so it can no longer be edited. Reopen it from your application status page to start a fresh one.'),
         };
       }
       // SIGNAL_EMAIL, not a tenth hand-typed copy of the address — the one I
@@ -3008,8 +3004,7 @@ export async function saveApplication(
       // help sent people nowhere.
       return {
         ok: false,
-        error: 'Signal could not save that. Nothing you typed has been lost — try once more, '
-             + `and if it happens again tell us at ${SIGNAL_EMAIL} and we will sort it out.`,
+        error: t('Signal could not save that. Nothing you typed has been lost — try once more, and if it happens again tell us at {email} and we will sort it out.', { email: SIGNAL_EMAIL }),
       };
     }
     return { ok: false, error: error.message };
@@ -3127,7 +3122,7 @@ export async function staffDeleteApplication(userId: string): Promise<ReviewResu
 async function staffApi(path: string, body: Record<string, unknown>): Promise<ReviewResult> {
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return { ok: false, reason: 'Sign in again — your session has expired.' };
+    if (!session?.access_token) return { ok: false, reason: t('Sign in again — your session has expired.') };
     const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
@@ -3143,18 +3138,17 @@ async function staffApi(path: string, body: Record<string, unknown>): Promise<Re
     if (!res.ok) {
       if (json.error) return { ok: false, reason: json.error };
       if (res.status === 404) {
-        return { ok: false, reason: 'This version of Signal does not have that feature yet — the site needs redeploying.' };
+        return { ok: false, reason: t('This version of Signal does not have that feature yet — the site needs redeploying.') };
       }
       return {
         ok: false,
-        reason: `The server failed on that (${res.status}) and gave no reason. `
-              + 'Open /api/health in a tab — if "serviceRole" is false, that is the cause.',
+        reason: t('The server failed on that ({status}) and gave no reason. Open /api/health in a tab — if "serviceRole" is false, that is the cause.', { status: res.status }),
       };
     }
     return { ok: true };
   } catch (e) {
     console.error('[db] staffApi:', path, e);
-    return { ok: false, reason: 'Could not reach the server. Check your connection and try again.' };
+    return { ok: false, reason: t('Could not reach the server. Check your connection and try again.') };
   }
 }
 
@@ -3199,7 +3193,7 @@ export async function staffDeleteOrphanApplication(id: string): Promise<ReviewRe
   if (!isSupabaseConfigured) return { ok: true };
   const { data, error } = await supabase.rpc('staff_delete_orphan_application', { p_id: id });
   if (error) { console.error('[db] staffDeleteOrphanApplication:', error.message); return { ok: false, reason: rlsMessage(error.message) }; }
-  return data ? { ok: true } : { ok: false, reason: 'That application was already gone.' };
+  return data ? { ok: true } : { ok: false, reason: t('That application was already gone.') };
 }
 
 /**
@@ -3358,15 +3352,15 @@ export async function claimUsername(handle: string): Promise<{ ok: boolean; hand
 export type Membership = 'network' | 'active' | 'managed';
 
 export const MEMBERSHIP_LABEL: Record<Membership, string> = {
-  network: 'Creator Network',
-  active:  'Active Creator',
-  managed: 'Managed Creator',
+  network: tk('Creator Network'),
+  active:  tk('Active Creator'),
+  managed: tk('Managed Creator'),
 };
 
 export const MEMBERSHIP_BLURB: Record<Membership, string> = {
-  network: 'You are on the books. Opportunities that match you come to you first.',
-  active:  'You are working campaigns with Signal. Rates, rights and payments run through here.',
-  managed: 'You have a manager at Signal. Strategy, editing support and brand targeting are yours to ask for.',
+  network: tk('You are on the books. Opportunities that match you come to you first.'),
+  active:  tk('You are working campaigns with Signal. Rates, rights and payments run through here.'),
+  managed: tk('You have a manager at Signal. Strategy, editing support and brand targeting are yours to ask for.'),
 };
 
 /**
@@ -3472,14 +3466,14 @@ export function flattenDeliverables(campaigns: CreatorCampaignView[]): Deliverab
 
     // A campaign with no itemised brief is still work owed. One row standing
     // for the whole campaign is more honest than leaving it off the list.
-    const parsed: RawDeliverable[] = raw.length > 0 ? raw : [{ label: 'Content', quantity: 1 }];
+    const parsed: RawDeliverable[] = raw.length > 0 ? raw : [{ label: t('Content'), quantity: 1 }];
 
     for (const d of parsed) {
       items.push({
         campaignCreatorId: c.id,
         campaignTitle: c.campaign_title,
         brand: c.campaign_brand,
-        label: String(d.label ?? d.type ?? d.name ?? 'Content'),
+        label: String(d.label ?? d.type ?? d.name ?? t('Content')),
         quantity: Number(d.quantity ?? d.qty ?? 1) || 1,
         dueDate: (d.due ?? d.due_date ?? c.content_deadline ?? c.campaign_deadline) ?? null,
         liveDate: c.live_date ?? null,
@@ -3611,13 +3605,13 @@ export interface GrowthRequest {
 }
 
 export const GROWTH_KINDS: { id: GrowthRequest['kind']; label: string; blurb: string }[] = [
-  { id: 'content_ideas',    label: 'Content ideas',     blurb: 'What to make next, for your niche.' },
-  { id: 'strategy',         label: 'Strategy',          blurb: 'Where to take the account over the next few months.' },
-  { id: 'media_kit_review', label: 'Media kit review',  blurb: 'Someone at Signal reads your kit and says what to change.' },
-  { id: 'editing',          label: 'Editing support',   blurb: 'Help cutting a piece of content.' },
-  { id: 'brand_target',     label: 'A brand you want',  blurb: 'Tell us who to go after for you.' },
-  { id: 'support_fund',     label: 'Creator Support Fund', blurb: 'Apply for help with a cost — kit, travel, production.' },
-  { id: 'other',            label: 'Something else',    blurb: '' },
+  { id: 'content_ideas',    label: tk('Content ideas'),     blurb: tk('What to make next, for your niche.') },
+  { id: 'strategy',         label: tk('Strategy'),          blurb: tk('Where to take the account over the next few months.') },
+  { id: 'media_kit_review', label: tk('Media kit review'),  blurb: tk('Someone at Signal reads your kit and says what to change.') },
+  { id: 'editing',          label: tk('Editing support'),   blurb: tk('Help cutting a piece of content.') },
+  { id: 'brand_target',     label: tk('A brand you want'),  blurb: tk('Tell us who to go after for you.') },
+  { id: 'support_fund',     label: tk('Creator Support Fund'), blurb: tk('Apply for help with a cost — kit, travel, production.') },
+  { id: 'other',            label: tk('Something else'),    blurb: '' },
 ];
 
 /** THROWS on failure, so an empty list means none — see getOpportunities. */
@@ -3630,7 +3624,7 @@ export async function getGrowthRequests(creatorId: string): Promise<GrowthReques
     .order('created_at', { ascending: false });
   if (error) {
     console.error('[db] getGrowthRequests:', error.message);
-    throw new Error('Your requests could not be loaded.');
+    throw new Error(t('Your requests could not be loaded.'));
   }
   return (data ?? []) as GrowthRequest[];
 }

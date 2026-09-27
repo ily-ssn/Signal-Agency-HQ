@@ -9,6 +9,7 @@ import { complete as aiComplete, chainStatus } from './ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './creator-ai.js';
 import { runStaffTask } from './staff-ai.js';
+import { getNews } from './news.js';
 import { applySync, type SyncRow } from './airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
@@ -545,6 +546,20 @@ app.post('/api/ai/creator', aiLimiter, verifyAuth, approvedMember, aiAccountLimi
   } catch (err) {
     console.error('[ai/creator]', task, (err as Error).message);
     return res.json({ ok: false, error: 'The assistant is unavailable right now.' });
+  }
+});
+
+// Spotlight & News (api/news.ts): headlines for a few fixed topics. Signed-in
+// only, and topics come from a fixed list, so this is not an open proxy.
+app.get('/api/news', verifyAuth, async (req, res) => {
+  const topics = String(req.query.topics ?? 'tiktok,instagram,youtube,creator-economy').split(',').map(s => s.trim()).filter(Boolean);
+  try {
+    const items = await getNews(topics);
+    res.set('Cache-Control', 'private, max-age=900');
+    return res.json({ ok: true, items });
+  } catch (err) {
+    console.error('[news]', (err as Error).message);
+    return res.json({ ok: false, items: [] });
   }
 });
 

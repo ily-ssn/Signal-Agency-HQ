@@ -25,6 +25,7 @@ import {
   type CrmRecord,
 } from '../../../lib/crm';
 import { D, S, R, Card, SectionTitle, Pill, Empty, Grid, rise } from '../../shared/dashKit';
+import { t } from '../../../lib/i18n';
 
 interface Props { onNavigate?: (p: AgencyPage, id?: string | null) => void }
 
@@ -91,7 +92,7 @@ export default function CrmPulse({ onNavigate }: Props) {
 
     if (overdue.length) {
       items.push({
-        label: `${overdue.length} follow-up${overdue.length === 1 ? '' : 's'} overdue`,
+        label: overdue.length === 1 ? t('{n} follow-up overdue', { n: overdue.length }) : t('{n} follow-ups overdue', { n: overdue.length }),
         count: overdue.length, page: 'followups', tone: 'late',
       });
     }
@@ -105,7 +106,7 @@ export default function CrmPulse({ onNavigate }: Props) {
     }).length;
     if (adrift) {
       items.push({
-        label: `${adrift} active creator${adrift === 1 ? '' : 's'} with no next action`,
+        label: adrift === 1 ? t('{n} active creator with no next action', { n: adrift }) : t('{n} active creators with no next action', { n: adrift }),
         count: adrift, page: 'crm-creators', tone: 'waiting',
       });
     }
@@ -117,7 +118,7 @@ export default function CrmPulse({ onNavigate }: Props) {
     }).length;
     if (brandsAdrift) {
       items.push({
-        label: `${brandsAdrift} brand${brandsAdrift === 1 ? '' : 's'} in play with no next action`,
+        label: brandsAdrift === 1 ? t('{n} brand in play with no next action', { n: brandsAdrift }) : t('{n} brands in play with no next action', { n: brandsAdrift }),
         count: brandsAdrift, page: 'crm-brands', tone: 'waiting',
       });
     }
@@ -127,7 +128,7 @@ export default function CrmPulse({ onNavigate }: Props) {
       !CREATOR_ARCHIVED.includes(str(r, C.status)) && !str(r, C.email)).length;
     if (noEmail) {
       items.push({
-        label: `${noEmail} creator${noEmail === 1 ? '' : 's'} with no email on file`,
+        label: noEmail === 1 ? t('{n} creator with no email on file', { n: noEmail }) : t('{n} creators with no email on file', { n: noEmail }),
         count: noEmail, page: 'crm-creators', tone: 'waiting',
       });
     }
@@ -149,7 +150,7 @@ export default function CrmPulse({ onNavigate }: Props) {
     return (
       <motion.div variants={rise}>
         <Card>
-          <SectionTitle>The CRM</SectionTitle>
+          <SectionTitle>{t('The CRM')}</SectionTitle>
           <div style={{ display: 'flex', gap: S[3], alignItems: 'flex-start' }}>
             <Plug size={16} strokeWidth={2} aria-hidden style={{ color: D.warn, flexShrink: 0, marginTop: 2 }} />
             <p style={{ fontSize: 13.5, color: D.dim, margin: 0, lineHeight: 1.6 }}>
@@ -169,8 +170,8 @@ export default function CrmPulse({ onNavigate }: Props) {
       {attention.length > 0 && (
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle action="Follow-ups" onAction={() => onNavigate?.('followups')}>
-              Needs attention
+            <SectionTitle action={t('Follow-ups')} onAction={() => onNavigate?.('followups')}>
+              {t('Needs attention')}
             </SectionTitle>
             <div style={{ display: 'grid', gap: S[2] }}>
               {attention.map(a => (
@@ -201,26 +202,26 @@ export default function CrmPulse({ onNavigate }: Props) {
         {/* ── Creators ── */}
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle action="Open" onAction={() => onNavigate?.('crm-creators')}>
+            <SectionTitle action={t('Open')} onAction={() => onNavigate?.('crm-creators')}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                <Users size={15} strokeWidth={2.2} aria-hidden /> Creator pipeline
+                <Users size={15} strokeWidth={2.2} aria-hidden /> {t('Creator pipeline')}
               </span>
             </SectionTitle>
             {creators.length === 0 ? (
-              <Empty title="No creators in the CRM yet"
-                     body="Creators appear here as they are added in Airtable." />
+              <Empty title={t('No creators in the CRM yet')}
+                     body={t('Creators appear here as they are added in Airtable.')} />
             ) : (
               <div style={{
                 display: 'grid', gap: S[4],
                 gridTemplateColumns: 'repeat(auto-fit, minmax(min(110px, 100%), 1fr))',
               }}>
-                <Tally label="On the books" value={active.length}
+                <Tally label={t('On the books')} value={active.length}
                        onOpen={() => onNavigate?.('crm-creators')} />
-                <Tally label="Leads" value={count(creators, C.status, CREATOR_LEAD_STATUSES)} />
-                <Tally label="Interested" value={count(creators, C.status, ['Interested'])} />
-                <Tally label="Onboarded" value={count(creators, C.status, ['Onboarded'])} />
-                <Tally label="Campaign ready" value={count(creators, C.status, ['Campaign Ready'])} />
-                <Tally label="In a campaign" value={count(creators, C.status, ['Active Campaign'])} />
+                <Tally label={t('Leads')} value={count(creators, C.status, CREATOR_LEAD_STATUSES)} />
+                <Tally label={t('Interested')} value={count(creators, C.status, ['Interested'])} />
+                <Tally label={t('Onboarded')} value={count(creators, C.status, ['Onboarded'])} />
+                <Tally label={t('Campaign ready')} value={count(creators, C.status, ['Campaign Ready'])} />
+                <Tally label={t('In a campaign')} value={count(creators, C.status, ['Active Campaign'])} />
               </div>
             )}
           </Card>
@@ -229,25 +230,25 @@ export default function CrmPulse({ onNavigate }: Props) {
         {/* ── Brands ── */}
         <motion.div variants={rise}>
           <Card>
-            <SectionTitle action="Open" onAction={() => onNavigate?.('crm-brands')}>
+            <SectionTitle action={t('Open')} onAction={() => onNavigate?.('crm-brands')}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                <Building2 size={15} strokeWidth={2.2} aria-hidden /> Brand pipeline
+                <Building2 size={15} strokeWidth={2.2} aria-hidden /> {t('Brand pipeline')}
               </span>
             </SectionTitle>
             {brands.length === 0 ? (
-              <Empty title="No brands in the CRM yet"
-                     body="Brands appear here as they are added in Airtable." />
+              <Empty title={t('No brands in the CRM yet')}
+                     body={t('Brands appear here as they are added in Airtable.')} />
             ) : (
               <div style={{
                 display: 'grid', gap: S[4],
                 gridTemplateColumns: 'repeat(auto-fit, minmax(min(110px, 100%), 1fr))',
               }}>
-                <Tally label="Leads" value={count(brands, B.status, BRAND_LEAD_STATUSES)} />
-                <Tally label="Replied" value={count(brands, B.status, ['Replied'])} />
-                <Tally label="Interested" value={count(brands, B.status, ['Interested', 'Call Booked'])} />
-                <Tally label="Opportunity" value={count(brands, B.status, ['Opportunity', 'Proposal', 'Negotiation'])} />
-                <Tally label="Won" value={count(brands, B.status, ['Won', 'Repeat'])} />
-                <Tally label="Active" value={count(brands, B.status, ['Active'])} />
+                <Tally label={t('Leads')} value={count(brands, B.status, BRAND_LEAD_STATUSES)} />
+                <Tally label={t('Replied')} value={count(brands, B.status, ['Replied'])} />
+                <Tally label={t('Interested')} value={count(brands, B.status, ['Interested', 'Call Booked'])} />
+                <Tally label={t('Opportunity')} value={count(brands, B.status, ['Opportunity', 'Proposal', 'Negotiation'])} />
+                <Tally label={t('Won')} value={count(brands, B.status, ['Won', 'Repeat'])} />
+                <Tally label={t('Active')} value={count(brands, B.status, ['Active'])} />
               </div>
             )}
           </Card>
@@ -257,12 +258,12 @@ export default function CrmPulse({ onNavigate }: Props) {
       {/* ── Today ── */}
       <motion.div variants={rise}>
         <Card>
-          <SectionTitle action="All" onAction={() => onNavigate?.('followups')}>
-            Today
+          <SectionTitle action={t('All')} onAction={() => onNavigate?.('followups')}>
+            {t('Today')}
           </SectionTitle>
           {overdue.length === 0 && dueToday.length === 0 ? (
-            <Empty title="Nothing to chase"
-                   body="No follow-up is overdue or due today across creators and brands." />
+            <Empty title={t('Nothing to chase')}
+                   body={t('No follow-up is overdue or due today across creators and brands.')} />
           ) : (
             <div style={{ display: 'grid', gap: S[2] }}>
               {[...overdue.slice(0, 4), ...dueToday.slice(0, 4)].map(f => (
@@ -285,11 +286,11 @@ export default function CrmPulse({ onNavigate }: Props) {
                       display: 'block', fontSize: 12.5, color: D.faint, marginTop: 1,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
-                      {f.action || 'No action written'}
+                      {f.action || t('No action written')}
                     </span>
                   </span>
                   <Pill tone={f.when === 'overdue' ? 'late' : 'waiting'}>
-                    {f.when === 'overdue' ? 'Overdue' : 'Today'}
+                    {f.when === 'overdue' ? t('Overdue') : t('Today')}
                   </Pill>
                 </button>
               ))}

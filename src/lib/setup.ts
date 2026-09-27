@@ -8,6 +8,7 @@
 import type { Profile } from '../types';
 import type { CreatorPage } from './permissions';
 import type { CreatorMetric } from './metrics';
+import { t } from './i18n';
 
 export interface SetupStep { id: string; label: string; hint: string; done: boolean; page: CreatorPage }
 
@@ -27,29 +28,29 @@ export function setupSteps(user: Profile, metrics: CreatorMetric[] | null): Setu
 
   return [
     {
-      id: 'profile', page: 'profile', label: 'Finish your profile',
-      hint: 'A photo, a short bio, your category and where you are.',
+      id: 'profile', page: 'profile', label: t('Finish your profile'),
+      hint: t('A photo, a short bio, your category and where you are.'),
       done: Boolean(user.avatar_url && user.bio && user.niche && user.location
         && (user.instagram_handle || user.tiktok_handle || user.youtube_handle)),
     },
     {
-      id: 'analytics', page: 'profile', label: 'Add your analytics',
-      hint: 'Followers, views and audience for the platforms you post on.',
+      id: 'analytics', page: 'profile', label: t('Add your analytics'),
+      hint: t('Followers, views and audience for the platforms you post on.'),
       done: platformFigures.length >= 2,
     },
     {
-      id: 'verified', page: 'profile', label: 'Get a figure verified',
-      hint: 'Send one screenshot — verified figures carry more weight with brands.',
+      id: 'verified', page: 'profile', label: t('Get a figure verified'),
+      hint: t('Send one screenshot — verified figures carry more weight with brands.'),
       done: (metrics ?? []).some(m => m.status === 'verified'),
     },
     {
-      id: 'rates', page: 'media-kit', label: 'Set your rates',
-      hint: 'Without them your kit says “rates on request”.',
+      id: 'rates', page: 'media-kit', label: t('Set your rates'),
+      hint: t('Without them your kit says “rates on request”.'),
       done: Object.values(rates).some(v => typeof v === 'number' && v > 0),
     },
     {
-      id: 'kit', page: 'media-kit', label: 'Preview or share your media kit',
-      hint: 'See it the way a brand does.',
+      id: 'kit', page: 'media-kit', label: t('Preview or share your media kit'),
+      hint: t('See it the way a brand does.'),
       done: shared,
     },
   ];

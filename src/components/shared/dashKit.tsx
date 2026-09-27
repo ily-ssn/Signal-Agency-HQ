@@ -35,6 +35,7 @@ import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { F, S, R } from './formKit';
 import AliveIcon from './AliveIcon';
+import { t } from '../../lib/i18n';
 
 export { F, S, R };
 
@@ -293,7 +294,7 @@ export function Pill({ children, tone = 'quiet' }: {
  * being a measurement of anything.
  */
 export function WeekBars({
-  data, label = 'Activity', height = 132, format = (n: number) => String(n),
+  data, label = t('Activity'), height = 132, format = (n: number) => String(n),
 }: {
   data: { day: string; value: number }[];
   label?: string;
@@ -347,7 +348,7 @@ export function WeekBars({
                   // the right height and completely transparent.
                   backgroundColor: empty ? 'transparent' : D.accent,
                   backgroundImage: empty
-                    ? 'repeating-linear-gradient(45deg, rgba(244,244,242,0.16) 0 2px, transparent 2px 6px)'
+                    ? 'repeating-linear-gradient(45deg, var(--lt-line-hi, rgba(244,244,242,0.16)) 0 2px, transparent 2px 6px)'
                     : 'none',
                   border: empty ? `1px solid ${D.line}` : 'none',
                   opacity: hover === null || hover === i ? 1 : 0.42,

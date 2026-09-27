@@ -16,6 +16,7 @@
 
 import React from 'react';
 import { Link2Off } from 'lucide-react';
+import { t } from '../../lib/i18n';
 
 export const BRAND_BG = 'var(--bg-base)';
 
@@ -58,7 +59,7 @@ export function BrandPage({ title, subtitle, children }: Props) {
           marginTop: 48, paddingTop: 'var(--s-4)', borderTop: '1px solid var(--border)',
           fontSize: 11.5, color: 'var(--text-faint)', lineHeight: 1.6,
         }}>
-          Shared by Signal. Questions go to{' '}
+          {t('Shared by Signal. Questions go to')}{' '}
           <a href="mailto:shayne@withsignal.agency" style={{ color: 'var(--accent-text)' }}>
             shayne@withsignal.agency
           </a>.
@@ -85,11 +86,10 @@ export function BrandLinkDead() {
       <div style={{ maxWidth: 420, textAlign: 'center' }}>
         <Link2Off size={26} strokeWidth={1.8} aria-hidden style={{ color: 'var(--text-faint)' }} />
         <h1 style={{ fontSize: 19, fontWeight: 700, color: 'var(--text-primary)', margin: '14px 0 0' }}>
-          This link is no longer active
+          {t('This link is no longer active')}
         </h1>
         <p style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text-secondary)', margin: '10px 0 0' }}>
-          Shared links stop working after a while, and can be turned off at any
-          time. Ask whoever sent it for a fresh one, or email{' '}
+          {t('Shared links stop working after a while, and can be turned off at any time. Ask whoever sent it for a fresh one, or email')}{' '}
           <a href="mailto:shayne@withsignal.agency" style={{ color: 'var(--accent-text)' }}>
             shayne@withsignal.agency
           </a>.

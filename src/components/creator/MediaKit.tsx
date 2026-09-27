@@ -11,7 +11,7 @@ import type { Profile, Deal } from '../../types';
 import PlatformLogo from '../shared/PlatformLogo';
 import { TIER_CONFIG, PLATFORM_CONFIG } from '../../types';
 import { Skeleton } from '../shared/ui';
-import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile } from '../../lib/db';
+import { getCreatorPayouts, getMediaKit, saveMediaKit, updateProfile, type MediaKitSettings } from '../../lib/db';
 import { track } from '../../lib/observability';
 import { setupSteps, strength, markKitShared } from '../../lib/setup';
 import { getCreatorMetrics, type CreatorMetric } from '../../lib/metrics';
@@ -54,7 +54,8 @@ function KitStrength({ user }: { user: Profile }) {
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
 import KitLookEditor from './KitLookEditor';
-import { DEFAULT_ACCENT, kitAccent, safePosts, type KitPost } from '../../lib/kitStyle';
+import { t } from '../../lib/i18n';
+import { DEFAULT_LOOK, readKitLook, storeKitLook, kitPrintLook, safePosts, type KitPost, type KitLookSettings } from '../../lib/kitStyle';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
 
 interface Props {
@@ -561,7 +562,7 @@ export default function MediaKit({ user }: Props) {
       if (kit.show?.tiktok    != null) setShowTikTok(kit.show.tiktok);
       if (kit.show?.youtube   != null) setShowYouTube(kit.show.youtube);
       if (kit.brandIds) { brandsChosen.current = true; setVisibleBrandIds(new Set(kit.brandIds)); }
-      if (kit.accent) setAccent(kitAccent(kit.accent).id);
+      setLook(readKitLook(kit, import.meta.env.VITE_SUPABASE_URL as string | undefined));
       if (Array.isArray(kit.posts)) setPosts(kit.posts.slice(0, 6));
     });
     return () => { live = false; };
@@ -569,7 +570,7 @@ export default function MediaKit({ user }: Props) {
 
   // Brand visibility — updated when deals load
   const [visibleBrandIds, setVisibleBrandIds] = useState<Set<string>>(new Set());
-  const [accent, setAccent] = useState<string>(DEFAULT_ACCENT.id);
+  const [look, setLook] = useState<KitLookSettings>({ ...DEFAULT_LOOK });
   const [posts, setPosts] = useState<KitPost[]>([]);
 
   // Share / export UI
@@ -684,19 +685,22 @@ export default function MediaKit({ user }: Props) {
     setPublishing(true);
     setPublishError('');
 
+    // The look rides in the same JSON document (media_kit.accent + .look);
+    // the public page re-validates every field of it (lib/kitStyle).
+    const kitDoc: MediaKitSettings & ReturnType<typeof storeKitLook> = {
+      rates: { base: baseRate, story: storyRate, reel: reelRate, youtube: ytRate },
+      show: { instagram: showInstagram, tiktok: showTikTok, youtube: showYouTube },
+      brandIds: [...visibleBrandIds],
+      ...storeKitLook(look),
+      posts: posts.filter(p => p.url && p.image),
+    };
     const [profileOk, kitOk] = await Promise.all([
       updateProfile(user.id, {
         bio: bio.trim() || null,
         location: location.trim() || null,
         niche: niche.trim() || null,
       }),
-      saveMediaKit(user.id, {
-        rates: { base: baseRate, story: storyRate, reel: reelRate, youtube: ytRate },
-        show: { instagram: showInstagram, tiktok: showTikTok, youtube: showYouTube },
-        brandIds: [...visibleBrandIds],
-        accent,
-        posts: posts.filter(p => p.url && p.image),
-      }),
+      saveMediaKit(user.id, kitDoc),
     ]);
 
     setPublishing(false);
@@ -782,7 +786,7 @@ export default function MediaKit({ user }: Props) {
       rates,
       brands,
       link: typeof window !== 'undefined' ? `${window.location.origin}/kit/${user.username}` : null,
-      accent: kitAccent(accent).hex,
+      look: kitPrintLook(look),
       posts: safePosts(posts, import.meta.env.VITE_SUPABASE_URL as string | undefined).slice(0, 3),
     };
   })();
@@ -1060,7 +1064,22 @@ export default function MediaKit({ user }: Props) {
             </div>
           </div>
 
-          <KitLookEditor userId={user.id} accent={accent} onAccent={setAccent} posts={posts} onPosts={setPosts} />
+          <KitLookEditor userId={user.id} look={look} onLook={setLook} posts={posts} onPosts={setPosts}
+            preview={{
+              name: displayName || user.full_name || '', username: user.username ?? '', niche, bio, location,
+              avatarUrl: user.avatar_url ?? null, bannerUrl: user.banner_url ?? null,
+              handles: {
+                instagram: showInstagram ? user.instagram_handle || undefined : undefined,
+                tiktok: showTikTok ? user.tiktok_handle || undefined : undefined,
+                youtube: showYouTube ? user.youtube_handle || undefined : undefined,
+              },
+              followers: { instagram: igFollowers, tiktok: ttFollowers, youtube: user.youtube_subscribers ?? 0 },
+              engagement: engagementRate,
+              rates: [
+                { label: t('Instagram Reel'), v: reelRate }, { label: t('TikTok video'), v: baseRate },
+                { label: t('Story set'), v: storyRate }, ...(showYouTube ? [{ label: t('YouTube integration'), v: ytRate }] : []),
+              ].filter(r => r.v > 0),
+            }} />
 
           {/* Platforms section */}
           <div

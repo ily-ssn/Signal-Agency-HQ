@@ -1,3 +1,5 @@
+import { tk } from './lib/i18n';
+
 // ── Roles ──────────────────────────────────────────────────────
 export type UserRole = 'owner' | 'admin' | 'ops' | 'creator';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -47,7 +49,7 @@ export interface Profile {
   support_other?: string | null;
   signal_need_updated_at?: string | null;
   /** 057: their own dashboard look. */
-  ui_prefs?: { accent?: string | null; font?: string | null } | null;
+  ui_prefs?: { accent?: string | null; font?: string | null; lang?: string | null } | null;
   website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;
@@ -181,20 +183,20 @@ export type ApplicationStatus =
   | 'draft' | 'pending' | 'under_review' | 'approved' | 'rejected' | 'needs_more_info';
 
 export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
-  draft:           'Draft',
-  pending:         'Submitted',
-  under_review:    'Under review',
-  approved:        'Approved',
-  rejected:        'Declined',
-  needs_more_info: 'More information needed',
+  draft:           tk('Draft'),
+  pending:         tk('Submitted'),
+  under_review:    tk('Under review'),
+  approved:        tk('Approved'),
+  rejected:        tk('Declined'),
+  needs_more_info: tk('More information needed'),
 };
 
 export type CreatorType = 'ugc' | 'influencer' | 'both';
 
 export const CREATOR_TYPE_LABEL: Record<CreatorType, string> = {
-  ugc:        'UGC creator',
-  influencer: 'Influencer',
-  both:       'Both',
+  ugc:        tk('UGC creator'),
+  influencer: tk('Influencer'),
+  both:       tk('Both'),
 };
 
 // ── Brand ─────────────────────────────────────────────────────
@@ -509,29 +511,29 @@ export interface HealthFlag {
 
 // ── XP config ─────────────────────────────────────────────────
 export const XP_LEVELS: Record<XPLevel, { label: string; min: number; max: number; color: string; next?: XPLevel }> = {
-  emerging:    { label: 'Emerging',      min: 0,    max: 499,  color: '#64748b', next: 'rising' },
-  rising:      { label: 'Rising',        min: 500,  max: 1499, color: '#3b82f6', next: 'established' },
-  established: { label: 'Established',   min: 1500, max: 3499, color: '#6366f1', next: 'power' },
-  power:       { label: 'Power Creator', min: 3500, max: 7499, color: '#a78bfa', next: 'icon' },
-  icon:        { label: 'Icon',          min: 7500, max: 99999, color: '#f59e0b' },
+  emerging:    { label: tk('Emerging'),      min: 0,    max: 499,  color: '#64748b', next: 'rising' },
+  rising:      { label: tk('Rising'),        min: 500,  max: 1499, color: '#3b82f6', next: 'established' },
+  established: { label: tk('Established'),   min: 1500, max: 3499, color: '#6366f1', next: 'power' },
+  power:       { label: tk('Power Creator'), min: 3500, max: 7499, color: '#a78bfa', next: 'icon' },
+  icon:        { label: tk('Icon'),          min: 7500, max: 99999, color: '#f59e0b' },
 };
 
 export const TIER_CONFIG: Record<CreatorTier, { label: string; min: string; max: string; color: string; bg: string }> = {
-  nano:  { label: 'Nano',  min: '1K',   max: '10K',  color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
-  micro: { label: 'Micro', min: '10K',  max: '100K', color: '#60a5fa', bg: 'rgba(96,165,250,0.12)'  },
-  macro: { label: 'Macro', min: '100K', max: '1M',   color: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
-  mega:  { label: 'Mega',  min: '1M',   max: '+',    color: '#fbbf24', bg: 'rgba(251,191,36,0.12)'  },
+  nano:  { label: tk('Nano'),  min: '1K',   max: '10K',  color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+  micro: { label: tk('Micro'), min: '10K',  max: '100K', color: '#60a5fa', bg: 'rgba(96,165,250,0.12)'  },
+  macro: { label: tk('Macro'), min: '100K', max: '1M',   color: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
+  mega:  { label: tk('Mega'),  min: '1M',   max: '+',    color: '#fbbf24', bg: 'rgba(251,191,36,0.12)'  },
 };
 
 export const DEAL_STAGES: { key: DealStage; label: string; short: string }[] = [
-  { key: 'prospecting',     label: 'Prospecting',     short: 'Prospect' },
-  { key: 'pitched',         label: 'Pitched',         short: 'Pitched'  },
-  { key: 'negotiating',     label: 'Negotiating',     short: 'Negotiating' },
-  { key: 'contracted',      label: 'Contracted',      short: 'Contracted' },
-  { key: 'brief_delivered', label: 'Brief Delivered', short: 'Briefed'  },
-  { key: 'content_live',    label: 'Content Live',    short: 'Live'     },
-  { key: 'payment_pending', label: 'Payment Pending', short: 'Pending'  },
-  { key: 'closed',          label: 'Closed',          short: 'Closed'   },
+  { key: 'prospecting',     label: tk('Prospecting'),     short: tk('Prospect') },
+  { key: 'pitched',         label: tk('Pitched'),         short: tk('Pitched')  },
+  { key: 'negotiating',     label: tk('Negotiating'),     short: tk('Negotiating') },
+  { key: 'contracted',      label: tk('Contracted'),      short: tk('Contracted') },
+  { key: 'brief_delivered', label: tk('Brief Delivered'), short: tk('Briefed')  },
+  { key: 'content_live',    label: tk('Content Live'),    short: tk('Live')     },
+  { key: 'payment_pending', label: tk('Payment Pending'), short: tk('Pending')  },
+  { key: 'closed',          label: tk('Closed'),          short: tk('Closed')   },
 ];
 
 export const PLATFORM_CONFIG = {
@@ -542,7 +544,7 @@ export const PLATFORM_CONFIG = {
   twitter:   { label: 'X',         color: '#ffffff', bg: '#000000' },
   threads:   { label: 'Threads',   color: '#ffffff', bg: '#000000' },
   linkedin:  { label: 'LinkedIn',  color: '#0A66C2', bg: '#0a66c2' },
-  multi:     { label: 'Multi',     color: '#6366f1', bg: 'linear-gradient(135deg,#6366f1,#ec4899)' },
+  multi:     { label: tk('Multi'),     color: '#6366f1', bg: 'linear-gradient(135deg,#6366f1,#ec4899)' },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -567,16 +569,16 @@ export const CAMPAIGN_STAGE_ORDER: CampaignStage[] = [
 ];
 
 export const CAMPAIGN_STAGE_LABEL: Record<CampaignStage, string> = {
-  brief:      'Brief',
-  matching:   'Matching',
-  selection:  'Creator selection',
-  production: 'In production',
-  review:     'Review',
-  approved:   'Approved',
-  live:       'Live',
-  reporting:  'Reporting',
-  complete:   'Complete',
-  cancelled:  'Cancelled',
+  brief:      tk('Brief'),
+  matching:   tk('Matching'),
+  selection:  tk('Creator selection'),
+  production: tk('In production'),
+  review:     tk('Review'),
+  approved:   tk('Approved'),
+  live:       tk('Live'),
+  reporting:  tk('Reporting'),
+  complete:   tk('Complete'),
+  cancelled:  tk('Cancelled'),
 };
 
 /** Where a creator sits with Signal. Never deleted — moved to `inactive`. */
@@ -585,12 +587,12 @@ export type SignalStage =
   | 'recurring' | 'core' | 'inactive';
 
 export const SIGNAL_STAGE_LABEL: Record<SignalStage, string> = {
-  research_pool:      'Research pool',
-  campaign_candidate: 'Campaign candidate',
-  trial:              'Trial',
-  recurring:          'Recurring',
-  core:               'Core roster',
-  inactive:           'Inactive',
+  research_pool:      tk('Research pool'),
+  campaign_candidate: tk('Campaign candidate'),
+  trial:              tk('Trial'),
+  recurring:          tk('Recurring'),
+  core:               tk('Core roster'),
+  inactive:           tk('Inactive'),
 };
 
 export type CampaignCreatorState =
@@ -609,13 +611,13 @@ export type PaymentState =
   | 'paid' | 'overdue' | 'cancelled';
 
 export const PAYMENT_STATE_LABEL: Record<PaymentState, string> = {
-  estimated:  'Estimated',
-  pending:    'Pending',
-  invoiced:   'Invoiced',
-  processing: 'Processing',
-  paid:       'Paid',
-  overdue:    'Overdue',
-  cancelled:  'Cancelled',
+  estimated:  tk('Estimated'),
+  pending:    tk('Pending'),
+  invoiced:   tk('Invoiced'),
+  processing: tk('Processing'),
+  paid:       tk('Paid'),
+  overdue:    tk('Overdue'),
+  cancelled:  tk('Cancelled'),
 };
 
 /** Only these mean money has actually arrived. */

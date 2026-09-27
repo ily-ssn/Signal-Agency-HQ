@@ -12,6 +12,7 @@
  * so the list cannot drift from reality.
  */
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { t, tk } from './i18n';
 
 export type CalKind = 'campaign' | 'content_due' | 'goes_live' | 'slot_booked' | 'slot_planned' | 'proposal' | 'payout_due' | 'crm';
 
@@ -29,15 +30,15 @@ export interface CalEvent {
 }
 
 export const KIND_LABEL: Record<CalKind, string> = {
-  campaign: 'On campaign', content_due: 'Content due', goes_live: 'Goes live',
-  slot_booked: 'Booked slot', slot_planned: 'Open slot', proposal: 'Proposed deadline',
-  payout_due: 'Payout due', crm: 'CRM follow-up',
+  campaign: tk('On campaign'), content_due: tk('Content due'), goes_live: tk('Goes live'),
+  slot_booked: tk('Booked slot'), slot_planned: tk('Open slot'), proposal: tk('Proposed deadline'),
+  payout_due: tk('Payout due'), crm: tk('CRM follow-up'),
 };
 
 /** One colour per kind, from the palette — so a glance at a month reads. */
 export const KIND_COLOR: Record<CalKind, string> = {
-  campaign: 'var(--accent)', content_due: 'var(--warning)', goes_live: 'var(--success)',
-  slot_booked: 'var(--accent)', slot_planned: 'var(--text-faint)', proposal: 'var(--text-secondary)',
+  campaign: 'var(--lt-accent-mark, var(--accent))', content_due: 'var(--warning)', goes_live: 'var(--success)',
+  slot_booked: 'var(--lt-accent-mark, var(--accent))', slot_planned: 'var(--text-faint)', proposal: 'var(--text-secondary)',
   payout_due: 'var(--text-secondary)', crm: 'var(--text-faint)',
 };
 
@@ -81,7 +82,7 @@ export function byDay(events: CalEvent[], from: string, to: string): Map<string,
 export async function getCalendar(from: string, to: string, creatorId?: string | null): Promise<CalEvent[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase.rpc('signal_calendar', { p_from: from, p_to: to, p_creator: creatorId ?? null });
-  if (error) { console.error('[calendar] signal_calendar:', error.message); throw new Error('The calendar did not load.'); }
+  if (error) { console.error('[calendar] signal_calendar:', error.message); throw new Error(t('The calendar did not load.')); }
   return (data ?? []) as CalEvent[];
 }
 
@@ -148,24 +149,24 @@ export function buildToday(i: TodayInput): TodayItem[] {
     const who = i.staff ? e.creator_name : null;
     if (e.kind === 'content_due' && e.detail === 'Content due') {
       const w = whenOf(e.starts_on); if (!w) continue;
-      out.push({ key: `due:${e.ref_id}`, text: `${w === 'soon' ? 'Content due tomorrow' : w === 'today' ? 'Content due today' : 'Content overdue'}: ${e.title}`, who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
+      out.push({ key: `due:${e.ref_id}`, text: w === 'soon' ? t('Content due tomorrow: {title}', { title: e.title }) : w === 'today' ? t('Content due today: {title}', { title: e.title }) : t('Content overdue: {title}', { title: e.title }), who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
     } else if (e.kind === 'goes_live') {
       const w = whenOf(e.starts_on); if (!w || w === 'overdue') continue;
-      out.push({ key: `live:${e.ref_id}`, text: `${w === 'today' ? 'Goes live today' : 'Goes live tomorrow'}: ${e.title}`, who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
+      out.push({ key: `live:${e.ref_id}`, text: w === 'today' ? t('Goes live today: {title}', { title: e.title }) : t('Goes live tomorrow: {title}', { title: e.title }), who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
     } else if (e.kind === 'slot_booked') {
       const w = whenOf(e.starts_on); if (!w || w === 'overdue') continue;
-      out.push({ key: `slot:${e.ref_id}`, text: `${w === 'today' ? 'Post today' : 'Post tomorrow'}: ${e.title}`, who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
+      out.push({ key: `slot:${e.ref_id}`, text: w === 'today' ? t('Post today: {title}', { title: e.title }) : t('Post tomorrow: {title}', { title: e.title }), who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
     } else if (e.kind === 'proposal') {
       const w = whenOf(e.starts_on); if (!w || w === 'overdue') continue;
-      out.push({ key: `prop:${e.ref_id}`, text: `Deal deadline ${w === 'today' ? 'today' : 'tomorrow'}, not agreed yet: ${e.title}`, who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
+      out.push({ key: `prop:${e.ref_id}`, text: w === 'today' ? t('Deal deadline today, not agreed yet: {title}', { title: e.title }) : t('Deal deadline tomorrow, not agreed yet: {title}', { title: e.title }), who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
     } else if (e.kind === 'payout_due' && i.staff) {
       const w = whenOf(e.starts_on); if (!w) continue;
-      out.push({ key: `pay:${e.ref_id}`, text: w === 'overdue' ? 'Payout overdue' : w === 'today' ? 'Payout due today' : 'Payout due tomorrow', who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
+      out.push({ key: `pay:${e.ref_id}`, text: w === 'overdue' ? t('Payout overdue') : w === 'today' ? t('Payout due today') : t('Payout due tomorrow'), who, when: w, date: e.starts_on, page: e.page, id: e.ref_id });
     }
   }
-  for (const r of i.revisions ?? []) out.push({ key: `rev:${r.id}`, text: `Changes requested: ${r.campaign}`, when: 'today', page: 'content', id: r.id });
-  for (const d of i.dealsWaiting ?? []) out.push({ key: `deal:${d.id}`, text: `A brand is waiting on your reply: ${d.title}`, when: 'today', page: 'proposals', id: d.id });
-  for (const s of i.toMeasure ?? []) out.push({ key: `measure:${s.id}`, text: `Add the views for “${s.concept}”`, when: 'today', page: 'slots', id: s.id });
+  for (const r of i.revisions ?? []) out.push({ key: `rev:${r.id}`, text: t('Changes requested: {campaign}', { campaign: r.campaign }), when: 'today', page: 'content', id: r.id });
+  for (const d of i.dealsWaiting ?? []) out.push({ key: `deal:${d.id}`, text: t('A brand is waiting on your reply: {title}', { title: d.title }), when: 'today', page: 'proposals', id: d.id });
+  for (const s of i.toMeasure ?? []) out.push({ key: `measure:${s.id}`, text: t('Add the views for “{concept}”', { concept: s.concept }), when: 'today', page: 'slots', id: s.id });
 
   const rank = { overdue: 0, today: 1, soon: 2 } as const;
   const seen = new Set<string>();

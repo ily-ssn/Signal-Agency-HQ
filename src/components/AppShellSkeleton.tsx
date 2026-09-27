@@ -14,6 +14,7 @@
 import React from 'react';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS, AGENCY_NAV } from '../lib/permissions';
 import type { SessionHint } from '../lib/sessionCache';
+import { t } from '../lib/i18n';
 
 function Bar({ w, h = 10, r = 6, style }: { w: number | string; h?: number; r?: number; style?: React.CSSProperties }) {
   return (
@@ -57,7 +58,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
       style={{ background: 'var(--bg-base)' }}
       role="status"
       aria-live="polite"
-      aria-label="Loading your workspace"
+      aria-label={t('Loading your workspace')}
     >
       {/* Sidebar — same geometry as the live layout (w-60, 10px inset, r20) */}
       <aside
@@ -91,7 +92,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
             <div key={item.id} className="flex items-center gap-3" style={{ height: 38, padding: '0 10px' }}>
               <Bar w={16} h={16} r={5} />
               <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--text-faint)' }}>
-                {item.label}
+                {t(item.label)}
               </span>
             </div>
           ))}
@@ -167,7 +168,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
         </div>
       </div>
 
-      <span className="sr-only">Loading your workspace…</span>
+      <span className="sr-only">{t('Loading your workspace…')}</span>
     </div>
   );
 }

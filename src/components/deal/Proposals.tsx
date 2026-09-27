@@ -13,6 +13,7 @@ import DealCardView, { type ActiveCampaign } from './DealCardView';
 import { getCreatorCampaigns } from '../../lib/db';
 import { toast } from '../shared/Toaster';
 import AliveIcon from '../shared/AliveIcon';
+import { t } from '../../lib/i18n';
 
 export default function Proposals({ viewer, openId, creatorId }: { viewer: 'creator' | 'signal'; openId?: string | null; creatorId?: string }) {
   const [cards, setCards] = useState<DealCard[] | null>(null);
@@ -39,12 +40,12 @@ export default function Proposals({ viewer, openId, creatorId }: { viewer: 'crea
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 96 }}>
       <header style={{ marginBottom: 20 }}>
         <h1 className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>
-          Proposals
+          {t('Proposals')}
         </h1>
         <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', maxWidth: '62ch', lineHeight: 1.6 }}>
           {viewer === 'creator'
-            ? 'Brands who want to work with you, with the terms on one card. Accept, change any term, or decline — no email threads.'
-            : 'Every Deal Card on the roster. You can respond on a creator’s behalf; it is recorded as Signal.'}
+            ? t('Brands who want to work with you, with the terms on one card. Accept, change any term, or decline — no email threads.')
+            : t('Every Deal Card on the roster. You can respond on a creator’s behalf; it is recorded as Signal.')}
         </p>
       </header>
 
@@ -52,9 +53,9 @@ export default function Proposals({ viewer, openId, creatorId }: { viewer: 'crea
       {cards?.length === 0 && (
         <div style={{ padding: '48px 20px', textAlign: 'center', border: '1px solid var(--border)', borderRadius: 20, color: 'var(--text-secondary)' }}>
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Inbox size={26} aria-hidden style={{ color: 'var(--text-faint)' }} />} /></span>
-          <p style={{ margin: '10px 0 4px', fontWeight: 700, color: 'var(--text-primary)' }}>No proposals yet</p>
+          <p style={{ margin: '10px 0 4px', fontWeight: 700, color: 'var(--text-primary)' }}>{t('No proposals yet')}</p>
           <p style={{ margin: 0, fontSize: 13.5 }}>
-            {viewer === 'creator' ? 'Brands start one from the “Start a partnership” button on your media kit. Share your kit link to get the first.' : 'Brands start them from creators’ media kits.'}
+            {viewer === 'creator' ? t('Brands start one from the “Start a partnership” button on your media kit. Share your kit link to get the first.') : t('Brands start them from creators’ media kits.')}
           </p>
         </div>
       )}
@@ -93,7 +94,7 @@ export default function Proposals({ viewer, openId, creatorId }: { viewer: 'crea
               onRespond={async (action, terms, note) => {
                 const next = await respondDealCard(card.id, card.version, action, terms, note);
                 setCards(prev => (prev ?? []).map(x => (x.id === next.id ? { ...x, ...next, brand_email: x.brand_email } : x)));
-                toast(action === 'accept' ? 'Agreed — it’s now a campaign' : action === 'counter' ? 'Counter sent' : 'Proposal declined');
+                toast(action === 'accept' ? t('Agreed — it’s now a campaign') : action === 'counter' ? t('Counter sent') : t('Proposal declined'));
                 queuesChanged();
               }} />
           )}

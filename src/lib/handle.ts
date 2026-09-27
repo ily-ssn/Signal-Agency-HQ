@@ -25,6 +25,8 @@
  * assigned is one they will never use.
  */
 
+import { t } from './i18n';
+
 /** Things nobody may claim, because the URL space is shared with them. */
 export const RESERVED_HANDLES = new Set([
   'admin', 'administrator', 'api', 'app', 'apps', 'auth', 'billing', 'blog',
@@ -70,15 +72,15 @@ export type HandleCheck = { ok: true; handle: string } | HandleProblem;
 export function checkHandle(input: string | null | undefined): HandleCheck {
   const handle = slugifyHandle(input);
 
-  if (!handle) return { ok: false, reason: 'Pick a handle — letters and numbers.' };
+  if (!handle) return { ok: false, reason: t('Pick a handle — letters and numbers.') };
   if (handle.length < HANDLE_MIN) {
-    return { ok: false, reason: `A handle needs at least ${HANDLE_MIN} characters.` };
+    return { ok: false, reason: t('A handle needs at least {n} characters.', { n: HANDLE_MIN }) };
   }
   if (handle.length > HANDLE_MAX) {
-    return { ok: false, reason: `Keep it under ${HANDLE_MAX} characters.` };
+    return { ok: false, reason: t('Keep it under {n} characters.', { n: HANDLE_MAX }) };
   }
   if (RESERVED_HANDLES.has(handle)) {
-    return { ok: false, reason: 'That one is reserved by Signal. Try another.' };
+    return { ok: false, reason: t('That one is reserved by Signal. Try another.') };
   }
   if (/^\d+$/.test(handle)) {
     return { ok: false, reason: 'A handle needs some letters in it.' };

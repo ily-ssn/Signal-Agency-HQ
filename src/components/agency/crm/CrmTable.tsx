@@ -22,6 +22,7 @@ import { motion } from 'motion/react';
 import { Search, X, RefreshCw, ChevronLeft, ChevronRight, Inbox, AlertCircle } from 'lucide-react';
 import { F, S, R } from '../../shared/formKit';
 import { diagnoseCrm, explainDiagnosis, type CrmRecord } from '../../../lib/crm';
+import { t } from '../../../lib/i18n';
 
 /**
  * "Why?" on a CRM failure.
@@ -54,7 +55,7 @@ function WhyPanel() {
             fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
           }}
         >
-          {busy ? 'Checking\u2026' : 'Why?'}
+          {busy ? t('Checking\u2026') : t('Why?')}
         </button>
       ) : (
         <div style={{
@@ -192,7 +193,7 @@ export default function CrmTable(p: Props) {
               display: 'inline-flex', alignItems: 'center', gap: 7,
             }}
           >
-            <RefreshCw size={14} strokeWidth={2} aria-hidden /> Refresh
+            <RefreshCw size={14} strokeWidth={2} aria-hidden /> {t('Refresh')}
           </button>
         </div>
       </header>
@@ -233,7 +234,7 @@ export default function CrmTable(p: Props) {
           <input
             value={p.search}
             onChange={e => p.onSearch(e.target.value)}
-            placeholder={p.searchPlaceholder ?? 'Search…'}
+            placeholder={p.searchPlaceholder ?? t('Search…')}
             style={{
               width: '100%', height: 38, borderRadius: R.pill, background: F.raised,
               border: `1px solid ${F.line}`, color: F.text, fontSize: 13.5,
@@ -246,7 +247,7 @@ export default function CrmTable(p: Props) {
           {p.search && (
             <button
               onClick={() => p.onSearch('')}
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               style={{
                 position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
                 background: 'none', border: 'none', cursor: 'pointer', color: F.faint,
@@ -271,7 +272,7 @@ export default function CrmTable(p: Props) {
             }}
           >
             <option value="">{f.label}</option>
-            {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+            {f.options.map(o => <option key={o} value={o}>{t(o)}</option>)}
           </select>
         ))}
 
@@ -284,7 +285,7 @@ export default function CrmTable(p: Props) {
               fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
             }}
           >
-            Clear {activeFilters}
+            {t('Clear {n}', { n: activeFilters })}
           </button>
         )}
       </Control>
@@ -312,7 +313,7 @@ export default function CrmTable(p: Props) {
                 fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
               }}
             >
-              Try again
+              {t('Try again')}
             </button>
             {/* Trying again does not help when the cause is a token scope. */}
             <WhyPanel />
@@ -329,11 +330,11 @@ export default function CrmTable(p: Props) {
           }}>
             <Inbox size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />
             <p style={{ fontSize: 14.5, fontWeight: 600, color: F.dim, margin: `${S[2]}px 0 0` }}>
-              {p.emptyTitle ?? 'Nothing here'}
+              {p.emptyTitle ?? t('Nothing here')}
             </p>
             <p style={{ fontSize: 13, color: F.faint, margin: `${S[1]}px 0 0`,
                         lineHeight: 1.6, maxWidth: '44ch', marginInline: 'auto' }}>
-              {p.emptyBody ?? 'Nothing matches what you have asked for.'}
+              {p.emptyBody ?? t('Nothing matches what you have asked for.')}
             </p>
           </div>
         ) : stacked ? (
@@ -444,7 +445,7 @@ export default function CrmTable(p: Props) {
               display: 'inline-flex', alignItems: 'center', gap: 5,
             }}
           >
-            <ChevronLeft size={14} aria-hidden /> Previous
+            <ChevronLeft size={14} aria-hidden /> {t('Previous')}
           </button>
           <button
             onClick={p.onNext} disabled={!p.hasNext}
@@ -456,7 +457,7 @@ export default function CrmTable(p: Props) {
               display: 'inline-flex', alignItems: 'center', gap: 5,
             }}
           >
-            Next <ChevronRight size={14} aria-hidden />
+            {t('Next')} <ChevronRight size={14} aria-hidden />
           </button>
         </div>
       )}
@@ -498,8 +499,8 @@ export function DueCell({ iso }: { iso: string }) {
   const days = Math.round((due.getTime() - today.getTime()) / 86_400_000);
   const label = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-  if (days < 0) return <Chip tone="late">{Math.abs(days)}d overdue</Chip>;
-  if (days === 0) return <Chip tone="late">Today</Chip>;
+  if (days < 0) return <Chip tone="late">{t('{n}d overdue', { n: Math.abs(days) })}</Chip>;
+  if (days === 0) return <Chip tone="late">{t('Today')}</Chip>;
   if (days <= 3) return <Chip tone="waiting">{label}</Chip>;
   return <span style={{ color: F.dim }}>{label}</span>;
 }

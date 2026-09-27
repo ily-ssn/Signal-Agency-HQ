@@ -1,4 +1,5 @@
 import type { Profile, UserRole } from '../types';
+import { tk } from './i18n';
 
 export const isOwner   = (u: Profile | null): boolean => u?.role === 'owner';
 export const isAdmin   = (u: Profile | null): boolean => u?.role === 'admin';
@@ -29,7 +30,7 @@ export type AgencyPage =
   // Signal Management — the Airtable CRM
   | 'crm-creators' | 'crm-brands' | 'crm-candidates' | 'crm-campaigns'
   | 'crm-deals' | 'crm-finance' | 'crm-applications'
-  | 'followups' | 'calendar' | 'schedule' | 'playbook';
+  | 'followups' | 'calendar' | 'schedule' | 'playbook' | 'team-chat' | 'news';
 
 export const isPending  = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'pending';
 export const isRejected = (u: { approval_status?: string } | null): boolean => u?.approval_status === 'rejected';
@@ -46,7 +47,7 @@ export const isApproved = (u: { approval_status?: string } | null): boolean =>
 export type CreatorPage =
   | 'home' | 'opportunities' | 'proposals' | 'slots' | 'deals' | 'content' | 'earnings'
   | 'performance' | 'media-kit' | 'profile' | 'growth'
-  | 'notifications' | 'support' | 'settings' | 'schedule';
+  | 'notifications' | 'support' | 'settings' | 'schedule' | 'news';
 
 /**
  * Signal Management, grouped the way the team actually works.
@@ -63,43 +64,45 @@ export type CreatorPage =
  * screen is backed by.
  */
 export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string; system?: 'airtable' }> = [
-  { id: 'overview',        label: 'Overview',         section: 'Overview' },
-  { id: 'playbook',        label: 'Playbook'          },
+  { id: 'overview',        label: tk('Overview'),         section: tk('Overview') },
+  { id: 'playbook',        label: tk('Playbook')          },
+  { id: 'news',            label: tk('News')          },
 
   // What is waiting on a person, in the order it goes cold.
-  { id: 'registrations',   label: 'Applications',     section: 'Inbox' },
-  { id: 'deal-cards',      label: 'Proposals'         },
-  { id: 'approval',        label: 'Content Approval'  },
-  { id: 'comms',           label: 'Messages'          },
-  { id: 'growth-inbox',    label: 'Growth Requests'   },
+  { id: 'registrations',   label: tk('Applications'),     section: tk('Inbox') },
+  { id: 'deal-cards',      label: tk('Proposals')         },
+  { id: 'approval',        label: tk('Content Approval')  },
+  { id: 'comms',           label: tk('Messages')          },
+  { id: 'team-chat',       label: tk('Team chat')          },
+  { id: 'growth-inbox',    label: tk('Growth Requests')   },
 
   // Signal's own records: accounts, live campaigns and money.
-  { id: 'roster',          label: 'Roster',           section: 'Signal' },
-  { id: 'campaigns',       label: 'Campaign Workspace' },
-  { id: 'schedule',        label: 'Calendar'          },
-  { id: 'slot-inventory',  label: 'Slot Inventory'    },
-  { id: 'payouts',         label: 'Payouts'           },
-  { id: 'invoices',        label: 'Invoices'          },
+  { id: 'roster',          label: tk('Roster'),           section: tk('Signal') },
+  { id: 'campaigns',       label: tk('Campaign Workspace') },
+  { id: 'schedule',        label: tk('Calendar')          },
+  { id: 'slot-inventory',  label: tk('Slot Inventory')    },
+  { id: 'payouts',         label: tk('Payouts')           },
+  { id: 'invoices',        label: tk('Invoices')          },
 
   // The Airtable CRM. Its own section, and marked as Airtable wherever a
   // page title or search result names it, so nobody edits one system
   // believing it is the other.
-  { id: 'crm-creators',    label: 'Creators',         section: 'Airtable CRM', system: 'airtable' },
-  { id: 'crm-brands',      label: 'Brands',           system: 'airtable' },
-  { id: 'crm-candidates',  label: 'Candidates',       system: 'airtable' },
-  { id: 'crm-campaigns',   label: 'Campaigns',        system: 'airtable' },
-  { id: 'crm-deals',       label: 'Deals',            system: 'airtable' },
-  { id: 'crm-finance',     label: 'Finance',          system: 'airtable' },
-  { id: 'followups',       label: 'Follow-ups',       system: 'airtable' },
-  { id: 'calendar',        label: 'CRM calendar',     system: 'airtable' },
+  { id: 'crm-creators',    label: tk('Creators'),         section: tk('Airtable CRM'), system: 'airtable' },
+  { id: 'crm-brands',      label: tk('Brands'),           system: 'airtable' },
+  { id: 'crm-candidates',  label: tk('Candidates'),       system: 'airtable' },
+  { id: 'crm-campaigns',   label: tk('Campaigns'),        system: 'airtable' },
+  { id: 'crm-deals',       label: tk('Deals'),            system: 'airtable' },
+  { id: 'crm-finance',     label: tk('Finance'),          system: 'airtable' },
+  { id: 'followups',       label: tk('Follow-ups'),       system: 'airtable' },
+  { id: 'calendar',        label: tk('CRM calendar'),     system: 'airtable' },
 
-  { id: 'email',           label: 'Email',            section: 'Studio' },
-  { id: 'documents',       label: 'Documents'         },
+  { id: 'email',           label: tk('Email'),            section: tk('Studio') },
+  { id: 'documents',       label: tk('Documents')         },
 
-  { id: 'team',            label: 'Team',             section: 'System' },
-  { id: 'my-profile',      label: 'My profile'        },
-  { id: 'security',        label: 'Security'          },
-  { id: 'bugs',            label: 'Bugs & Errors'     },
+  { id: 'team',            label: tk('Team'),             section: tk('System') },
+  { id: 'my-profile',      label: tk('My profile')        },
+  { id: 'security',        label: tk('Security')          },
+  { id: 'bugs',            label: tk('Bugs & Errors')     },
 ];
 
 /**
@@ -119,21 +122,22 @@ export const AGENCY_NAV: Array<{ id: AgencyPage; label: string; section?: string
  * than it returned.
  */
 export const CREATOR_NAV: Array<{ id: CreatorPage; label: string; section?: string }> = [
-  { id: 'home',          label: 'Home',          section: 'Overview' },
-  { id: 'opportunities', label: 'Opportunities', section: 'Work'     },
-  { id: 'proposals',     label: 'Proposals'                          },
-  { id: 'schedule',      label: 'Calendar'                           },
-  { id: 'slots',         label: 'Slots'                              },
-  { id: 'deals',         label: 'Campaigns'                          },
-  { id: 'content',       label: 'Content'                            },
-  { id: 'earnings',      label: 'Money'                              },
-  { id: 'performance',   label: 'Performance'                        },
-  { id: 'media-kit',     label: 'Media Kit',     section: 'You'      },
-  { id: 'profile',       label: 'Profile'                            },
-  { id: 'growth',        label: 'Growth'                             },
-  { id: 'notifications', label: 'Notifications', section: 'Account'  },
-  { id: 'support',       label: 'Support'                            },
-  { id: 'settings',      label: 'Settings'                           },
+  { id: 'home',          label: tk('Home'),          section: tk('Overview') },
+  { id: 'opportunities', label: tk('Opportunities'), section: tk('Work')     },
+  { id: 'proposals',     label: tk('Proposals')                          },
+  { id: 'schedule',      label: tk('Calendar')                           },
+  { id: 'slots',         label: tk('Slots')                              },
+  { id: 'deals',         label: tk('Campaigns')                          },
+  { id: 'content',       label: tk('Content')                            },
+  { id: 'earnings',      label: tk('Money')                              },
+  { id: 'performance',   label: tk('Performance')                        },
+  { id: 'news',          label: tk('News')                        },
+  { id: 'media-kit',     label: tk('Media Kit'),     section: tk('You')      },
+  { id: 'profile',       label: tk('Profile')                            },
+  { id: 'growth',        label: tk('Growth')                             },
+  { id: 'notifications', label: tk('Notifications'), section: tk('Account')  },
+  { id: 'support',       label: tk('Support')                            },
+  { id: 'settings',      label: tk('Settings')                           },
 ];
 
 // Nav items always visible in the creator sidebar; the rest sit behind "More".

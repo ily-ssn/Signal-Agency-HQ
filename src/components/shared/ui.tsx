@@ -17,6 +17,7 @@ import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import AliveIcon from './AliveIcon';
+import { t } from '../../lib/i18n';
 
 // Matches --ease-out in index.css. Duplicated as an array because motion
 // takes cubic-bezier control points, not a CSS custom property.
@@ -157,7 +158,7 @@ export function Skeleton({
 export function PageSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{t('Loading')}</span>
       <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
         {Array.from({ length: rows }, (_, i) => (
           <Card key={i} style={{ padding: 'var(--s-4)' }}>

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import manifest from '../../../public/brand/generated/manifest.json';
+import { t, tk } from '../../lib/i18n';
 
 /**
  * Signal — editorial photography.
@@ -64,34 +65,34 @@ export type EditorialAsset =
  */
 const ALT: Record<EditorialAsset, string> = {
   'basketball-circle':
-    'Creators lying in a circle around a basketball on an outdoor court, photographed from above.',
-  'cap-portrait': 'A creator in a Signal cap and sunglasses, pulling a face for the camera.',
-  'city-duo': 'Two creators in streetwear on a city pavement at dusk.',
-  'creator-desk': 'A creator at a desk in lamplight, a camera and notes in front of him.',
+    tk('Creators lying in a circle around a basketball on an outdoor court, photographed from above.'),
+  'cap-portrait': tk('A creator in a Signal cap and sunglasses, pulling a face for the camera.'),
+  'city-duo': tk('Two creators in streetwear on a city pavement at dusk.'),
+  'creator-desk': tk('A creator at a desk in lamplight, a camera and notes in front of him.'),
   'creator-laptop':
-    'A creator working on a laptop, propped on a bed with prints on the wall behind.',
-  'creator-mic': 'A creator recording at a microphone, laptop and drink beside her.',
-  'friends-selfie': 'A group of friends crowding into a selfie outdoors.',
-  'golf-editorial': 'A creator lying on a putting green, eye-level with the ball at the hole.',
+    tk('A creator working on a laptop, propped on a bed with prints on the wall behind.'),
+  'creator-mic': tk('A creator recording at a microphone, laptop and drink beside her.'),
+  'friends-selfie': tk('A group of friends crowding into a selfie outdoors.'),
+  'golf-editorial': tk('A creator lying on a putting green, eye-level with the ball at the hole.'),
   'office-editorial':
-    'A woman in a tailored suit carrying binders and paperwork against a plain backdrop.',
+    tk('A woman in a tailored suit carrying binders and paperwork against a plain backdrop.'),
   // Product stills for a fictional label. Described as what they are; never
   // as a Signal client or a completed campaign.
-  'brand-label': 'A woven brand label stitched inside the collar of a dark garment.',
-  'brand-zip': 'A metal zip pull on pale woven outerwear, shot close.',
-  'brand-spill': 'An iced coffee cup knocked over on asphalt, the spill fanning out.',
-  'jersey-duo': 'Two models in sports jerseys against a plain studio backdrop.',
-  'mirror-group': 'Four creators photographing themselves in a mirror.',
-  'podcast-portrait': 'A creator seated on a sofa beside a podcast microphone.',
-  'podcast-relaxed': 'A creator relaxing on a sofa during a podcast recording.',
+  'brand-label': tk('A woven brand label stitched inside the collar of a dark garment.'),
+  'brand-zip': tk('A metal zip pull on pale woven outerwear, shot close.'),
+  'brand-spill': tk('An iced coffee cup knocked over on asphalt, the spill fanning out.'),
+  'jersey-duo': tk('Two models in sports jerseys against a plain studio backdrop.'),
+  'mirror-group': tk('Four creators photographing themselves in a mirror.'),
+  'podcast-portrait': tk('A creator seated on a sofa beside a podcast microphone.'),
+  'podcast-relaxed': tk('A creator relaxing on a sofa during a podcast recording.'),
   'streetwear-editorial':
-    'A group of creators photographed from above on a street, styled in streetwear.',
+    tk('A group of creators photographed from above on a street, styled in streetwear.'),
   'streetwear-group':
-    'A group of creators in dark streetwear, photographed from above at night.',
-  'coastal-boats': 'A motor yacht heading out through a sea arch in turquoise water.',
-  'sunglasses-portrait': 'A man in mirrored sports sunglasses and a black puffer jacket, against a white backdrop.',
-  'sunglasses-closeup': 'A close crop of a woman in dark sunglasses with glossed lips, lit warmly at night.',
-  'yacht-essentials': 'A cap, sunscreen and sunglasses laid out on the cushioned deck of a yacht.',
+    tk('A group of creators in dark streetwear, photographed from above at night.'),
+  'coastal-boats': tk('A motor yacht heading out through a sea arch in turquoise water.'),
+  'sunglasses-portrait': tk('A man in mirrored sports sunglasses and a black puffer jacket, against a white backdrop.'),
+  'sunglasses-closeup': tk('A close crop of a woman in dark sunglasses with glossed lips, lit warmly at night.'),
+  'yacht-essentials': tk('A cap, sunscreen and sunglasses laid out on the cushioned deck of a yacht.'),
 };
 
 /** Canonical description plus measured geometry, for callers that need it. */
@@ -145,7 +146,7 @@ export default function EditorialImage({
   imgStyle,
 }: EditorialImageProps) {
   const meta = MANIFEST[asset];
-  const resolvedAlt = alt !== undefined ? alt : ALT[asset];
+  const resolvedAlt = alt !== undefined ? alt : t(ALT[asset]);
 
   return (
     // The wrapper reserves space from the ratio before the image arrives,

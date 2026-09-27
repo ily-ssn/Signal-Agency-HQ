@@ -23,6 +23,7 @@ import { reportBug } from '../../lib/db';
 import { SIGNAL_CONTACTS, supportMailto } from '../../lib/contacts';
 import { captureError } from '../../lib/observability';
 import { isStaleChunkError, reloadOnceForNewBuild } from '../../lib/lazyWithRetry';
+import { t } from '../../lib/i18n';
 
 interface Props { children: React.ReactNode; fallback?: React.ReactNode }
 interface State {
@@ -113,11 +114,11 @@ export default class ErrorBoundary extends React.Component<Props, State> {
       return (
         <div role="alert" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
           <div>
-            <p style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px', color: 'var(--text-primary)' }}>Signal was just updated</p>
-            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 18px' }}>Reload to get the new version. Nothing you saved is lost.</p>
+            <p style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px', color: 'var(--text-primary)' }}>{t('Signal was just updated')}</p>
+            <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 18px' }}>{t('Reload to get the new version. Nothing you saved is lost.')}</p>
             <button type="button" onClick={() => window.location.reload()}
               style={{ minHeight: 44, padding: '0 22px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
-              Reload
+              {t('Reload')}
             </button>
           </div>
         </div>
@@ -152,11 +153,10 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           </div>
 
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', margin: '0 0 10px' }}>
-            Something went wrong
+            {t('Something went wrong')}
           </h1>
           <p style={{ fontSize: 15, lineHeight: 1.65, color: C.dim, margin: '0 0 24px' }}>
-            This is on us, not on you — and nothing you have saved is lost.
-            Signal has been told automatically. Refreshing usually works.
+            {t('This is on us, not on you — and nothing you have saved is lost. Signal has been told automatically. Refreshing usually works.')}
           </p>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 24 }}>
@@ -168,7 +168,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                 cursor: 'pointer', fontFamily: 'inherit',
               }}
             >
-              Refresh the page
+              {t('Refresh the page')}
             </button>
             {!this.state.sent && (
               <button
@@ -179,7 +179,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                   fontSize: 15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >
-                Tell us what happened
+                {t('Tell us what happened')}
               </button>
             )}
           </div>
@@ -190,8 +190,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                 autoFocus
                 value={this.state.note}
                 onChange={e => this.setState({ note: e.target.value })}
-                placeholder="What were you doing when it stopped?"
-                aria-label="What were you doing when it stopped?"
+                placeholder={t('What were you doing when it stopped?')}
+                aria-label={t('What were you doing when it stopped?')}
                 style={{
                   width: '100%', minHeight: 96, boxSizing: 'border-box',
                   background: C.raised, border: `1px solid ${C.line}`, borderRadius: 16,
@@ -210,7 +210,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
                   cursor: this.state.note.trim() ? 'pointer' : 'not-allowed', fontFamily: 'inherit',
                 }}
               >
-                {this.state.filing ? 'Sending…' : 'Send it'}
+                {this.state.filing ? t('Sending…') : t('Send it')}
               </button>
             </div>
           )}
@@ -221,15 +221,13 @@ export default class ErrorBoundary extends React.Component<Props, State> {
               padding: '12px 16px', background: C.raised, borderRadius: 16,
               border: `1px solid ${C.line}`,
             }}>
-              Thank you — that has gone straight to the team. If you have a
-              screenshot, email it to one of us below and it will reach the
-              same place.
+              {t('Thank you — that has gone straight to the team. If you have a screenshot, email it to one of us below and it will reach the same place.')}
             </p>
           )}
 
           <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 20 }}>
             <p style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: C.faint, margin: '0 0 12px' }}>
-              Or talk to a person
+              {t('Or talk to a person')}
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {SIGNAL_CONTACTS.map(c => (
@@ -249,9 +247,9 @@ export default class ErrorBoundary extends React.Component<Props, State> {
               ))}
             </div>
             <p style={{ fontSize: 12, color: C.faint, margin: '14px 0 0', lineHeight: 1.6 }}>
-              Either of those opens an email with the details already written in.
+              {t('Either of those opens an email with the details already written in.')}
               {this.state.reference && (
-                <> Reference <code style={{ color: C.dim }}>{this.state.reference.slice(0, 8)}</code>.</>
+                <> {t('Reference')} <code style={{ color: C.dim }}>{this.state.reference.slice(0, 8)}</code>.</>
               )}
             </p>
           </div>

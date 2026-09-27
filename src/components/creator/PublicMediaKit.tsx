@@ -18,10 +18,11 @@
  * (041), public_media_kit_rates (045). All anon-callable, fixed column lists,
  * approved creators only.
  */
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, ShieldCheck, MapPin, Heart, Play } from 'lucide-react';
-import { kitAccent, safePosts } from '../../lib/kitStyle';
+import { useEffect, useMemo, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { ArrowRight, ShieldCheck, Heart, Play } from 'lucide-react';
+import { readKitLook, kitRootProps, safePosts } from '../../lib/kitStyle';
+import { KitHero, KitBand, KitClose, useKitFonts, compact, splitName, voiceLine, SOCIAL_LABEL, SOCIAL_URL, type Social } from './KitParts';
 import { getTrackRecord } from '../../lib/dealCards';
 import { publicOpenSlots, forecastText, formatLabel, accuracyText, commercialLabel, type OpenSlot } from '../../lib/slots';
 import { supabase } from '../../lib/supabaseClient';
@@ -51,32 +52,9 @@ interface PublicProfile {
   media_kit: MediaKitSettings | null;
 }
 
-type Social = 'instagram' | 'tiktok' | 'youtube';
-const SOCIAL_URL: Record<Social, (h: string) => string> = {
-  instagram: h => `https://instagram.com/${h}`,
-  tiktok: h => `https://www.tiktok.com/@${h}`,
-  youtube: h => `https://www.youtube.com/@${h}`,
-};
-const SOCIAL_LABEL: Record<Social, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+export { compact };
 
-export function compact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 100_000 ? 0 : 1).replace(/\.0$/, '')}K`;
-  return String(Math.round(n));
-}
-
-/** First word on one line, the rest on the next — the masthead's two-line name. */
-export function splitName(full: string): [string, string] {
-  const parts = full.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return [parts[0] ?? '', ''];
-  return [parts[0], parts.slice(1).join(' ')];
-}
-
-/** The first sentence of the bio, as the italic voice line under the name. */
-export function voiceLine(bio: string): string {
-  const s = bio.trim().split(/(?<=[.!?])\s+/)[0] ?? '';
-  return s.length > 140 ? '' : s;
-}
+export { splitName, voiceLine };
 
 function Provenance({ m }: { m: KitMetric | undefined }) {
   if (!m) return null;
@@ -85,39 +63,6 @@ function Provenance({ m }: { m: KitMetric | undefined }) {
     return <span className="sk-prov sk-prov--v"><ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} /> Verified by Signal{when ? ` · ${when}` : ''}</span>;
   }
   return <span className="sk-prov">{m.state === 'public' ? 'Public profile' : 'Creator-provided'}</span>;
-}
-
-/**
- * The masthead name, as large as its column allows and never broken
- * mid-word. It starts at the CSS size and steps down until the widest word
- * fits, re-measured once web fonts load (the condensed face is far narrower
- * than any fallback) and whenever the column changes width.
- */
-function FitName({ first, rest }: { first: string; rest: string }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.fontSize = '';
-      let size = parseFloat(getComputedStyle(el).fontSize);
-      const words: HTMLElement[] = Array.prototype.slice.call(el.querySelectorAll('[data-word]'));
-      const widest = () => Math.max(...words.map(w => w.scrollWidth));
-      for (let i = 0; i < 40 && widest() > el.clientWidth && size > 36; i++) {
-        size -= 4;
-        el.style.fontSize = `${size}px`;
-      }
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el.parentElement ?? el);
-    void document.fonts?.ready.then(fit);
-    return () => ro.disconnect();
-  }, [first, rest]);
-  const line = (text: string) => (
-    <span>{text.split(/\s+/).map((w, i) => <React.Fragment key={i}>{i > 0 && ' '}<span data-word style={{ display: 'inline-block' }}>{w}</span></React.Fragment>)}</span>
-  );
-  return <h1 ref={ref} className="sk-name">{line(first)}{rest && line(rest)}</h1>;
 }
 
 function Skeleton() {
@@ -250,11 +195,14 @@ export default function PublicMediaKit() {
 
     const brands = (details?.previous_brands ?? '').split(/[,;\n·•]+/).map(b => b.trim()).filter(Boolean).slice(0, 12);
     const [first, rest] = splitName(profile.full_name || profile.username);
-    // The creator's own touch, validated: a palette colour and safe posts only.
-    const accent = kitAccent(profile.media_kit?.accent).hex;
-    const posts = safePosts(profile.media_kit?.posts, import.meta.env.VITE_SUPABASE_URL as string | undefined);
-    return { socials, handles, stats: stats.slice(0, 5), total, gender, genderM, ageM, countries, countriesM, platformCards, services, brands, first, rest, accent, posts };
+    // The creator's own touch, validated: every look value checked, safe posts only.
+    const sb = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const look = readKitLook(profile.media_kit, sb);
+    const posts = safePosts(profile.media_kit?.posts, sb);
+    return { socials, handles, stats: stats.slice(0, 5), total, gender, genderM, ageM, countries, countriesM, platformCards, services, brands, first, rest, look, posts };
   }, [profile, metrics, details, rates]);
+
+  useKitFonts(view?.look ?? { type: 'signal', body: 'montserrat' });
 
   if (loading) return <Skeleton />;
 
@@ -279,7 +227,6 @@ export default function PublicMediaKit() {
   const dealUrl = `/kit/${encodeURIComponent(profile.username)}/deal`;
   const worked = record ? record.completed + record.active : 0;
   const accuracy = accuracyText(record?.forecasts);
-  const photo = profile.avatar_url || profile.banner_url;
   const year = new Date().getFullYear();
   const rise = (i: number) => (reduce ? {} : {
     initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 },
@@ -290,7 +237,7 @@ export default function PublicMediaKit() {
   const hasAbout = !!restOfBio || !!details?.content_formats?.length || !!details?.languages?.length;
 
   return (
-    <div className="sk" style={{ ['--sk-lime' as string]: view.accent } as React.CSSProperties}>
+    <div className="sk" {...kitRootProps(view.look)}>
       <div className="sk-wrap">
         <header className="sk-top">
           <b>Signal.</b>
@@ -298,55 +245,18 @@ export default function PublicMediaKit() {
         </header>
 
         {/* ── Masthead ── */}
-        <section className="sk-hero" aria-label={`${profile.full_name} media kit`}>
-          <motion.div {...rise(0)}>
-            <p className="sk-kicker">{[profile.niche || 'Content creator', 'Creator'].filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</p>
-            <FitName first={view.first} rest={view.rest} />
-            {voice && <p className="sk-voice">{voice}</p>}
-            <div className="sk-meta">
-              <span className="sk-chip sk-chip--ink">@{profile.username}</span>
-              {view.socials.map(s => (
-                <a key={s} className="sk-chip" href={SOCIAL_URL[s](view.handles[s]!)} target="_blank" rel="noreferrer"
-                   aria-label={`${SOCIAL_LABEL[s]}: @${view.handles[s]}`}>
-                  <PlatformLogo platform={s} size={15} /> @{view.handles[s]}
-                </a>
-              ))}
-              {profile.location && <span className="sk-chip"><MapPin size={14} aria-hidden /> {profile.location}</span>}
-            </div>
-          </motion.div>
-
-          <motion.div className="sk-portrait" {...rise(1)}>
-            <div className="sk-photo">
-              {photo
-                ? <img src={photo} alt={`${profile.full_name}`} />
-                : <span className="sk-monogram" aria-hidden>{(view.first[0] ?? '') + (view.rest[0] ?? '')}</span>}
-            </div>
-            {view.total > 0 && (
-              <div className="sk-sticker" aria-label={`${compact(view.total)} combined audience`}>
-                <strong>{compact(view.total)}</strong>
-                <span>{view.socials.length > 1 ? 'Combined audience' : 'Audience'}</span>
-              </div>
-            )}
-          </motion.div>
-        </section>
+        <KitHero
+          look={view.look} fullName={profile.full_name} first={view.first} rest={view.rest}
+          kicker={[profile.niche || 'Content creator', 'Creator'].filter((v, i, a) => a.indexOf(v) === i).join(' · ')}
+          voice={voice} username={profile.username}
+          socials={view.socials.map(s => ({ s, handle: view.handles[s]! }))}
+          location={profile.location} avatarUrl={profile.avatar_url} bannerUrl={profile.banner_url}
+          total={view.total} rise={rise}
+        />
       </div>
 
       {/* ── The numbers ── */}
-      {view.stats.length > 0 && (
-        <section className="sk-band" aria-label="Headline figures">
-          <div className="sk-wrap">
-            <div className="sk-stats" style={{ ['--n' as string]: String(view.stats.length) } as React.CSSProperties}>
-              {view.stats.map(s => (
-                <div key={s.label} className="sk-stat">
-                  <b>{s.value}</b>
-                  <small>{s.label}</small>
-                  {s.verified && <span className="sk-tick"><ShieldCheck size={12} aria-hidden /> Verified</span>}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      <KitBand stats={view.stats} />
 
       <div className="sk-wrap">
         {/* ── About + audience ── */}
@@ -380,7 +290,7 @@ export default function PublicMediaKit() {
                     const parts = [
                       { k: 'Women', v: g.women, c: 'var(--sk-ink)' },
                       { k: 'Men', v: g.men, c: 'var(--sk-lime)' },
-                      { k: 'Other', v: g.other, c: 'rgba(18,18,18,0.3)' },
+                      { k: 'Other', v: g.other, c: 'var(--sk-other)' },
                     ].filter(p => p.v != null && p.v > 0) as { k: string; v: number; c: string }[];
                     return (
                       <div className="sk-card">
@@ -557,24 +467,7 @@ export default function PublicMediaKit() {
       </div>
 
       {/* ── One way in ── */}
-      <section className="sk-close" aria-label="Work together">
-        <div className="sk-wrap">
-          <div className="sk-close-in">
-            <div>
-              <h2>Let&rsquo;s make something <em>together.</em></h2>
-              <p>{firstName} is represented by Signal. Put the terms on a Deal Card — {firstName} and Signal can accept, adjust any term or decline, and you&rsquo;ll see exactly what changed.</p>
-            </div>
-            <div style={{ display: 'grid', gap: 12, justifyItems: 'start' }}>
-              <a className="sk-cta" href={dealUrl}>Start a partnership <ArrowRight size={18} strokeWidth={2.4} aria-hidden /></a>
-              <a href={briefUrl} style={{ fontSize: 13, color: 'var(--sk-on-ink-mute)' }}>Or send Signal a general brief</a>
-            </div>
-          </div>
-          <div className="sk-foot">
-            <span>Represented by <a href="/">Signal</a></span>
-            <span>withsignal.agency/kit/{profile.username}</span>
-          </div>
-        </div>
-      </section>
+      <KitClose firstName={firstName} username={profile.username} dealUrl={dealUrl} briefUrl={briefUrl} />
     </div>
   );
 }

@@ -11,6 +11,7 @@
 import { useEffect, useState, type Key } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, AlertCircle, Bell } from 'lucide-react';
+import { t, useT } from '../../lib/i18n';
 
 type Tone = 'ok' | 'error' | 'info';
 interface ToastMsg { id: number; text: string; tone: Tone; action?: { label: string; run: () => void } }
@@ -44,6 +45,7 @@ function DrawnCheck({ colour, reduce }: { key?: Key; colour: string; reduce: boo
 export default function Toaster() {
   const [msg, setMsg] = useState<ToastMsg | null>(null);
   const reduced = useReducedMotion();
+  useT();
 
   useEffect(() => {
     const on = (e: Event) => setMsg((e as CustomEvent<ToastMsg>).detail);
@@ -71,7 +73,7 @@ export default function Toaster() {
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440,
                      padding: '11px 14px', borderRadius: 16, background: '#17171c', border: '1px solid rgba(255,255,255,0.12)',
-                     boxShadow: '0 16px 40px rgba(0,0,0,0.45)', color: '#f4f4f5', fontSize: 14, lineHeight: 1.4 }}>
+                     boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.45))', color: '#f4f4f5', fontSize: 14, lineHeight: 1.4 }}>
             {msg.tone === 'ok'
               ? <DrawnCheck colour={COLOUR.ok} reduce={!!reduced} key={msg.id} />
               : <Icon size={16} aria-hidden style={{ color: COLOUR[msg.tone], flexShrink: 0 }} />}
@@ -102,7 +104,7 @@ export function withUndo(text: string, commit: () => void | Promise<void>, onUnd
   let cancelled = false;
   const timer = setTimeout(() => { if (!cancelled) void commit(); }, ms);
   toast(text, 'info', {
-    label: 'Undo',
-    run: () => { cancelled = true; clearTimeout(timer); onUndo?.(); toast('Undone — nothing was sent', 'ok'); },
+    label: t('Undo'),
+    run: () => { cancelled = true; clearTimeout(timer); onUndo?.(); toast(t('Undone — nothing was sent'), 'ok'); },
   });
 }

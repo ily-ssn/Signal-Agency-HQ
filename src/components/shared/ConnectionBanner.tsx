@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { WifiOff, CloudOff } from 'lucide-react';
 import { timeoutSignal } from '../../lib/timeoutSignal';
+import { useT } from '../../lib/i18n';
 
 type State = 'ok' | 'offline' | 'degraded';
 
@@ -31,6 +32,7 @@ async function reachable(): Promise<boolean> {
 }
 
 export default function ConnectionBanner() {
+  const t = useT();
   const [state, setState] = useState<State>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'ok'));
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const last = useRef(0);
@@ -77,19 +79,19 @@ export default function ConnectionBanner() {
                    display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 560, padding: '9px 14px',
                         borderRadius: 14, background: '#17171c', border: '1px solid rgba(245,165,36,0.35)', color: '#f4f4f5',
-                        fontSize: 13.5, lineHeight: 1.45, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
+                        fontSize: 13.5, lineHeight: 1.45, boxShadow: 'var(--lt-shadow-pop, 0 12px 32px rgba(0,0,0,0.4))' }}>
             {state === 'offline'
               ? <WifiOff size={15} aria-hidden style={{ color: '#f5a524', flexShrink: 0 }} />
               : <CloudOff size={15} aria-hidden style={{ color: '#f5a524', flexShrink: 0 }} />}
             <span>
               {state === 'offline'
-                ? 'You’re offline. Signal will reconnect on its own — anything you haven’t saved is still on this page.'
-                : 'Signal is having trouble reaching its servers — we’re on it. Try again in a moment.'}
+                ? t('You’re offline. Signal will reconnect on its own — anything you haven’t saved is still on this page.')
+                : t('Signal is having trouble reaching its servers — we’re on it. Try again in a moment.')}
             </span>
             {state === 'degraded' && (
               <button onClick={() => void check()}
                 style={{ background: 'none', border: 'none', color: '#cff723', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap' }}>
-                Retry
+                {t('Retry')}
               </button>
             )}
           </div>
