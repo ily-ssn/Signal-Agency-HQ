@@ -9,6 +9,7 @@
  * Screenshots go to a PRIVATE bucket (migration 041). Brands never see
  * them — the kit only ever says a figure was verified, and when.
  */
+import { withCommas } from '../../lib/numberInput';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Lock, Upload, Loader2, Check, FileText, AlertCircle, ImageUp } from 'lucide-react';
@@ -261,8 +262,8 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                         <CountriesInput idPrefix={`m-${k}`} value={val(d.key)} onChange={v => { setDraft(x => ({ ...x, [k]: v })); setMessage(null); }} />
                       ) : (
                         <input id={`m-${k}`} style={input} inputMode={d.kind === 'text' ? 'text' : 'decimal'}
-                          value={val(d.key)} placeholder={d.placeholder}
-                          onChange={e => { setDraft(x => ({ ...x, [k]: e.target.value })); setMessage(null); }} />
+                          value={d.kind === 'count' ? withCommas(val(d.key)) : val(d.key)} placeholder={d.kind === 'count' ? withCommas(d.placeholder) : d.placeholder}
+                          onChange={e => { const v = d.kind === 'count' ? withCommas(e.target.value) : e.target.value; setDraft(x => ({ ...x, [k]: v })); setMessage(null); }} />
                       )}
                       {editingVerified && (
                         <p style={{ fontSize: 12, color: D.warn, margin: 0 }}>Changing this removes Signal&rsquo;s verification until it&rsquo;s checked again.</p>

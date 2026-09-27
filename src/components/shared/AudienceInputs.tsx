@@ -77,7 +77,7 @@ export function GenderInput({ value, onChange, idPrefix }: { value: string; onCh
 
 const MAX_COUNTRIES = 5;
 
-export function CountriesInput({ value, onChange, idPrefix }: { value: string; onChange: (v: string) => void; idPrefix: string }) {
+export function CountriesInput({ value, onChange, idPrefix, shares = true }: { value: string; onChange: (v: string) => void; idPrefix: string; /** Show a % box per country. */ shares?: boolean }) {
   const parsed = parseCountries(value);
   const legacy = !parsed && value.trim() ? value : '';
   const list: CountryShare[] = parsed ?? [];
@@ -92,7 +92,9 @@ export function CountriesInput({ value, onChange, idPrefix }: { value: string; o
     const chosen = new Set(list.map(x => x.c));
     return COUNTRIES.filter(c => !chosen.has(c.code) && (!q || c.name.toLowerCase().includes(q) || c.code.toLowerCase() === q)).slice(0, 8);
   }, [query, list]);
-  const add = (code: string) => { emit([...list, { c: code, p: null }]); setQuery(''); setActive(0); inputRef.current?.focus(); };
+  // Closes after a pick: left open, the list covered the buttons below it and
+  // a tap on Continue picked another country. Typing opens it again.
+  const add = (code: string) => { emit([...list, { c: code, p: null }]); setQuery(''); setActive(0); setOpen(false); };
   const error = validateCountries(list);
   const full = list.length >= MAX_COUNTRIES;
 
@@ -104,12 +106,12 @@ export function CountriesInput({ value, onChange, idPrefix }: { value: string; o
             style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px 7px 12px', borderRadius: 14, border: `1px solid ${C.line}`, background: C.inset }}>
             <Flag iso={x.c} width={20} />
             <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{countryName(x.c)}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 3, width: 76 }}>
+            {shares && <span style={{ display: 'flex', alignItems: 'center', gap: 3, width: 76 }}>
               <input aria-label={`${countryName(x.c)} share of audience`} type="number" inputMode="decimal" min={0} max={100} step={0.1} style={num}
                 value={x.p ?? ''} placeholder="—"
                 onChange={e => emit(list.map((y, j) => j === i ? { ...y, p: e.target.value === '' ? null : Math.max(0, Math.min(100, Number(e.target.value))) } : y))} />
               <span aria-hidden style={{ color: C.faint, fontSize: 13 }}>%</span>
-            </span>
+            </span>}
             <button type="button" aria-label={`Remove ${countryName(x.c)}`} onClick={() => emit(list.filter((_, j) => j !== i))}
               style={{ display: 'grid', placeItems: 'center', width: 28, height: 28, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
               <X size={14} aria-hidden />

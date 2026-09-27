@@ -15,6 +15,7 @@
  * to become a second CRM alongside Airtable.
  */
 
+import { withCommas } from '../../lib/numberInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -569,7 +570,7 @@ function Workspace({
       <div style={{ display: 'grid', gap: 'var(--s-2)', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <input value={liveUrl} onChange={e => setLiveUrl(e.target.value)}
           placeholder="Live URL" inputMode="url" aria-label="Live URL" style={INPUT} />
-        <input value={views} onChange={e => setViews(e.target.value)}
+        <input value={withCommas(views)} onChange={e => setViews(withCommas(e.target.value))}
           placeholder="Views" inputMode="numeric" aria-label="Views" style={INPUT} />
         <input value={source} onChange={e => setSource(e.target.value)}
           placeholder="Where the numbers came from" aria-label="Metrics source" style={INPUT} />

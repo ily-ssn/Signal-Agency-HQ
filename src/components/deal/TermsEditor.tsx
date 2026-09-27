@@ -3,6 +3,7 @@
  * counter (either side). A counter is a set of changed fields, never prose,
  * so the other side can see exactly what moved.
  */
+import { withCommas } from '../../lib/numberInput';
 import { Plus, X } from 'lucide-react';
 import { DELIVERABLES, type DealTerms, type DeliverableKind } from '../../lib/dealCards';
 
@@ -48,7 +49,7 @@ export default function TermsEditor({ terms, onChange, withNotes = false }: {
 
       <div className="dc-grid2">
         <label className="dc-field"><span>Fee</span>
-          <input className="dc-in" inputMode="numeric" placeholder="Your proposed fee" value={terms.fee_pence > 0 ? Math.round(terms.fee_pence / 100) : ''}
+          <input className="dc-in" inputMode="numeric" placeholder="Your proposed fee" value={terms.fee_pence > 0 ? withCommas(Math.round(terms.fee_pence / 100)) : ''}
             onChange={e => set('fee_pence', Math.max(0, Math.round(Number(e.target.value.replace(/[^0-9]/g, '')) || 0)) * 100)} />
         </label>
         <label className="dc-field"><span>Currency</span>

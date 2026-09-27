@@ -8,6 +8,7 @@
  *   EmailDelivery     emails that failed, with a resend
  *   BulkBar           the bar that appears when rows are selected
  */
+import { fmtDateTime } from '../../lib/clock';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BookmarkPlus, MessageSquareText, Trash2, RotateCw, History, Mail } from 'lucide-react';
 import {
@@ -135,7 +136,7 @@ export function LastChanged({ entityType, entityId, refreshKey }: { entityType: 
   }, [entityType, entityId, refreshKey]);
   if (!c) return null;
   return (
-    <span title={new Date(c.at).toLocaleString('en-GB')} style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+    <span title={fmtDateTime(c.at)} style={{ fontSize: 12, color: 'var(--text-faint)' }}>
       {describeTimeline({ kind: c.action, detail: {} })} by {c.by ?? 'a former team member'}, {relTime(c.at)}
     </span>
   );
@@ -171,7 +172,7 @@ export function CreatorTimeline({ creatorId, limit = 40 }: { creatorId: string; 
                 {describeTimeline(r)}
                 {r.actor && <span style={{ color: 'var(--text-faint)' }}> · {r.actor}</span>}
               </span>
-              <time dateTime={r.at} title={new Date(r.at).toLocaleString('en-GB')} style={{ fontSize: 12, color: 'var(--text-faint)', whiteSpace: 'nowrap' }}>{relTime(r.at)}</time>
+              <time dateTime={r.at} title={fmtDateTime(r.at)} style={{ fontSize: 12, color: 'var(--text-faint)', whiteSpace: 'nowrap' }}>{relTime(r.at)}</time>
             </li>
           ))}
         </ol>

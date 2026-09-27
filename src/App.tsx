@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { setUserTimeZone } from './lib/clock';
 import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
@@ -297,6 +298,8 @@ function AuthenticatedApp() {
           } else {
             writeSessionHint(profile);
           }
+          // Times across the dashboard: 24-hour, in their own zone (lib/clock).
+          setUserTimeZone((profile as { timezone?: string | null }).timezone);
           identifyUser(profile.id, {
             role: profile.role,
             signal_stage: profile.signal_stage ?? undefined,

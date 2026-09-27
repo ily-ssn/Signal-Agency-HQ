@@ -22,6 +22,7 @@
  * manager away from a half-finished review.
  */
 
+import { fmtDateTime } from '../../lib/clock';
 import CreatorNeedsCard from './CreatorNeedsCard';
 import { interestLabels } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -459,14 +460,14 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
 
       <Section title="Consent">
         <Row label="Terms accepted">
-          <Val v={a.terms_accepted_at ? new Date(a.terms_accepted_at).toLocaleString('en-GB') : null} />
+          <Val v={a.terms_accepted_at ? fmtDateTime(a.terms_accepted_at) : null} />
         </Row>
         <Row label="Review consent">
-          <Val v={a.review_consent_at ? new Date(a.review_consent_at).toLocaleString('en-GB') : null} />
+          <Val v={a.review_consent_at ? fmtDateTime(a.review_consent_at) : null} />
         </Row>
         <Row label="Creator agreement">
           {a.agreement_signed_at
-            ? new Date(a.agreement_signed_at).toLocaleString('en-GB')
+            ? fmtDateTime(a.agreement_signed_at)
             : <span style={{ color: 'var(--text-faint)' }}>Not signed — separate from the application</span>}
         </Row>
       </Section>

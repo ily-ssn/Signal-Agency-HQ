@@ -64,7 +64,7 @@ const DB = {
   pending_registrations: [
     { id: 'pr1', user_id: 'fe000000-0000-4000-a000-000000000001', email: 'cara@example.invalid', full_name: 'Cara Candidate', display_name: 'Cara', status: 'pending', signal_need: 'I struggle with editing and want help presenting myself professionally.', support_interests: ['video_editing', 'portfolio', 'other'], support_other: 'Podcast help', instagram_handle: 'cara.cooks', primary_platform: 'Instagram', oauth_provider: 'google', created_at: ts(-3), submitted_at: ts(-3) },
     { id: 'pr3', user_id: APPL, email: 'ana@example.invalid', full_name: 'Ana Applicant', display_name: 'Ana', status: 'draft', country: 'United Kingdom',
-      bio: 'Everyday fashion on a budget.', primary_niche: 'Fashion', niches: ['Fashion'], instagram_handle: 'ana.films', primary_platform: 'Instagram',
+      bio: 'Everyday fashion on a budget.', primary_niche: 'Fashion', niches: ['Fashion'], instagram_handle: 'ana.films', primary_platform: 'Instagram', instagram_followers: 1234567, average_views: 52000, audience_gender_split: '80% women 20% men', audience_countries: ['United Kingdom', 'Ireland'],
       adult_confirmed_at: ts(-1), terms_accepted_at: ts(-1), review_consent_at: ts(-1), support_interests: [], created_at: ts(-1) },
     { id: 'pr2', user_id: C, email: 'ada@example.invalid', full_name: 'Ada Creator', status: 'approved', reviewed_by: STAFF, created_at: ts(-90) },
   ],
@@ -310,9 +310,25 @@ if (process.env.NEEDS) {
   // 1. The applicant reaches the last step
   { const { ctx, page } = await session(APPL, { width: 390, height: 844 });
     await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
-    for (let i = 0; i < 6 && !(await page.getByText('What you need', { exact: false }).count() && await page.getByRole('button', { name: /Submit application/ }).count()); i++) {
+    let audienceDone = false;
+    for (let i = 0; i < 8 && !(await page.getByText('What you need', { exact: false }).count() && await page.getByRole('button', { name: /Submit application/ }).count()); i++) {
+      if (!audienceDone && await page.getByText('Your own figures are fine here').count()) {
+        audienceDone = true;
+        const vals = await page.locator('input').evaluateAll(els => els.map(e => e.value));
+        check('big numbers show commas', vals.includes('1,234,567') && vals.includes('52,000'), vals.filter(Boolean).slice(0, 8).join(' | '));
+        check('an old “80% women 20% men” reads into the gender inputs', vals.includes('80') && vals.includes('20'));
+        check('countries are real, picked countries', (await page.getByText('United Kingdom', { exact: true }).count()) >= 1 && (await page.getByRole('combobox').count()) >= 1);
+        await page.locator('#app-gender-women').fill('79'); await page.locator('#app-gender-other').fill('1');
+        await page.locator('#app-countries-search').fill('fra'); await page.waitForTimeout(300);
+        await page.getByRole('option', { name: /France/ }).click(); await page.waitForTimeout(200);
+        check('the country list closes after a pick, so it can’t cover Continue', (await page.getByRole('option').count()) === 0);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/audience-step.png`, fullPage: true });
+      }
       await page.getByRole('button', { name: /^Continue/ }).click().catch(() => {}); await page.waitForTimeout(600);
     }
+    check('the picked country is saved as a name, with the others', JSON.stringify(appRow().audience_countries) === JSON.stringify(['United Kingdom', 'Ireland', 'France']), JSON.stringify(appRow().audience_countries));
+    check('gender saves as readable text', appRow().audience_gender_split === '79% women, 20% men, 1% other', appRow().audience_gender_split);
+    check('numbers save without commas', appRow().instagram_followers === 1234567);
     check('the application ends with “what you need”', (await page.getByText('Before you finish — tell us what would genuinely make Signal useful to you.').count()) === 1);
     check('…financial support is never promised', (await page.getByText('Financial / production support where eligible').count()) === 1);
     await page.getByRole('button', { name: /Submit application/ }).click(); await page.waitForTimeout(500);

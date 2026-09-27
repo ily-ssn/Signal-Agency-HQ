@@ -34,7 +34,11 @@ import {
   CountryField, CityField, PhoneField, PrimaryButton, QuietButton,
   FormKitStyles, RequiredLegend, dialIsoForCountry, SignalWordmark,
 } from './shared/formKit';
-import { splitPhone, joinPhone } from '../lib/geo';
+import { splitPhone, joinPhone, isoForCountryName } from '../lib/geo';
+import { countryName } from '../lib/metrics';
+import { findCountryByName } from '../lib/countries';
+import { GenderInput, CountriesInput } from './shared/AudienceInputs';
+import { withCommas } from '../lib/numberInput';
 import { Button, EASE_OUT } from './shared/ui';
 import { SUPPORT_INTERESTS, interestLabels, NEED_MIN, NEED_MAX, OTHER_MAX } from '../lib/creatorNeeds';
 import AiPanel from './shared/AiPanel';
@@ -167,6 +171,37 @@ function toggle(list: string[], v: string): string[] {
 }
 
 /** Digits only. Returns undefined for empty, so "not said" stays distinct from 0. */
+/** "80% women, 20% men" ⇄ the Women / Men / Other inputs. Old free text is read where it can be. */
+function genderToInput(text: string | null | undefined): string {
+  const t = (text ?? '').trim();
+  if (!t) return '';
+  if (t.startsWith('{')) return t;
+  const pick = (re: RegExp) => { const m = t.match(re); return m ? Number(m[1]) : null; };
+  const g = {
+    women: pick(/(\d+(?:\.\d+)?)\s*%?\s*(?:women|female|f\b)/i) ?? pick(/(?:women|female)\D{0,3}(\d+(?:\.\d+)?)/i),
+    men: pick(/(\d+(?:\.\d+)?)\s*%?\s*(?:men|male|m\b)/i) ?? pick(/(?:\bmen|\bmale)\D{0,3}(\d+(?:\.\d+)?)/i),
+    other: pick(/(\d+(?:\.\d+)?)\s*%?\s*other/i),
+  };
+  return g.women == null && g.men == null && g.other == null ? t : JSON.stringify(g);
+}
+function genderFromInput(json: string): string | null {
+  if (!json) return null;
+  try {
+    const g = JSON.parse(json) as { women: number | null; men: number | null; other: number | null };
+    const parts = [g.women != null && `${g.women}% women`, g.men != null && `${g.men}% men`, g.other != null && `${g.other}% other`].filter(Boolean);
+    return parts.length ? parts.join(', ') : null;
+  } catch { return null; }
+}
+/** Country names ⇄ the country picker (names are what the application stores). */
+function countriesToInput(names: string[] | null | undefined): string {
+  const list = (names ?? []).map(n => findCountryByName(n)?.code ?? isoForCountryName(n)).filter((c): c is string => Boolean(c)).map(c => ({ c, p: null }));
+  return list.length ? JSON.stringify(list) : '';
+}
+function countriesFromInput(json: string): string[] {
+  if (!json) return [];
+  try { return (JSON.parse(json) as { c: string }[]).map(x => countryName(x.c)).filter(Boolean); } catch { return []; }
+}
+
 function toCount(v: string): number | undefined {
   const d = v.replace(/[^0-9]/g, '');
   return d ? Math.min(Number(d), 2_000_000_000) : undefined;
@@ -705,31 +740,36 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--s-3)' }}>
                 <Field id="igf" label="Instagram followers" inputMode="numeric"
-                  value={a.instagram_followers != null ? String(a.instagram_followers) : ''}
-                  onChange={v => set('instagram_followers', toCount(v) ?? null)} placeholder="24800" />
+                  value={withCommas(a.instagram_followers)}
+                  onChange={v => set('instagram_followers', toCount(v) ?? null)} placeholder="24,800" />
                 <Field id="ttf" label="TikTok followers" inputMode="numeric"
-                  value={a.tiktok_followers != null ? String(a.tiktok_followers) : ''}
-                  onChange={v => set('tiktok_followers', toCount(v) ?? null)} placeholder="51200" />
+                  value={withCommas(a.tiktok_followers)}
+                  onChange={v => set('tiktok_followers', toCount(v) ?? null)} placeholder="51,200" />
                 <Field id="yts" label="YouTube subscribers" inputMode="numeric"
-                  value={a.youtube_subscribers != null ? String(a.youtube_subscribers) : ''}
-                  onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8900" />
+                  value={withCommas(a.youtube_subscribers)}
+                  onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8,900" />
                 <Field id="avgv" label="Average views" inputMode="numeric"
-                  value={a.average_views != null ? String(a.average_views) : ''}
-                  onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32000" />
+                  value={withCommas(a.average_views)}
+                  onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32,000" />
               </div>
 
               <Chips label="Main audience age" options={AGE_RANGES} single
                 selected={a.audience_age_range ? [a.audience_age_range] : []}
                 onToggle={v => set('audience_age_range', a.audience_age_range === v ? null : v)} />
 
-              <Field id="gender" label="Audience gender split (optional)"
-                value={a.audience_gender_split ?? ''} onChange={v => set('audience_gender_split', v)}
-                placeholder="70% women, 30% men" />
-              <Field id="countries" label="Main audience countries (optional)"
-                hint="Comma separated."
-                value={(a.audience_countries ?? []).join(', ')}
-                onChange={v => set('audience_countries', v.split(',').map(s => s.trim()).filter(Boolean))}
-                placeholder="United Kingdom, Ireland" />
+              {/* The same inputs as the analytics page, so figures are numbers and
+                  countries are real countries — but still stored the way the
+                  application always has: readable text, and country names. */}
+              <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Audience gender split (optional)</span>
+                <GenderInput idPrefix="app-gender" value={genderToInput(a.audience_gender_split)}
+                  onChange={v => set('audience_gender_split', genderFromInput(v))} />
+              </div>
+              <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Main audience countries (optional)</span>
+                <CountriesInput idPrefix="app-countries" shares={false} value={countriesToInput(a.audience_countries)}
+                  onChange={v => set('audience_countries', countriesFromInput(v))} />
+              </div>
 
             </>
           )}

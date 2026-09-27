@@ -12,6 +12,7 @@
  * cannot fork.
  */
 
+import { fmtStamp } from '../../lib/clock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { LifeBuoy, SendHorizonal } from 'lucide-react';
@@ -25,16 +26,8 @@ import FeedbackDialog from '../shared/FeedbackDialog';
 
 interface Props { user: Profile }
 
-function timeLabel(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const today = new Date();
-  const sameDay = d.toDateString() === today.toDateString();
-  return sameDay
-    ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) +
-      ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-}
+/** 24-hour, in the viewer's own time zone (lib/clock). */
+function timeLabel(iso: string): string { return fmtStamp(iso); }
 
 /** The manager's photo, or their initials on the accent when they have none. */
 function StaffFace({ card }: { card?: SupportStaffCard }) {

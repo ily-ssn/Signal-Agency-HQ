@@ -3,6 +3,7 @@
  * to sell, what is booked, and what has gone live and needs its views
  * verified. Staff stop asking "are you free in November?"; the answer is here.
  */
+import { withCommas } from '../../lib/numberInput';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ShieldCheck, Loader2, ExternalLink } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -28,7 +29,7 @@ function Verify({ s, onDone }: { s: Slot; onDone: (x: Slot) => void }) {
   const ready = new Date().toISOString().slice(0, 10) >= measurableFrom(s.goes_live_on);
   return (
     <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-      <input value={v} onChange={e => setV(e.target.value)} inputMode="numeric" disabled={!ready} aria-label={`Verified views for ${s.concept}`}
+      <input value={withCommas(v)} onChange={e => setV(withCommas(e.target.value))} inputMode="numeric" disabled={!ready} aria-label={`Verified views for ${s.concept}`}
         placeholder={ready ? 'Views at 7 days' : `From ${slotDate(measurableFrom(s.goes_live_on))}`}
         style={{ width: 150, minHeight: 36, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontFamily: 'inherit' }} />
       <button type="button" disabled={!ready || !v || busy}

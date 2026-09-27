@@ -500,7 +500,7 @@ function StepAudience({
 }) {
   function fmt(raw: string) {
     const d = raw.replace(/\D/g, '');
-    return d ? parseInt(d, 10).toLocaleString() : '';
+    return d ? parseInt(d, 10).toLocaleString('en-GB') : '';
   }
 
   return (

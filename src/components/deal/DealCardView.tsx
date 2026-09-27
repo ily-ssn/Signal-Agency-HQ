@@ -9,6 +9,7 @@
  *   counter     the same terms as fields, with a live "you're changing" list
  *   history     every version, who moved and when
  */
+import { fmtDateTime } from '../../lib/clock';
 import { useMemo, useState } from 'react';
 import { Check, X, ArrowLeftRight, Loader2 } from 'lucide-react';
 import {
@@ -283,7 +284,7 @@ export default function DealCardView({ card, viewer, onRespond, activeCampaigns 
             <li key={i}>
               <i aria-hidden />
               <span><strong>{PARTY(e.party, card)}</strong>{e.by ? ` (${e.by})` : ''} {ACTION_TEXT[e.action]}{e.terms ? ` · v${e.version} · ${money(e.terms.fee_pence, e.terms.currency)}` : ''}{e.note && e.action !== 'countered' ? ` — “${e.note}”` : ''}</span>
-              <time dateTime={e.at} title={new Date(e.at).toLocaleString('en-GB')}>{relTime(e.at)}</time>
+              <time dateTime={e.at} title={fmtDateTime(e.at)}>{relTime(e.at)}</time>
             </li>
           ))}
         </ol>

@@ -20,6 +20,7 @@
  * conversation Signal has with them, not something they find by refreshing.
  */
 
+import { withCommas } from '../../lib/numberInput';
 import { priorityContext } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -619,7 +620,7 @@ function CampaignDetail({
             <div>
               <label style={LABEL} htmlFor="views">Views</label>
               <input
-                id="views" value={views} onChange={e => setViews(e.target.value)}
+                id="views" value={withCommas(views)} onChange={e => setViews(withCommas(e.target.value))}
                 inputMode="numeric" placeholder="48,000" style={FIELD}
               />
             </div>

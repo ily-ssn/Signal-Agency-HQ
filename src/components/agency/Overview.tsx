@@ -15,6 +15,7 @@
  * zero dressed as a measurement.
  */
 
+import { fmtDateTime } from '../../lib/clock';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -450,7 +451,7 @@ function HealthStrip({ health }: { health: Record<string, HealthCheck> | null | 
             const c = checks[k];
             const colour = !c ? D.faint : c.ok === true ? 'var(--success, #3fb950)' : c.ok === false ? 'var(--danger, #f0685e)' : D.faint;
             const note = !c ? (health === undefined ? 'Checking…' : 'Unknown')
-              : c.note.startsWith('Last sent ') ? `Last sent ${new Date(c.note.slice(10)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : c.note;
+              : c.note.startsWith('Last sent ') ? `Last sent ${fmtDateTime(c.note.slice(10), { day: 'numeric', month: 'short' })}` : c.note;
             return (
               <div key={k} style={{ display: 'flex', gap: S[2], alignItems: 'flex-start', padding: `${S[2]}px ${S[3]}px`, borderRadius: R.control, border: `1px solid ${D.line}` }}>
                 <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 99, background: colour, flexShrink: 0 }} />

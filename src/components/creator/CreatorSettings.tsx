@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { withCommas } from '../../lib/numberInput';
 import { motion, AnimatePresence } from 'motion/react';
 import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff, Copy, ExternalLink, Loader2 } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -1449,22 +1450,22 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       <div ref={audienceRef} className="rounded-xl overflow-hidden">
         <RowInput
           label="Instagram followers"
-          value={igFollowers}
-          onChange={setIgFollowers}
-          placeholder="e.g. 24800"
+          value={withCommas(igFollowers)}
+          onChange={x => setIgFollowers(withCommas(x))}
+          placeholder="e.g. 24,800"
           inputMode="numeric"
         />
         <RowInput
           label="TikTok followers"
-          value={ttFollowers}
-          onChange={setTtFollowers}
+          value={withCommas(ttFollowers)}
+          onChange={x => setTtFollowers(withCommas(x))}
           placeholder="e.g. 51200"
           inputMode="numeric"
         />
         <RowInput
           label="YouTube subscribers"
-          value={ytSubs}
-          onChange={setYtSubs}
+          value={withCommas(ytSubs)}
+          onChange={x => setYtSubs(withCommas(x))}
           placeholder="e.g. 8900"
           inputMode="numeric"
         />

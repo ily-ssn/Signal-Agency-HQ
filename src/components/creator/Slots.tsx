@@ -4,6 +4,7 @@
  * (they arrive as Deal Cards in Proposals). After going live you add the
  * link; at 7 days, the views. Forecast accuracy builds on your track record.
  */
+import { withCommas } from '../../lib/numberInput';
 import { priorityContext } from '../../lib/creatorNeeds';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { CalendarClock, Plus, Link2, Trash2, Loader2, ShieldCheck } from 'lucide-react';
@@ -79,9 +80,9 @@ function Planner({ onSaved, seed, pastViews }: {
       </div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: at least</span>
-          <input style={input} inputMode="numeric" required value={f.low} placeholder="180,000" onChange={e => setF({ ...f, low: e.target.value })} /></label>
+          <input style={input} inputMode="numeric" required value={withCommas(f.low)} placeholder="180,000" onChange={e => setF({ ...f, low: withCommas(e.target.value) })} /></label>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>Forecast: up to</span>
-          <input style={input} inputMode="numeric" required value={f.high} placeholder="260,000" onChange={e => setF({ ...f, high: e.target.value })} /></label>
+          <input style={input} inputMode="numeric" required value={withCommas(f.high)} placeholder="260,000" onChange={e => setF({ ...f, high: withCommas(e.target.value) })} /></label>
       </div>
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
         Views you expect at 7 days. Honest beats high: your track record shows how often you land inside your own range.
@@ -96,7 +97,7 @@ function Planner({ onSaved, seed, pastViews }: {
           <input type="checkbox" checked={f.open} onChange={e => setF({ ...f, open: e.target.checked })} /> Open to a brand partner
         </label>
         <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span style={label}>Your “from” rate £</span>
-          <input style={{ ...input, width: 130 }} inputMode="numeric" value={f.price} placeholder="Optional" onChange={e => setF({ ...f, price: e.target.value })} /></label>
+          <input style={{ ...input, width: 130 }} inputMode="numeric" value={withCommas(f.price)} placeholder="Optional" onChange={e => setF({ ...f, price: withCommas(e.target.value) })} /></label>
       </div>
       <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)', lineHeight: 1.55 }}>
         Your rate is private to you and Signal — brands never see it. They propose terms on a Deal Card, and the price
@@ -125,8 +126,8 @@ function Measure({ slot, onSaved }: { slot: Slot; onSaved: (s: Slot) => void }) 
     <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr) 140px auto' }}>
         <input style={input} value={url} placeholder="https://… the post" aria-label="Link to the post" onChange={e => setUrl(e.target.value)} />
-        <input style={input} inputMode="numeric" value={v} disabled={!ready} aria-label="Views at 7 days"
-          placeholder={ready ? 'Views at 7 days' : `Views from ${slotDate(from)}`} onChange={e => setV(e.target.value)} />
+        <input style={input} inputMode="numeric" value={withCommas(v)} disabled={!ready} aria-label="Views at 7 days"
+          placeholder={ready ? 'Views at 7 days' : `Views from ${slotDate(from)}`} onChange={e => setV(withCommas(e.target.value))} />
         <button type="button" style={btn(true)} disabled={busy || !url.trim()} onClick={() => void save()}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />} Save
         </button>

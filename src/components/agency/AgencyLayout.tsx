@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
 import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen } from 'lucide-react';
@@ -1037,7 +1038,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
                   <div className="text-xs mt-0.5 leading-snug" style={{ color: 'var(--text-faint)' }}>{n.message}</div>
-                  <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString('en-GB')} className="text-[11px] mt-1 block" style={{ color: 'var(--text-faint)' }}>{relTime(n.created_at)}</time>
+                  <time dateTime={n.created_at} title={fmtDateTime(n.created_at)} className="text-[11px] mt-1 block" style={{ color: 'var(--text-faint)' }}>{relTime(n.created_at)}</time>
                 </div>
               </button>
             ))

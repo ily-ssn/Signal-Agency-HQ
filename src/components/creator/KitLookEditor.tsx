@@ -5,6 +5,7 @@
  * post's own Instagram, TikTok or YouTube URL (see lib/kitStyle — the
  * public kit re-checks all of it before showing anything).
  */
+import { withCommas } from '../../lib/numberInput';
 import { useRef, useState, type CSSProperties } from 'react';
 import { Palette, ImagePlus, Trash2, Check, LayoutGrid } from 'lucide-react';
 import { KIT_ACCENTS, MAX_POSTS, postPlatform, type KitPost } from '../../lib/kitStyle';
@@ -107,9 +108,9 @@ export default function KitLookEditor({ userId, accent, onAccent, posts, onPosts
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <label style={{ display: 'grid', gap: 4 }}><span style={label}>Likes</span>
-                      <input style={input} inputMode="numeric" value={p.likes ?? ''} placeholder="Optional" onChange={e => update(i, { likes: num(e.target.value) })} /></label>
+                      <input style={input} inputMode="numeric" value={withCommas(p.likes ?? '')} placeholder="Optional" onChange={e => update(i, { likes: num(e.target.value) })} /></label>
                     <label style={{ display: 'grid', gap: 4 }}><span style={label}>Views</span>
-                      <input style={input} inputMode="numeric" value={p.views ?? ''} placeholder="Optional" onChange={e => update(i, { views: num(e.target.value) })} /></label>
+                      <input style={input} inputMode="numeric" value={withCommas(p.views ?? '')} placeholder="Optional" onChange={e => update(i, { views: num(e.target.value) })} /></label>
                   </div>
                 </div>
                 <button type="button" onClick={() => onPosts(posts.filter((_, j) => j !== i))} aria-label={`Remove post ${i + 1}`}
