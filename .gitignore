@@ -24,3 +24,4 @@ kit.pdf
 settings.png
 shot-*.png
 *.check.mjs
+tests/browser/.tmp-*
