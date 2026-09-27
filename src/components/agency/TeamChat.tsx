@@ -107,7 +107,7 @@ export default function TeamChat({ user }: { user: Profile }) {
                     {last ? last.body : r.sub}
                   </span>
                 </span>
-                {unread && <span aria-label={t('Unread')} style={{ width: 9, height: 9, borderRadius: 99, background: 'var(--accent)', flexShrink: 0 }} />}
+                {unread && <span aria-label={t('Unread')} style={{ width: 9, height: 9, borderRadius: 99, background: 'var(--lt-accent-mark, var(--accent))', flexShrink: 0 }} />}
               </button>
             );
           })}

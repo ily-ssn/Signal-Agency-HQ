@@ -13,7 +13,7 @@ import { relTime } from '../../lib/relTime';
 import { t } from '../../lib/i18n';
 
 const TOPIC_TINT: Record<string, string> = {
-  tiktok: '#25f4ee', instagram: '#e1306c', youtube: '#ff0033', 'creator-economy': 'var(--accent)',
+  tiktok: '#25f4ee', instagram: '#e1306c', youtube: '#ff0033', 'creator-economy': 'var(--lt-accent-mark, var(--accent))',
 };
 
 function topicLabel(topic: string): string {
@@ -30,7 +30,7 @@ function useNews(topics: string[]) {
 }
 
 function Headline({ item, big = false }: { item: NewsItem; big?: boolean; key?: React.Key }) {
-  const tint = TOPIC_TINT[item.topic] ?? 'var(--accent)';
+  const tint = TOPIC_TINT[item.topic] ?? 'var(--lt-accent-mark, var(--accent))';
   return (
     <a href={item.link} target="_blank" rel="noopener noreferrer nofollow"
       style={{ display: 'grid', gap: 8, alignContent: 'start', padding: big ? 18 : 16, borderRadius: 16, textDecoration: 'none',
