@@ -1,0 +1,41 @@
+/**
+ * Languages a creator can say they make content in — the world's most spoken,
+ * plus the regional languages Signal's creators actually use. English names,
+ * with the language's own name where it differs, so people can find theirs.
+ */
+export interface Language { name: string; native?: string }
+
+export const LANGUAGES: Language[] = [
+  { name: 'English' }, { name: 'Mandarin Chinese', native: '中文' }, { name: 'Hindi', native: 'हिन्दी' },
+  { name: 'Spanish', native: 'Español' }, { name: 'French', native: 'Français' }, { name: 'Arabic', native: 'العربية' },
+  { name: 'Bengali', native: 'বাংলা' }, { name: 'Portuguese', native: 'Português' }, { name: 'Russian', native: 'Русский' },
+  { name: 'Urdu', native: 'اردو' }, { name: 'Indonesian', native: 'Bahasa Indonesia' }, { name: 'German', native: 'Deutsch' },
+  { name: 'Japanese', native: '日本語' }, { name: 'Nigerian Pidgin' }, { name: 'Marathi', native: 'मराठी' },
+  { name: 'Telugu', native: 'తెలుగు' }, { name: 'Turkish', native: 'Türkçe' }, { name: 'Tamil', native: 'தமிழ்' },
+  { name: 'Cantonese', native: '粵語' }, { name: 'Vietnamese', native: 'Tiếng Việt' }, { name: 'Tagalog / Filipino' },
+  { name: 'Korean', native: '한국어' }, { name: 'Persian (Farsi)', native: 'فارسی' }, { name: 'Hausa' },
+  { name: 'Swahili', native: 'Kiswahili' }, { name: 'Javanese' }, { name: 'Italian', native: 'Italiano' },
+  { name: 'Punjabi', native: 'ਪੰਜਾਬੀ' }, { name: 'Gujarati', native: 'ગુજરાતી' }, { name: 'Thai', native: 'ไทย' },
+  { name: 'Kannada', native: 'ಕನ್ನಡ' }, { name: 'Amharic', native: 'አማርኛ' }, { name: 'Yoruba', native: 'Yorùbá' },
+  { name: 'Polish', native: 'Polski' }, { name: 'Malayalam', native: 'മലയാളം' }, { name: 'Odia', native: 'ଓଡ଼ିଆ' },
+  { name: 'Burmese', native: 'မြန်မာ' }, { name: 'Ukrainian', native: 'Українська' }, { name: 'Igbo' },
+  { name: 'Uzbek', native: 'Oʻzbek' }, { name: 'Sindhi' }, { name: 'Romanian', native: 'Română' },
+  { name: 'Dutch', native: 'Nederlands' }, { name: 'Pashto', native: 'پښتو' }, { name: 'Malay', native: 'Bahasa Melayu' },
+  { name: 'Somali', native: 'Soomaali' }, { name: 'Zulu', native: 'isiZulu' }, { name: 'Xhosa', native: 'isiXhosa' },
+  { name: 'Afrikaans' }, { name: 'Shona', native: 'chiShona' }, { name: 'Ndebele', native: 'isiNdebele' },
+  { name: 'Twi' }, { name: 'Ga' }, { name: 'Ewe' }, { name: 'Oromo', native: 'Afaan Oromoo' }, { name: 'Tigrinya', native: 'ትግርኛ' },
+  { name: 'Kinyarwanda' }, { name: 'Luganda' }, { name: 'Wolof' }, { name: 'Lingala' }, { name: 'Chichewa' },
+  { name: 'Setswana' }, { name: 'Sesotho' }, { name: 'Malagasy' }, { name: 'Greek', native: 'Ελληνικά' },
+  { name: 'Czech', native: 'Čeština' }, { name: 'Hungarian', native: 'Magyar' }, { name: 'Swedish', native: 'Svenska' },
+  { name: 'Norwegian', native: 'Norsk' }, { name: 'Danish', native: 'Dansk' }, { name: 'Finnish', native: 'Suomi' },
+  { name: 'Hebrew', native: 'עברית' }, { name: 'Serbian', native: 'Српски' }, { name: 'Croatian', native: 'Hrvatski' },
+  { name: 'Bulgarian', native: 'Български' }, { name: 'Slovak', native: 'Slovenčina' }, { name: 'Lithuanian', native: 'Lietuvių' },
+  { name: 'Latvian', native: 'Latviešu' }, { name: 'Estonian', native: 'Eesti' }, { name: 'Albanian', native: 'Shqip' },
+  { name: 'Irish', native: 'Gaeilge' }, { name: 'Welsh', native: 'Cymraeg' }, { name: 'Scottish Gaelic', native: 'Gàidhlig' },
+  { name: 'Catalan', native: 'Català' }, { name: 'Basque', native: 'Euskara' }, { name: 'Kurdish', native: 'Kurdî' },
+  { name: 'Nepali', native: 'नेपाली' }, { name: 'Sinhala', native: 'සිංහල' }, { name: 'Khmer', native: 'ខ្មែរ' },
+  { name: 'Lao', native: 'ລາວ' }, { name: 'Mongolian', native: 'Монгол' }, { name: 'Kazakh', native: 'Қазақ' },
+  { name: 'Azerbaijani', native: 'Azərbaycan' }, { name: 'Georgian', native: 'ქართული' }, { name: 'Armenian', native: 'Հայերեն' },
+  { name: 'Haitian Creole', native: 'Kreyòl' }, { name: 'Jamaican Patois' }, { name: 'British Sign Language (BSL)' },
+  { name: 'American Sign Language (ASL)' },
+];

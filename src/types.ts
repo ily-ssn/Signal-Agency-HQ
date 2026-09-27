@@ -46,6 +46,8 @@ export interface Profile {
   support_interests?: string[] | null;
   support_other?: string | null;
   signal_need_updated_at?: string | null;
+  /** 057: their own dashboard look. */
+  ui_prefs?: { accent?: string | null; font?: string | null } | null;
   website_url?: string | null;
   instagram_followers?: number;
   tiktok_followers?: number;

@@ -34,10 +34,10 @@ import {
   CountryField, CityField, PhoneField, PrimaryButton, QuietButton,
   FormKitStyles, RequiredLegend, dialIsoForCountry, SignalWordmark,
 } from './shared/formKit';
-import { splitPhone, joinPhone, isoForCountryName } from '../lib/geo';
+import { splitPhone, joinPhone, isoForCountryName, citiesForCountryName, COUNTRIES } from '../lib/geo';
 import { countryName } from '../lib/metrics';
 import { findCountryByName } from '../lib/countries';
-import { GenderInput, CountriesInput } from './shared/AudienceInputs';
+import { GenderInput, CountriesInput, LanguagesInput } from './shared/AudienceInputs';
 import { withCommas } from '../lib/numberInput';
 import { Button, EASE_OUT } from './shared/ui';
 import { SUPPORT_INTERESTS, interestLabels, NEED_MIN, NEED_MAX, OTHER_MAX } from '../lib/creatorNeeds';
@@ -64,11 +64,6 @@ const FORMATS = [
 const CAMPAIGN_TYPES = [
   'Paid partnership', 'UGC / content only', 'Affiliate',
   'Gifting', 'Brand ambassador', 'Event / appearance',
-];
-
-const LANGUAGES = [
-  'English', 'Spanish', 'French', 'German', 'Italian',
-  'Portuguese', 'Polish', 'Urdu', 'Arabic', 'Hindi', 'Mandarin',
 ];
 
 const AGE_RANGES = ['13–17', '18–24', '25–34', '35–44', '45–54', '55+'];
@@ -507,7 +502,16 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   iso={countryIso || phoneIso}
                   lockedTo={countryIso || undefined}
                   rest={phoneRest}
-                  onIso={v => { setPhoneIso(v); set('phone', joinPhone(v, phoneRest)); }}
+                  onIso={v => {
+                    setPhoneIso(v); set('phone', joinPhone(v, phoneRest));
+                    // Picking the dialling code first fills in the country
+                    // (and its capital as the city) — both still editable.
+                    const name = COUNTRIES.find(c => c.code === v)?.name;
+                    if (name && !a.country) {
+                      set('country', name);
+                      if (!a.city) set('city', citiesForCountryName(name)[0] ?? null);
+                    }
+                  }}
                   onRest={v => { setPhoneRest(v); set('phone', joinPhone(countryIso || phoneIso, v)); }}
                   invalid={invalid === 'phone'}
                 />
@@ -518,9 +522,10 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   value={a.country ?? ''}
                   onChange={v => {
                     set('country', v);
-                    // The city list belongs to the country, so changing the
-                    // country clears a city that now belongs to nowhere.
-                    if (a.city) set('city', null);
+                    // The city list belongs to the country: start them on its
+                    // capital (they can pick another), rather than leaving a
+                    // city from the previous country.
+                    set('city', citiesForCountryName(v)[0] ?? null);
                     // The dialling code is the country's, full stop. A number
                     // kept from a previous country is rewritten to the new
                     // one rather than left contradicting the field above it.
@@ -575,9 +580,10 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 selected={a.content_formats ?? []}
                 onToggle={v => set('content_formats', toggle(a.content_formats ?? [], v))} />
 
-              <Chips label="Languages you create in" options={LANGUAGES}
-                selected={a.languages ?? []}
-                onToggle={v => set('languages', toggle(a.languages ?? [], v))} />
+              <div style={{ marginBottom: S[5], display: 'grid', gap: 8 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Languages you create in</span>
+                <LanguagesInput idPrefix="app-languages" value={a.languages ?? []} onChange={v => set('languages', v)} />
+              </div>
             </>
           )}
 

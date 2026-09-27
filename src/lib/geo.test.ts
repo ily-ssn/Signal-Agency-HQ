@@ -37,8 +37,8 @@ describe('cities', () => {
     expect(citiesForCountryName('Zimbabwe')).toContain('Bulawayo');
   });
 
-  it('returns nothing for a country with no list, rather than throwing', () => {
-    expect(citiesForCountryName('Vatican City')).toEqual([]);
+  it('returns nothing for a name that is not a country, rather than throwing', () => {
+    expect(citiesForCountryName('Atlantis')).toEqual([]);
     expect(citiesForCountryName(null)).toEqual([]);
   });
 
@@ -113,3 +113,15 @@ describe('country names', () => {
     expect(isoForCountryName('Nowhere')).toBe('');
   });
 });
+
+describe('every country is covered', () => {
+  it('has cities for every country, capital first — Algeria included', async () => {
+    const { COUNTRIES, CITIES, DIAL_CODES } = await import('./geo');
+    for (const c of COUNTRIES) {
+      expect(CITIES[c.code]?.length, c.name).toBeGreaterThan(0);
+      expect(DIAL_CODES[c.code], c.name).toBeTruthy();
+    }
+    expect(citiesForCountryName('Algeria')[0]).toBe('Algiers');
+  });
+});
+

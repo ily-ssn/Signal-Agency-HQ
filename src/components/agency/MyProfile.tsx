@@ -6,6 +6,7 @@
  * The preview at the top is the card itself, updating as you type, so there
  * is no guessing what colleagues will see.
  */
+import AppearancePicker from '../shared/AppearancePicker';
 import { useRef, useState, type CSSProperties } from 'react';
 import { Camera, ImagePlus, Linkedin, Loader2, MapPin, Check } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -143,6 +144,9 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
         </div>
         <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-faint)' }}>Photo and banner save as soon as you pick them. Up to 4 MB, JPG, PNG, WebP or GIF.</p>
       </section>
+
+      {/* Your own dashboard look (057) — only you see it. */}
+      <AppearancePicker user={user} onSaved={look => onSaved({ ...user, ui_prefs: look } as Profile)} />
     </div>
   );
 }

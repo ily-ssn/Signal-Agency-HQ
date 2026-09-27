@@ -302,6 +302,45 @@ async function monkey(page, state, who, url) {
 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 
+// ── Your look, countries/cities, languages (LOOKS=1) ────────────────────────
+if (process.env.LOOKS) {
+  const out = []; const check = (n, ok, d = '') => out.push([n, ok, d]);
+  { const { ctx, page } = await session(C, { width: 1280, height: 900 });
+    await page.goto(`${BASE}/dashboard/settings`, { waitUntil: 'networkidle' }); await page.waitForTimeout(900);
+    const look = page.getByRole('region', { name: 'Your look' });
+    await look.scrollIntoViewIfNeeded();
+    await look.getByRole('radio', { name: 'Ocean' }).click(); await page.waitForTimeout(200);
+    const v = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.getPropertyValue('--accent').trim(), s.getPropertyValue('--on-accent').trim()]; });
+    check('picking a colour changes the whole dashboard at once', v[0] === '#2563eb' && v[1] === '#ffffff', v.join(' '));
+    await look.getByRole('combobox').selectOption('dm-sans'); await page.waitForTimeout(300);
+    check('…and the font', (await page.evaluate(() => getComputedStyle(document.body).fontFamily)).includes('DM Sans'));
+    await look.getByRole('button', { name: /Save my look/ }).click(); await page.waitForTimeout(500);
+    check('it saves to their account', ada.ui_prefs?.accent === '#2563eb' && ada.ui_prefs?.font === 'dm-sans', JSON.stringify(ada.ui_prefs));
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/look-settings.png` });
+    await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' }); await page.waitForTimeout(900);
+    check('…and it is still theirs after a reload', (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())) === '#2563eb');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/look-home.png` });
+    await ctx.close(); }
+  { const { ctx, page } = await session(APPL, { width: 390, height: 844 });
+    const r = DB.pending_registrations.find(x => x.user_id === APPL); r.country = null; r.city = null; r.status = 'draft'; r.languages = [];
+    await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
+    // Step 1: the phone's dialling code fills the country and its capital.
+    await page.getByRole('button', { name: /^Code/ }).first().click();
+    await page.waitForTimeout(300);
+    await page.keyboard.type('Alger'); await page.waitForTimeout(300);
+    await page.getByRole('option', { name: /Algeria/ }).first().click().catch(e => check('dial picker has Algeria', false, String(e).slice(0, 80)));
+    await page.waitForTimeout(400);
+    const body = await page.textContent('body');
+    check('picking the phone country fills the country and its capital', /Algeria/.test(body) && /Algiers/.test(body), body.slice(0, 0));
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-country.png`, fullPage: true });
+    await ctx.close(); }
+  let fails = 0;
+  for (const [n, ok, d] of out) { if (!ok) fails++; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${n}${!ok && d ? ` — ${d}` : ''}`); }
+  for (const f of findings) console.log(`  FINDING ${f}`);
+  console.log(`\n  ${out.length - fails}/${out.length}`);
+  await browser.close(); process.exit(fails || findings.length ? 1 : 0);
+}
+
 // ── What a creator needs from Signal, end to end (NEEDS=1) ──────────────────
 if (process.env.NEEDS) {
   const out = []; const check = (n, ok, d = '') => out.push([n, ok, d]);

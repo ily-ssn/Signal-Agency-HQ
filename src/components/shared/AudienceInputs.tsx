@@ -10,6 +10,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, Search } from 'lucide-react';
 import { COUNTRIES } from '../../lib/countries';
+import { LANGUAGES } from '../../lib/languages';
 import { Flag } from './formKit';
 import {
   parseGender, parseCountries, validateGender, validateCountries, countryName,
@@ -160,3 +161,69 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
     </div>
   );
 }
+
+/**
+ * Pick languages from a searchable list (lib/languages): chosen ones show as
+ * removable tags. Searches English and native names ("Deutsch" finds German).
+ * The value is the list of English names, as the application stores them.
+ */
+export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value: string[]; onChange: (v: string[]) => void; idPrefix: string; max?: number }) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return LANGUAGES.filter(l => !value.includes(l.name) && (!q || l.name.toLowerCase().includes(q) || (l.native ?? '').toLowerCase().includes(q))).slice(0, 8);
+  }, [query, value]);
+  const add = (name: string) => { onChange([...value, name]); setQuery(''); setActive(0); setOpen(false); };
+  const full = value.length >= max;
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {value.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {value.map(v => (
+            <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 6px 5px 12px', borderRadius: 999, border: `1px solid ${C.lineHi}`, background: C.inset, color: C.text, fontSize: 13.5 }}>
+              {v}
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(value.filter(x => x !== v))}
+                style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
+                <X size={13} aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {!full && (
+        <div style={{ position: 'relative' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 14, padding: '10px 12px' }}>
+            <Search size={14} aria-hidden style={{ color: C.faint, flexShrink: 0 }} />
+            <input id={`${idPrefix}-search`} role="combobox" aria-expanded={open && matches.length > 0} aria-controls={`${idPrefix}-list`} aria-autocomplete="list" autoComplete="off"
+              placeholder={value.length ? 'Add another language' : 'Search languages'} value={query}
+              onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0); }}
+              onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)}
+              onKeyDown={e => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, matches.length - 1)); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
+                else if (e.key === 'Enter' && matches[active]) { e.preventDefault(); add(matches[active].name); }
+                else if (e.key === 'Escape') setOpen(false);
+              }}
+              style={{ ...num, textAlign: 'left', fontSize: 15 }} />
+          </span>
+          {open && matches.length > 0 && (
+            <ul id={`${idPrefix}-list`} role="listbox" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', margin: 0, padding: 4, listStyle: 'none',
+              background: '#17171c', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: '0 16px 40px rgba(0,0,0,0.5)', maxHeight: 280, overflowY: 'auto' }}>
+              {matches.map((l, i) => (
+                <li key={l.name} role="option" aria-selected={i === active}
+                  onMouseDown={e => { e.preventDefault(); add(l.name); }} onMouseEnter={() => setActive(i)}
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 14,
+                    color: C.text, background: i === active ? 'rgba(255,255,255,0.06)' : 'transparent' }}>
+                  <span>{l.name}</span>{l.native && <span style={{ color: C.faint }}>{l.native}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+

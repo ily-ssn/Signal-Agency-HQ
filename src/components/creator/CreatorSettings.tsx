@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import AppearancePicker from '../shared/AppearancePicker';
 import { withCommas } from '../../lib/numberInput';
 import { motion, AnimatePresence } from 'motion/react';
 import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff, Copy, ExternalLink, Loader2 } from 'lucide-react';
@@ -128,6 +129,7 @@ const SETTINGS_SECTIONS = [
   { id: 'social', label: 'Social links' },
   { id: 'audience', label: 'Audience' },
   { id: 'security', label: 'Security' },
+  { id: 'appearance', label: 'Your look' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'danger', label: 'Danger zone' },
 ] as const;
@@ -1753,6 +1755,10 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           )}
         </div>
       </div>
+
+      {/* ── YOUR LOOK ────────────────────────────────────────── */}
+      <SectionHeader label="Your look" id="appearance" />
+      <AppearancePicker user={user} />
 
       {/* ── NOTIFICATIONS ────────────────────────────────────── */}
       <SectionHeader label="Notifications" id="notifications" />

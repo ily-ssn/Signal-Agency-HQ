@@ -1,4 +1,5 @@
 import {StrictMode} from 'react';
+import { applyCachedAppearance } from './lib/appearance';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
@@ -9,6 +10,9 @@ import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
 import { watchForCrashes } from './lib/crashWatch.ts';
 import { reloadOnceForNewBuild } from './lib/lazyWithRetry';
+
+// Paint the person's own accent and font before anything renders.
+applyCachedAppearance();
 
 // Before render, so an error thrown during the first paint is still caught.
 // Both are no-ops when their key is absent, which is how local dev runs

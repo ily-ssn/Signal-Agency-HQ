@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { applyAppearance, resetAppearance } from './lib/appearance';
 import { setUserTimeZone } from './lib/clock';
 import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
@@ -389,6 +390,8 @@ function AuthenticatedApp() {
           }
           // Times across the dashboard: 24-hour, in their own zone (lib/clock).
           setUserTimeZone((profile as { timezone?: string | null }).timezone);
+          // Their own look (057), on every device.
+          applyAppearance(profile.ui_prefs);
           identifyUser(profile.id, {
             role: profile.role,
             signal_stage: profile.signal_stage ?? undefined,
@@ -448,6 +451,7 @@ function AuthenticatedApp() {
   }, [user?.id, user?.approval_status]);
 
   function handleLogout() {
+    resetAppearance();
     supabase.auth.signOut();
     clearSessionHint();
     resetAnalytics();
