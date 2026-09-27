@@ -81,7 +81,22 @@ function fallbackProfile(authUser: User): Profile {
 // "no account" — that used to route real users into re-registration.
 type HydrateResult = Profile | null | 'error';
 
+/**
+ * Retries a slow or failed lookup (2 more tries, backing off) before giving
+ * up. When the database is busy, one timed-out request is the norm, not a
+ * sign the account is gone — and giving up on the first one is what made a
+ * busy moment feel like everyone being signed out.
+ */
 async function hydrateProfile(authUser: User): Promise<HydrateResult> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await hydrateProfileOnce(authUser);
+    if (r !== 'error') return r;
+    if (attempt < 2) await new Promise(res => setTimeout(res, attempt === 0 ? 1500 : 4000));
+  }
+  return 'error';
+}
+
+async function hydrateProfileOnce(authUser: User): Promise<HydrateResult> {
   if (!isSupabaseConfigured) return fallbackProfile(authUser);
   try {
     // Bound the lookup: a cold/paused Supabase project can leave this
@@ -133,6 +148,40 @@ async function generateOffline(_prompt: string): Promise<string> {
 // gain, and the OS lock screen already covers the case it was imitating.
 const IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 
+/**
+ * Signed in, but Signal can't reach its database right now. Tries again on
+ * its own (10s, 20s, 40s…), and says plainly that nothing is wrong with
+ * their account — the opposite of what the old path told them.
+ */
+function Reconnecting({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
+  const [wait, setWait] = useState(10);
+  useEffect(() => {
+    const t = setTimeout(() => { setWait(w => Math.min(w * 2, 120)); onRetry(); }, wait * 1000);
+    return () => clearTimeout(t);
+  }, [wait, onRetry]);
+  return (
+    <div role="status" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, background: 'var(--page, #0b0b0d)' }}>
+      <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: 12 }}>
+        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #f4f4f5)' }}>Reconnecting…</div>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: 'var(--text-secondary, #a1a1aa)' }}>
+          Signal is slow to respond right now. You’re still signed in and nothing has happened to your account —
+          we’ll keep trying.
+        </p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
+          <button type="button" onClick={onRetry}
+            style={{ minHeight: 44, padding: '0 20px', borderRadius: 999, border: 'none', background: 'var(--accent, #cff723)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
+            Try now
+          </button>
+          <button type="button" onClick={onSignOut}
+            style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, border: '1px solid var(--border, #27272a)', background: 'transparent', color: 'var(--text-secondary, #a1a1aa)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AuthenticatedApp() {
   const [user, setUser] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -140,6 +189,10 @@ function AuthenticatedApp() {
   const [locked, setLocked] = useState(false);
   const [adminAccessDenied, setAdminAccessDenied] = useState(false);
   const [authError, setAuthError] = useState('');
+  // Signed in, but the profile couldn't be loaded (Supabase slow or down).
+  // They are NOT signed out: they see "Reconnecting" and it keeps trying.
+  const [reconnecting, setReconnecting] = useState(false);
+  const retryRef = useRef<() => void>(() => undefined);
   // Captured once at mount: if a returning user has a stored session, we can
   // paint the real chrome immediately instead of a full-screen logo.
   const [prepaintHint] = useState(() => shouldPrepaintShell());
@@ -180,10 +233,27 @@ function AuthenticatedApp() {
     // Hard deadline: if loading is STILL true after 8s, show login.
     // NOT cleared when onAuthStateChange fires — protects against
     // hydrateProfile hanging indefinitely after the auth event.
-    const failSafe = setTimeout(() => { if (active) setLoading(false); }, 8000);
-
-    async function handleAuthSession(session: Session | null) {
+    // Past the deadline with a stored session, show "Reconnecting" rather than
+    // the login page — the session is fine; the database is just slow.
+    const failSafe = setTimeout(() => {
       if (!active) return;
+      void supabase.auth.getSession().then(({ data }) => { if (active && data.session && !userRef.current) setReconnecting(true); });
+      setLoading(false);
+    }, 20000);
+
+    async function handleAuthSession(session: Session | null, event = 'INITIAL_SESSION') {
+      if (!active) return;
+      // The same person, a routine event: a token refresh every hour, a
+      // re-sign-in when a tab regains focus. Nothing about them has changed,
+      // so don't reload their profile (and don't risk a slow reload signing
+      // them out). Five people with a few tabs each were turning every tab
+      // switch into a burst of profile, 2FA and account checks.
+      if (session?.user && userRef.current && session.user.id === userRef.current.id
+          && ['TOKEN_REFRESHED', 'SIGNED_IN', 'INITIAL_SESSION', 'USER_UPDATED'].includes(event)) {
+        setReconnecting(false);
+        return;
+      }
+      retryRef.current = () => { setReconnecting(false); setLoading(true); void handleAuthSession(session, 'RETRY'); };
       if (session?.user) {
         // Show app-level progress while resolving the profile, but never
         // over an already-signed-in user (e.g. token refresh events).
@@ -192,17 +262,16 @@ function AuthenticatedApp() {
         if (!active) return;
 
         if (profile === 'error') {
-          // Lookup failed (network / cold project / timeout). Surface a
-          // recoverable error instead of spinning forever or bouncing a
-          // real account into re-registration. Session is kept so a
-          // retry or reload can succeed. Login-intent flag is preserved.
-          setUser(null);
-          setPendingAuthUser(null);
+          // Lookup failed after retries (network / busy database). Someone
+          // already signed in stays signed in; someone arriving sees
+          // "Reconnecting", with the session kept — never the login page and
+          // never "account doesn't exist".
           captureError(new Error('hydrateProfile failed'), { stage: 'auth' });
-          setAuthError("We couldn't load your account right now. Please check your connection and try again.");
+          if (!userRef.current) setReconnecting(true);
           setLoading(false);
           return;
         }
+        setReconnecting(false);
 
         // Second factor. Supabase raises what the account CAN reach to aal2
         // on enrolment but leaves every later sign-in at aal1, fully usable —
@@ -261,7 +330,27 @@ function AuthenticatedApp() {
           // kicks me out" loop this branch was written to end.
           const { error: whoErr } = await supabase.auth.getUser();
           if (!active) return;
-          if (whoErr && /user_not_found|sub claim|does not exist|403/i.test(whoErr.message)) {
+          // Specific on purpose. "Session from session_id claim in JWT does
+          // not exist" (a dropped session — refreshes colliding when the
+          // server is busy) and a 403/5xx from a struggling auth server used
+          // to match here, so busy moments told people their account was gone.
+          if (whoErr && (/session_not_found|Session from session_id claim|Auth session missing/i.test(whoErr.message)
+              || (whoErr as { code?: string }).code === 'session_not_found')) {
+            await supabase.auth.signOut();
+            clearSessionHint();
+            setPendingAuthUser(null);
+            setUser(null);
+            setAuthError('Your session ended. Please sign in again.');
+            setLoading(false);
+            return;
+          }
+          if (whoErr && !/user_not_found|User from sub claim in JWT does not exist/i.test(whoErr.message)) {
+            // Anything else is the server, not the account: keep them, retry.
+            if (!userRef.current) setReconnecting(true);
+            setLoading(false);
+            return;
+          }
+          if (whoErr) {
             await supabase.auth.signOut();
             clearSessionHint();
             setPendingAuthUser(null);
@@ -308,6 +397,9 @@ function AuthenticatedApp() {
         }
         setLoading(false);
       } else {
+        // Signed out (by them, or the server ended the session): nothing to
+        // reconnect to.
+        setReconnecting(false);
         setUser(null);
         setPendingAuthUser(null);
         setMfaRequired(false);
@@ -327,7 +419,7 @@ function AuthenticatedApp() {
         // spinner runs forever. Defer to the next tick (per Supabase docs)
         // so auth calls resolve immediately and app-level loading state,
         // with its own timeout, takes over.
-        setTimeout(() => { void handleAuthSession(session); }, 0);
+        setTimeout(() => { void handleAuthSession(session, _event); }, 0);
       }
     );
 
@@ -521,6 +613,7 @@ function AuthenticatedApp() {
     );
   }
 
+  if (!user && reconnecting) return <Reconnecting onRetry={() => retryRef.current()} onSignOut={() => { void supabase.auth.signOut(); setReconnecting(false); }} />;
   if (!user) return <Login initialError={authError} />;
 
   // User registered but awaiting admin approval

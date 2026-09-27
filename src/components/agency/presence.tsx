@@ -45,7 +45,7 @@ export function usePresenceHeartbeat(page: string, routeRecord: string | null): 
       void touchPresence(where.current.page, where.current.record).then(o => { if (live) setOthers(o); });
     };
     beat();
-    const t = setInterval(beat, 30_000);
+    const t = setInterval(beat, 60_000); // 60s: enough to see a colleague, gentle on a busy day
     document.addEventListener('visibilitychange', beat);
     return () => { live = false; clearInterval(t); document.removeEventListener('visibilitychange', beat); };
   }, []);

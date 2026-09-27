@@ -33,23 +33,32 @@ async function reachable(): Promise<boolean> {
 export default function ConnectionBanner() {
   const [state, setState] = useState<State>(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'ok'));
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const last = useRef(0);
+  const fails = useRef(0);
 
-  const check = useCallback(async () => {
+  // Gentle on purpose: every open tab runs this, so on a busy day it must
+  // not add to the load. At most once every two minutes (unless something
+  // already failed), backing off 30s → 60s → 120s while the servers are
+  // slow, and only saying so after two failed checks in a row.
+  const check = useCallback(async (force = false) => {
     if (!navigator.onLine) { setState('offline'); return; }
+    if (!force && fails.current === 0 && Date.now() - last.current < 120_000) return;
+    last.current = Date.now();
     const ok = await reachable();
-    setState(ok ? 'ok' : 'degraded');
+    fails.current = ok ? 0 : fails.current + 1;
+    setState(ok ? 'ok' : fails.current >= 2 ? 'degraded' : 'ok');
     clearTimeout(timer.current);
-    if (!ok) timer.current = setTimeout(() => void check(), 30_000);
+    if (!ok) timer.current = setTimeout(() => void check(true), Math.min(30_000 * 2 ** (fails.current - 1), 120_000));
   }, []);
 
   useEffect(() => {
-    const onOnline = () => void check();
+    const onOnline = () => void check(true);
     const onOffline = () => setState('offline');
     const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisible);
-    const first = setTimeout(() => void check(), 2500);
+    const first = setTimeout(() => void check(true), 2500);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);

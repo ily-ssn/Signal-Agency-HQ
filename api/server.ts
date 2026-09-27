@@ -192,14 +192,37 @@ async function verifyAuth(
     return res.status(503).json({ error: 'Authentication is unavailable.' });
   }
 
+  // Recently verified tokens are remembered for a minute (per warm server
+  // instance), so a page firing several API calls doesn't ask the auth
+  // server the same question several times — under load that fan-out was
+  // part of what timed Supabase Auth out.
+  // (Off under the test runner, whose fixtures reuse one token for many people.)
+  const cached = process.env.NODE_ENV === 'test' ? undefined : verifiedTokens.get(token);
+  if (cached && cached.until > Date.now()) {
+    (req as AuthRequest).verifiedUser = cached.user;
+    return next();
+  }
+
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) {
+    // A busy or unreachable auth server is not an invalid session: say so
+    // with a 503 (retry), never a 401 that reads as "you've been signed out".
+    const status = (error as { status?: number } | null)?.status ?? 0;
+    if (!data?.user && (status >= 500 || status === 0 || /fetch|timeout|network/i.test(error?.message ?? ''))) {
+      return res.status(503).json({ error: 'Signal is busy — try again in a moment.' });
+    }
     return res.status(401).json({ error: 'Invalid or expired session.' });
   }
 
-  (req as AuthRequest).verifiedUser = data.user;
+  const user = { id: data.user.id, email: data.user.email };
+  if (verifiedTokens.size > 5000) verifiedTokens.clear();
+  if (process.env.NODE_ENV !== 'test')
+  verifiedTokens.set(token, { user, until: Date.now() + 60_000 });
+  (req as AuthRequest).verifiedUser = user;
   next();
 }
+
+const verifiedTokens = new Map<string, { user: { id: string; email?: string }; until: number }>();
 
 interface AuthRequest extends express.Request {
   verifiedUser?: { id: string; email?: string };

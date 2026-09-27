@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 55;
+const TO = 56;
 /**
  * 022 (the money tables) never landed on the live database. It is NOT in
  * RUN_NEXT: it goes in APPLY_022_MONEY.sql, behind a pre-flight that stops
@@ -57,6 +57,7 @@ const SUMMARY = {
   '053': 'welcome once per account from the approving manager; creators see campaigns they are on; to-dos; one calendar',
   '054': 'the Signal Playbook (staff read; owner/admin write) and its open questions',
   '055': 'what a creator needs from Signal: required on the application, on the profile after approval, team summary staff-only',
+  '056': 'row-level security evaluated once per query (not per row) + indexes — same permissions, much less load',
 };
 
 const files = readdirSync(DIR)
