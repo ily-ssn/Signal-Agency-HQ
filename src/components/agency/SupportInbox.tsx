@@ -35,7 +35,7 @@ import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest } from './presence';
 import { useTyping, TypingNote } from '../shared/typing';
 import { firstName } from '../../lib/livePresence';
-import { t as tr } from '../../lib/i18n';
+import { t, tk } from '../../lib/i18n';
 import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
 
@@ -49,11 +49,11 @@ function initials(name: string): string {
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
+  if (m < 1) return t('now');
+  if (m < 60) return t('{n}m', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
+  if (h < 24) return t('{n}h', { n: h });
+  return t('{n}d', { n: Math.floor(h / 24) });
 }
 
 export default function SupportInbox({ user }: Props) {
@@ -147,7 +147,7 @@ export default function SupportInbox({ user }: Props) {
     const ok = await sendSupportMessage(creatorId, user.id, text);
     if (!ok) {
       setOutbox(o => o.map(x => (x.id === id ? { ...x, failed: true } : x)));
-      toast(tr("That didn't send. Tap the message to try again."), 'error');
+      toast(t("That didn't send. Tap the message to try again."), 'error');
       return;
     }
     setNeedsOwner(false);
@@ -174,8 +174,8 @@ export default function SupportInbox({ user }: Props) {
 
   const open = threads.find(t => t.creator_id === openId) ?? null;
   const typingText = typists.length === 0 ? null : typists.map(x => (x.role === 'creator'
-    ? (firstName(open?.creator_name) ? tr('{name} is typing…', { name: firstName(open?.creator_name) }) : tr('The creator is typing…'))
-    : tr('{name} is replying…', { name: x.name || tr('A colleague') }))).join(' · ');
+    ? (firstName(open?.creator_name) ? t('{name} is typing…', { name: firstName(open?.creator_name) }) : t('The creator is typing…'))
+    : t('{name} is replying…', { name: x.name || t('A colleague') }))).join(' · ');
 
   /** The last 20 messages, in the shape the staff AI reads. */
   function aiMessages() {
@@ -213,10 +213,10 @@ export default function SupportInbox({ user }: Props) {
         setDraft(r.data.reply);
         setNeedsOwner(r.data.needs_owner === true);
       } else {
-        setSuggestNote(r.error ?? 'No suggestion this time.');
+        setSuggestNote(r.error ?? t('No suggestion this time.'));
       }
     } catch {
-      setSuggestNote('No suggestion this time.');
+      setSuggestNote(t('No suggestion this time.'));
     } finally {
       setSuggesting(false);
     }
@@ -225,8 +225,8 @@ export default function SupportInbox({ user }: Props) {
   return (
     <Page width="wide">
       <PageHeader
-        title="Messages"
-        subtitle="Every creator’s Support chat. When you reply, they see your photo, name and title — anyone on the team can pick a thread up."
+        title={t('Messages')}
+        subtitle={t('Every creator’s Support chat. When you reply, they see your photo, name and title — anyone on the team can pick a thread up.')}
       />
 
       {loading ? (
@@ -236,9 +236,9 @@ export default function SupportInbox({ user }: Props) {
       ) : threads.length === 0 ? (
         <EmptyState
           icon={MessageCircle}
-          title="Inbox zero"
-          body="No creator has written in yet. When one does, the conversation lands here and in your notifications."
-          action={<Button tone="secondary" onClick={() => navigate('roster')}>Open the roster</Button>}
+          title={t('Inbox zero')}
+          body={t('No creator has written in yet. When one does, the conversation lands here and in your notifications.')}
+          action={<Button tone="secondary" onClick={() => navigate('roster')}>{t('Open the roster')}</Button>}
         />
       ) : (
         <div className="support-inbox">
@@ -320,7 +320,7 @@ export default function SupportInbox({ user }: Props) {
               padding: 'var(--s-4) var(--s-5)', borderBottom: '1px solid var(--border)',
             }}>
               <p style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                {open?.creator_name ?? 'Conversation'}
+                {open?.creator_name ?? t('Conversation')}
               </p>
               {openId && <div style={{ marginTop: 6 }}><AlsoHere page="comms" record={openId} /></div>}
               {/* What staff need to answer without leaving the message.
@@ -337,15 +337,15 @@ export default function SupportInbox({ user }: Props) {
                   <span>{who.email}</span>
                   {who.location && <span>{flagForLocation(who.location)} {who.location}</span>}
                   {who.niche && <span>{who.niche}</span>}
-                  {who.instagram_handle && <span>IG @{who.instagram_handle}</span>}
+                  {who.instagram_handle && <span>{t('IG @{handle}', { handle: who.instagram_handle })}</span>}
                   {who.tiktok_handle && <span>TikTok @{who.tiktok_handle}</span>}
                   <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
                     {deals.length === 0
-                      ? 'No campaigns'
-                      : `${deals.length} campaign${deals.length === 1 ? '' : 's'}`}
+                      ? t('No campaigns')
+                      : deals.length === 1 ? t('{n} campaign', { n: deals.length }) : t('{n} campaigns', { n: deals.length })}
                   </span>
                   {who.approval_status === 'pending' && (
-                    <span style={{ color: 'var(--warning)', fontWeight: 700 }}>Awaiting approval</span>
+                    <span style={{ color: 'var(--warning)', fontWeight: 700 }}>{t('Awaiting approval')}</span>
                   )}
                 </div>
               )}
@@ -389,7 +389,7 @@ export default function SupportInbox({ user }: Props) {
                     initial={reduce ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.22, ease: EASE_OUT }}
-                    aria-label={m.failed ? tr("Didn't send. Tap to retry") : undefined}
+                    aria-label={m.failed ? t("Didn't send. Tap to retry") : undefined}
                     style={{
                       justifySelf: 'end', maxWidth: 'min(78%, 520px)', textAlign: 'right',
                       background: 'none', border: 'none', padding: 0, fontFamily: 'inherit',
@@ -406,7 +406,7 @@ export default function SupportInbox({ user }: Props) {
                       {m.body}
                     </div>
                     <p style={{ fontSize: 10.5, margin: '5px 2px 0', color: m.failed ? 'var(--danger)' : 'var(--text-faint)' }}>
-                      {m.failed ? tr("Didn't send · Tap to retry") : tr('Sending…')}
+                      {m.failed ? t("Didn't send · Tap to retry") : t('Sending…')}
                     </p>
                   </motion.button>
                 ))}
@@ -419,18 +419,18 @@ export default function SupportInbox({ user }: Props) {
               <div key={openId} style={{ padding: 'var(--s-3) var(--s-3) 0', borderTop: '1px solid var(--border)' }}>
                 <AiPanel<{ asked: string[]; promised: string[]; open: string[] }>
                   compact
-                  title="Catch me up"
-                  action="Summarise"
+                  title={t('Catch me up')}
+                  action={t('Summarise')}
                   run={() => staffAi('catch_up', { messages: aiMessages() })}
                 >
                   {d => (
                     <div style={{ display: 'grid', gap: 8 }}>
-                      {[['Asked', d.asked], ['Promised', d.promised], ['Still open', d.open]].map(([label, items]) => (
+                      {[[tk('Asked'), d.asked], [tk('Promised'), d.promised], [tk('Still open'), d.open]].map(([label, items]) => (
                         <div key={label as string}>
-                          <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>{label as string}</strong>
+                          <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>{t(label as string)}</strong>
                           {(items as string[]).length
                             ? <AiList items={items as string[]} tone={label === 'Still open' ? 'warn' : undefined} />
-                            : <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-faint)' }}>Nothing.</p>}
+                            : <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-faint)' }}>{t('Nothing.')}</p>}
                         </div>
                       ))}
                     </div>
@@ -455,13 +455,13 @@ export default function SupportInbox({ user }: Props) {
                   >
                     <AiBadge />
                     {suggesting ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
-                    {suggesting ? 'Thinking…' : 'Suggest a reply'}
+                    {suggesting ? t('Thinking…') : t('Suggest a reply')}
                   </button>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>Fills the box below — read and edit before sending.</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>{t('Fills the box below — read and edit before sending.')}</span>
                 </div>
                 {needsOwner && (
                   <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, fontWeight: 600, color: 'var(--warning)' }}>
-                    This one may need Shayne — check before sending.
+                    {t('This one may need {name} — check before sending.', { name: 'Shayne' })}
                   </p>
                 )}
                 {suggestNote && (
@@ -473,14 +473,14 @@ export default function SupportInbox({ user }: Props) {
               display: 'flex', gap: 'var(--s-2)', alignItems: 'flex-end',
               padding: 'var(--s-3)', borderTop: '1px solid var(--border)',
             }}>
-              <label htmlFor="reply-draft" className="sr-only">Reply</label>
+              <label htmlFor="reply-draft" className="sr-only">{t('Reply')}</label>
               <textarea
                 id="reply-draft"
                 value={draft}
                 onChange={e => { setDraft(e.target.value); if (e.target.value.trim()) typingInput(); else typingStop(); }}
                 onBlur={typingStop}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                placeholder="Reply — they’ll see it’s from you…"
+                placeholder={t('Reply — they’ll see it’s from you…')}
                 rows={1}
                 style={{
                   flex: 1, minWidth: 0, minHeight: 42, maxHeight: 160, resize: 'vertical',
@@ -494,7 +494,7 @@ export default function SupportInbox({ user }: Props) {
                 type="submit"
                 disabled={!draft.trim() || sending}
                 whileTap={reduce || !draft.trim() ? undefined : { scale: 0.96 }}
-                aria-label="Send reply"
+                aria-label={t('Send reply')}
                 style={{
                   height: 42, width: 46, flexShrink: 0, borderRadius: 'var(--r-md)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

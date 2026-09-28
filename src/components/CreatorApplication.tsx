@@ -491,9 +491,9 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
               <Field id="display_name" label={t('Creator name')} hint={t('What people know you as.')}
                 value={a.display_name ?? ''} onChange={v => set('display_name', v)}
-                placeholder="Alex Morgan" required invalid={invalid === 'display_name'} />
+                placeholder="Jamie Smith" required invalid={invalid === 'display_name'} />
               <Field id="legal_name" label={t('Full legal name')} hint={t('For contracts and payments. Optional now.')}
-                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="Alexandra Morgan" />
+                value={a.legal_name ?? ''} onChange={v => set('legal_name', v)} placeholder="Jamie Anne Smith" />
               <Field id="email" label={t('Email')} type="email" inputMode="email"
                 hint={t('Every decision about this application is sent here.')}
                 value={a.email ?? ''} onChange={v => set('email', v)} placeholder="you@example.com"

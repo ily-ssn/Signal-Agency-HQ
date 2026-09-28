@@ -30,7 +30,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { BulkBar, bulkButton, SavedReplyPicker } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
-import { t as tr } from '../../lib/i18n';
+import { t, tk } from '../../lib/i18n';
 import { usePresenceRecord, AlsoHere, HereFaces, announce, useColleagueDid, useOpenRequest } from './presence';
 import AliveIcon from '../shared/AliveIcon';
 import { AiBadge } from '../shared/AiPanel';
@@ -46,16 +46,16 @@ const STATUS_TONE: Record<GrowthRequest['status'], string> = {
 };
 
 const STATUS_LABEL: Record<GrowthRequest['status'], string> = {
-  open: 'New', in_progress: 'Working on it', answered: 'Answered', closed: 'Closed',
+  open: tk('New'), in_progress: tk('Working on it'), answered: tk('Answered'), closed: tk('Closed'),
 };
 
 function when(iso: string): string {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return t('just now');
+  if (m < 60) return t('{n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 function Chip({ children, tone }: { children: React.ReactNode; tone: string }) {
@@ -108,10 +108,10 @@ export default function GrowthInbox({ user }: Props) {
         setDraft(res.data.reply);
         setNeedsOwner(res.data.needs_owner === true);
       } else {
-        setSuggestNote(res.error ?? 'No suggestion this time.');
+        setSuggestNote(res.error ?? t('No suggestion this time.'));
       }
     } catch {
-      setSuggestNote('No suggestion this time.');
+      setSuggestNote(t('No suggestion this time.'));
     } finally {
       setSuggesting(false);
     }
@@ -148,7 +148,7 @@ export default function GrowthInbox({ user }: Props) {
     setError('');
     const ok = await answerGrowthRequest(id, { response: draft }, user.id);
     setBusy(false);
-    if (!ok) { setError("That didn't save. Try again."); return; }
+    if (!ok) { setError(t("That didn't save. Try again.")); return; }
     setDraft('');
     setOpenId(null);
     announce('answered', 'growth-inbox', id);
@@ -164,13 +164,13 @@ export default function GrowthInbox({ user }: Props) {
     const ok = await answerGrowthRequest(id, { status });
     if (!ok) {
       if (prev) setRows(rs => rs.map(r => (r.id === id ? { ...r, status: prev } : r)));
-      toast(tr("That didn't save. Try again."), 'error');
+      toast(t("That didn't save. Try again."), 'error');
       return;
     }
     announce(status, 'growth-inbox', id);
     queuesChanged();
     if (undoable && prev && prev !== status) {
-      toast(tr('Status updated'), 'info', { label: tr('Undo'), run: () => { void move(id, prev, false); } });
+      toast(t('Status updated'), 'info', { label: t('Undo'), run: () => { void move(id, prev, false); } });
     }
     await load(true);
   }
@@ -200,11 +200,10 @@ export default function GrowthInbox({ user }: Props) {
             fontSize: 'clamp(22px, 2.6vw, 28px)', fontWeight: 800, letterSpacing: '-0.03em',
             color: F.text, margin: 0,
           }}>
-            Growth requests
+            {t('Growth requests')}
           </h1>
           <p style={{ fontSize: 14, color: F.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '58ch' }}>
-            What creators have asked Signal for. Answering here puts the reply on their
-            Growth page and tells them it is there.
+            {t('What creators have asked Signal for. Answering here puts the reply on their Growth page and tells them it is there.')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: S[2], alignItems: 'center' }}>
@@ -221,13 +220,13 @@ export default function GrowthInbox({ user }: Props) {
                   color: filter === f ? F.onAccent : F.dim,
                 }}
               >
-                {f === 'open' ? `Open${newCount ? ` (${newCount})` : ''}` : 'Everything'}
+                {f === 'open' ? (newCount ? t('Open ({n})', { n: newCount }) : t('Open')) : t('Everything')}
               </button>
             ))}
           </div>
           <button
             onClick={() => void load()}
-            aria-label="Refresh"
+            aria-label={t('Refresh')}
             style={{
               width: 38, height: 38, borderRadius: R.pill, cursor: 'pointer',
               background: 'transparent', border: `1px solid ${F.line}`, color: F.dim,
@@ -254,15 +253,15 @@ export default function GrowthInbox({ user }: Props) {
         }}>
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Sparkles size={22} strokeWidth={1.6} aria-hidden style={{ color: F.faint }} />} /></span>
           <p style={{ fontSize: 14.5, fontWeight: 600, color: F.dim, margin: `${S[2]}px 0 0` }}>
-            {rows.length === 0 ? 'Nothing asked yet' : 'Nothing open'}
+            {rows.length === 0 ? t('Nothing asked yet') : t('Nothing open')}
           </p>
           <p style={{ fontSize: 13, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
             {rows.length === 0
-              ? 'When a creator asks for content direction, editing help or the Support Fund, it lands here.'
-              : 'Everything has been answered or closed.'}
+              ? t('When a creator asks for content direction, editing help or the Support Fund, it lands here.')
+              : t('Everything has been answered or closed.')}
           </p>
           {rows.length > 0 && filter === 'open' && (
-            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: S[3] }}>See answered and closed requests</button>
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: S[3] }}>{t('See answered and closed requests')}</button>
           )}
         </div>
       ) : (
@@ -277,7 +276,7 @@ export default function GrowthInbox({ user }: Props) {
                 style={{ position: 'relative', background: F.surface, border: `1px solid ${picked.has(r.id) ? F.accent : F.line}`, borderRadius: R.card }}
               >
                 <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)}
-                  aria-label={`Select ${r.creator_name}'s request`}
+                  aria-label={t("Select {name}'s request", { name: r.creator_name })}
                   style={{ position: 'absolute', top: S[4], right: S[4], width: 16, height: 16, cursor: 'pointer', zIndex: 1 }} />
                 <button
                   onClick={() => { setOpenId(isOpen ? null : r.id); setDraft(r.response ?? ''); setSuggestNote(''); setNeedsOwner(false); }}
@@ -296,12 +295,12 @@ export default function GrowthInbox({ user }: Props) {
                         {r.creator_name}
                       </span>
                       {r.creator_membership && (
-                        <Chip tone="var(--lt-text-faint, rgba(255,255,255,0.45))">{MEMBERSHIP_LABEL[r.creator_membership]}</Chip>
+                        <Chip tone="var(--lt-text-faint, rgba(255,255,255,0.45))">{t(MEMBERSHIP_LABEL[r.creator_membership])}</Chip>
                       )}
-                      <Chip tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Chip>
+                      <Chip tone={STATUS_TONE[r.status]}>{t(STATUS_LABEL[r.status])}</Chip>
                       <HereFaces page="growth-inbox" record={r.id} />
                       <span style={{ fontSize: 12, color: F.faint }}>
-                        {GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind} · {when(r.created_at)}
+                        {t(GROWTH_KINDS.find(k => k.id === r.kind)?.label ?? r.kind)} · {when(r.created_at)}
                       </span>
                     </span>
                     <span style={{
@@ -320,7 +319,7 @@ export default function GrowthInbox({ user }: Props) {
                       value={draft}
                       onChange={e => setDraft(e.target.value)}
                       rows={4}
-                      placeholder={`Reply to ${r.creator_name.split(' ')[0]}…`}
+                      placeholder={t('Reply to {name}…', { name: r.creator_name.split(' ')[0] })}
                       style={{
                         width: '100%', background: F.raised, border: `1px solid ${F.line}`,
                         borderRadius: R.card, padding: '11px 13px', color: F.text,
@@ -347,13 +346,13 @@ export default function GrowthInbox({ user }: Props) {
                           >
                             <AiBadge />
                             {suggesting ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
-                            {suggesting ? 'Thinking…' : 'Suggest a reply'}
+                            {suggesting ? t('Thinking…') : t('Suggest a reply')}
                           </button>
-                          <span style={{ fontSize: 11.5, color: F.faint }}>Fills the box above — read and edit before sending.</span>
+                          <span style={{ fontSize: 11.5, color: F.faint }}>{t('Fills the box above — read and edit before sending.')}</span>
                         </div>
                         {needsOwner && (
                           <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, fontWeight: 600, color: 'var(--warning)' }}>
-                            This one may need Shayne — check before sending.
+                            {t('This one may need {name} — check before sending.', { name: 'Shayne' })}
                           </p>
                         )}
                         {suggestNote && (
@@ -376,7 +375,7 @@ export default function GrowthInbox({ user }: Props) {
                       >
                         {busy ? <Loader2 size={14} className="animate-spin" aria-hidden />
                               : <Send size={14} strokeWidth={2.2} aria-hidden />}
-                        Send reply
+                        {t('Send reply')}
                       </button>
                       {r.status !== 'in_progress' && (
                         <button
@@ -387,7 +386,7 @@ export default function GrowthInbox({ user }: Props) {
                             fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
                           }}
                         >
-                          Mark as working on it
+                          {t('Mark as working on it')}
                         </button>
                       )}
                       {r.status !== 'closed' && (
@@ -400,13 +399,13 @@ export default function GrowthInbox({ user }: Props) {
                             display: 'inline-flex', alignItems: 'center', gap: 6,
                           }}
                         >
-                          <Check size={14} strokeWidth={2.2} aria-hidden /> Close
+                          <Check size={14} strokeWidth={2.2} aria-hidden /> {t('Close')}
                         </button>
                       )}
                     </div>
                     {r.responded_at && (
                       <p style={{ fontSize: 12, color: F.faint, margin: `${S[3]}px 0 0` }}>
-                        Last answered {when(r.responded_at)}.
+                        {t('Last answered {when}.', { when: when(r.responded_at) })}
                       </p>
                     )}
                   </div>
@@ -417,8 +416,8 @@ export default function GrowthInbox({ user }: Props) {
         </div>
       )}
       <BulkBar count={picked.size} onClear={() => setPicked(new Set())}>
-        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('in_progress')}>Mark as working on it</button>
-        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('closed')}>Close</button>
+        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('in_progress')}>{t('Mark as working on it')}</button>
+        <button style={bulkButton} disabled={busy} onClick={() => void moveMany('closed')}>{t('Close')}</button>
       </BulkBar>
     </div>
   );

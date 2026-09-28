@@ -25,7 +25,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest, momentText } from './presence';
 import { toast, withUndo } from '../shared/Toaster';
-import { t as tr } from '../../lib/i18n';
+import { t, tk } from '../../lib/i18n';
 import { queuesChanged } from '../../lib/admin';
 import { navigate } from '../../lib/router';
 import { useQueueCleared } from '../../lib/useQueueCleared';
@@ -88,15 +88,15 @@ function initials(name: string): string {
 function when(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const h = Math.floor(diff / 3600000);
-  if (h < 1) return 'just now';
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 1) return t('just now');
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 const STATUS = {
-  pending:            { label: 'Awaiting review', tone: 'var(--warning)' },
-  approved:           { label: 'Approved',        tone: 'var(--success)' },
-  revision_requested: { label: 'Revision sent',   tone: 'var(--text-secondary)' },
+  pending:            { label: tk('Awaiting review'), tone: 'var(--warning)' },
+  approved:           { label: tk('Approved'),        tone: 'var(--success)' },
+  revision_requested: { label: tk('Revision sent'),   tone: 'var(--text-secondary)' },
 } as const;
 
 export default function ContentApproval({ user }: Props) {
@@ -183,7 +183,7 @@ export default function ContentApproval({ user }: Props) {
       feedback: rounds,
     });
     setAiBusy(false);
-    if (!res.ok || !res.data) { setAiError(res.error ?? 'No summary this time.'); return; }
+    if (!res.ok || !res.data) { setAiError(res.error ?? t('No summary this time.')); return; }
     setSummary(res.data);
   }
 
@@ -203,13 +203,13 @@ export default function ContentApproval({ user }: Props) {
       ? xs.filter(x => x.id !== id)
       : xs.map(x => (x.id === id ? { ...x, status: decision } : x))));
     withUndo(
-      decision === 'approved' ? tr('Approved · {name} will be told', { name: who }) : tr('Sent back · {name} will be told', { name: who }),
+      decision === 'approved' ? t('Approved · {name} will be told', { name: who }) : t('Sent back · {name} will be told', { name: who }),
       async () => {
         setBusy(true);
         const res = await reviewContent(id, user.id, decision, note);
         setBusy(false);
         if (!res.ok) {
-          toast(res.error ?? tr('That did not save. It is back in the queue.'), 'error');
+          toast(res.error ?? t('That did not save. It is back in the queue.'), 'error');
           await load();
           return;
         }
@@ -224,11 +224,11 @@ export default function ContentApproval({ user }: Props) {
   return (
     <Page>
       <PageHeader
-        title="Content Approval"
-        subtitle="Work creators have submitted against a brief. Approving or sending it back notifies them."
+        title={t('Content Approval')}
+        subtitle={t('Work creators have submitted against a brief. Approving or sending it back notifies them.')}
         actions={
           <Button tone="secondary" onClick={() => setScope(s => (s === 'pending' ? 'all' : 'pending'))}>
-            {scope === 'pending' ? 'Show all' : 'Show pending only'}
+            {scope === 'pending' ? t('Show all') : t('Show pending only')}
           </Button>
         }
       />
@@ -236,13 +236,13 @@ export default function ContentApproval({ user }: Props) {
       {!loading && items.length > 0 && (
         <StatStrip
           primary={{
-            label: 'Awaiting review',
+            label: t('Awaiting review'),
             value: counts.pending,
             tone: counts.pending > 0 ? 'warning' : 'default',
           }}
           stats={[
-            { label: 'Approved', value: counts.approved, tone: 'success' },
-            { label: 'Revisions sent', value: counts.revisions },
+            { label: t('Approved'), value: counts.approved, tone: 'success' },
+            { label: t('Revisions sent'), value: counts.revisions },
           ]}
         />
       )}
@@ -262,15 +262,15 @@ export default function ContentApproval({ user }: Props) {
       ) : items.length === 0 ? (
         <EmptyState
           icon={FileCheck}
-          title={scope === 'pending' ? 'All caught up' : 'No submissions yet'}
+          title={scope === 'pending' ? t('All caught up') : t('No submissions yet')}
           body={
             scope === 'pending'
-              ? 'Every piece has a decision. New submissions land here the moment a creator sends them.'
-              : 'Creators submit from the campaign their brief belongs to.'
+              ? t('Every piece has a decision. New submissions land here the moment a creator sends them.')
+              : t('Creators submit from the campaign their brief belongs to.')
           }
           action={scope === 'pending'
-            ? <Button tone="secondary" onClick={() => setScope('all')}>See past submissions</Button>
-            : <Button tone="secondary" onClick={() => navigate('campaigns')}>Open campaigns</Button>}
+            ? <Button tone="secondary" onClick={() => setScope('all')}>{t('See past submissions')}</Button>
+            : <Button tone="secondary" onClick={() => navigate('campaigns')}>{t('Open campaigns')}</Button>}
         />
       ) : (
         <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
@@ -309,14 +309,14 @@ export default function ContentApproval({ user }: Props) {
                           padding: '2px 7px', borderRadius: 'var(--r-pill)',
                           border: '1px solid var(--border)', color: s.tone,
                         }}>
-                          {s.label}
+                          {t(s.label)}
                         </span>
                         <span style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>{when(it.created_at)}</span>
                         <HereFaces page="approval" record={it.id} />
                       </div>
 
                       <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
-                        {it.brief_title ?? 'No brief attached'}
+                        {it.brief_title ?? t('No brief attached')}
                       </p>
 
                       {it.caption && (
@@ -342,7 +342,7 @@ export default function ContentApproval({ user }: Props) {
                             marginTop: 10, minHeight: 32,
                           }}
                         >
-                          View the content
+                          {t('View the content')}
                           <ExternalLink size={13} strokeWidth={2} aria-hidden />
                         </a>
                       )}
@@ -360,7 +360,7 @@ export default function ContentApproval({ user }: Props) {
 
                     {it.status === 'pending' && !open && (
                       <Button onClick={() => void openReview(it)}>
-                        Review
+                        {t('Review')}
                       </Button>
                     )}
                   </div>
@@ -373,10 +373,10 @@ export default function ContentApproval({ user }: Props) {
                         </div>
                         <AiPanel<ReviewAssist>
                           compact
-                          title="Review assist"
-                          action="Check"
+                          title={t('Review assist')}
+                          action={t('Check')}
                           run={() => reviewAssist(it)}
-                          note="AI can get things wrong — look at the content yourself before deciding."
+                          note={t('AI can get things wrong — look at the content yourself before deciding.')}
                         >
                           {d => (
                             <div style={{ display: 'grid', gap: 10 }}>
@@ -384,7 +384,7 @@ export default function ContentApproval({ user }: Props) {
                                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
                                   {d.checks.map((c, ci) => (
                                     <li key={ci} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                                      <span aria-label={c.ok ? 'OK' : 'Check'} style={{
+                                      <span aria-label={c.ok ? t('OK') : t('Check')} style={{
                                         flexShrink: 0, width: 16, textAlign: 'center', fontWeight: 800,
                                         color: c.ok ? 'var(--success)' : 'var(--warning)',
                                       }}>
@@ -406,7 +406,7 @@ export default function ContentApproval({ user }: Props) {
                                   <p style={{ margin: 0, whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>{d.feedback}</p>
                                   <div style={{ marginTop: 'var(--s-2)' }}>
                                     <Button tone="ghost" onClick={() => setFeedback(d.feedback)}>
-                                      Use as feedback
+                                      {t('Use as feedback')}
                                     </Button>
                                   </div>
                                 </div>
@@ -426,10 +426,10 @@ export default function ContentApproval({ user }: Props) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
                             <Button tone="secondary" onClick={() => void consolidate()} disabled={aiBusy}>
                               <Sparkles size={14} strokeWidth={2} aria-hidden />
-                              {aiBusy ? 'Reading the thread…' : `Consolidate ${rounds.length} rounds of feedback`}
+                              {aiBusy ? t('Reading the thread…') : t('Consolidate {n} rounds of feedback', { n: rounds.length })}
                             </Button>
                             {summary && (
-                              <Button tone="ghost" onClick={() => setSummary(null)}>Hide</Button>
+                              <Button tone="ghost" onClick={() => setSummary(null)}>{t('Hide')}</Button>
                             )}
                           </div>
 
@@ -477,7 +477,7 @@ export default function ContentApproval({ user }: Props) {
                                     style={{ color: 'var(--warning)', flexShrink: 0, marginTop: 1 }}
                                   />
                                   <p style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
-                                    <strong style={{ color: 'var(--text-primary)' }}>Beyond the brief: </strong>
+                                    <strong style={{ color: 'var(--text-primary)' }}>{t('Beyond the brief:')} </strong>
                                     {summary.scope_concern}
                                   </p>
                                 </div>
@@ -491,13 +491,12 @@ export default function ContentApproval({ user }: Props) {
                                   )}
                                   disabled={summary.changes.length === 0}
                                 >
-                                  Use as the feedback
+                                  {t('Use as the feedback')}
                                 </Button>
                               </div>
 
                               <p style={{ fontSize: 11, color: 'var(--text-faint)', margin: '10px 0 0', lineHeight: 1.5 }}>
-                                Drafted from {rounds.length} earlier notes. Read it before you send it — it
-                                goes to the creator in your name.
+                                {t('Drafted from {n} earlier notes. Read it before you send it — it goes to the creator in your name.', { n: rounds.length })}
                               </p>
                             </div>
                           )}
@@ -511,13 +510,13 @@ export default function ContentApproval({ user }: Props) {
                           textTransform: 'uppercase', color: 'var(--text-faint)', marginBottom: 6,
                         }}
                       >
-                        Feedback
+                        {t('Feedback')}
                       </label>
                       <textarea
                         id={`fb-${it.id}`}
                         value={feedback}
                         onChange={e => setFeedback(e.target.value)}
-                        placeholder="Required when sending it back. Optional on an approval."
+                        placeholder={t('Required when sending it back. Optional on an approval.')}
                         style={{
                           width: '100%', minHeight: 76, resize: 'vertical',
                           background: 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -533,7 +532,7 @@ export default function ContentApproval({ user }: Props) {
                       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
                         <Button onClick={() => void decide(it.id, 'approved')} disabled={busy}>
                           <CheckCircle2 size={15} strokeWidth={2.2} aria-hidden />
-                          {busy ? 'Saving…' : 'Approve'}
+                          {busy ? t('Saving…') : t('Approve')}
                         </Button>
                         <Button
                           tone="secondary"
@@ -541,11 +540,11 @@ export default function ContentApproval({ user }: Props) {
                           disabled={busy}
                         >
                           <RotateCcw size={14} strokeWidth={2} aria-hidden />
-                          Request a revision
+                          {t('Request a revision')}
                         </Button>
                         <WhyTip topic="revision" />
                         <Button tone="ghost" onClick={closePanel}>
-                          Cancel
+                          {t('Cancel')}
                         </Button>
                       </div>
                     </div>

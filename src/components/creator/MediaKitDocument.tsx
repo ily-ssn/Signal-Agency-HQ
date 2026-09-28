@@ -22,6 +22,7 @@
  * prints is the page that was designed.
  */
 
+import { t } from '../../lib/i18n';
 import React, { useEffect } from 'react';
 import { loadKitFonts, type KitPrintLook } from '../../lib/kitStyle';
 import { Instagram, Music2, Youtube, AtSign, MapPin, Globe } from 'lucide-react';
@@ -245,10 +246,10 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
             fontFamily: SERIF, fontStyle: serifStyle,
             fontSize: '8mm', fontWeight: serifWeight, margin: '0 0 4mm', lineHeight: 1,
           }}>
-            Services &amp; rates
+            {t('Services & rates')}
           </h2>
           {data.rates.length === 0 ? (
-            <p style={{ fontSize: '3.2mm', color: FAINT, margin: 0 }}>Rates on request.</p>
+            <p style={{ fontSize: '3.2mm', color: FAINT, margin: 0 }}>{t('Rates on request.')}</p>
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '3mm' }}>
               {data.rates.map(r => (
@@ -270,7 +271,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
                 fontFamily: SERIF, fontStyle: serifStyle,
                 fontSize: '8mm', fontWeight: serifWeight, margin: '8mm 0 3mm', lineHeight: 1,
               }}>
-                Worked with
+                {t('Worked with')}
               </h2>
               <p style={{ fontSize: '3.4mm', color: MUTED, margin: 0, lineHeight: 1.7 }}>
                 {data.brands.join(' · ')}
@@ -284,7 +285,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
             fontFamily: SERIF, fontStyle: serifStyle,
             fontSize: '8mm', fontWeight: serifWeight, margin: '0 0 4mm', lineHeight: 1,
           }}>
-            Contact
+            {t('Contact')}
           </h2>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '3mm', fontSize: '3.3mm' }}>
             {/* The handle, never an email: this sheet is sent to anyone, and
@@ -318,7 +319,7 @@ export default function MediaKitDocument({ data, scale = 1 }: { data: MediaKitDa
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2mm' }}>
           <img src="/brand/generated/signal-mark.webp" alt="" aria-hidden
             style={{ height: '3.4mm', width: 'auto', display: 'block' }} />
-          Represented by Signal · enquiries through the kit link
+          {t('Represented by Signal · enquiries through the kit link')}
         </span>
         <span>{data.handleLine}</span>
       </footer>

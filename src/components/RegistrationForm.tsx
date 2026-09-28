@@ -341,7 +341,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               icon={<UserIcon size={16} strokeWidth={1.8} aria-hidden />}
               value={fullName}
               onChange={e => setFullName(e.target.value)}
-              placeholder="Alex Morgan"
+              placeholder="Jamie Smith"
               autoComplete="name"
             />
 

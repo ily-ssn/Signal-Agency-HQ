@@ -3,7 +3,7 @@ import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
 import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper } from 'lucide-react';
-import { t } from '../../lib/i18n';
+import { t, tk } from '../../lib/i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, MessagesSquare, Bell, LogOut, Mail, Users, Wallet,
@@ -104,7 +104,7 @@ const PAGE_ICONS: Record<AgencyPage, React.ElementType> = {
 // tab called "Campaign".
 const MOBILE_TABS: AgencyPage[] = ['overview', 'registrations', 'approval', 'comms'];
 const MOBILE_TAB_LABEL: Partial<Record<AgencyPage, string>> = {
-  overview: 'Today', registrations: 'Applications', approval: 'Content', comms: 'Messages',
+  overview: tk('Today'), registrations: tk('Applications'), approval: tk('Content'), comms: tk('Messages'),
 };
 
 // ── Props ─────────────────────────────────────────────────────
@@ -125,10 +125,10 @@ function avatarInitial(name: string): string {
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t('{n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 // ── Page fallback while lazy component loads ──────────────────
@@ -153,7 +153,7 @@ function notifAccent(type: string): string {
 /** Marks a page backed by the Airtable CRM rather than Signal's own data. */
 function AirtableTag() {
   return (
-    <span title="This page reads and writes the Airtable CRM" style={{
+    <span title={t('This page reads and writes the Airtable CRM')} style={{
       fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
       padding: '2px 7px', borderRadius: 999, border: '1px solid var(--border-hi)', color: 'var(--text-secondary)',
     }}>
@@ -170,8 +170,8 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
     <motion.span
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
-      aria-label={`${badge.n} waiting${badge.late ? ', overdue' : ''}`}
-      title={badge.late ? 'Something here has waited too long' : undefined}
+      aria-label={badge.late ? t('{n} waiting, overdue', { n: badge.n }) : t('{n} waiting', { n: badge.n })}
+      title={badge.late ? t('Something here has waited too long') : undefined}
       style={{
         background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#fff',
         borderRadius: 999, fontSize: 9, fontWeight: 800,
@@ -246,7 +246,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       void getQueueCounts().then(setQueues);
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
-      toast(n.title, 'info', isAppPage(n.action_page) ? { label: 'View', run: () => openNotificationRef.current?.(n) } : undefined);
+      toast(n.title, 'info', isAppPage(n.action_page) ? { label: t('View'), run: () => openNotificationRef.current?.(n) } : undefined);
     });
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
@@ -345,11 +345,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     const snapshot = notifications;
     if (snapshot.length === 0) return;
     setNotifications([]);
-    withUndo(`Cleared ${snapshot.length} notification${snapshot.length === 1 ? '' : 's'}`, async () => {
+    withUndo(snapshot.length === 1 ? t('Cleared {n} notification', { n: snapshot.length }) : t('Cleared {n} notifications', { n: snapshot.length }), async () => {
       const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
       if (ids.length && !(await deleteNotifications(user.id, ids))) {
         setNotifications(snapshot);
-        toast('Those didn’t clear. Try again.', 'error');
+        toast(t('Those didn’t clear. Try again.'), 'error');
       }
     }, () => setNotifications(snapshot));
   }
@@ -436,7 +436,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
   }
 
   // Page label for top bar
-  const currentLabel = AGENCY_NAV.find(n => n.id === activePage)?.label ?? '';
+  const currentLabel = t(AGENCY_NAV.find(n => n.id === activePage)?.label ?? '');
   const currentIsAirtable = AGENCY_NAV.find(n => n.id === activePage)?.system === 'airtable';
 
   function renderPage() {
@@ -510,12 +510,12 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             </span>
           </div>
           <div className="text-[10px] font-black uppercase tracking-[0.2em] mt-1" style={{ color: 'var(--text-faint)' }}>
-            Management
+            {t('Management')}
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px 8px' }} aria-label="Management">
+        <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px 8px' }} aria-label={t('Management')}>
           {navGroups.map(({ section, items }, i) => (
             <div key={section || i}>
               {section && (
@@ -523,7 +523,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                   padding: '14px 12px 5px', fontSize: 10, fontWeight: 700,
                   letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)',
                 }}>
-                  {section}
+                  {t(section)}
                 </div>
               )}
               {items.map(item => {
@@ -552,7 +552,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     )}
                     <Icon size={15} strokeWidth={isActive ? 2.2 : 1.8}
                       style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
-                    <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                    <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>
                     <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>
                   </button>
                 );
@@ -596,7 +596,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <MessageSquarePlus size={14} strokeWidth={1.8} />
-            Send feedback
+            {t('Send feedback')}
           </button>
           <button
             onClick={() => setHelpOpen(true)}
@@ -606,7 +606,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <Keyboard size={14} strokeWidth={1.8} />
-            <span className="flex-1 text-left">Shortcuts</span>
+            <span className="flex-1 text-left">{t('Shortcuts')}</span>
             <span className="text-[10px] px-1.5 rounded" style={{ border: '1px solid var(--border)' }}>?</span>
           </button>
           <button
@@ -617,7 +617,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <LogOut size={14} strokeWidth={1.8} />
-            Sign out
+            {t('Sign out')}
           </button>
         </div>
       </aside>
@@ -633,7 +633,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           <button
             onClick={() => setNavSheetOpen(true)}
             className="flex items-center gap-1.5 pressable shrink-0"
-            aria-label="Open navigation"
+            aria-label={t('Open navigation')}
           >
             <Menu size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
             <span
@@ -657,7 +657,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <button
               onClick={() => setPaletteOpen(true)}
               className="w-9 h-9 flex items-center justify-center rounded-xl pressable"
-              aria-label="Search"
+              aria-label={t('Search')}
             >
               <Search size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
             </button>
@@ -666,7 +666,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <button
               onClick={() => setMobileNotifOpen(true)}
               className="relative w-10 h-10 flex items-center justify-center rounded-xl pressable"
-              aria-label="Notifications"
+              aria-label={t('Notifications')}
             >
               <Bell size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
               {unreadCount > 0 && (
@@ -724,7 +724,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
             >
               <Search size={14} />
-              <span className="flex-1 text-left">Search or jump to...</span>
+              <span className="flex-1 text-left">{t('Search or jump to...')}</span>
               <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
 
@@ -732,7 +732,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setNotifOpen(o => !o)}
-                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                  aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                   aria-expanded={notifOpen}
                 className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                 style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
@@ -777,7 +777,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     {/* Header */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px 12px', borderBottom: '1px solid var(--border)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Notifications')}</span>
                         {unreadCount > 0 && (
                           <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
                             {unreadCount}
@@ -790,7 +790,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                             onClick={markAllRead}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)' }}
                           >
-                            Mark all as read
+                            {t('Mark all as read')}
                           </button>
                         )}
                         {notifications.length > 0 && (
@@ -798,7 +798,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                             onClick={clearAll}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}
                           >
-                            Clear all
+                            {t('Clear all')}
                           </button>
                         )}
                         <button onClick={() => setNotifOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--text-faint)' }}>
@@ -812,7 +812,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       {notifications.length === 0 ? (
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '36px 16px', color: 'var(--text-faint)', fontSize: 13 }}>
                           <Bell size={20} strokeWidth={1.5} />
-                          All caught up
+                          {t('All caught up')}
                         </div>
                       ) : groupNotifications(notifications).slice(0, 8).map((n, i) => {
                         const GRADS: Record<string, string> = {
@@ -893,7 +893,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     {/* Footer */}
                     <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
                       <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                        {notifications.length} total notifications
+                        {t('{n} total notifications', { n: notifications.length })}
                       </span>
                     </div>
                   </motion.div>
@@ -904,7 +904,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             {/* Who else is in — click a face to go where they are */}
             <PresenceFaces
               others={others}
-              pageLabel={pg => AGENCY_NAV.find(n => n.id === pg)?.label ?? pg}
+              pageLabel={pg => { const l = AGENCY_NAV.find(n => n.id === pg)?.label; return l ? t(l) : pg; }}
               onGo={goToColleague}
             />
 
@@ -913,7 +913,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               onClick={() => setDarkMode(d => !d)}
               className="w-8 h-8 rounded-xl flex items-center justify-center transition-colors"
               style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
-              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={darkMode ? t('Switch to light mode') : t('Switch to dark mode')}
             >
               {darkMode ? <Sun size={14} strokeWidth={2} /> : <Moon size={14} strokeWidth={2} />}
             </button>
@@ -922,8 +922,8 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <button
               type="button"
               onClick={() => navigate('my-profile')}
-              aria-label="My profile"
-              title="My profile"
+              aria-label={t('My profile')}
+              title={t('My profile')}
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
               style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', padding: 0, cursor: 'pointer', overflow: 'hidden' }}
             >
@@ -974,7 +974,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               navigate(page as AgencyPage, id);
               setPaletteOpen(false);
             }}
-            pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.system === 'airtable' ? `${n.label} (Airtable)` : n.label }))}
+            pages={AGENCY_NAV.map(n => ({ id: n.id, label: n.system === 'airtable' ? `${t(n.label)} (Airtable)` : t(n.label) }))}
             askSignal={askStaff}
             // Staff only. The server refuses a creator regardless, but there
             // is no reason to make the request.
@@ -1038,7 +1038,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                   zIndex: 1,
                 }}
               >
-                {MOBILE_TAB_LABEL[tab] ?? item?.label}
+                {t(MOBILE_TAB_LABEL[tab] ?? item?.label ?? '')}
               </span>
             </button>
           );
@@ -1049,26 +1049,26 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       <BottomSheet
         open={mobileNotifOpen}
         onClose={() => setMobileNotifOpen(false)}
-        title="Notifications"
+        title={t('Notifications')}
       >
         <div className="flex flex-col" style={{ overflowY: 'auto', flex: 1 }}>
           {notifications.length > 0 && (
             <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount > 0 ? `${unreadCount} unread` : 'All read'}</span>
+              <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{unreadCount > 0 ? t('{n} unread', { n: unreadCount }) : t('All read')}</span>
               <span className="flex items-center gap-4">
                 {unreadCount > 0 && (
                   <button onClick={markAllRead} className="text-xs font-semibold" style={{ color: 'var(--accent-text)', minHeight: 36 }}>
-                    Mark all read
+                    {t('Mark all read')}
                   </button>
                 )}
                 <button onClick={clearAll} className="text-xs font-semibold" style={{ color: 'var(--text-secondary)', minHeight: 36 }}>
-                  Clear all
+                  {t('Clear all')}
                 </button>
               </span>
             </div>
           )}
           {notifications.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-faint)' }}>No notifications</div>
+            <div className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-faint)' }}>{t('No notifications')}</div>
           ) : (
             // The same list as the desktop bell: grouped, tappable, and
             // with a readable time instead of a raw timestamp.
@@ -1118,11 +1118,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           </div>
           <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
             {[
-              { label: 'Location', val: user.location || '—' },
-              { label: 'Joined', val: user.joined_at ? new Date(user.joined_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—' },
+              { label: tk('Location'), val: user.location || '—' },
+              { label: tk('Joined'), val: user.joined_at ? new Date(user.joined_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—' },
             ].map((row, i, arr) => (
               <div key={row.label} className="flex items-center justify-between px-4 py-3" style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : undefined }}>
-                <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{row.label}</span>
+                <span className="text-xs" style={{ color: 'var(--text-faint)' }}>{t(row.label)}</span>
                 <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>{row.val}</span>
               </div>
             ))}
@@ -1133,7 +1133,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
           >
             <UserRound size={14} strokeWidth={1.8} />
-            Edit my profile
+            {t('Edit my profile')}
           </button>
           <button
             onClick={() => { setProfileOpen(false); onLogout(); }}
@@ -1141,7 +1141,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             style={{ background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.2)', color: 'var(--danger)' }}
           >
             <LogOut size={14} strokeWidth={1.8} />
-            Sign Out
+            {t('Sign Out')}
           </button>
         </div>
       </BottomSheet>
@@ -1192,7 +1192,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     className="text-[10px] font-black uppercase tracking-[0.2em] px-3 mb-1.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    {section}
+                    {t(section)}
                   </div>
                 )}
                 <div className="space-y-0.5">
@@ -1225,7 +1225,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                           className="flex-1 text-sm font-medium"
                           style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                         >
-                          {item.label}
+                          {t(item.label)}
                         </span>
                         <NavBadge badge={badges[item.id]} />
                       </button>
@@ -1253,7 +1253,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-elevated)' }}>
               <MessageSquarePlus size={16} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
             </div>
-            <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>Send feedback</span>
+            <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Send feedback')}</span>
           </button>
           <button
             onClick={() => { setNavSheetOpen(false); onLogout(); }}
@@ -1267,7 +1267,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               <LogOut size={16} strokeWidth={1.8} style={{ color: 'var(--danger)' }} />
             </div>
             <span className="text-sm font-medium" style={{ color: 'var(--danger)' }}>
-              Sign out
+              {t('Sign out')}
             </span>
           </button>
         </div>

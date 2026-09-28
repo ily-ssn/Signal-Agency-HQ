@@ -39,14 +39,14 @@ function KitStrength({ user }: { user: Profile }) {
   return (
     <div className="mt-4 rounded-xl" style={{ padding: '14px 16px', background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>Kit strength</span>
+        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Kit strength')}</span>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
       </div>
       <div style={{ height: 5, borderRadius: 99, background: 'var(--bg-surface)', margin: '8px 0 10px', overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)', borderRadius: 99, transition: 'width 500ms' }} />
       </div>
       <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
-        To make it stronger: {missing.map(m => m.label.toLowerCase()).join(', ')}.
+        {t('To make it stronger: {list}.', { list: missing.map(m => m.label.toLowerCase()).join(', ') })}
       </p>
     </div>
   );
@@ -56,7 +56,7 @@ import { createPortal } from 'react-dom';
 import KitLookEditor from './KitLookEditor';
 import KitLinkEditor from './KitLinkEditor';
 import { looksLikeEmailHandle } from '../../lib/handle';
-import { t } from '../../lib/i18n';
+import { t, tk } from '../../lib/i18n';
 import { DEFAULT_LOOK, readKitLook, storeKitLook, kitPrintLook, safePosts, type KitPost, type KitLookSettings } from '../../lib/kitStyle';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
 
@@ -253,14 +253,14 @@ function PreviewCard({
   bannerUrl,
 }: PreviewCardProps) {
   const tierCfg = tier ? TIER_CONFIG[tier as keyof typeof TIER_CONFIG] : null;
-  const initials = nameInitials(displayName || 'Creator');
+  const initials = nameInitials(displayName || t('Creator'));
 
   const visibleBrands = allDeals
     .filter(d => visibleBrandIds.has(d.id))
     .map(d => d.brand_name)
     .filter((name, idx, arr) => arr.indexOf(name) === idx); // dedupe
 
-  const defaultBio = `${niche || 'Lifestyle'} creator based in ${location || 'the UK'}. Partnering with brands that align with my aesthetic and audience.`;
+  const defaultBio = t('{niche} creator based in {location}. Partnering with brands that align with my aesthetic and audience.', { niche: niche || t('Lifestyle'), location: location || t('the UK') });
 
   return (
     <div
@@ -309,14 +309,14 @@ function PreviewCard({
             className="syne text-xl font-black leading-tight"
             style={{ color: 'var(--text-primary)' }}
           >
-            {displayName || 'Your Name'}
+            {displayName || t('Your Name')}
           </h2>
           {tierCfg && (
             <span
               className="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 mt-1"
               style={{ background: tierCfg.bg, color: tierCfg.color }}
             >
-              {tierCfg.label}
+              {t(tierCfg.label)}
             </span>
           )}
         </div>
@@ -356,7 +356,7 @@ function PreviewCard({
             {showYouTube && (
               <PlatformStatBox
                 icon={<PlatformLogo platform="youtube" size={12} />}
-                label="Engagement"
+                label={t('Engagement')}
                 value={`${engagementRate}%`}
                 color={PLATFORM_CONFIG.youtube.color}
               />
@@ -364,7 +364,7 @@ function PreviewCard({
             {!showYouTube && showInstagram && (
               <PlatformStatBox
                 icon={<Sliders size={11} strokeWidth={2} />}
-                label="Engagement"
+                label={t('Engagement')}
                 value={`${engagementRate}%`}
                 color="var(--accent)"
               />
@@ -378,29 +378,29 @@ function PreviewCard({
         {/* Rate card */}
         <div className="mb-4">
           <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-2" style={{ color: 'var(--text-faint)' }}>
-            Rates
+            {t('Rates')}
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Starting from</span>
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('Starting from')}</span>
               <span className="num text-sm font-black" style={{ color: 'var(--accent-text)' }}>
-                £{baseRate.toLocaleString('en-GB')} / post
+                £{baseRate.toLocaleString('en-GB')} {t('/ post')}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Story / set</span>
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('Story / set')}</span>
               <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
                 £{storyRate.toLocaleString('en-GB')}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>Reel</span>
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('Reel')}</span>
               <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
                 £{reelRate.toLocaleString('en-GB')}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>YouTube video</span>
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('YouTube video')}</span>
               <span className="num text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
                 £{ytRate.toLocaleString('en-GB')}
               </span>
@@ -414,7 +414,7 @@ function PreviewCard({
             <div style={{ height: 1, background: 'var(--border)', margin: '0 0 16px' }} />
             <div className="mb-4">
               <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-3" style={{ color: 'var(--text-faint)' }}>
-                Past Brands
+                {t('Past Brands')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {visibleBrands.map(name => (
@@ -443,7 +443,7 @@ function PreviewCard({
         <div style={{ height: 1, background: 'var(--border)', margin: '0 0 16px' }} />
         <div className="mb-5">
           <div className="text-[10px] font-black uppercase tracking-[0.18em] mb-2" style={{ color: 'var(--text-faint)' }}>
-            About
+            {t('About')}
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
             {bio || defaultBio}
@@ -455,7 +455,7 @@ function PreviewCard({
           className="w-full py-3 rounded-xl text-sm font-bold transition-opacity hover:opacity-85"
           style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
         >
-          Book Me
+          {t('Book Me')}
         </button>
       </div>
     </div>
@@ -602,11 +602,11 @@ export default function MediaKit({ user }: Props) {
     const shareUrl = `${window.location.origin}/kit/${user.username}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast('Link copied. Share it with brands.');
+      showToast(t('Link copied. Share it with brands.'));
       track('media_kit_link_copied');
       markKitShared(user.id);
     } catch {
-      showToast(`Couldn't copy — your link is ${shareUrl}`);
+      showToast(t('Couldn\'t copy — your link is {url}', { url: shareUrl }));
     }
   }
 
@@ -628,7 +628,7 @@ export default function MediaKit({ user }: Props) {
     const url = `${window.location.origin}/kit/${user.username}`;
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: `${user.full_name} — media kit`, url });
+        await navigator.share({ title: t('{name} — media kit', { name: user.full_name }), url });
         track('media_kit_shared');
         markKitShared(user.id);
         return;
@@ -643,7 +643,7 @@ export default function MediaKit({ user }: Props) {
     if (pdfLoading) return;
     setPdfLoading(true);
     const previousTitle = document.title;
-    document.title = `${displayName || user.full_name} — media kit`;
+    document.title = t('{name} — media kit', { name: displayName || user.full_name });
 
     const done = () => {
       document.title = previousTitle;
@@ -658,7 +658,7 @@ export default function MediaKit({ user }: Props) {
         window.print();
       } catch {
         done();
-        showToast('Your browser would not open the print dialogue.');
+        showToast(t('Your browser would not open the print dialogue.'));
         return;
       }
       // Safari never fires afterprint in some versions; this is the belt.
@@ -709,7 +709,7 @@ export default function MediaKit({ user }: Props) {
 
     if (!profileOk || !kitOk) {
       // Their own rule: never the raw error, always somewhere to go.
-      setPublishError(`Signal couldn't publish that. Try again, or contact ${SIGNAL_EMAIL}.`);
+      setPublishError(t('Signal couldn\'t publish that. Try again, or contact {email}.', { email: SIGNAL_EMAIL }));
       return;
     }
 
@@ -741,13 +741,13 @@ export default function MediaKit({ user }: Props) {
   const kitData: MediaKitData = (() => {
     const reach = igFollowers + ttFollowers + (user.youtube_subscribers ?? 0);
     const stats: MediaKitData['stats'] = [];
-    if (reach > 0) stats.push({ value: formatFollowers(reach), label: 'Total reach' });
+    if (reach > 0) stats.push({ value: formatFollowers(reach), label: t('Total reach') });
     if (igFollowers > 0) stats.push({ value: formatFollowers(igFollowers), label: 'Instagram' });
     if (ttFollowers > 0) stats.push({ value: formatFollowers(ttFollowers), label: 'TikTok' });
     if ((user.youtube_subscribers ?? 0) > 0) {
       stats.push({ value: formatFollowers(user.youtube_subscribers ?? 0), label: 'YouTube' });
     }
-    if (engagementRate > 0) stats.push({ value: `${engagementRate}%`, label: 'Engagement' });
+    if (engagementRate > 0) stats.push({ value: `${engagementRate}%`, label: t('Engagement') });
 
     const platforms: MediaKitData['platforms'] = [];
     if (showInstagram && user.instagram_handle) {
@@ -761,10 +761,10 @@ export default function MediaKit({ user }: Props) {
     }
 
     const rates = [
-      { label: 'In-feed post', price: `£${baseRate.toLocaleString('en-GB')}` },
-      { label: 'Story set', price: `£${storyRate.toLocaleString('en-GB')}` },
-      { label: 'Reel or short-form video', price: `£${reelRate.toLocaleString('en-GB')}` },
-      ...(showYouTube ? [{ label: 'YouTube integration', price: `£${ytRate.toLocaleString('en-GB')}` }] : []),
+      { label: t('In-feed post'), price: `£${baseRate.toLocaleString('en-GB')}` },
+      { label: t('Story set'), price: `£${storyRate.toLocaleString('en-GB')}` },
+      { label: t('Reel or short-form video'), price: `£${reelRate.toLocaleString('en-GB')}` },
+      ...(showYouTube ? [{ label: t('YouTube integration'), price: `£${ytRate.toLocaleString('en-GB')}` }] : []),
     ];
 
     const brands = myDeals
@@ -776,7 +776,7 @@ export default function MediaKit({ user }: Props) {
     return {
       name: displayName || user.full_name,
       handleLine: `@${user.username}`,
-      title: [niche, 'Creator'].filter(Boolean).join(' · '),
+      title: [niche, t('Creator')].filter(Boolean).join(' · '),
       bio,
       location,
       // No email on the kit: it is shared with anyone, and enquiries go
@@ -822,10 +822,10 @@ export default function MediaKit({ user }: Props) {
         className="mb-6"
       >
         <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
-          Media Kit
+          {t('Media Kit')}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-faint)' }}>
-          Build and share your creator profile with brands
+          {t('Build and share your creator profile with brands')}
         </p>
       </motion.div>
 
@@ -867,8 +867,8 @@ export default function MediaKit({ user }: Props) {
               what is in the editor now, so unsaved edits count. */}
           <div className="mt-4">
             <AiPanel<{ tips: string[] }>
-              title="Make your kit clearer"
-              action="Get suggestions"
+              title={t('Make your kit clearer')}
+              action={t('Get suggestions')}
               compact
               run={async () => {
                 let hasFigures: boolean | undefined;
@@ -913,7 +913,7 @@ export default function MediaKit({ user }: Props) {
               style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', textDecoration: 'none' }}
             >
               <ExternalLink size={14} strokeWidth={2} />
-              Preview live kit
+              {t('Preview live kit')}
             </a>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -922,7 +922,7 @@ export default function MediaKit({ user }: Props) {
                 style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', color: 'var(--text-primary)' }}
               >
                 <Copy size={14} strokeWidth={2} />
-                Copy link
+                {t('Copy link')}
               </button>
               <button
                 onClick={handleShare}
@@ -930,7 +930,7 @@ export default function MediaKit({ user }: Props) {
                 style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', color: 'var(--text-primary)' }}
               >
                 <Link2 size={14} strokeWidth={2} />
-                Share
+                {t('Share')}
               </button>
             </div>
 
@@ -947,12 +947,12 @@ export default function MediaKit({ user }: Props) {
               {pdfLoading ? (
                 <>
                   <Loader2 size={14} strokeWidth={2} className="animate-spin" />
-                  Preparing&hellip;
+                  {t('Preparing…')}
                 </>
               ) : (
                 <>
                   <Download size={14} strokeWidth={2} />
-                  Download PDF
+                  {t('Download PDF')}
                 </>
               )}
             </button>
@@ -967,9 +967,9 @@ export default function MediaKit({ user }: Props) {
               }}
             >
               {previewOpen ? (
-                <><EyeOff size={14} strokeWidth={2} /> Hide Full Page</>
+                <><EyeOff size={14} strokeWidth={2} /> {t('Hide Full Page')}</>
               ) : (
-                <><Eye size={14} strokeWidth={2} /> Preview Full Page</>
+                <><Eye size={14} strokeWidth={2} /> {t('Preview Full Page')}</>
               )}
             </button>
 
@@ -994,15 +994,15 @@ export default function MediaKit({ user }: Props) {
                     <div className="flex items-center gap-2 mb-2">
                       <ExternalLink size={13} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
                       <span className="font-semibold text-xs" style={{ color: 'var(--text-primary)' }}>
-                        Full page preview
+                        {t('Full page preview')}
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--text-faint)' }}>
-                      Your public media kit lives at{' '}
+                      {t('Your public media kit lives at')}{' '}
                       <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
                         {window.location.origin}/kit/{user.username}
                       </span>
-                      . Publish your changes to make them visible to brands.
+                      {t('. Publish your changes to make them visible to brands.')}
                     </p>
                   </div>
                 </motion.div>
@@ -1029,47 +1029,47 @@ export default function MediaKit({ user }: Props) {
           >
             <div className="flex items-center gap-2 mb-5">
               <User size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
-              <SectionHeading>Profile</SectionHeading>
+              <SectionHeading>{t('Profile')}</SectionHeading>
             </div>
 
             <div className="space-y-4">
-              <Field label="Display Name">
+              <Field label={t('Display Name')}>
                 <input
                   type="text"
                   value={displayName}
                   onChange={e => setDisplayName(e.target.value)}
                   style={inputStyle}
-                  placeholder="Your creator name"
+                  placeholder={t('Your creator name')}
                 />
               </Field>
 
-              <Field label="Bio">
+              <Field label={t('Bio')}>
                 <textarea
                   value={bio}
                   onChange={e => setBio(e.target.value)}
                   rows={3}
-                  placeholder="Describe yourself and what you create..."
+                  placeholder={t('Describe yourself and what you create...')}
                   style={{ ...inputStyle, resize: 'vertical', lineHeight: '1.6' }}
                 />
               </Field>
 
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Location">
+                <Field label={t('Location')}>
                   <input
                     type="text"
                     value={location}
                     onChange={e => setLocation(e.target.value)}
                     style={inputStyle}
-                    placeholder="e.g. London, UK"
+                    placeholder={t('e.g. London, UK')}
                   />
                 </Field>
-                <Field label="Niche">
+                <Field label={t('Niche')}>
                   <input
                     type="text"
                     value={niche}
                     onChange={e => setNiche(e.target.value)}
                     style={inputStyle}
-                    placeholder="e.g. Beauty / Lifestyle"
+                    placeholder={t('e.g. Beauty / Lifestyle')}
                   />
                 </Field>
               </div>
@@ -1103,7 +1103,7 @@ export default function MediaKit({ user }: Props) {
           >
             <div className="flex items-center gap-2 mb-5">
               <Link2 size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
-              <SectionHeading>Platforms</SectionHeading>
+              <SectionHeading>{t('Platforms')}</SectionHeading>
             </div>
 
             <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
@@ -1114,8 +1114,8 @@ export default function MediaKit({ user }: Props) {
                   label="Instagram"
                   sub={
                     user.instagram_handle
-                      ? `${user.instagram_handle} · ${formatFollowers(igFollowers)} followers`
-                      : 'Not connected'
+                      ? t('{handle} · {n} followers', { handle: user.instagram_handle, n: formatFollowers(igFollowers) })
+                      : t('Not connected')
                   }
                 />
               </div>
@@ -1126,8 +1126,8 @@ export default function MediaKit({ user }: Props) {
                   label="TikTok"
                   sub={
                     user.tiktok_handle
-                      ? `${user.tiktok_handle} · ${formatFollowers(ttFollowers)} followers`
-                      : 'Not connected'
+                      ? t('{handle} · {n} followers', { handle: user.tiktok_handle, n: formatFollowers(ttFollowers) })
+                      : t('Not connected')
                   }
                 />
               </div>
@@ -1138,8 +1138,8 @@ export default function MediaKit({ user }: Props) {
                   label="YouTube"
                   sub={
                     user.youtube_handle
-                      ? `${user.youtube_handle} · ${formatFollowers(user.youtube_subscribers ?? 0)} subscribers`
-                      : 'Not connected'
+                      ? t('{handle} · {n} subscribers', { handle: user.youtube_handle, n: formatFollowers(user.youtube_subscribers ?? 0) })
+                      : t('Not connected')
                   }
                 />
               </div>
@@ -1156,17 +1156,17 @@ export default function MediaKit({ user }: Props) {
           >
             <div className="flex items-center gap-2 mb-5">
               <DollarSign size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
-              <SectionHeading>Rates</SectionHeading>
+              <SectionHeading>{t('Rates')}</SectionHeading>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: 'Base Rate (£ / post)', value: baseRate, set: setBaseRate },
-                { label: 'Story Set (£)', value: storyRate, set: setStoryRate },
-                { label: 'Reel (£)', value: reelRate, set: setReelRate },
-                { label: 'YouTube Video (£)', value: ytRate, set: setYtRate },
+                { label: tk('Base Rate (£ / post)'), value: baseRate, set: setBaseRate },
+                { label: tk('Story Set (£)'), value: storyRate, set: setStoryRate },
+                { label: tk('Reel (£)'), value: reelRate, set: setReelRate },
+                { label: tk('YouTube Video (£)'), value: ytRate, set: setYtRate },
               ].map(({ label, value, set }) => (
-                <Field key={label} label={label}>
+                <Field key={label} label={t(label)}>
                   <input
                     type="number"
                     min={0}
@@ -1189,11 +1189,11 @@ export default function MediaKit({ user }: Props) {
           >
             <div className="flex items-center gap-2 mb-5">
               <BookOpen size={14} strokeWidth={1.8} style={{ color: 'var(--accent-text)' }} />
-              <SectionHeading>Brand History</SectionHeading>
+              <SectionHeading>{t('Brand History')}</SectionHeading>
             </div>
 
             <p className="text-xs mb-4" style={{ color: 'var(--text-faint)' }}>
-              Choose which past brand deals to display on your media kit.
+              {t('Choose which past brand deals to display on your media kit.')}
             </p>
 
             <div className="space-y-2">
@@ -1201,13 +1201,13 @@ export default function MediaKit({ user }: Props) {
                   only one of them is true before the fetch returns. */}
               {loadingDeals && (
                 <div role="status" aria-live="polite" className="space-y-2">
-                  <span className="sr-only">Loading your brands</span>
+                  <span className="sr-only">{t('Loading your brands')}</span>
                   <Skeleton h={40} /><Skeleton h={40} />
                 </div>
               )}
               {!loadingDeals && myDeals.length === 0 && (
                 <p className="text-xs py-4 text-center" style={{ color: 'var(--text-faint)' }}>
-                  No brand deals yet — they'll appear here once you land your first campaign.
+                  {t('No brand deals yet — they\'ll appear here once you land your first campaign.')}
                 </p>
               )}
               {myDeals.map((deal, i) => {
@@ -1285,7 +1285,7 @@ export default function MediaKit({ user }: Props) {
                   className="flex items-center gap-2"
                 >
                   <CheckCircle size={16} strokeWidth={2} />
-                  Changes Published
+                  {t('Changes Published')}
                 </motion.span>
               ) : publishing ? (
                 <motion.span
@@ -1296,7 +1296,7 @@ export default function MediaKit({ user }: Props) {
                   className="flex items-center gap-2"
                 >
                   <Loader2 size={15} strokeWidth={2} className="animate-spin" />
-                  Publishing&hellip;
+                  {t('Publishing…')}
                 </motion.span>
               ) : (
                 <motion.span
@@ -1307,7 +1307,7 @@ export default function MediaKit({ user }: Props) {
                   className="flex items-center gap-2"
                 >
                   <Image size={15} strokeWidth={1.8} />
-                  Publish Changes
+                  {t('Publish Changes')}
                 </motion.span>
               )}
             </AnimatePresence>

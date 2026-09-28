@@ -131,18 +131,18 @@ export default function Support({ user }: Props) {
   return (
     <Page>
       <PageHeader
-        title="Support"
-        subtitle="Message Signal directly. Your manager will pick it up, and you will see who replied."
+        title={t('Support')}
+        subtitle={t('Message Signal directly. Your manager will pick it up, and you will see who replied.')}
       />
 
       {/* Feedback is not a support conversation: a bug or an idea goes to the
           team's feedback queue, not into this thread. Here so phones — which
           have no sidebar — can reach it too. */}
       <p style={{ margin: '0 0 var(--s-4)', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-        Found a bug or have an idea?{' '}
+        {t('Found a bug or have an idea?')}{' '}
         <button onClick={() => setFeedbackOpen(true)}
           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, color: 'var(--accent-text)' }}>
-          Send feedback
+          {t('Send feedback')}
         </button>
       </p>
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
@@ -151,7 +151,7 @@ export default function Support({ user }: Props) {
         <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--s-5)' }}>
           {loading ? (
             <div role="status" aria-live="polite" style={{ display: 'grid', gap: 'var(--s-3)' }}>
-              <span className="sr-only">Loading your messages</span>
+              <span className="sr-only">{t('Loading your messages')}</span>
               <Skeleton h={44} w="62%" />
               <Skeleton h={38} w="48%" style={{ marginLeft: 'auto' }} />
               <Skeleton h={52} w="70%" />
@@ -218,7 +218,7 @@ export default function Support({ user }: Props) {
                         fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
                         padding: '2px 7px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)',
                       }}>
-                        Signal · {card?.title ?? 'Manager'}
+                        {t('Signal · {title}', { title: card?.title ?? t('Manager') })}
                       </span>
                     </p>
                   )}
@@ -288,7 +288,7 @@ export default function Support({ user }: Props) {
             padding: 'var(--s-3)', borderTop: '1px solid var(--border)',
           }}
         >
-          <label htmlFor="support-draft" className="sr-only">Your message</label>
+          <label htmlFor="support-draft" className="sr-only">{t('Your message')}</label>
           <textarea
             id="support-draft"
             value={draft}
@@ -299,7 +299,7 @@ export default function Support({ user }: Props) {
               // app does, and what people try first.
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
             }}
-            placeholder="Write a message…"
+            placeholder={t('Write a message…')}
             rows={1}
             style={{
               flex: 1, minWidth: 0, minHeight: 42, maxHeight: 160, resize: 'vertical',
@@ -313,7 +313,7 @@ export default function Support({ user }: Props) {
             type="submit"
             disabled={!draft.trim() || sending}
             whileTap={reduce || !draft.trim() ? undefined : { scale: 0.96 }}
-            aria-label="Send message"
+            aria-label={t('Send message')}
             style={{
               height: 42, width: 46, flexShrink: 0, borderRadius: 'var(--r-md)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

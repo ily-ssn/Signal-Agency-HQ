@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { t, tk } from '../../lib/i18n';
 import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, AnimatePresence } from 'motion/react';
 import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw, Trash2 } from 'lucide-react';
@@ -23,21 +24,21 @@ interface Props {
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.floor(diff / 60000);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t('{n}m ago', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return t('{n}h ago', { n: h });
+  return t('{n}d ago', { n: Math.floor(h / 24) });
 }
 
 const STATUS_CONFIG = {
-  pending:  { label: 'Pending',  color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)',  border: 'rgba(245,165,36,0.2)'  },
-  approved: { label: 'Approved', color: 'var(--success)', bg: 'rgba(62,207,142,0.12)', border: 'rgba(62,207,142,0.2)' },
-  rejected: { label: 'Declined', color: 'var(--danger)', bg: 'rgba(240,68,56,0.10)',   border: 'rgba(240,68,56,0.2)'  },
+  pending:  { label: tk('Pending'),  color: 'var(--warning)', bg: 'rgba(245,165,36,0.12)',  border: 'rgba(245,165,36,0.2)'  },
+  approved: { label: tk('Approved'), color: 'var(--success)', bg: 'rgba(62,207,142,0.12)', border: 'rgba(62,207,142,0.2)' },
+  rejected: { label: tk('Declined'), color: 'var(--danger)', bg: 'rgba(240,68,56,0.10)',   border: 'rgba(240,68,56,0.2)'  },
   // Added with migration 023. Without entries here STATUS_CONFIG[reg.status]
   // is undefined and the row throws on `cfg.label`.
-  draft:           { label: 'Draft',            color: 'var(--text-faint)',     bg: 'transparent',           border: 'var(--border)' },
-  under_review:    { label: 'Under review',     color: 'var(--text-secondary)', bg: 'transparent',           border: 'var(--border)' },
-  needs_more_info: { label: 'Info requested',   color: 'var(--warning)',        bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.25)' },
+  draft:           { label: tk('Draft'),            color: 'var(--text-faint)',     bg: 'transparent',           border: 'var(--border)' },
+  under_review:    { label: tk('Under review'),     color: 'var(--text-secondary)', bg: 'transparent',           border: 'var(--border)' },
+  needs_more_info: { label: tk('Info requested'),   color: 'var(--warning)',        bg: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.25)' },
 };
 
 type FilterTab = 'pending' | 'approved' | 'rejected' | 'all';
@@ -75,7 +76,7 @@ export default function RegistrationApprovals({ user }: Props) {
   async function handleApprove(reg: PendingRegistration) {
     if (!reg.user_id) {
       // Previously returned silently, so the button appeared dead
-      setActionError(`${reg.full_name || reg.email} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.`);
+      setActionError(t('{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.', { name: reg.full_name || reg.email }));
       return;
     }
     setActioning(reg.id);
@@ -86,14 +87,14 @@ export default function RegistrationApprovals({ user }: Props) {
       announce('approved', 'registrations', reg.id);
       queuesChanged();
     } else {
-      setActionError(`Couldn't approve ${reg.full_name || reg.email}. ${result.reason}`);
+      setActionError(t("Couldn't approve {name}. {reason}", { name: reg.full_name || reg.email, reason: result.reason }));
     }
     setActioning(null);
   }
 
   async function handleReject(reg: PendingRegistration) {
     if (!reg.user_id) {
-      setActionError(`${reg.full_name || reg.email} has no linked Signal account yet, so there is nothing to reject.`);
+      setActionError(t('{name} has no linked Signal account yet, so there is nothing to reject.', { name: reg.full_name || reg.email }));
       return;
     }
     setActioning(reg.id);
@@ -104,7 +105,7 @@ export default function RegistrationApprovals({ user }: Props) {
       announce('declined', 'registrations', reg.id);
       queuesChanged();
     } else {
-      setActionError(`Couldn't reject ${reg.full_name || reg.email}. ${result.reason}`);
+      setActionError(t("Couldn't reject {name}. {reason}", { name: reg.full_name || reg.email, reason: result.reason }));
     }
     setRejectId(null);
     setRejectNotes('');
@@ -116,10 +117,10 @@ export default function RegistrationApprovals({ user }: Props) {
   useQueueCleared('applications', pendingCount, !loading);
 
   const tabs: { key: FilterTab; label: string; count?: number }[] = [
-    { key: 'pending',  label: 'Pending',  count: pendingCount },
-    { key: 'approved', label: 'Approved' },
-    { key: 'rejected', label: 'Rejected' },
-    { key: 'all',      label: 'All'      },
+    { key: 'pending',  label: t('Pending'),  count: pendingCount },
+    { key: 'approved', label: t('Approved') },
+    { key: 'rejected', label: t('Rejected') },
+    { key: 'all',      label: t('All')      },
   ];
 
   const open = openId ? registrations.find(r => r.id === openId) ?? null : null;
@@ -156,10 +157,10 @@ export default function RegistrationApprovals({ user }: Props) {
                 said Applications and the page it opened said Registrations,
                 which makes a person wonder whether they clicked the wrong
                 thing. */}
-            Applications
+            {t('Applications')}
           </div>
           <div className="text-xs mt-0.5" style={{ color: 'var(--text-faint)' }}>
-            Review creators who applied, and add the ones Signal sourced
+            {t('Review creators who applied, and add the ones Signal sourced')}
           </div>
         </div>
         <motion.button
@@ -194,7 +195,7 @@ export default function RegistrationApprovals({ user }: Props) {
           <button
             type="button"
             onClick={() => setActionError('')}
-            aria-label="Dismiss error"
+            aria-label={t('Dismiss error')}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger)', fontSize: 16, lineHeight: 1, padding: 0 }}
           >
             ×
@@ -210,9 +211,9 @@ export default function RegistrationApprovals({ user }: Props) {
         className="grid grid-cols-3 gap-3 mb-6"
       >
         {[
-          { label: 'Pending', val: registrations.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
-          { label: 'Approved', val: registrations.filter(r => r.status === 'approved').length, color: 'var(--success)' },
-          { label: 'Rejected', val: registrations.filter(r => r.status === 'rejected').length, color: 'var(--danger)' },
+          { label: tk('Pending'), val: registrations.filter(r => r.status === 'pending').length, color: 'var(--warning)' },
+          { label: tk('Approved'), val: registrations.filter(r => r.status === 'approved').length, color: 'var(--success)' },
+          { label: tk('Rejected'), val: registrations.filter(r => r.status === 'rejected').length, color: 'var(--danger)' },
         ].map(s => (
           <div
             key={s.label}
@@ -220,7 +221,7 @@ export default function RegistrationApprovals({ user }: Props) {
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)' }}
           >
             <div className="syne font-black text-2xl" style={{ color: s.color }}>{s.val}</div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-faint)', marginTop: 2 }}>{s.label}</div>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--text-faint)', marginTop: 2 }}>{t(s.label)}</div>
           </div>
         ))}
       </motion.div>
@@ -270,17 +271,19 @@ export default function RegistrationApprovals({ user }: Props) {
         >
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Users size={36} strokeWidth={1.2} style={{ color: 'var(--text-faint)' }} />} /></span>
           <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
-            {registrations.length === 0 ? 'No applications yet'
-              : filter === 'pending' ? 'All caught up — every application has a decision'
+            {registrations.length === 0 ? t('No applications yet')
+              : filter === 'pending' ? t('All caught up — every application has a decision')
+              : filter === 'approved' ? t('No approved applications')
+              : filter === 'rejected' ? t('No rejected applications')
               : `No ${filter === 'all' ? '' : filter} applications`}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-faint)', maxWidth: '44ch', textAlign: 'center', lineHeight: 1.6 }}>
             {registrations.length === 0
-              ? 'Creators apply at the Creators page. Share it, or add someone directly from the roster.'
-              : 'New applications land here and in your notifications the moment they are submitted.'}
+              ? t('Creators apply at the Creators page. Share it, or add someone directly from the roster.')
+              : t('New applications land here and in your notifications the moment they are submitted.')}
           </div>
           {registrations.length > 0 && filter !== 'all' && (
-            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: 4 }}>Show all {registrations.length}</button>
+            <button onClick={() => setFilter('all')} style={{ ...bulkButton, marginTop: 4 }}>{t('Show all {n}', { n: registrations.length })}</button>
           )}
         </motion.div>
       ) : (
@@ -323,7 +326,7 @@ export default function RegistrationApprovals({ user }: Props) {
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                         style={{ color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}` }}
                       >
-                        {cfg.label}
+                        {t(cfg.label)}
                       </span>
                     </div>
                     <div className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-faint)' }}>{reg.email}</div>
@@ -348,7 +351,7 @@ export default function RegistrationApprovals({ user }: Props) {
                       className="text-[10px] font-semibold mt-0.5 px-1.5 py-0.5 rounded"
                       style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)' }}
                     >
-                      via {reg.oauth_provider === 'google' ? 'Google' : 'Email'}
+                      {t('via {method}', { method: reg.oauth_provider === 'google' ? 'Google' : t('Email') })}
                     </div>
                   </div>
                 </div>
@@ -387,12 +390,12 @@ export default function RegistrationApprovals({ user }: Props) {
                       minHeight: 44,
                     }}
                   >
-                    {!reg.user_id ? 'No account — nothing to open' : isDecided ? 'Open' : 'Review application'}
+                    {!reg.user_id ? t('No account — nothing to open') : isDecided ? t('Open') : t('Review application')}
                   </motion.button>
                   <motion.button
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setRemovingId(removingId === reg.id ? null : reg.id)}
-                    aria-label={`Delete ${reg.full_name}`}
+                    aria-label={t('Delete {name}', { name: reg.full_name })}
                     aria-expanded={removingId === reg.id}
                     className="flex items-center justify-center gap-2 text-sm font-bold rounded-xl"
                     style={{
@@ -400,7 +403,7 @@ export default function RegistrationApprovals({ user }: Props) {
                       cursor: 'pointer', minHeight: 44, padding: '0 14px',
                     }}
                   >
-                    <Trash2 size={14} aria-hidden /> Delete
+                    <Trash2 size={14} aria-hidden /> {t('Delete')}
                   </motion.button>
                 </div>
                 {removingId === reg.id && (
@@ -420,7 +423,7 @@ export default function RegistrationApprovals({ user }: Props) {
                 {reg.review_notes && (
                   <div className="px-4 pb-3">
                     <div style={{ fontSize: 11, color: 'var(--text-faint)', fontStyle: 'italic' }}>
-                      Note: {reg.review_notes}
+                      {t('Note: {note}', { note: reg.review_notes })}
                     </div>
                   </div>
                 )}
@@ -454,14 +457,14 @@ export default function RegistrationApprovals({ user }: Props) {
                 borderRadius: 20, padding: 24,
               }}
             >
-              <div className="syne font-black text-base mb-2" style={{ color: 'var(--text-primary)' }}>Reject registration?</div>
+              <div className="syne font-black text-base mb-2" style={{ color: 'var(--text-primary)' }}>{t('Reject registration?')}</div>
               <div className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
-                Add an optional note explaining why.
+                {t('Add an optional note explaining why.')}
               </div>
               <textarea
                 value={rejectNotes}
                 onChange={e => setRejectNotes(e.target.value)}
-                placeholder="Optional reason..."
+                placeholder={t('Optional reason...')}
                 className="input"
                 rows={3}
                 style={{ resize: 'none', fontSize: 14 }}
@@ -472,7 +475,7 @@ export default function RegistrationApprovals({ user }: Props) {
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold"
                   style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)', cursor: 'pointer' }}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <motion.button
                   whileTap={{ scale: 0.96 }}
@@ -483,7 +486,7 @@ export default function RegistrationApprovals({ user }: Props) {
                   className="flex-1 py-2.5 rounded-xl text-sm font-bold"
                   style={{ background: 'rgba(240,68,56,0.15)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.3)', cursor: 'pointer' }}
                 >
-                  Confirm Reject
+                  {t('Confirm Reject')}
                 </motion.button>
               </div>
             </motion.div>

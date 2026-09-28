@@ -17,6 +17,7 @@
  * rates, the categories somebody refuses, brands they have worked with.
  */
 
+import { t, tk } from '../../lib/i18n';
 import CreatorNeedsCard from './CreatorNeedsCard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
@@ -47,12 +48,12 @@ import { getCalendar, dayKey, fromKey } from '../../lib/calendar';
 interface Props { user: Profile }
 
 const FILTERS = [
-  { value: 'all', label: 'Everyone' },
-  { value: 'live', label: 'On a campaign now' },
-  { value: 'free', label: 'Free to book' },
-  { value: 'pending', label: 'Waiting on a decision' },
-  { value: 'stale', label: 'Figures out of date' },
-  { value: 'inactive', label: 'Inactive' },
+  { value: 'all', label: tk('Everyone') },
+  { value: 'live', label: tk('On a campaign now') },
+  { value: 'free', label: tk('Free to book') },
+  { value: 'pending', label: tk('Waiting on a decision') },
+  { value: 'stale', label: tk('Figures out of date') },
+  { value: 'inactive', label: tk('Inactive') },
 ] as const;
 
 function compact(n: number | null | undefined): string {
@@ -157,7 +158,7 @@ export default function Roster({ user }: Props) {
       .catch(() => ({ ok: false, data: undefined, error: undefined }));
     if (!r.ok || !r.data) {
       setAiBusy(false);
-      setAiError(r.error ?? 'That search didn’t work this time — use the filters below.');
+      setAiError(r.error ?? t('That search didn’t work this time — use the filters below.'));
       return;
     }
     let f = r.data;
@@ -174,7 +175,7 @@ export default function Roster({ user }: Props) {
       } catch {
         // No calendar, no "free" filter — say so rather than guess.
         f = { ...f, free_from: null, free_to: null };
-        setAiError('The calendar didn’t load, so “free” wasn’t applied.');
+        setAiError(t('The calendar didn’t load, so “free” wasn’t applied.'));
       }
     }
     setAiFilters(f);
@@ -192,10 +193,10 @@ export default function Roster({ user }: Props) {
     const chips: { key: string; label: string; remove: () => void }[] = [];
     for (const n of f.niches) chips.push({ key: `n-${n}`, label: n, remove: () => editAi({ niches: f.niches.filter(x => x !== n) }) });
     for (const c of f.countries) chips.push({ key: `c-${c}`, label: c, remove: () => editAi({ countries: f.countries.filter(x => x !== c) }) });
-    for (const p of f.platforms) chips.push({ key: `p-${p}`, label: `On ${PLATFORM_LABEL[p] ?? p}`, remove: () => editAi({ platforms: f.platforms.filter(x => x !== p) }) });
-    if (f.min_followers != null) chips.push({ key: 'min', label: `Over ${compact(f.min_followers)}`, remove: () => editAi({ min_followers: null }) });
-    if (f.max_followers != null) chips.push({ key: 'max', label: `Under ${compact(f.max_followers)}`, remove: () => editAi({ max_followers: null }) });
-    if (f.free_from && f.free_to) chips.push({ key: 'free', label: `Free ${shortDay(f.free_from)}–${shortDay(f.free_to)}`, remove: () => editAi({ free_from: null, free_to: null }) });
+    for (const p of f.platforms) chips.push({ key: `p-${p}`, label: t('On {platform}', { platform: PLATFORM_LABEL[p] ?? p }), remove: () => editAi({ platforms: f.platforms.filter(x => x !== p) }) });
+    if (f.min_followers != null) chips.push({ key: 'min', label: t('Over {n}', { n: compact(f.min_followers) }), remove: () => editAi({ min_followers: null }) });
+    if (f.max_followers != null) chips.push({ key: 'max', label: t('Under {n}', { n: compact(f.max_followers) }), remove: () => editAi({ max_followers: null }) });
+    if (f.free_from && f.free_to) chips.push({ key: 'free', label: t('Free {from}–{to}', { from: shortDay(f.free_from), to: shortDay(f.free_to) }), remove: () => editAi({ free_from: null, free_to: null }) });
     if (f.text) chips.push({ key: 'text', label: `“${f.text}”`, remove: () => editAi({ text: null }) });
     return chips;
   }, [aiFilters]);
@@ -263,17 +264,16 @@ export default function Roster({ user }: Props) {
       >
         <div>
           <h1 className="syne" style={{ fontSize: 22, fontWeight: 800, color: F.text, margin: 0, letterSpacing: '-0.02em' }}>
-            Roster
+            {t('Roster')}
           </h1>
           <p style={{ fontSize: 13.5, color: F.faint, margin: `${S[1]}px 0 0`, lineHeight: 1.6 }}>
-            Everyone Signal has, as they are today. Edits a creator makes in their
-            own settings show up here.
+            {t('Everyone Signal has, as they are today. Edits a creator makes in their own settings show up here.')}
           </p>
         </div>
         <button
           onClick={() => void load()}
           disabled={loading}
-          aria-label="Reload the roster"
+          aria-label={t('Reload the roster')}
           style={{
             background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
             padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
@@ -286,9 +286,9 @@ export default function Roster({ user }: Props) {
       {/* What the roster is, in three numbers. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: S[3], marginBottom: S[5] }}>
         {[
-          { label: 'Creators', value: String(totals.people) },
-          { label: 'On a campaign', value: String(totals.live) },
-          { label: 'Combined reach', value: compact(totals.reach) },
+          { label: tk('Creators'), value: String(totals.people) },
+          { label: tk('On a campaign'), value: String(totals.live) },
+          { label: tk('Combined reach'), value: compact(totals.reach) },
         ].map(s => (
           <div key={s.label} style={{
             background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, padding: S[4],
@@ -297,7 +297,7 @@ export default function Roster({ user }: Props) {
               {s.value}
             </div>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: F.faint, marginTop: 2 }}>
-              {s.label}
+              {t(s.label)}
             </div>
           </div>
         ))}
@@ -312,13 +312,13 @@ export default function Roster({ user }: Props) {
             style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}
           >
             <AiBadge />
-            <label htmlFor="roster-ai-search" style={{ fontSize: 13.5, fontWeight: 700, color: F.text }}>Search in plain English</label>
+            <label htmlFor="roster-ai-search" style={{ fontSize: 13.5, fontWeight: 700, color: F.text }}>{t('Search in plain English')}</label>
             <div style={{ display: 'flex', gap: S[2], width: '100%' }}>
               <input
                 id="roster-ai-search"
                 value={aiQuery}
                 onChange={e => setAiQuery(e.target.value)}
-                placeholder="UK beauty creators free next week under 50k"
+                placeholder={t('UK beauty creators free next week under 50k')}
                 style={{
                   flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box',
                   background: F.raised, border: `1px solid ${F.line}`, borderRadius: R.control,
@@ -335,20 +335,20 @@ export default function Roster({ user }: Props) {
                 }}
               >
                 {aiBusy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
-                {aiBusy ? 'Searching…' : 'Search'}
+                {aiBusy ? t('Searching…') : t('Search')}
               </button>
             </div>
           </form>
           {aiError && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: F.faint }}>{aiError}</p>}
           {aiFilters && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-              {aiChips.length === 0 && <span style={{ fontSize: 13, color: F.faint }}>No filters came out of that search.</span>}
+              {aiChips.length === 0 && <span style={{ fontSize: 13, color: F.faint }}>{t('No filters came out of that search.')}</span>}
               {aiChips.map(c => (
                 <button
                   key={c.key}
                   type="button"
                   onClick={c.remove}
-                  aria-label={`Remove filter ${c.label}`}
+                  aria-label={t('Remove filter {label}', { label: c.label })}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, padding: '0 10px',
                     borderRadius: R.pill, border: `1px solid ${F.line}`, background: F.raised, color: F.text,
@@ -359,7 +359,7 @@ export default function Roster({ user }: Props) {
                 </button>
               ))}
               <span role="status" style={{ fontSize: 12.5, fontWeight: 700, color: F.dim, marginLeft: 4 }}>
-                {loading ? '' : `${shown.length} match`}
+                {loading ? '' : t('{n} match', { n: shown.length })}
               </span>
               <button
                 type="button"
@@ -369,13 +369,13 @@ export default function Roster({ user }: Props) {
                   fontFamily: 'inherit', fontSize: 13, textDecoration: 'underline', textUnderlineOffset: 3,
                 }}
               >
-                Clear
+                {t('Clear')}
               </button>
             </div>
           )}
           {aiFilters && (
             <p style={{ margin: '8px 0 0', fontSize: 11.5, color: F.faint }}>
-              AI turned your words into these filters — check them. Remove any that are wrong.
+              {t('AI turned your words into these filters — check them. Remove any that are wrong.')}
             </p>
           )}
         </div>
@@ -386,8 +386,8 @@ export default function Roster({ user }: Props) {
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search a name, a handle, a city"
-            aria-label="Search the roster"
+            placeholder={t('Search a name, a handle, a city')}
+            aria-label={t('Search the roster')}
             style={{
               width: '100%', height: 50, boxSizing: 'border-box',
               background: F.raised, border: `1px solid ${F.line}`, borderRadius: R.control,
@@ -400,14 +400,14 @@ export default function Roster({ user }: Props) {
           <Picker
             value={filter}
             onChange={setFilter}
-            options={FILTERS.map(f => ({ value: f.value, label: f.label }))}
+            options={FILTERS.map(f => ({ value: f.value, label: t(f.label) }))}
             searchable={false}
           />
           <Picker
             value={niche}
             onChange={setNiche}
-            options={[{ value: '', label: 'Any category' }, ...niches.map(n => ({ value: n, label: n }))]}
-            placeholder="Any category"
+            options={[{ value: '', label: t('Any category') }, ...niches.map(n => ({ value: n, label: n }))]}
+            placeholder={t('Any category')}
           />
         </div>
       </div>
@@ -424,8 +424,8 @@ export default function Roster({ user }: Props) {
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Users size={34} strokeWidth={1.2} style={{ color: F.faint }} aria-hidden />} /></span>
           <p style={{ fontSize: 15, color: F.dim, margin: 0 }}>
             {rows.length === 0
-              ? 'Nobody on the roster yet. Approve an application and they appear here.'
-              : 'Nobody matches that.'}
+              ? t('Nobody on the roster yet. Approve an application and they appear here.')
+              : t('Nobody matches that.')}
           </p>
           {rows.length > 0 && (
             <button
@@ -435,7 +435,7 @@ export default function Roster({ user }: Props) {
                 fontFamily: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3,
               }}
             >
-              Clear the filters
+              {t('Clear the filters')}
             </button>
           )}
         </div>
@@ -470,15 +470,15 @@ export default function Roster({ user }: Props) {
                       color: 'var(--warning)', background: 'rgba(245,165,36,0.12)',
                       border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
-                      {toReview[c.id]} to review
+                      {t('{n} to review', { n: toReview[c.id] })}
                     </span>
                   )}
                   {staleFor(ages[c.id]) !== null && (
-                    <span title={`Newest figure is ${staleFor(ages[c.id])} days old`} style={{
+                    <span title={t('Newest figure is {n} days old', { n: staleFor(ages[c.id]) })} style={{
                       fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
                       color: F.faint, border: `1px solid ${F.line}`, padding: '2px 7px', borderRadius: R.pill,
                     }}>
-                      Figures {Math.round((staleFor(ages[c.id]) ?? 0) / 30)} months old
+                      {t('Figures {n} months old', { n: Math.round((staleFor(ages[c.id]) ?? 0) / 30) })}
                     </span>
                   )}
                   {c.approval_status !== 'approved' && (
@@ -487,14 +487,14 @@ export default function Roster({ user }: Props) {
                       color: 'var(--warning)', background: 'rgba(245,165,36,0.12)',
                       border: '1px solid rgba(245,165,36,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
-                      {c.approval_status === 'rejected' ? 'Declined' : 'Pending'}
+                      {c.approval_status === 'rejected' ? t('Declined') : t('Pending')}
                     </span>
                   )}
                   {c.signal_stage === 'inactive' && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
                       color: F.faint, border: `1px solid ${F.line}`, padding: '2px 7px', borderRadius: R.pill,
-                    }}>Inactive</span>
+                    }}>{t('Inactive')}</span>
                   )}
                   {c.live_campaigns > 0 && (
                     <span style={{
@@ -502,7 +502,7 @@ export default function Roster({ user }: Props) {
                       color: F.ok, background: 'rgba(62,207,142,0.10)',
                       border: '1px solid rgba(62,207,142,0.22)', padding: '2px 7px', borderRadius: R.pill,
                     }}>
-                      On {c.live_campaigns}
+                      {t('On {n}', { n: c.live_campaigns })}
                     </span>
                   )}
                 </div>
@@ -518,7 +518,7 @@ export default function Roster({ user }: Props) {
                 {/* Why they came to Signal, in their words — so the roster never forgets. */}
                 {c.signal_need && (
                   <div title={c.signal_need} style={{ fontSize: 12.5, color: F.dim, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <span style={{ color: F.faint }}>Needs: </span>“{c.signal_need}”
+                    <span style={{ color: F.faint }}>{t('Needs:')} </span>“{c.signal_need}”
                   </div>
                 )}
               </div>
@@ -527,7 +527,7 @@ export default function Roster({ user }: Props) {
                   {compact(reach(c))}
                 </div>
                 <div style={{ fontSize: 10.5, color: F.faint, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                  reach
+                  {t('reach')}
                 </div>
               </div>
             </motion.button>
@@ -572,7 +572,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Val({ v }: { v?: string | number | null }) {
   const empty = v === null || v === undefined || String(v).trim() === '';
-  return empty ? <span style={{ color: F.faint }}>Not given</span> : <>{String(v)}</>;
+  return empty ? <span style={{ color: F.faint }}>{t('Not given')}</span> : <>{String(v)}</>;
 }
 
 /** Everything about one creator, without leaving the roster. */
@@ -603,7 +603,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
             </h2>
             <p style={{ fontSize: 13.5, color: F.faint, margin: '3px 0 0' }}>@{c.username}</p>
           </div>
-          <button onClick={onClose} aria-label="Close"
+          <button onClick={onClose} aria-label={t('Close')}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: F.faint, padding: 4, display: 'flex' }}>
             <X size={19} aria-hidden />
           </button>
@@ -642,45 +642,45 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
           </div>
         )}
 
-        <Row label="Email"><a href={`mailto:${c.email}`} style={{ color: F.accentText }}>{c.email}</a></Row>
-        <Row label="Phone">
+        <Row label={t('Email')}><a href={`mailto:${c.email}`} style={{ color: F.accentText }}>{c.email}</a></Row>
+        <Row label={t('Phone')}>
           {c.phone ? <a href={`tel:${c.phone}`} style={{ color: F.accentText }}>{c.phone}</a> : <Val v={null} />}
         </Row>
-        <Row label="Based">
+        <Row label={t('Based')}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: S[2] }}>
             {isoForCountryName(c.location) && <Flag iso={isoForCountryName(c.location)} width={18} />}
             <Val v={[c.city, c.location].filter(Boolean).join(', ') || null} />
           </span>
         </Row>
-        <Row label="Categories">
+        <Row label={t('Categories')}>
           <Val v={[c.niche, ...(c.niches ?? []).filter(n => n !== c.niche)].filter(Boolean).join(', ') || null} />
         </Row>
-        <Row label="Rates"><Val v={c.rate_card} /></Row>
-        <Row label="Will not promote">
+        <Row label={t('Rates')}><Val v={c.rate_card} /></Row>
+        <Row label={t('Will not promote')}>
           {c.excluded_categories?.length
             ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Ban size={14} aria-hidden style={{ color: F.faint }} />
                 {c.excluded_categories.join(', ')}
               </span>
-            : <span style={{ color: F.faint }}>Nothing excluded</span>}
+            : <span style={{ color: F.faint }}>{t('Nothing excluded')}</span>}
         </Row>
-        <Row label="Worked with"><Val v={c.previous_brands} /></Row>
-        <Row label="Would love">
+        <Row label={t('Worked with')}><Val v={c.previous_brands} /></Row>
+        <Row label={t('Would love')}>
           {c.dream_brands
             ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Sparkles size={14} aria-hidden style={{ color: F.faint }} />{c.dream_brands}
               </span>
             : <Val v={null} />}
         </Row>
-        <Row label="Campaigns">
+        <Row label={t('Campaigns')}>
           {c.total_campaigns === 0
-            ? <span style={{ color: F.faint }}>None yet</span>
-            : `${c.live_campaigns} live · ${c.total_campaigns} in total`}
+            ? <span style={{ color: F.faint }}>{t('None yet')}</span>
+            : t('{live} live · {total} in total', { live: c.live_campaigns, total: c.total_campaigns })}
         </Row>
-        <Row label="Available">
+        <Row label={t('Available')}>
           {c.available_for_paid === null || c.available_for_paid === undefined
-            ? <span style={{ color: F.faint }}>Not said</span>
-            : c.available_for_paid ? 'Yes, taking paid work' : 'Not right now'}
+            ? <span style={{ color: F.faint }}>{t('Not said')}</span>
+            : c.available_for_paid ? t('Yes, taking paid work') : t('Not right now')}
         </Row>
 
         <div style={{ margin: `${S[3]}px 0` }}><AlsoHere page="roster" record={c.id} /></div>
@@ -693,11 +693,11 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
         <div style={{ marginTop: S[5] }}>
           {c.signal_stage === 'inactive'
             ? <button type="button" onClick={() => void setSignalStage(c.id, null, staffId).then(r => {
-                  if (r.ok) { toast(`${c.full_name} is back on the roster`); announce('restored', 'roster', c.id); onRemoved(); } else toast(r.error ?? 'That did not save.', 'error');
+                  if (r.ok) { toast(t('{name} is back on the roster', { name: c.full_name })); announce('restored', 'roster', c.id); onRemoved(); } else toast(r.error ?? t('That did not save.'), 'error');
                 })}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
                          border: `1px solid ${F.line}`, background: 'transparent', color: F.text, fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                <Undo2 size={14} aria-hidden /> Put back on the roster
+                <Undo2 size={14} aria-hidden /> {t('Put back on the roster')}
               </button>
             : removing
             ? <RemoveCreator name={c.full_name} userId={c.id} campaigns={c.total_campaigns} staffId={staffId}
@@ -705,13 +705,12 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
             : <button type="button" onClick={() => setRemoving(true)}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: R.pill,
                          border: `1px solid ${F.line}`, background: 'transparent', color: 'var(--danger)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                <UserMinus size={14} aria-hidden /> Remove from roster
+                <UserMinus size={14} aria-hidden /> {t('Remove from roster')}
               </button>}
         </div>
 
         <p style={{ fontSize: 12.5, color: F.faint, margin: `${S[5]}px 0 0`, lineHeight: 1.6 }}>
-          This is their profile as it stands now — if they change it in their own
-          settings, it changes here.
+          {t('This is their profile as it stands now — if they change it in their own settings, it changes here.')}
         </p>
       </>
   );
@@ -729,7 +728,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${c.full_name} on the roster`}
+      aria-label={t('{name} on the roster', { name: c.full_name })}
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'var(--lt-scrim, rgba(0,0,0,0.62))',

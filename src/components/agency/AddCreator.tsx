@@ -123,7 +123,7 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
       <div style={{ display: 'grid', gap: 'var(--s-3)', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
         <Field label={t('Their name')}>
           <input value={name} onChange={e => setName(e.target.value)} style={FIELD}
-            placeholder="Alex Morgan" autoComplete="off" />
+            placeholder="Jamie Smith" autoComplete="off" />
         </Field>
         <Field label={t('Email')}>
           <input value={email} onChange={e => setEmail(e.target.value)} style={FIELD}
