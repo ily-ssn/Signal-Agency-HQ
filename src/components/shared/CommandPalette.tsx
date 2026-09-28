@@ -261,7 +261,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
             width: '100%',
             maxWidth: '32rem',
             borderRadius: '1rem',
-            background: 'rgba(14,14,22,0.98)',
+            background: 'var(--lt-surface, rgba(14,14,22,0.98))',
             border: '1px solid var(--border-hi)',
             backdropFilter: 'blur(40px)',
             WebkitBackdropFilter: 'blur(40px)',
@@ -324,7 +324,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                 {!asked || asked.q !== query.trim() ? (
                   <button type="button" onClick={() => void ask()}
                     style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '0.625rem 0.75rem', borderRadius: 10,
-                             border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
+                             border: '1px solid var(--lt-accent-line, var(--accent))', background: 'var(--accent-dim)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
                     <AiBadge /> <span style={{ flex: 1, minWidth: 0 }}>{t('Ask Signal: “{question}”', { question: query.trim() })}</span>
                     <kbd style={{ fontSize: 11, color: 'var(--text-faint)' }}>Enter</kbd>
                   </button>
@@ -433,7 +433,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
               style={{
                 padding: '0.625rem 1rem',
                 borderRadius: '0.75rem',
-                background: 'rgba(14,14,22,0.97)',
+                background: 'var(--lt-surface, rgba(14,14,22,0.97))',
                 border: '1px solid var(--border-hi)',
                 backdropFilter: 'blur(20px)',
                 WebkitBackdropFilter: 'blur(20px)',
