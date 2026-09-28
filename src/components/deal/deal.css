@@ -34,7 +34,7 @@
 .dc-rows { margin: 0; display: grid; }
 .dc-row { display: grid; grid-template-columns: minmax(110px, 0.42fr) 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--dc-line); }
 .dc-row:last-child { border-bottom: none; }
-.dc-row dt { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dc-faint); padding-top: 2px; }
+.dc-row dt { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dc-mute); padding-top: 2px; }
 .dc-row dd { margin: 0; font-weight: 600; }
 .dc-row--changed dd { background: #fbffd9; margin: -4px -8px; padding: 4px 8px; border-radius: 8px; }
 .dc-notes { margin: 14px 0 0; padding: 14px 16px; background: var(--dc-ground); border-radius: 14px; white-space: pre-wrap; font-size: 14px; color: var(--dc-ink-2); }
