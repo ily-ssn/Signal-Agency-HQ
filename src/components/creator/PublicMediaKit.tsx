@@ -18,7 +18,7 @@
  * (041), public_media_kit_rates (045). All anon-callable, fixed column lists,
  * approved creators only.
  */
-import { t, tk } from '../../lib/i18n';
+import { t, tk, currentLang } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { ArrowRight, ShieldCheck, Heart, Play } from 'lucide-react';
@@ -387,7 +387,7 @@ export default function PublicMediaKit() {
         {/* ── Open slots: upcoming content a brand can book (049) ── */}
         {slots.length > 0 && (
           <section className="sk-section" aria-label={t('Open slots')}>
-            <h2 className="sk-h">{t('Open')} <em>{t('slots')}</em></h2>
+            <h2 className="sk-h">{currentLang() === 'en' ? <>Open <em>slots</em></> : t('Open slots')}</h2>
             <p className="sk-lede" style={{ marginBottom: 22 }}>
               {t('What {name} is making next, with {name}’s own forecast. Propose a partnership on one and agree the terms on a Deal Card.', { name: firstName })}
             </p>
