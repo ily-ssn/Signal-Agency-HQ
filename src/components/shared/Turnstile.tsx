@@ -33,6 +33,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../lib/i18n';
+import { fileFault } from '../../lib/crashWatch';
 
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 const SCRIPT_ID = 'cf-turnstile-script';
@@ -61,7 +62,11 @@ function loadScript(): Promise<void> {
 
   scriptPromise = new Promise<void>((resolve, reject) => {
     const existing = document.getElementById(SCRIPT_ID);
-    if (existing) { existing.addEventListener('load', () => resolve()); return; }
+    if (existing) {
+      existing.addEventListener('load', () => resolve());
+      existing.addEventListener('error', () => { scriptPromise = null; reject(new Error('Turnstile script failed to load')); });
+      return;
+    }
 
     const el = document.createElement('script');
     el.id = SCRIPT_ID;
@@ -69,7 +74,13 @@ function loadScript(): Promise<void> {
     el.async = true;
     el.defer = true;
     el.onload = () => resolve();
-    el.onerror = () => reject(new Error('Turnstile script failed to load'));
+    el.onerror = () => {
+      // Forget the failed attempt, or "Retry bot check" could never work:
+      // it would be handed the same rejected promise for ever.
+      scriptPromise = null;
+      el.remove();
+      reject(new Error('Turnstile script failed to load'));
+    };
     document.head.appendChild(el);
   });
   return scriptPromise;
@@ -101,6 +112,10 @@ export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Pr
 
   /** Say it once, from wherever the failure surfaced. */
   const markUnavailable = () => { setFailed(true); down.current?.(true); };
+  // A slow network can bring the widget in after we've given up on it: when
+  // it does pass, take the failure back instead of leaving the warning up.
+  const markAvailable = () => { setFailed(false); down.current?.(false); };
+  const retried = useRef(false);
 
   useEffect(() => {
     if (!SITE_KEY) return;
@@ -112,12 +127,26 @@ export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Pr
         widgetId.current = window.turnstile.render(ref.current, {
           sitekey: SITE_KEY,
           theme,
-          callback: (token: string) => cb.current(token),
+          callback: (token: string) => { markAvailable(); cb.current(token); },
           // A token is short-lived. When it lapses the parent must be told,
           // or the form would submit a token the server will reject.
           'expired-callback': () => cb.current(''),
           'timeout-callback': () => cb.current(''),
-          'error-callback': () => { cb.current(''); markUnavailable(); },
+          // Cloudflare passes an error code (e.g. 110200 = this domain isn't
+          // on the site key, 300xxx/600xxx = the challenge itself failed).
+          // Try once more quietly — most failures are transient — and record
+          // the code so a real misconfiguration shows up in Bugs & Errors.
+          'error-callback': (code?: string) => {
+            cb.current('');
+            fileFault(`Bot check error ${code ?? 'unknown'}`, null, { turnstile: true, code: String(code ?? '') });
+            if (!retried.current && widgetId.current && window.turnstile) {
+              retried.current = true;
+              setTimeout(() => { try { window.turnstile?.reset(widgetId.current ?? undefined); } catch { markUnavailable(); } }, 1200);
+              return true; // handled: don't let Cloudflare show its own failure state yet
+            }
+            markUnavailable();
+            return true;
+          },
         });
       })
       .catch(() => { if (!cancelled) markUnavailable(); });
@@ -127,7 +156,7 @@ export default function Turnstile({ onToken, onUnavailable, theme = 'auto' }: Pr
     // arrive and the person is stuck on a button that refuses them.
     const giveUp = setTimeout(() => {
       if (!cancelled && !widgetId.current) markUnavailable();
-    }, 6000);
+    }, 12000); // 6s gave up too early on a slow phone connection
 
     return () => {
       cancelled = true;

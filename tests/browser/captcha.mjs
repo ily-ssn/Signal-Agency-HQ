@@ -45,11 +45,14 @@ async function open(cf, { refuse = false } = {}) {
       let n = 0;
       window.turnstile = {
         render(el, o) {
+          window.__lastOpts = o;
           ${cf === 'error' ? 'setTimeout(() => o["error-callback"](), 50);' : 'setTimeout(() => o.callback("tok-" + (++n)), 50);'}
           window.__expire = () => o['expired-callback']();
           return 'w' + n;
         },
-        remove() {}, reset() {},
+        remove() {},
+        // Cloudflare re-runs the challenge on reset; the 'error' fixture fails again.
+        reset() { ${cf === 'error' ? 'setTimeout(() => window.__lastOpts["error-callback"]("300030"), 50);' : ''} },
       };` });
   });
 
@@ -100,7 +103,8 @@ const errorText = page => page.locator('.portal-error').first().innerText().catc
 // ── 5. Outage: script blocked — no silent bypass, no dead end ──
 for (const cf of ['blocked', 'error']) {
   const { page, sent } = await open(cf);
-  await page.waitForTimeout(cf === 'blocked' ? 6800 : 400);
+  // blocked: the widget is given 12s; error: one quiet retry (1.2s) first.
+  await page.waitForTimeout(cf === 'blocked' ? 12800 : 2000);
   const retry = page.getByRole('button', { name: /retry bot check/i });
   check(`${cf}: a Retry bot check control is offered`, await retry.count() === 1);
   check(`${cf}: Google sign-in is still available`, await page.getByRole('button', { name: /google/i }).count() >= 1);
@@ -109,6 +113,28 @@ for (const cf of ['blocked', 'error']) {
         sent.auth.length === 1 && sent.auth[0].token === null, JSON.stringify(sent.auth));
   check(`${cf}: the page does not claim a check happened`, sent.verifyCalls === 0);
   check(`${cf}: Supabase's refusal is explained, not a raw error`, /bot check/i.test(await errorText(page)), await errorText(page));
+  await page.close();
+}
+
+// ── 6. A blip, then Retry: the retry must really retry ──
+// (It used to reuse the failed script load for ever, so Retry could never work.)
+{
+  const page = await b.newPage({ viewport: { width: 1200, height: 1000 } });
+  let blocked = true;
+  await page.route('**/api/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/rest/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/auth/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('https://challenges.cloudflare.com/**', r => blocked ? r.abort() : r.fulfill({ status: 200, contentType: 'application/javascript',
+    body: `window.turnstile = { render(el, o) { setTimeout(() => o.callback('tok-late'), 50); return 'w1'; }, remove() {}, reset() {} };` }));
+  await page.goto('http://localhost:5199/login', { waitUntil: 'networkidle' });
+  const retry = page.getByRole('button', { name: /retry bot check/i });
+  await retry.waitFor({ timeout: 15000 }).catch(() => {});
+  check('blip: the failure is shown', await retry.count() === 1);
+  blocked = false;
+  await retry.click().catch(() => {});
+  await page.waitForTimeout(800);
+  check('blip: after Retry the check runs and the warning goes away',
+        (await page.getByText(/Couldn.t run the bot check/i).count()) === 0);
   await page.close();
 }
 
