@@ -65,6 +65,7 @@ describe('watching for crashes', () => {
       'Failed to fetch',
       'AbortError: The operation was aborted',
       'NetworkError when attempting to fetch resource',
+      "Lock broken by another request with the 'steal' option.",
     ]) throwAt(noise);
     expect(filed).toHaveLength(0);
   });

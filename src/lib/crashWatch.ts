@@ -31,6 +31,11 @@ function isIgnorable(message: string): boolean {
     /AbortError|The operation was aborted|cancell?ed/i.test(message) ||
     // A browser extension throwing inside its own injected script.
     /extension:\/\/|chrome-extension|moz-extension/i.test(message) ||
+    // Supabase Auth's own recovery: when a sign-in lock is held too long
+    // (another tab, a slow token refresh), auth-js takes it back with
+    // { steal: true } and the old holder's pending call rejects with this.
+    // The session carries on; nothing was lost (auth-js lib/locks.js).
+    /Lock broken by another request with the 'steal' option/i.test(message) ||
     // ResizeObserver's benign "loop limit exceeded", which every app gets and
     // which means nothing to anybody.
     /ResizeObserver loop/i.test(message) ||
