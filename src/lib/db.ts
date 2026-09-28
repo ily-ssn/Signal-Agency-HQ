@@ -1204,6 +1204,11 @@ export interface SupportThread {
 /** The staff account a creator's messages are addressed to. */
 export async function getSupportRecipientId(): Promise<string | null> {
   if (!isSupabaseConfigured) return null;
+  // The database chooses (060): creators may not read staff profiles, so the
+  // query below returns nothing for them. It stays as the fallback for staff
+  // and for a database that hasn't run 060 yet.
+  const viaRpc = await supabase.rpc('support_recipient');
+  if (!viaRpc.error && typeof viaRpc.data === 'string') return viaRpc.data;
   // Owner first, then any staff: a message must never be addressed to nobody,
   // and the owner is the account guaranteed to exist.
   const { data, error } = await supabase

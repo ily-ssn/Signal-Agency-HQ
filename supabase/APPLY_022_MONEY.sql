@@ -2786,3 +2786,23 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+
+-- ─────────────────────────────────────────────────────────── 060 ──
+-- ═══════════════════════════════════════════════════════════════════════════
+--  060 — Creators can reply in Support again (idempotent)
+-- ═══════════════════════════════════════════════════════════════════════════
+CREATE OR REPLACE FUNCTION support_recipient()
+RETURNS UUID LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(
+    (SELECT m.sender_id FROM comms_messages m
+       JOIN profiles p ON p.id = m.sender_id AND p.role IN ('owner','admin','ops')
+      WHERE m.thread_id = auth.uid()
+      ORDER BY m.created_at DESC LIMIT 1),
+    (SELECT id FROM profiles WHERE role = 'owner' ORDER BY created_at LIMIT 1),
+    (SELECT id FROM profiles WHERE role IN ('admin','ops') ORDER BY created_at LIMIT 1)
+  )
+  WHERE auth.uid() IS NOT NULL;
+$$;
+REVOKE ALL ON FUNCTION support_recipient() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION support_recipient() TO authenticated;
+
