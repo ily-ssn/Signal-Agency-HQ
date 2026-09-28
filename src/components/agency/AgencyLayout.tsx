@@ -29,6 +29,7 @@ import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
+import { prefetchWhenIdle } from '../../lib/prefetch';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
 const TeamChat               = React.lazy(lazyRetry(() => import('./TeamChat')));
@@ -184,6 +185,12 @@ const TAB_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38 };
 
 // ── Main component ────────────────────────────────────────────
 export default function AgencyLayout({ user: signedIn, onLogout, runAI }: AgencyLayoutProps) {
+  // The pages the team opens most, fetched quietly in the background.
+  useEffect(() => prefetchWhenIdle([
+    () => import('./Overview'), () => import('./RegistrationApprovals'), () => import('./ContentApproval'),
+    () => import('./SupportInbox'), () => import('./Roster'), () => import('./TeamChat'), () => import('./Campaigns'),
+    () => import('./GrowthInbox'), () => import('../deal/Proposals'), () => import('./Payouts'),
+  ]), []);
   // Local copy so a new photo or name from My profile shows everywhere at once.
   const [user, setUser] = useState(signedIn);
   // The URL decides the page. The old default was 'command', a surface that
@@ -926,8 +933,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               // Reduced motion gets the final state immediately.
               initial={reduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
+              // The old page gets out of the way almost at once (80ms) so the
+              // new one is never kept waiting; it then settles in over 200ms.
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.08, ease: 'linear' } }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
             >
               <PresenceProvider value={others}><ErrorBoundary>{renderPage()}</ErrorBoundary></PresenceProvider>
             </motion.div>

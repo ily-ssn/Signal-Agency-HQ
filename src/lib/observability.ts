@@ -20,8 +20,14 @@
  * and preview builds run without either service and without special-casing.
  */
 
-import * as Sentry from '@sentry/react';
-import posthog from 'posthog-js';
+// Both libraries are fetched only when they will actually be used (a DSN is
+// set; the visitor said yes to analytics), and never before the first paint:
+// together they were ~100 KB of every visitor's start-up download.
+type SentryLib = typeof import('@sentry/react');
+type PostHogLib = typeof import('posthog-js')['default'];
+let Sentry: SentryLib | null = null;
+let posthog: PostHogLib | null = null;
+const earlyErrors: [unknown, Record<string, string | number | boolean> | undefined][] = [];
 import { analyticsConsented, onConsentChange } from './consent';
 
 const DSN           = import.meta.env.VITE_SENTRY_DSN as string | undefined;
@@ -153,7 +159,9 @@ export function initSentry(): void {
     return;
   }
 
-  Sentry.init({
+  void import('@sentry/react').then(lib => {
+  Sentry = lib;
+  lib.init({
     dsn: DSN,
     environment: PROD ? 'production' : 'development',
 
@@ -173,7 +181,7 @@ export function initSentry(): void {
     // here would mean creator rates, brand contacts and private campaign
     // notes. It can be turned on later behind proper masking; it must not be
     // turned on by default.
-    integrations: [Sentry.browserTracingIntegration()],
+    integrations: [lib.browserTracingIntegration()],
 
     beforeSend(event) {
       if (event.request?.url) event.request.url = scrub(event.request.url);
@@ -197,12 +205,16 @@ export function initSentry(): void {
       'Non-Error promise rejection captured',
     ],
   });
+  // Anything that broke while the library was on its way.
+  for (const [e, ctx] of earlyErrors.splice(0)) lib.captureException(e, ctx ? { extra: ctx } : undefined);
+  }).catch(() => { /* offline or blocked: reporting stays off */ });
 }
 
 /** Report something that went wrong, with context but never with content. */
 export function captureError(error: unknown, context?: Record<string, string | number | boolean>): void {
   if (!DSN) { if (!PROD) console.error('[signal]', error, context); return; }
-  Sentry.captureException(error, context ? { extra: context } : undefined);
+  if (Sentry) Sentry.captureException(error, context ? { extra: context } : undefined);
+  else if (earlyErrors.length < 10) earlyErrors.push([error, context]);
 }
 
 // ── PostHog ────────────────────────────────────────────────────
@@ -278,9 +290,20 @@ export function initAnalytics(): void {
   onConsentChange(rec => { if (rec.analytics) startAnalytics(); else stopAnalytics(); });
 }
 
+let consentEpoch = 0;
 function startAnalytics(): void {
   if (analyticsRunning || !POSTHOG_KEY) return;
-  posthog.init(POSTHOG_KEY, {
+  const epoch = ++consentEpoch;
+  void import('posthog-js').then(m => {
+    // Withdrawn while it loaded: do nothing.
+    if (epoch !== consentEpoch || analyticsRunning) return;
+    posthog = m.default;
+    runAnalytics(posthog);
+  }).catch(() => { /* blocked by the browser: analytics stay off */ });
+}
+
+function runAnalytics(posthog: PostHogLib): void {
+  posthog.init(POSTHOG_KEY!, {
     api_host: POSTHOG_HOST,
     // Every event is sent explicitly from a call site that has thought about
     // it. Autocapture would send every click and input name in the app, which
@@ -308,7 +331,8 @@ function startAnalytics(): void {
 
 /** Withdrawal: stop sending, forget the identity, remove what was stored. */
 function stopAnalytics(): void {
-  if (analyticsRunning) {
+  consentEpoch++;
+  if (analyticsRunning && posthog) {
     posthog.opt_out_capturing();
     posthog.reset();
     // opt_out and reset both WRITE PostHog's storage (a new anonymous id, an
@@ -331,24 +355,24 @@ function stopAnalytics(): void {
 export function identifyUser(userId: string, props?: { role?: string; signal_stage?: string }): void {
   pendingIdentity = { id: userId, props };
   if (!analyticsRunning) return;
-  posthog.identify(userId, props);
+  posthog?.identify(userId, props);
 }
 
 export function resetAnalytics(): void {
   pendingIdentity = null;
   if (!analyticsRunning) return;
-  posthog.reset();
+  posthog?.reset();
 }
 
 export function track(event: SignalEvent, props?: EventProps): void {
   if (!analyticsRunning) return;
-  posthog.capture(event, props);
+  posthog?.capture(event, props);
 }
 
 /** Page views, sent by the router rather than captured automatically. */
 export function trackPageView(page: string): void {
   if (!analyticsRunning) return;
-  posthog.capture('$pageview', { page });
+  posthog?.capture('$pageview', { page });
 }
 
 /**

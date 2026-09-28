@@ -795,3 +795,36 @@ button, a, [role="button"] {
 @media (max-width: 560px) {
   .stepper-label:not([data-now]) { display: none; }
 }
+
+/* ── Feel: every tap answers ───────────────────────────────────────────────
+   A small, quick press on anything you can tap — the thing that makes an
+   interface feel alive under your finger. Transform only (no layout shift),
+   and nothing at all with reduced motion. Opt out with data-no-press. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):not([data-no-press]),
+  [role="button"]:not([aria-disabled="true"]):not([data-no-press]),
+  [role="tab"], [role="radio"], a.btn {
+    transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-out);
+  }
+  button:not(:disabled):not([data-no-press]):active,
+  [role="button"]:not([aria-disabled="true"]):not([data-no-press]):active,
+  [role="tab"]:active, [role="radio"]:active, a.btn:active {
+    transform: scale(0.97);
+    transition-duration: 60ms;
+  }
+
+  /* Switching light/dark cross-fades instead of snapping (class set for
+     300ms by main.tsx while the theme changes). */
+  html.theme-switching,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: background-color 280ms var(--ease-out), border-color 280ms var(--ease-out),
+                color 200ms var(--ease-out), fill 200ms var(--ease-out) !important;
+  }
+}
+
+/* Keyboard focus appears softly rather than blinking on. */
+:focus-visible { transition: outline-offset 120ms var(--ease-out); }

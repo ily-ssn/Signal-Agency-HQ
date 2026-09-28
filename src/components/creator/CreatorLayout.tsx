@@ -18,6 +18,7 @@ import { useRoute, isAppPage } from '../../lib/router';
 import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT } from '../shared/ui';
+import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
 import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification, deleteNotifications } from '../../lib/db';
 
@@ -109,6 +110,12 @@ function notifAccent(type: string): string {
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
+  // The pages people open most, fetched quietly in the background.
+  useEffect(() => prefetchWhenIdle([
+    () => import('./MyEarnings'), () => import('./Content'), () => import('./Support'), () => import('./MediaKit'),
+    () => import('../deal/Proposals'), () => import('./Slots'), () => import('../shared/SignalCalendar'),
+    () => import('../shared/NotificationCentre'), () => import('./CreatorSettings'), () => import('./Performance'),
+  ]), []);
   // The URL decides which page is open. It used to be component state plus a
   // remembered "last page", which meant Back left the app entirely and a
   // refresh could land somewhere other than what was on screen.
@@ -855,8 +862,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               // Reduced motion gets the final state immediately.
               initial={reduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduceMotion ? 0 : 0.22, ease: EASE_OUT }}
+              // The old page gets out of the way almost at once (80ms) so the
+              // new one is never kept waiting; it then settles in over 200ms.
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.08, ease: 'linear' } }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               style={{ height: '100%' }}
             >
               <ErrorBoundary>{renderPage()}</ErrorBoundary>

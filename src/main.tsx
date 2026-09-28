@@ -41,6 +41,17 @@ try {
   }
 } catch { /* storage blocked — fall back to the default theme */ }
 
+// Light/dark cross-fades rather than snapping: mark the switch for a moment
+// (index.css → html.theme-switching). Only on a real change, never on load.
+try {
+  let switching = 0;
+  new MutationObserver(() => {
+    document.documentElement.classList.add('theme-switching');
+    clearTimeout(switching);
+    switching = window.setTimeout(() => document.documentElement.classList.remove('theme-switching'), 320);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+} catch { /* old browser: it just snaps */ }
+
 // The interface language: the one picked on this device before, else the
 // browser's. Loaded before the first paint so nobody sees a flash of English.
 // (remember=false: a browser guess is not a choice.)

@@ -56,6 +56,9 @@ beforeEach(() => {
   cookies.clear();
 });
 
+// PostHog is fetched on demand (after consent), so let that import settle.
+const settle = () => new Promise(r => setTimeout(r, 0));
+
 async function load() {
   const o = await import('./observability');
   const c = await import('./consent');
@@ -99,6 +102,7 @@ describe('declined', () => {
     const { o, c } = await load();
     o.initAnalytics();
     c.saveConsent(false);
+    await settle();
     o.track('content_submitted');
     expect(ph.init).not.toHaveBeenCalled();
     expect(ph.capture).not.toHaveBeenCalled();
@@ -110,6 +114,7 @@ describe('accepted', () => {
     store.set('signal_consent', JSON.stringify({ analytics: true, v: 1, at: '2026-09-25' }));
     const { o } = await load();
     o.initAnalytics();
+    await settle();
     o.track('content_submitted', { campaign_id: 'c1' });
     expect(ph.init).toHaveBeenCalledTimes(1);
     expect(ph.capture).toHaveBeenCalledWith('content_submitted', { campaign_id: 'c1' });
@@ -121,6 +126,7 @@ describe('accepted', () => {
     o.identifyUser('00000000-0000-4000-a000-00000000000a', { role: 'creator' });
     expect(ph.identify).not.toHaveBeenCalled();
     c.saveConsent(true);
+    await settle();
     expect(ph.init).toHaveBeenCalledTimes(1);
     expect(ph.identify).toHaveBeenCalledWith('00000000-0000-4000-a000-00000000000a', { role: 'creator' });
   });
@@ -129,6 +135,7 @@ describe('accepted', () => {
     const { o, c } = await load();
     o.initAnalytics();
     c.saveConsent(true);
+    await settle();
     const opts = ph.init.mock.calls[0][1];
     expect(opts.autocapture).toBe(false);
     expect(opts.disable_session_recording).toBe(true);
@@ -136,10 +143,20 @@ describe('accepted', () => {
 });
 
 describe('withdrawn', () => {
+  it('a yes withdrawn while PostHog is still loading never starts it', async () => {
+    const { o, c } = await load();
+    o.initAnalytics();
+    c.saveConsent(true);
+    c.saveConsent(false);
+    await settle();
+    expect(ph.init).not.toHaveBeenCalled();
+  });
+
   it('stops sending, forgets the identity and removes what was stored', async () => {
     store.set('signal_consent', JSON.stringify({ analytics: true, v: 1, at: '2026-09-25' }));
     const { o, c } = await load();
     o.initAnalytics();
+    await settle();
     store.set('ph_phc_test_fixture_posthog', '{"distinct_id":"x"}');
     cookies.set('ph_phc_test_fixture_posthog', 'x');
     c.saveConsent(false);

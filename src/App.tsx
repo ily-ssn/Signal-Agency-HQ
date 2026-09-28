@@ -10,8 +10,6 @@ import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { isCreator } from './lib/permissions';
 import type { Profile } from './types';
 import Login from './components/Login';
-import AgencyLayout from './components/agency/AgencyLayout';
-import CreatorLayout from './components/creator/CreatorLayout';
 import WelcomeScreen from './components/WelcomeScreen';
 import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
@@ -22,6 +20,20 @@ import { appPath, parseAppPath, isAppPage, navigate } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
 import { identifyUser, resetAnalytics, captureError } from './lib/observability';
 import { lazyRetry } from './lib/lazyWithRetry';
+import { readSessionHint } from './lib/sessionCache';
+
+// The two dashboards are separate downloads: a creator never fetches the
+// staff side and vice versa, so the first screen arrives much sooner. The
+// right one starts downloading immediately when this device was signed in
+// before (the session hint), in parallel with sign-in itself.
+const loadAgency = () => import('./components/agency/AgencyLayout');
+const loadCreator = () => import('./components/creator/CreatorLayout');
+const AgencyLayout = React.lazy(lazyRetry(loadAgency));
+const CreatorLayout = React.lazy(lazyRetry(loadCreator));
+try {
+  const hint = typeof window !== 'undefined' ? readSessionHint() : null;
+  if (hint) void (hint.role === 'creator' ? loadCreator() : loadAgency()).catch(() => {});
+} catch { /* a warm-up only */ }
 
 const SetNewPassword   = React.lazy(lazyRetry(() => import('./components/SetNewPassword')));
 const MfaChallenge     = React.lazy(lazyRetry(() => import('./components/MfaChallenge')));
@@ -669,8 +681,8 @@ function AuthenticatedApp() {
     <>
       <SettleAppUrl />
       {isCreator(user)
-        ? <React.Fragment key={lang}><CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Fragment>
-        : <React.Fragment key={`a-${lang}`}><AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Fragment>}
+        ? <React.Suspense key={lang} fallback={<AppShellSkeleton hint={{ role: user.role, full_name: user.full_name, avatar_url: user.avatar_url, approved: true }} />}><CreatorLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Suspense>
+        : <React.Suspense key={`a-${lang}`} fallback={<AppShellSkeleton hint={{ role: user.role, full_name: user.full_name, avatar_url: user.avatar_url, approved: true }} />}><AgencyLayout user={user} onLogout={handleLogout} runAI={runAI} /></React.Suspense>}
     </>
   );
 }
