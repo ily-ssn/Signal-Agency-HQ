@@ -271,8 +271,8 @@ export async function getNotifications(
 export async function markNotificationsRead(
   userId: string,
   notifIds?: string[]
-): Promise<void> {
-  if (!isSupabaseConfigured) return;
+): Promise<boolean> {
+  if (!isSupabaseConfigured) return true;
   let query = supabase
     .from('notifications')
     .update({ is_read: true })
@@ -280,6 +280,8 @@ export async function markNotificationsRead(
   if (notifIds?.length) query = query.in('id', notifIds);
   const { error } = await query;
   if (error) console.error('[db] markNotificationsRead:', error.message);
+  // Callers that update the screen first roll back on false.
+  return !error;
 }
 
 export async function createNotification(

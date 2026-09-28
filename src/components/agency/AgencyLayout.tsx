@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper, X } from 'lucide-react';
+import { t } from '../../lib/i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, MessageCircle, MessagesSquare, Bell, LogOut, Mail, Users, Wallet,
@@ -28,7 +29,9 @@ import { relTime } from '../../lib/relTime';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
-import { EASE_OUT } from '../shared/ui';
+import { EASE_OUT, SPRING } from '../shared/ui';
+import PullToRefresh from '../shared/PullToRefresh';
+import SwipeRow from '../shared/SwipeRow';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
@@ -181,7 +184,7 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
 }
 
 // ── Spring config ─────────────────────────────────────────────
-const TAB_SPRING = { type: 'spring' as const, stiffness: 420, damping: 38 };
+const TAB_SPRING = SPRING;
 
 // ── Main component ────────────────────────────────────────────
 export default function AgencyLayout({ user: signedIn, onLogout, runAI }: AgencyLayoutProps) {
@@ -207,6 +210,9 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
   const [mobileNotifOpen, setMobileNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen]     = useState(false);
   const [paletteOpen, setPaletteOpen]     = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  // Bumped by pull-to-refresh: re-mounts the page so it loads afresh.
+  const [refreshKey, setRefreshKey] = useState(0);
   const [navSheetOpen, setNavSheetOpen]   = useState(false);
   const [notifications, setNotifications] = useState<import('../../types').AppNotification[]>([]);
   /**
@@ -346,6 +352,17 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
         toast('Those didn’t clear. Try again.', 'error');
       }
     }, () => setNotifications(snapshot));
+  }
+
+  /** Clear one notification (or a group) — the swipe and the × in the phone sheet. */
+  function clearOne(n: import('../../types').AppNotification & { groupIds?: string[] }) {
+    const ids = n.groupIds ?? [n.id];
+    const snapshot = notifications;
+    setNotifications(prev => prev.filter(x => !ids.includes(x.id)));
+    const real = ids.filter(id => /^[0-9a-f-]{36}$/i.test(id));
+    if (real.length) void deleteNotifications(user.id, real).then(ok => {
+      if (!ok) { setNotifications(snapshot); toast(t('That didn’t clear. Try again.'), 'error'); }
+    });
   }
 
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
@@ -917,13 +934,16 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
 
         {/* Page content */}
         <main
+          ref={mainRef}
           className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
           style={{
             background: 'var(--bg-base)',
             transition: 'filter 0.2s ease',
             filter: paletteOpen ? 'blur(3px) brightness(0.7)' : 'none',
+            position: 'relative', overscrollBehaviorY: 'contain',
           }}
         >
+          <PullToRefresh scrollRef={mainRef} onRefresh={() => setRefreshKey(k => k + 1)}>
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
@@ -938,9 +958,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.08, ease: 'linear' } }}
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
             >
-              <PresenceProvider value={others}><ErrorBoundary>{renderPage()}</ErrorBoundary></PresenceProvider>
+              <PresenceProvider value={others}><React.Fragment key={refreshKey}><ErrorBoundary>{renderPage()}</ErrorBoundary></React.Fragment></PresenceProvider>
             </motion.div>
           </AnimatePresence>
+          </PullToRefresh>
         </main>
       </div>
 
@@ -1052,9 +1073,13 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             // The same list as the desktop bell: grouped, tappable, and
             // with a readable time instead of a raw timestamp.
             groupNotifications(notifications).map(n => (
-              <button key={n.id} type="button" onClick={() => openNotification(n)}
-                className="flex items-start gap-3 px-5 py-3.5 w-full text-left"
-                style={{ border: 'none', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.04))', cursor: 'pointer', fontFamily: 'inherit' }}>
+              // Touch: swipe left to clear — the × beside it does the same.
+              <SwipeRow key={n.id}
+                left={{ label: t('Clear'), icon: <X size={13} aria-hidden />, tone: 'var(--danger-dim, rgba(240,68,56,0.16))', removes: true, onCommit: () => clearOne(n) }}
+                style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.04))' }}>
+              <button type="button" onClick={() => openNotification(n)}
+                className="flex items-start gap-3 pl-5 pr-2 py-3.5 w-full text-left"
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', flex: 1, minWidth: 0 }}>
                 <div className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: n.is_read ? 'transparent' : notifAccent(n.type) }} />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{n.title}</div>
@@ -1062,6 +1087,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                   <time dateTime={n.created_at} title={fmtDateTime(n.created_at)} className="text-[11px] mt-1 block" style={{ color: 'var(--text-faint)' }}>{relTime(n.created_at)}</time>
                 </div>
               </button>
+              <button type="button" onClick={() => clearOne(n)} aria-label={t('Clear: {title}', { title: n.title })}
+                style={{ border: 'none', background: 'transparent', color: 'var(--text-faint)', cursor: 'pointer', padding: '0 16px', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                <X size={14} aria-hidden />
+              </button>
+              </SwipeRow>
             ))
           )}
         </div>

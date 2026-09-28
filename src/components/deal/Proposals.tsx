@@ -14,6 +14,8 @@ import { getCreatorCampaigns } from '../../lib/db';
 import { toast } from '../shared/Toaster';
 import AliveIcon from '../shared/AliveIcon';
 import { t } from '../../lib/i18n';
+import { celebrate } from '../../lib/celebrate';
+import { haptic } from '../../lib/haptics';
 
 export default function Proposals({ viewer, openId, creatorId }: { viewer: 'creator' | 'signal'; openId?: string | null; creatorId?: string }) {
   const [cards, setCards] = useState<DealCard[] | null>(null);
@@ -95,6 +97,8 @@ export default function Proposals({ viewer, openId, creatorId }: { viewer: 'crea
                 const next = await respondDealCard(card.id, card.version, action, terms, note);
                 setCards(prev => (prev ?? []).map(x => (x.id === next.id ? { ...x, ...next, brand_email: x.brand_email } : x)));
                 toast(action === 'accept' ? t('Agreed — it’s now a campaign') : action === 'counter' ? t('Counter sent') : t('Proposal declined'));
+                if (action === 'accept' && viewer === 'creator') celebrate(`deal:${next.id}:accepted`);
+                else haptic('light');
                 queuesChanged();
               }} />
           )}

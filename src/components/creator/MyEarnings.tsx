@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
+import CountUp from '../shared/CountUp';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   DollarSign, TrendingUp, Clock, BarChart2, Filter, CalendarClock,
@@ -8,7 +10,8 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import type { Profile, Deal, DealStage } from '../../types';
-import { StatStrip } from '../shared/ui';
+import { StatStrip, EmptyState, Button } from '../shared/ui';
+import { navigate } from '../../lib/router';
 import { PLATFORM_CONFIG } from '../../types';
 import { getCreatorPayouts, getMyPayouts, type Payout } from '../../lib/db';
 import { formatPence } from '../../lib/commission';
@@ -199,20 +202,21 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
 // ── Main component ────────────────────────────────────────────
 export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
-  const [allDeals, setAllDeals] = useState<Deal[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Last visit's copy paints at once; the fetches below refresh it (lib/pageCache).
+  const [allDeals, setAllDeals] = useState<Deal[]>(() => peekCache<Deal[]>(user.id, 'earnings-deals') ?? []);
+  const [loading, setLoading] = useState(() => peekCache<Deal[]>(user.id, 'earnings-deals') === undefined);
   // The actual payment records (022). The figures above are what the deals
   // ADD UP TO; these are what Signal has said it owes and whether it has
   // gone. "Has it been paid?" is the question this page is really opened for,
   // and until there were payout rows it could not be answered here at all.
-  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [payouts, setPayouts] = useState<Payout[]>(() => peekCache<Payout[]>(user.id, 'earnings-payouts') ?? []);
 
   useEffect(() => {
     let cancelled = false;
     getCreatorPayouts(user.id).then(d => {
-      if (!cancelled) { setAllDeals(d); setLoading(false); }
+      if (!cancelled) { putCache(user.id, 'earnings-deals', d); setAllDeals(d); setLoading(false); }
     });
-    getMyPayouts(user.id).then(p => { if (!cancelled) setPayouts(p); });
+    getMyPayouts(user.id).then(p => { if (!cancelled) { putCache(user.id, 'earnings-payouts', p); setPayouts(p); } });
     return () => { cancelled = true; };
   }, [user.id]);
 
@@ -289,9 +293,13 @@ export default function MyEarnings({ user }: Props) {
         <p className="text-sm" style={{ color: 'var(--text-faint)' }}>
           {t('Your deal payouts and financial overview')}
         </p>
-        <div className="flex flex-col items-center gap-3 mt-16" style={{ color: 'var(--text-faint)' }}>
-          <DollarSign size={40} strokeWidth={1.4} />
-          <p className="text-sm">{t('No earnings yet. Your deal payouts will appear here.')}</p>
+        <div style={{ marginTop: 'var(--s-6)' }}>
+          <EmptyState
+            icon={DollarSign}
+            title={t('Your first payout starts with a yes')}
+            body={t('No earnings yet. When you land a campaign, its payout shows up here and you can follow it all the way to paid.')}
+            action={<Button onClick={() => navigate('opportunities')}>{t('Browse opportunities')}</Button>}
+          />
         </div>
       </div>
     );
@@ -364,12 +372,12 @@ export default function MyEarnings({ user }: Props) {
           page for. Pending and pipeline are context; four equal cards gave
           them all the same weight. */}
       <StatStrip
-        primary={{ label: t('Total earned'), value: formatCurrency(totalEarned), tone: 'success' }}
+        primary={{ label: t('Total earned'), value: <CountUp value={totalEarned} format={formatCurrency} />, tone: 'success' }}
         stats={[
-          { label: t('Pending'), value: formatCurrency(totalPending),
+          { label: t('Pending'), value: <CountUp value={totalPending} format={formatCurrency} />,
             tone: totalPending > 0 ? 'warning' : 'default' },
-          { label: t('Pipeline'), value: formatCurrency(totalPipeline) },
-          { label: t('Average deal'), value: formatCurrency(avgDealValue) },
+          { label: t('Pipeline'), value: <CountUp value={totalPipeline} format={formatCurrency} /> },
+          { label: t('Average deal'), value: <CountUp value={avgDealValue} format={formatCurrency} /> },
         ]}
       />
 

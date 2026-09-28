@@ -15,6 +15,7 @@ import LockScreen from './components/LockScreen';
 import { useInactivity } from './hooks/useInactivity';
 import AppShellSkeleton from './components/AppShellSkeleton';
 import { shouldPrepaintShell, writeSessionHint, clearSessionHint } from './lib/sessionCache';
+import { clearPageCache } from './lib/pageCache';
 import { APP_ROOT } from './lib/routes';
 import { appPath, parseAppPath, isAppPage, navigate } from './lib/router';
 import { ShieldAlert } from 'lucide-react';
@@ -364,6 +365,7 @@ function AuthenticatedApp() {
               || (whoErr as { code?: string }).code === 'session_not_found')) {
             await supabase.auth.signOut();
             clearSessionHint();
+            clearPageCache();
             setPendingAuthUser(null);
             setUser(null);
             setAuthError(t('Your session ended. Please sign in again.'));
@@ -379,6 +381,7 @@ function AuthenticatedApp() {
           if (whoErr) {
             await supabase.auth.signOut();
             clearSessionHint();
+            clearPageCache();
             setPendingAuthUser(null);
             setUser(null);
             setAuthError(t('That Signal account no longer exists. You can sign up again with the same email.'));
@@ -484,6 +487,7 @@ function AuthenticatedApp() {
     resetAppearance();
     supabase.auth.signOut();
     clearSessionHint();
+    clearPageCache();   // instant-page copies belong to this account only
     resetAnalytics();
     setUser(null);
     setPendingAuthUser(null);

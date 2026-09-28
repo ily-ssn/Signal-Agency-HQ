@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { withUndo } from './Toaster';
+import { withUndo, toast } from './Toaster';
 import { motion, AnimatePresence } from 'motion/react';
+import SwipeRow from './SwipeRow';
 import {
   Bell,
   CheckCircle,
@@ -9,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { isAppPage, type AppPage } from '../../lib/router';
-import { PageSkeleton } from './ui';
+import { PageSkeleton, EmptyState, Button } from './ui';
 import { t, tk } from '../../lib/i18n';
 import {
   getNotifications, subscribeToNotifications,
@@ -137,10 +138,6 @@ function NotificationRow({
       transition={{ duration: 0.22, delay: index * 0.04 }}
       onClick={() => onRead(id)}
       style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 16,
-        padding: '18px 24px',
         cursor: 'pointer',
         background: !is_read ? 'rgba(207,247,35,0.03)' : 'transparent',
         borderBottom: isLast ? 'none' : '1px solid var(--border)',
@@ -149,6 +146,10 @@ function NotificationRow({
       }}
       whileHover={{ background: 'var(--lt-wash, rgba(255,255,255,0.03))' }}
     >
+      {/* Touch: swipe left to dismiss — the × does the same. */}
+      <SwipeRow
+        left={{ label: t('Dismiss'), icon: <X size={13} />, tone: 'var(--danger-dim, rgba(240,68,56,0.16))', removes: true, onCommit: () => onDismiss(id) }}
+        style={{ display: 'flex', alignItems: 'flex-start', gap: 16, padding: '18px 24px' }}>
       {/* Icon */}
       <AvatarCircle title={title} type={type} />
 
@@ -246,6 +247,7 @@ function NotificationRow({
           <X size={12} />
         </button>
       </div>
+      </SwipeRow>
     </motion.div>
   );
 }
@@ -271,48 +273,21 @@ function DateGroupHeader({ label }: { label: string }) {
 
 // ── Empty state ───────────────────────────────────────────────
 
-function EmptyNotifications() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 12,
-        padding: '64px 24px',
-        color: 'var(--text-faint)',
-      }}
-    >
-      <div
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          background: 'var(--bg-elevated)',
-          border: '1px solid var(--border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--text-faint)',
-        }}
-      >
-        <Bell size={24} />
-      </div>
-      <p
-        style={{
-          margin: 0,
-          fontSize: 14,
-          color: 'var(--text-secondary)',
-          textAlign: 'center',
-        }}
-      >
-        {t('You\'re all set — no notifications')}
-      </p>
-    </motion.div>
+function EmptyNotifications({ filtered, onShowAll, onHome }: { filtered: boolean; onShowAll: () => void; onHome?: () => void }) {
+  return filtered ? (
+    <EmptyState
+      icon={Bell}
+      title={t('Nothing in this view')}
+      body={t('Everything else is still here — this filter just has nothing in it right now.')}
+      action={<Button tone="secondary" onClick={onShowAll}>{t('Show everything')}</Button>}
+    />
+  ) : (
+    <EmptyState
+      icon={Bell}
+      title={t('You\'re all caught up')}
+      body={t('Deals, approvals and payments show up here the moment they happen. Enjoy the quiet.')}
+      action={onHome && <Button tone="secondary" onClick={onHome}>{t('Back to home')}</Button>}
+    />
   );
 }
 
@@ -383,14 +358,18 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
     const target = notifications.find(n => n.id === id);
     if (!target || target.is_read) return;           // nothing to do
     setNotifications(prev => prev.map(n => (n.id === id ? { ...n, is_read: true } : n)));
-    void markNotificationsRead(user.id, [id]).then(() => onChanged?.());
+    void markNotificationsRead(user.id, [id]).then(ok => {
+      if (ok) { onChanged?.(); return; }
+      setNotifications(prev => prev.map(n => (n.id === id ? { ...n, is_read: false } : n)));
+      toast(t("Couldn't mark that as read. Try again."), 'error');
+    });
   }
 
   function dismissNotification(id: string) {
     const snapshot = notifications;
     setNotifications(prev => prev.filter(n => n.id !== id));
     void deleteNotifications(user.id, [id]).then(ok => {
-      if (!ok) setNotifications(snapshot);           // put it back
+      if (!ok) { setNotifications(snapshot); toast(t("Couldn't remove that. Try again."), 'error'); }  // put it back
       else onChanged?.();
     });
   }
@@ -399,7 +378,12 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
     const unread = notifications.filter(n => !n.is_read).map(n => n.id);
     if (unread.length === 0) return;
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    void markNotificationsRead(user.id, unread).then(() => onChanged?.());
+    void markNotificationsRead(user.id, unread).then(ok => {
+      if (ok) { onChanged?.(); return; }
+      const was = new Set(unread);
+      setNotifications(prev => prev.map(n => (was.has(n.id) ? { ...n, is_read: false } : n)));
+      toast(t("Couldn't mark those as read. Try again."), 'error');
+    });
   }
 
   /**
@@ -412,8 +396,10 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
     setNotifications([]);
     withUndo(snapshot.length === 1 ? t('Cleared {n} notification', { n: snapshot.length }) : t('Cleared {n} notifications', { n: snapshot.length }), async () => {
       const ids = snapshot.map(n => n.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
-      if (ids.length && !(await deleteNotifications(user.id, ids))) setNotifications(snapshot);
-      else onChanged?.();
+      if (ids.length && !(await deleteNotifications(user.id, ids))) {
+        setNotifications(snapshot);
+        toast(t("Couldn't clear those. They're back."), 'error');
+      } else onChanged?.();
     }, () => setNotifications(snapshot));
   }
 
@@ -548,7 +534,11 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
         {loading ? (
           <PageSkeleton rows={4} />
         ) : filteredNotifications.length === 0 ? (
-          <EmptyNotifications />
+          <EmptyNotifications
+            filtered={unreadOnly || activeTab !== 'all'}
+            onShowAll={() => { setUnreadOnly(false); setActiveTab('all'); }}
+            onHome={onNavigate && (() => onNavigate(user.role === 'creator' ? 'home' : 'overview'))}
+          />
         ) : (
           <AnimatePresence mode="popLayout">
             {grouped.map(({ label, items }) => (

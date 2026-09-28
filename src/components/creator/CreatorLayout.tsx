@@ -17,9 +17,12 @@ import { rememberPage } from '../../lib/sessionCache';
 import { useRoute, isAppPage } from '../../lib/router';
 import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
-import { EASE_OUT } from '../shared/ui';
+import { EASE_OUT, SPRING } from '../shared/ui';
+import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
+import { celebrate, isWinNotification, isRecent, setCelebrationAccent } from '../../lib/celebrate';
+import { colourHex } from '../../lib/kitStyle';
 import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification, deleteNotifications } from '../../lib/db';
 
 import CreatorHome    from './CreatorHome';
@@ -158,6 +161,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   // paper, matching --bg-base in each theme; was a blue-black and a cool grey.
   const headerBg       = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(244,243,239,0.92)';
   const notifRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  // Bumped by pull-to-refresh: re-mounts the page so it loads afresh.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     const done = localStorage.getItem(`signal_onboarding_done_${user.id}`);
@@ -170,6 +176,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     return !user.instagram_handle && !user.tiktok_handle && !user.youtube_handle
       && !user.niche && !user.tenure;
   });
+
+  // The kit's accent joins lime and white in any confetti (lib/celebrate).
+  useEffect(() => {
+    setCelebrationAccent(colourHex((user as unknown as { media_kit?: { accent?: unknown } | null }).media_kit?.accent));
+  }, [user]);
 
   // Load real notifications; seed a welcome notif if the user has none
   useEffect(() => {
@@ -204,10 +215,15 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         }
       } else {
         setNotifications(notifs);
+        // A win that landed while they were away, still unread and recent:
+        // celebrate it once on arrival (lib/celebrate remembers the id).
+        const win = notifs.find(n => !n.is_read && isWinNotification(n) && isRecent(n.created_at));
+        if (win) setTimeout(() => celebrate(`notif:${win.id}`), 600);
       }
     });
     const unsub = subscribeToNotifications(user.id, (n) => {
       setNotifications(prev => [n, ...prev]);
+      if (isWinNotification(n)) celebrate(`notif:${n.id}`);
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
       toast(n.title, 'info', isAppPage(n.action_page) ? { label: t('View'), run: () => openNotificationRef.current?.(n) } : undefined);
@@ -850,9 +866,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
         {/* Page content */}
         <main
+          ref={mainRef}
           className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
-          style={{ background: 'var(--bg-base)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}
+          style={{ background: 'var(--bg-base)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', position: 'relative' } as React.CSSProperties}
         >
+          <PullToRefresh scrollRef={mainRef} onRefresh={() => setRefreshKey(k => k + 1)}>
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
@@ -868,9 +886,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               style={{ height: '100%' }}
             >
-              <ErrorBoundary>{renderPage()}</ErrorBoundary>
+              <React.Fragment key={refreshKey}><ErrorBoundary>{renderPage()}</ErrorBoundary></React.Fragment>
             </motion.div>
           </AnimatePresence>
+          </PullToRefresh>
         </main>
       </div>
 

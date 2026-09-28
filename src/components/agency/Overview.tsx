@@ -19,6 +19,7 @@ import TwoFactorNudge from '../shared/TwoFactorNudge';
 import { Spotlight } from '../shared/Spotlight';
 import { fmtDateTime } from '../../lib/clock';
 import React, { useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion } from 'motion/react';
 import {
   Users, ArrowRight, Inbox, CheckCircle2, Bug,
@@ -65,14 +66,25 @@ function withinWeek(iso?: string | null): boolean {
   return Date.now() - new Date(iso).getTime() < 7 * 24 * 3600 * 1000;
 }
 
+type OverviewSnapshot = {
+  a: Awaited<ReturnType<typeof getPendingRegistrations>>;
+  c: Awaited<ReturnType<typeof getCampaigns>>;
+  r: RosterEntry[];
+  p: Awaited<ReturnType<typeof getPayouts>>;
+  b: BugReport[];
+  q: QueueCounts;
+};
+
 export default function Overview({ user, onNavigate }: Props) {
-  const [loading, setLoading] = useState(true);
-  const [apps, setApps] = useState<Awaited<ReturnType<typeof getPendingRegistrations>>>([]);
-  const [campaigns, setCampaigns] = useState<Awaited<ReturnType<typeof getCampaigns>>>([]);
-  const [roster, setRoster] = useState<RosterEntry[]>([]);
-  const [payouts, setPayouts] = useState<Awaited<ReturnType<typeof getPayouts>>>([]);
-  const [bugs, setBugs] = useState<BugReport[]>([]);
-  const [queues, setQueues] = useState<QueueCounts>({});
+  // Last visit's snapshot paints at once; the fetch below refreshes it (lib/pageCache).
+  const [snap] = useState(() => peekCache<OverviewSnapshot>(user.id, 'staff-overview'));
+  const [loading, setLoading] = useState(!snap);
+  const [apps, setApps] = useState<Awaited<ReturnType<typeof getPendingRegistrations>>>(snap?.a ?? []);
+  const [campaigns, setCampaigns] = useState<Awaited<ReturnType<typeof getCampaigns>>>(snap?.c ?? []);
+  const [roster, setRoster] = useState<RosterEntry[]>(snap?.r ?? []);
+  const [payouts, setPayouts] = useState<Awaited<ReturnType<typeof getPayouts>>>(snap?.p ?? []);
+  const [bugs, setBugs] = useState<BugReport[]>(snap?.b ?? []);
+  const [queues, setQueues] = useState<QueueCounts>(snap?.q ?? {});
   const [health, setHealth] = useState<Record<string, HealthCheck> | null | undefined>(undefined);
 
   useEffect(() => {
@@ -81,13 +93,14 @@ export default function Overview({ user, onNavigate }: Props) {
       getPendingRegistrations(), getCampaigns(), getRoster(), getPayouts(), getBugReports(), getQueueCounts(),
     ]).then(([a, c, r, p, b, q]) => {
       if (!live) return;
+      putCache<OverviewSnapshot>(user.id, 'staff-overview', { a, c, r, p, b, q });
       setApps(a); setCampaigns(c); setRoster(r); setPayouts(p); setBugs(b); setQueues(q);
       setLoading(false);
     });
     // Separately: it calls outside services and must never hold the page up.
     void getIntegrationHealth().then(h => { if (live) setHealth(h); });
     return () => { live = false; };
-  }, []);
+  }, [user.id]);
 
   const waiting = useMemo(() => apps.filter(a => a.status === 'pending'), [apps]);
   const owed = useMemo(() => payouts.filter(p => p.status !== 'paid'), [payouts]);

@@ -18,10 +18,35 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import AliveIcon from './AliveIcon';
 import { t } from '../../lib/i18n';
+import { haptic } from '../../lib/haptics';
 
 // Matches --ease-out in index.css. Duplicated as an array because motion
 // takes cubic-bezier control points, not a CSS custom property.
 export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+// One motion voice. SPRING for anything that physically moves into place
+// (sheets, drawers, modals, menus, tab indicators, toasts); SPRING_SOFT for
+// larger surfaces that should settle rather than snap; PRESS for the tap
+// feedback every pressable shares. Reduced motion swaps in INSTANT.
+export const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as const;
+export const SPRING_SOFT = { type: 'spring', stiffness: 260, damping: 32, mass: 1 } as const;
+export const INSTANT = { duration: 0 } as const;
+export const PRESS = { scale: 0.97 } as const;
+
+/** True below the tablet breakpoint (768px) — where detail views become sheets. */
+export function useIsPhone(): boolean {
+  const q = '(max-width: 767px)';
+  const [phone, setPhone] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  React.useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  return phone;
+}
 
 // ── Page shell ────────────────────────────────────────────────
 
@@ -273,7 +298,7 @@ export function Button({
   return (
     <motion.button
       type={type}
-      onClick={onClick}
+      onClick={onClick && (() => { if (tone === 'primary') haptic('light'); onClick(); })}
       disabled={disabled}
       title={title}
       aria-label={ariaLabel}
@@ -303,7 +328,8 @@ export function Button({
 
 export interface Stat {
   label: string;
-  value: number | string;
+  /** A number, formatted text, or an animated <CountUp>. */
+  value: React.ReactNode;
   /** Colours the value when the number itself carries urgency. */
   tone?: 'default' | 'warning' | 'danger' | 'success';
 }

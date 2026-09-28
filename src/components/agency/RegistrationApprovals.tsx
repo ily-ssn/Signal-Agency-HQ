@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, AnimatePresence } from 'motion/react';
 import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw, Trash2 } from 'lucide-react';
 import type { Profile, PendingRegistration } from '../../types';
@@ -8,6 +9,7 @@ import { waitingLabel } from '../../lib/relTime';
 import AddCreator from './AddCreator';
 import { useStoredState } from '../../lib/useStoredState';
 import { queuesChanged } from '../../lib/admin';
+import { useQueueCleared } from '../../lib/useQueueCleared';
 import { bulkButton } from './adminKit';
 import AliveIcon from '../shared/AliveIcon';
 import RemoveCreator from './RemoveCreator';
@@ -40,8 +42,9 @@ const STATUS_CONFIG = {
 type FilterTab = 'pending' | 'approved' | 'rejected' | 'all';
 
 export default function RegistrationApprovals({ user }: Props) {
-  const [registrations, setRegistrations] = useState<PendingRegistration[]>([]);
-  const [loading, setLoading]             = useState(true);
+  // Last visit's list paints at once; load() refreshes it (lib/pageCache).
+  const [registrations, setRegistrations] = useState<PendingRegistration[]>(() => peekCache<PendingRegistration[]>(user.id, 'applications') ?? []);
+  const [loading, setLoading]             = useState(() => peekCache(user.id, 'applications') === undefined);
   const [filter, setFilter]               = useStoredState<FilterTab>('applications.filter', 'pending', ['pending', 'approved', 'rejected', 'all']);
   const [actioning, setActioning]         = useState<string | null>(null);
   const [rejectId, setRejectId]           = useState<string | null>(null);
@@ -53,8 +56,9 @@ export default function RegistrationApprovals({ user }: Props) {
   const [removingId, setRemovingId]       = useState<string | null>(null);
 
   async function load(quiet = false) {
-    if (!quiet) setLoading(true);
+    if (!quiet && peekCache(user.id, 'applications') === undefined) setLoading(true);
     const data = await getPendingRegistrations();
+    putCache(user.id, 'applications', data);
     setRegistrations(data);
     setLoading(false);
   }
@@ -108,6 +112,7 @@ export default function RegistrationApprovals({ user }: Props) {
 
   const filtered = filter === 'all' ? registrations : registrations.filter(r => r.status === filter);
   const pendingCount = registrations.filter(r => r.status === 'pending').length;
+  useQueueCleared('applications', pendingCount, !loading);
 
   const tabs: { key: FilterTab; label: string; count?: number }[] = [
     { key: 'pending',  label: 'Pending',  count: pendingCount },
@@ -265,7 +270,7 @@ export default function RegistrationApprovals({ user }: Props) {
           <span style={{ display: 'inline-flex' }}><AliveIcon icon={<Users size={36} strokeWidth={1.2} style={{ color: 'var(--text-faint)' }} />} /></span>
           <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
             {registrations.length === 0 ? 'No applications yet'
-              : filter === 'pending' ? 'Every application has been decided'
+              : filter === 'pending' ? 'All caught up — every application has a decision'
               : `No ${filter === 'all' ? '' : filter} applications`}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-faint)', maxWidth: '44ch', textAlign: 'center', lineHeight: 1.6 }}>

@@ -27,6 +27,7 @@ import { Picker } from './shared/formKit';
 import LanguagePicker from './shared/LanguagePicker';
 import { EASE_OUT } from './shared/ui';
 import { t, tk } from '../lib/i18n';
+import { celebrate } from '../lib/celebrate';
 
 interface Props {
   user: Profile;
@@ -87,6 +88,12 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const step = steps[i];
   const asked = steps.length - 2;
+  // They were approved — the one moment worth confetti on arrival (once ever).
+  useEffect(() => {
+    if (!isCreator) return;
+    const id = setTimeout(() => celebrate(`approved:${user.id}`), 450);
+    return () => clearTimeout(id);
+  }, [isCreator, user.id]);
 
   useEffect(() => { void getMyWelcome().then(setW); }, []);
 

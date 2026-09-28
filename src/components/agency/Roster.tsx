@@ -19,6 +19,7 @@
 
 import CreatorNeedsCard from './CreatorNeedsCard';
 import React, { useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion } from 'motion/react';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
@@ -119,9 +120,13 @@ function matchesAi(r: RosterEntry, f: RosterFilters, busy: Set<string> | null): 
   return true;
 }
 
+type RosterSnapshot = { r: RosterEntry[]; ev: Record<string, number>; ag: Record<string, string> };
+
 export default function Roster({ user }: Props) {
-  const [rows, setRows] = useState<RosterEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Last visit's roster paints at once; load() refreshes it (lib/pageCache).
+  const [snap] = useState(() => peekCache<RosterSnapshot>(user.id, 'roster'));
+  const [rows, setRows] = useState<RosterEntry[]>(snap?.r ?? []);
+  const [loading, setLoading] = useState(!snap);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useStoredState<string>('roster.filter', 'all');
   const [niche, setNiche] = useStoredState('roster.niche', '');
@@ -129,9 +134,9 @@ export default function Roster({ user }: Props) {
   usePresenceRecord(open?.id);
   // Evidence waiting for review, per creator — the roster is where staff
   // notice it, without a separate queue page.
-  const [toReview, setToReview] = useState<Record<string, number>>({});
+  const [toReview, setToReview] = useState<Record<string, number>>(snap?.ev ?? {});
   // Newest figure per creator: a kit quoting last season's numbers is flagged.
-  const [ages, setAges] = useState<Record<string, string>>({});
+  const [ages, setAges] = useState<Record<string, string>>(snap?.ag ?? {});
   // Plain-English search: the question, the filters the AI turned it into,
   // and — for "free" — who is booked in that window.
   const [aiQuery, setAiQuery] = useState('');
@@ -192,8 +197,9 @@ export default function Roster({ user }: Props) {
   }, [aiFilters]);
 
   async function load(quiet = false) {
-    if (!quiet) setLoading(true);
+    if (!quiet && peekCache(user.id, 'roster') === undefined) setLoading(true);
     const [r, ev, ag] = await Promise.all([getRoster(), getOpenEvidenceCounts(), getFigureAges()]);
+    putCache<RosterSnapshot>(user.id, 'roster', { r, ev, ag });
     setRows(r);
     // The open profile follows the fresh data, so a colleague's change shows.
     setOpen(o => (o ? r.find(x => x.id === o.id) ?? o : o));

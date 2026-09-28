@@ -30,6 +30,7 @@ import { useStoredState } from '../../lib/useStoredState';
 import { BulkBar, bulkButton, SavedReplyPicker } from './adminKit';
 import { queuesChanged } from '../../lib/admin';
 import { toast } from '../shared/Toaster';
+import { t as tr } from '../../lib/i18n';
 import { usePresenceRecord, AlsoHere, HereFaces, announce, useColleagueDid, useOpenRequest } from './presence';
 import AliveIcon from '../shared/AliveIcon';
 import { AiBadge } from '../shared/AiPanel';
@@ -155,13 +156,22 @@ export default function GrowthInbox({ user }: Props) {
     await load();
   }
 
-  async function move(id: string, status: GrowthRequest['status']) {
-    setBusy(true);
+  async function move(id: string, status: GrowthRequest['status'], undoable = true) {
+    // Optimistic: the row moves at once, and moves back if the save fails.
+    const prev = rows.find(r => r.id === id)?.status;
+    setError('');
+    setRows(rs => rs.map(r => (r.id === id ? { ...r, status } : r)));
     const ok = await answerGrowthRequest(id, { status });
-    setBusy(false);
-    if (!ok) { setError("That didn't save. Try again."); return; }
+    if (!ok) {
+      if (prev) setRows(rs => rs.map(r => (r.id === id ? { ...r, status: prev } : r)));
+      toast(tr("That didn't save. Try again."), 'error');
+      return;
+    }
     announce(status, 'growth-inbox', id);
     queuesChanged();
+    if (undoable && prev && prev !== status) {
+      toast(tr('Status updated'), 'info', { label: tr('Undo'), run: () => { void move(id, prev, false); } });
+    }
     await load(true);
   }
 

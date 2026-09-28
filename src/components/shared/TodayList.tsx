@@ -8,8 +8,10 @@
  * Below them, a few lines of your own — saved to your account, so the phone
  * and the laptop show the same list.
  */
+import { haptic } from '../../lib/haptics';
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import SwipeRow from './SwipeRow';
 import { CalendarCheck, Check, Plus, X } from 'lucide-react';
 import {
   addDays, addTodo, buildToday, dayKey, deleteTodo, getCalendar, listTodos, setTodoDone,
@@ -21,6 +23,9 @@ import { listDealCards } from '../../lib/dealCards';
 import { listMySlots, measurableFrom } from '../../lib/slots';
 import AliveIcon from './AliveIcon';
 import { t, tk } from '../../lib/i18n';
+import { toast } from './Toaster';
+
+const tr = t;   // `t` is shadowed by the to-do parameter in the handlers below
 
 const TONE: Record<TodayItem['when'], { label: string; color: string }> = {
   overdue: { label: tk('Overdue'), color: 'var(--danger)' },
@@ -33,7 +38,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   staff: boolean;
   onNavigate: (page: string, id?: string | null) => void;
   /** How many things are open — so a headline above can agree with the list. */
-  onCount?: (n: number) => void;
+  onCount?: (n: number, doneToday: number) => void;
 }) {
   const reduce = useReducedMotion();
   const today = dayKey(new Date());
@@ -87,12 +92,29 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   }
   async function toggle(t: Todo) {
     const done = !t.done_at;
+    if (done) haptic('light');
     setTodos(x => x.map(y => y.id === t.id ? { ...y, done_at: done ? new Date().toISOString() : null } : y));
-    if (!(await setTodoDone(t.id, done))) void load();
+    if (!(await setTodoDone(t.id, done))) {
+      // Roll back to exactly what it was, and say so.
+      setTodos(x => x.map(y => y.id === t.id ? { ...y, done_at: t.done_at } : y));
+      toast(tr("Couldn't save that. Try again."), 'error');
+    }
   }
-  async function remove(t: Todo) {
+  function remove(t: Todo) {
+    // Gone at once; deleted after the undo window, so Undo really undoes.
     setTodos(x => x.filter(y => y.id !== t.id));
-    if (!(await deleteTodo(t.id))) void load();
+    let undone = false;
+    const timer = setTimeout(async () => {
+      if (undone) return;
+      if (!(await deleteTodo(t.id))) {
+        toast(tr("Couldn't remove that to-do."), 'error');
+        void load();
+      }
+    }, 5000);
+    toast(tr('To-do removed'), 'info', {
+      label: tr('Undo'),
+      run: () => { undone = true; clearTimeout(timer); setTodos(x => (x.some(y => y.id === t.id) ? x : [...x, t])); },
+    });
   }
 
   // Yours: anything not done, plus what you ticked off today (so it can be undone).
@@ -101,7 +123,8 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
     .sort((a, b) => (a.due_on ?? today).localeCompare(b.due_on ?? today));
   // Only what is due by today counts — a to-do for Thursday is not "on today".
   const open = (items?.filter(i => i.when !== 'soon').length ?? 0) + mine.filter(t => !t.done_at && (t.due_on ?? today) <= today).length;
-  useEffect(() => { if (items !== null) onCount?.(open); }, [items, open, onCount]);
+  const doneToday = mine.filter(t => t.done_at).length;
+  useEffect(() => { if (items !== null) onCount?.(open, doneToday); }, [items, open, doneToday, onCount]);
   const dateText = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -153,8 +176,12 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
             <AnimatePresence initial={false}>
               {mine.map(td => (
                 <motion.li key={td.id} layout={!reduce}
-                  initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, height: 0 }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
+                  initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, height: 0 }}>
+                  {/* Touch: swipe right to tick off (or back), left to remove — the checkbox and × do the same. */}
+                  <SwipeRow
+                    right={{ label: td.done_at ? t('Not done') : t('Done'), icon: <Check size={14} strokeWidth={3} />, onCommit: () => void toggle(td) }}
+                    left={{ label: t('Remove'), icon: <X size={14} />, tone: 'var(--danger-dim, rgba(240,68,56,0.16))', removes: true, onCommit: () => void remove(td) }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
                   <button type="button" role="checkbox" aria-checked={!!td.done_at} aria-label={td.done_at ? t('Not done: {task}', { task: td.body }) : t('Done: {task}', { task: td.body })}
                     onClick={() => void toggle(td)}
                     style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
@@ -175,6 +202,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                     style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
                     <X size={14} />
                   </button>
+                  </SwipeRow>
                 </motion.li>
               ))}
             </AnimatePresence>

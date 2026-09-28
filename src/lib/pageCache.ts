@@ -65,6 +65,26 @@ export function clearPageCache(): void {
 }
 
 /**
+ * The stale-while-revalidate step, without React: hands over the cached copy
+ * straight away (stale: true) if there is one, then the loader's fresh
+ * result (stale: false), which also replaces the cache. Resolves to the
+ * fresh value; a failed loader rejects and leaves the cache untouched.
+ */
+export async function revalidate<T>(
+  userId: string | null | undefined,
+  key: string,
+  loader: () => Promise<T>,
+  onValue: (value: T, stale: boolean) => void,
+): Promise<T> {
+  const cached = peekCache<T>(userId, key);
+  if (cached !== undefined) onValue(cached, true);
+  const fresh = await loader();
+  putCache(userId, key, fresh);
+  onValue(fresh, false);
+  return fresh;
+}
+
+/**
  * Stale-while-revalidate for one page's data.
  *
  * Returns the cached copy at once (loading false) when there is one, and

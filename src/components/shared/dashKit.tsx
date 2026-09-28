@@ -31,6 +31,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { COUNT_UP_MS, countUpFrame } from '../../lib/countUp';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { F, S, R } from './formKit';
@@ -107,14 +108,12 @@ export function useCountUp(value: number, enabled = true): number {
     const start = performance.now();
     const a = from.current;
     const b = value;
-    const ms = 520;
     let raf = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / ms);
-      // ease-out cubic: fast, then settles
-      const e = 1 - Math.pow(1 - t, 3);
-      setShown(Math.round(a + (b - a) * e));
-      if (t < 1) raf = requestAnimationFrame(tick);
+      // Same ease-out curve and duration as <CountUp> (lib/countUp).
+      const v = countUpFrame(a, b, now - start, COUNT_UP_MS);
+      setShown(v);
+      if (v !== b) raf = requestAnimationFrame(tick);
       else from.current = b;
     };
     raf = requestAnimationFrame(tick);

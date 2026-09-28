@@ -14,6 +14,8 @@
 
 import { fmtStamp } from '../../lib/clock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
+import { toast } from '../shared/Toaster';
 import { motion, useReducedMotion } from 'motion/react';
 import { LifeBuoy, SendHorizonal } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -26,6 +28,7 @@ import FeedbackDialog from '../shared/FeedbackDialog';
 import { useTyping, TypingNote } from '../shared/typing';
 import { firstName } from '../../lib/livePresence';
 import { t } from '../../lib/i18n';
+import { haptic } from '../../lib/haptics';
 
 interface Props { user: Profile }
 
@@ -48,9 +51,14 @@ function StaffFace({ card }: { card?: SupportStaffCard }) {
 export default function Support({ user }: Props) {
   const reduce = useReducedMotion();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [messages, setMessages] = useState<SupportMessage[]>([]);
-  const [staff, setStaff] = useState<Record<string, SupportStaffCard>>({});
-  const [loading, setLoading] = useState(true);
+  // Last visit's thread paints at once; load() refreshes it (lib/pageCache).
+  const [messages, setMessages] = useState<SupportMessage[]>(() => peekCache<SupportMessage[]>(user.id, 'support-thread') ?? []);
+  const [staff, setStaff] = useState<Record<string, SupportStaffCard>>(() => peekCache<Record<string, SupportStaffCard>>(user.id, 'support-staff') ?? {});
+  const [loading, setLoading] = useState(() => peekCache(user.id, 'support-thread') === undefined);
+  // Messages on their way out: shown at once as "Sending…", then either
+  // replaced by the real row or left as "Didn't send — tap to retry".
+  // Kept apart from `messages` so a realtime reload can't wipe them.
+  const [outbox, setOutbox] = useState<{ id: string; body: string; created_at: string; failed: boolean }[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +74,8 @@ export default function Support({ user }: Props) {
 
   const load = useCallback(async () => {
     const [rows, cards] = await Promise.all([getSupportThread(user.id), getSupportStaffCards(user.id)]);
+    putCache(user.id, 'support-thread', rows);
+    putCache(user.id, 'support-staff', cards);
     setMessages(rows);
     setStaff(cards);
     setLoading(false);
@@ -83,40 +93,39 @@ export default function Support({ user }: Props) {
     if (!loading && messages.length) {
       endRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'end' });
     }
-  }, [messages.length, loading, reduce]);
+  }, [messages.length, outbox.length, loading, reduce]);
+
+  async function deliver(id: string, text: string) {
+    setOutbox(o => o.map(x => (x.id === id ? { ...x, failed: false } : x)));
+    const ok = await sendSupportMessage(user.id, user.id, text);
+    if (!ok) {
+      // Keep their words on screen, marked, with a one-tap retry.
+      setOutbox(o => o.map(x => (x.id === id ? { ...x, failed: true } : x)));
+      toast(t("That didn't send. Tap the message to try again."), 'error');
+      return;
+    }
+    await load();
+    setOutbox(o => o.filter(x => x.id !== id));
+  }
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
+    haptic('light');
 
     setSending(true);
     setError('');
 
-    // Optimistic: the message appears immediately with a provisional id, and
-    // is replaced by the real row when the reload lands. Waiting on a round
+    // Optimistic: the message appears immediately as "Sending…" and is
+    // replaced by the real row when the reload lands. Waiting on a round
     // trip before showing your own words makes the app feel broken.
-    const optimistic: SupportMessage = {
-      id: `pending-${Date.now()}`,
-      body: text,
-      created_at: new Date().toISOString(),
-      from_support: false,
-      is_read: false,
-    };
-    setMessages(m => [...m, optimistic]);
+    const id = `pending-${Date.now()}`;
+    setOutbox(o => [...o, { id, body: text, created_at: new Date().toISOString(), failed: false }]);
     setDraft('');
     typingStop();
-
-    const ok = await sendSupportMessage(user.id, user.id, text);
-    if (!ok) {
-      // Put the text back rather than losing what they wrote.
-      setMessages(m => m.filter(x => x.id !== optimistic.id));
-      setDraft(text);
-      setError("That didn't send. Check your connection and try again.");
-    } else {
-      await load();
-    }
     setSending(false);
+    await deliver(id, text);
   }
 
   return (
@@ -147,7 +156,7 @@ export default function Support({ user }: Props) {
               <Skeleton h={38} w="48%" style={{ marginLeft: 'auto' }} />
               <Skeleton h={52} w="70%" />
             </div>
-          ) : messages.length === 0 ? (
+          ) : messages.length === 0 && outbox.length === 0 ? (
             <div style={{
               height: '100%', display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center', textAlign: 'center',
@@ -162,15 +171,20 @@ export default function Support({ user }: Props) {
                 <LifeBuoy size={20} strokeWidth={1.6} />
               </span>
               <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                Nothing here yet
+                {t('We’re here when you need us')}
               </p>
               <p style={{
                 fontSize: 13, color: 'var(--text-faint)', lineHeight: 1.6,
                 margin: '8px 0 0', maxWidth: '42ch',
               }}>
-                Ask about a campaign, a payment, or anything you are unsure about.
-                Messages are private between you and Signal.
+                {t('Ask about a campaign, a payment, or anything you are unsure about. Messages are private between you and Signal.')}
               </p>
+              <button type="button" onClick={() => document.getElementById('support-draft')?.focus()} style={{
+                marginTop: 'var(--s-4)', minHeight: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
+              }}>
+                {t('Write your first message')}
+              </button>
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 'var(--s-3)' }}>
@@ -231,6 +245,36 @@ export default function Support({ user }: Props) {
                 </motion.div>
                 );
               })}
+              {outbox.map(m => (
+                <motion.button
+                  key={m.id}
+                  type="button"
+                  disabled={!m.failed}
+                  onClick={() => { if (m.failed) void deliver(m.id, m.body); }}
+                  initial={reduce ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, ease: EASE_OUT }}
+                  aria-label={m.failed ? t("Didn't send. Tap to retry") : undefined}
+                  style={{
+                    justifySelf: 'end', maxWidth: 'min(82%, 560px)', textAlign: 'right',
+                    background: 'none', border: 'none', padding: 0, fontFamily: 'inherit',
+                    cursor: m.failed ? 'pointer' : 'default',
+                  }}
+                >
+                  <div style={{
+                    padding: '10px 13px', borderRadius: 'var(--r-lg)', textAlign: 'left',
+                    background: 'var(--accent)', color: 'var(--on-accent)',
+                    border: m.failed ? '1px solid var(--danger)' : '1px solid transparent',
+                    opacity: m.failed ? 0.75 : 0.6,
+                    fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+                  }}>
+                    {m.body}
+                  </div>
+                  <p style={{ fontSize: 10.5, margin: '5px 2px 0', color: m.failed ? 'var(--danger)' : 'var(--text-faint)' }}>
+                    {m.failed ? t("Didn't send · Tap to retry") : t('Sending…')}
+                  </p>
+                </motion.button>
+              ))}
               <div ref={endRef} />
             </div>
           )}

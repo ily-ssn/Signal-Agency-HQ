@@ -23,6 +23,7 @@ import { Spotlight } from '../shared/Spotlight';
 import TwoFactorNudge from '../shared/TwoFactorNudge';
 import TodayList from '../shared/TodayList';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion } from 'motion/react';
 import {
   ArrowRight, Sparkles, Check, Wallet, Inbox, CheckCircle2, Clock, Compass, FileVideo,
@@ -44,6 +45,8 @@ import {
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
 import { t, tk } from '../../lib/i18n';
+import { checkIn } from '../../lib/streak';
+import { Flame, ListChecks } from 'lucide-react';
 
 interface CreatorHomeProps {
   user: Profile;
@@ -87,13 +90,14 @@ function money(amount: number | null | undefined, currency = 'GBP'): string {
 export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
   const go = useCallback((page: CreatorPage, id?: string | null) => onNavigate?.(page, id), [onNavigate]);
 
-  const [data, setData] = useState<CreatorHomeData | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Last visit's copy paints at once; the fetch below refreshes it (lib/pageCache).
+  const [data, setData] = useState<CreatorHomeData | null>(() => peekCache<CreatorHomeData>(user.id, 'creator-home') ?? null);
+  const [loading, setLoading] = useState(() => !data);
 
   useEffect(() => {
     let cancelled = false;
     void getCreatorHome(user.id).then(d => {
-      if (!cancelled) { setData(d); setLoading(false); }
+      if (!cancelled) { putCache(user.id, 'creator-home', d); setData(d); setLoading(false); }
     });
     const unsub = subscribeToNotifications(user.id, n => {
       if (!cancelled) {
@@ -114,6 +118,11 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
   const next = useMemo(() => input && deriveNextAction(input), [input]);
   // What Today counts, so the headline never says "caught up" above a to-do list.
   const [todayCount, setTodayCount] = useState(0);
+  const [doneToday, setDoneToday] = useState(0);
+  const onTodayCount = useCallback((n: number, done: number) => { setTodayCount(n); setDoneToday(done); }, []);
+  const [kitPct, setKitPct] = useState<number | null>(null);
+  // Opening Signal is the check-in: recorded once per local day, per user.
+  const [streak] = useState(() => checkIn(user.id).count);
   const upcoming = useMemo(() => (input ? deriveUpcoming(input, 4) : []), [input]);
   const purse = useMemo(() => (data ? deriveMoney(data.deals) : null), [data]);
   const pending = useMemo(() => (input ? pendingActionCount(input) : 0), [input]);
@@ -244,11 +253,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         )}
       </motion.header>
 
+      <WeekStrip streak={streak} done={doneToday} total={todayCount + doneToday} kitPct={kitPct} onKit={() => go('media-kit')} />
+
       {/* ── Today: what's due, what's waiting on you, and your own list ── */}
-      <TodayList userId={user.id} staff={false} onNavigate={(p, id) => go(p as CreatorPage, id)} onCount={setTodayCount} />
+      <TodayList userId={user.id} staff={false} onNavigate={(p, id) => go(p as CreatorPage, id)} onCount={onTodayCount} />
 
       {/* ── Getting set up, only while something is missing ── */}
-      <SetupChecklist user={user} go={go} />
+      <SetupChecklist user={user} go={go} onStrength={setKitPct} />
 
       {/* ── The month, in four numbers ── */}
       {/* 150, not 212: at 212 a phone gets one tile per row and four screens
@@ -462,7 +473,44 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
  * moment it is not. A "100% complete" card that never leaves is a permanent
  * reminder of nothing. Each step opens the page where it is done.
  */
-function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => void }) {
+/**
+ * "Your week" — one quiet row: the check-in streak, today's progress, and
+ * how complete the media kit is. Facts, not nagging: nothing here asks.
+ */
+function WeekStrip({ streak, done, total, kitPct, onKit }: {
+  streak: number; done: number; total: number; kitPct: number | null; onKit: () => void;
+}) {
+  const item: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600,
+    color: D.dim, whiteSpace: 'nowrap', minHeight: 32,
+  };
+  const icon = { color: D.accentText, flexShrink: 0 } as const;
+  return (
+    <motion.div variants={rise} role="group" aria-label={t('Your week')} style={{
+      display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: S[5], rowGap: S[1],
+      padding: `${S[2]}px ${S[4]}px`, borderRadius: R.pill, border: `1px solid ${D.line}`, background: D.inset,
+    }}>
+      <span style={item}>
+        <Flame size={15} strokeWidth={2.2} aria-hidden style={icon} />
+        {t('{n}-day streak', { n: streak })}
+      </span>
+      <span style={item}>
+        <ListChecks size={15} strokeWidth={2.2} aria-hidden style={icon} />
+        {total > 0 ? t('{done} of {total} done today', { done, total }) : t('Nothing due today')}
+      </span>
+      {kitPct !== null && (
+        <button type="button" onClick={onKit} style={{ ...item, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <span aria-hidden style={{ width: 34, height: 5, borderRadius: R.pill, background: D.line, overflow: 'hidden', display: 'inline-block' }}>
+            <span style={{ display: 'block', height: '100%', width: `${kitPct}%`, background: D.accent, borderRadius: R.pill }} />
+          </span>
+          {t('Kit {pct}% strong', { pct: kitPct })}
+        </button>
+      )}
+    </motion.div>
+  );
+}
+
+function SetupChecklist({ user, go, onStrength }: { user: Profile; go: (p: CreatorPage) => void; onStrength?: (pct: number) => void }) {
   const [metrics, setMetrics] = useState<CreatorMetric[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -470,9 +518,9 @@ function SetupChecklist({ user, go }: { user: Profile; go: (p: CreatorPage) => v
     return () => { live = false; };
   }, [user.id]);
   const steps = useMemo(() => setupSteps(user, metrics), [user, metrics]);
-  if (metrics === null) return null;
-  const pct = strength(steps);
-  if (pct === 100) return null;
+  const pct = metrics === null ? null : strength(steps);
+  useEffect(() => { if (pct !== null) onStrength?.(pct); }, [pct, onStrength]);
+  if (pct === null || pct === 100) return null;
   const next = steps.find(s => !s.done);
 
   return (

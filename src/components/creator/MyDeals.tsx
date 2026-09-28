@@ -23,6 +23,7 @@
 import { withCommas } from '../../lib/numberInput';
 import { priorityContext } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle, Briefcase, Check, ChevronRight, ExternalLink, Upload,
@@ -650,11 +651,14 @@ function CampaignDetail({
 
 export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
   const reduce = useReducedMotion();
-  const [items, setItems] = useState<CreatorCampaignView[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Last visit's copy paints at once; load() refreshes it (lib/pageCache).
+  const [items, setItems] = useState<CreatorCampaignView[]>(() => peekCache<CreatorCampaignView[]>(user.id, 'creator-campaigns') ?? []);
+  const [loading, setLoading] = useState(() => peekCache(user.id, 'creator-campaigns') === undefined);
 
   const load = useCallback(async () => {
-    setItems(await getCreatorCampaigns(user.id));
+    const fresh = await getCreatorCampaigns(user.id);
+    putCache(user.id, 'creator-campaigns', fresh);
+    setItems(fresh);
     setLoading(false);
   }, [user.id]);
 
@@ -698,6 +702,7 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
           icon={Briefcase}
           title={t('No campaigns yet')}
           body={t('When a brand selects you from a shortlist, the campaign appears here with its deliverables, rights and deadlines.')}
+          action={onNavigate && <Button onClick={() => onNavigate('opportunities')}>{t('Browse opportunities')}</Button>}
         />
       ) : (
         <>

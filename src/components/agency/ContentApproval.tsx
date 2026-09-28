@@ -14,6 +14,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ExternalLink, FileCheck, RotateCcw, Sparkles } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -23,9 +24,11 @@ import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EA
 import { useStoredState } from '../../lib/useStoredState';
 import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest, momentText } from './presence';
-import { toast } from '../shared/Toaster';
+import { toast, withUndo } from '../shared/Toaster';
+import { t as tr } from '../../lib/i18n';
 import { queuesChanged } from '../../lib/admin';
 import { navigate } from '../../lib/router';
+import { useQueueCleared } from '../../lib/useQueueCleared';
 import AiPanel from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
 import WhyTip from './WhyTip';
@@ -98,9 +101,10 @@ const STATUS = {
 
 export default function ContentApproval({ user }: Props) {
   const reduce = useReducedMotion();
-  const [items, setItems] = useState<ReviewItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [scope, setScope] = useStoredState<'pending' | 'all'>('content.scope', 'pending', ['pending', 'all']);
+  // Last visit's queue paints at once; load() refreshes it (lib/pageCache).
+  const [items, setItems] = useState<ReviewItem[]>(() => peekCache<ReviewItem[]>(user.id, `content-review:${scope}`) ?? []);
+  const [loading, setLoading] = useState(() => peekCache(user.id, `content-review:${scope}`) === undefined);
   const [openId, setOpenId] = useState<string | null>(null);
   usePresenceRecord(openId);
   const [feedback, setFeedback] = useState('');
@@ -118,11 +122,17 @@ export default function ContentApproval({ user }: Props) {
   const [aiError, setAiError] = useState('');
 
   const load = useCallback(async () => {
-    setItems(await getReviewQueue(scope));
+    const fresh = await getReviewQueue(scope);
+    putCache(user.id, `content-review:${scope}`, fresh);
+    setItems(fresh);
     setLoading(false);
-  }, [scope]);
+  }, [scope, user.id]);
 
-  useEffect(() => { setLoading(true); void load(); }, [load]);
+  useEffect(() => {
+    const cached = peekCache<ReviewItem[]>(user.id, `content-review:${scope}`);
+    if (cached) setItems(cached); else setLoading(true);
+    void load();
+  }, [load]);
 
   // A colleague decided a piece: reload, and if it was the one open here,
   // say who so nobody decides it twice.
@@ -140,6 +150,7 @@ export default function ContentApproval({ user }: Props) {
     approved: items.filter(i => i.status === 'approved').length,
     revisions: items.filter(i => i.status === 'revision_requested').length,
   }), [items]);
+  useQueueCleared('content', counts.pending, !loading);
 
   /**
    * Close the panel and drop everything that belonged to it. A summary left
@@ -176,17 +187,38 @@ export default function ContentApproval({ user }: Props) {
     setSummary(res.data);
   }
 
-  async function decide(id: string, decision: 'approved' | 'revision_requested') {
-    setBusy(true);
+  /**
+   * Optimistic, with Undo. The card leaves the queue at once; the decision
+   * (which notifies the creator) is only saved when the undo window closes,
+   * so Undo genuinely undoes. A failed save puts it back and says so.
+   */
+  function decide(id: string, decision: 'approved' | 'revision_requested') {
+    const note = feedback;
+    const snapshot = items;
+    const who = items.find(x => x.id === id)?.creator_name ?? '';
     setError('');
-    const res = await reviewContent(id, user.id, decision, feedback);
-    setBusy(false);
-    if (!res.ok) { setError(res.error ?? 'That did not save.'); return; }
     setFeedback('');
     closePanel();
-    announce(decision, 'approval', id);
-    queuesChanged();
-    await load();
+    setItems(xs => (scope === 'pending'
+      ? xs.filter(x => x.id !== id)
+      : xs.map(x => (x.id === id ? { ...x, status: decision } : x))));
+    withUndo(
+      decision === 'approved' ? tr('Approved · {name} will be told', { name: who }) : tr('Sent back · {name} will be told', { name: who }),
+      async () => {
+        setBusy(true);
+        const res = await reviewContent(id, user.id, decision, note);
+        setBusy(false);
+        if (!res.ok) {
+          toast(res.error ?? tr('That did not save. It is back in the queue.'), 'error');
+          await load();
+          return;
+        }
+        announce(decision, 'approval', id);
+        queuesChanged();
+        await load();
+      },
+      () => { setItems(snapshot); setFeedback(note); },
+    );
   }
 
   return (
@@ -230,10 +262,10 @@ export default function ContentApproval({ user }: Props) {
       ) : items.length === 0 ? (
         <EmptyState
           icon={FileCheck}
-          title={scope === 'pending' ? 'Nothing waiting on you' : 'No submissions yet'}
+          title={scope === 'pending' ? 'All caught up' : 'No submissions yet'}
           body={
             scope === 'pending'
-              ? 'When a creator submits work against a brief, it appears here for review.'
+              ? 'Every piece has a decision. New submissions land here the moment a creator sends them.'
               : 'Creators submit from the campaign their brief belongs to.'
           }
           action={scope === 'pending'

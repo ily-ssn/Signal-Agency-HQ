@@ -12,6 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft, Building2, CalendarDays, Check, ChevronRight, Clock, FileText,
@@ -233,8 +234,9 @@ function yesNo(v: boolean | null | undefined): string | null {
 export default function Opportunities({ user, onNavigate, openId = null }: Props) {
   const reduceMotion = useReducedMotion();
 
-  const [all, setAll] = useState<CreatorOpportunity[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Last visit's copy paints at once; load() refreshes it (lib/pageCache).
+  const [all, setAll] = useState<CreatorOpportunity[]>(() => peekCache<CreatorOpportunity[]>(user.id, 'opportunities') ?? []);
+  const [loading, setLoading] = useState(() => peekCache(user.id, 'opportunities') === undefined);
   const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<OpportunityFilter>('all');
   const [query, setQuery] = useState('');
@@ -251,13 +253,16 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
   const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true); setLoadError(false);
+    const cached = peekCache(user.id, 'opportunities') !== undefined;
+    setLoading(!cached); setLoadError(false);
     try {
       const data = await getOpportunities(user.id) as CreatorOpportunity[];
+      putCache(user.id, 'opportunities', data);
       setAll(data);
     } catch (e) {
       console.error('[opportunities] load failed', e);
-      setLoadError(true);
+      // With a copy already on screen, keep showing it rather than an error.
+      if (!cached) setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -544,8 +549,8 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
         ) : (
           <EmptyState
             icon={Inbox}
-            title={t('Nothing new right now')}
-            body={t('We\'ll show partnerships here when they match your profile or you\'re invited to a campaign.')}
+            title={t('Your next brief is on its way')}
+            body={t('Partnerships land here when they match your profile or a brand invites you. A fuller profile helps Signal match you.')}
             action={onNavigate && (
               <button type="button" onClick={() => onNavigate('settings')} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',

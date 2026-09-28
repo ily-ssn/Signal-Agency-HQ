@@ -16,6 +16,8 @@
 
 import { getCreatorPriority } from '../../lib/creatorNeeds';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
+import { toast } from '../shared/Toaster';
 import { motion, useReducedMotion } from 'motion/react';
 import { MessageCircle, SendHorizonal, Sparkles, Loader2 } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -27,7 +29,8 @@ import {
 } from '../../lib/db';
 import type { Deal } from '../../types';
 import { flagForLocation } from '../../lib/countries';
-import { Page, PageHeader, Card, Skeleton, EmptyState, EASE_OUT } from '../shared/ui';
+import { Page, PageHeader, Card, Skeleton, EmptyState, Button, EASE_OUT } from '../shared/ui';
+import { navigate } from '../../lib/router';
 import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest } from './presence';
 import { useTyping, TypingNote } from '../shared/typing';
@@ -55,8 +58,12 @@ function timeAgo(iso: string): string {
 
 export default function SupportInbox({ user }: Props) {
   const reduce = useReducedMotion();
-  const [threads, setThreads] = useState<SupportThread[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Last visit's list paints at once; loadThreads() refreshes it (lib/pageCache).
+  const [threads, setThreads] = useState<SupportThread[]>(() => peekCache<SupportThread[]>(user.id, 'support-threads') ?? []);
+  const [loading, setLoading] = useState(() => peekCache(user.id, 'support-threads') === undefined);
+  // Replies on their way out: "Sending…", then the real row, or
+  // "Didn't send · Tap to retry". Apart from `messages` so a reload can't drop them.
+  const [outbox, setOutbox] = useState<{ id: string; creatorId: string; body: string; failed: boolean }[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   usePresenceRecord(openId);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -85,10 +92,11 @@ export default function SupportInbox({ user }: Props) {
       if ((b.unread > 0 ? 1 : 0) !== (a.unread > 0 ? 1 : 0)) return (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0);
       return b.last_at.localeCompare(a.last_at);
     });
+    putCache(user.id, 'support-threads', rows);
     setThreads(rows);
     setLoading(false);
     setOpenId(prev => prev ?? rows[0]?.creator_id ?? null);
-  }, []);
+  }, [user.id]);
 
   useEffect(() => { void loadThreads(); }, [loadThreads]);
   // A colleague replied somewhere: the list re-sorts without a refresh.
@@ -132,7 +140,21 @@ export default function SupportInbox({ user }: Props) {
 
   useEffect(() => {
     if (messages.length) endRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'end' });
-  }, [messages.length, reduce]);
+  }, [messages.length, outbox.length, reduce]);
+
+  async function deliver(id: string, creatorId: string, text: string) {
+    setOutbox(o => o.map(x => (x.id === id ? { ...x, failed: false } : x)));
+    const ok = await sendSupportMessage(creatorId, user.id, text);
+    if (!ok) {
+      setOutbox(o => o.map(x => (x.id === id ? { ...x, failed: true } : x)));
+      toast(tr("That didn't send. Tap the message to try again."), 'error');
+      return;
+    }
+    setNeedsOwner(false);
+    announce('replied', 'comms', creatorId);
+    if (openRef.current === creatorId) await loadThread(creatorId);
+    setOutbox(o => o.filter(x => x.id !== id));
+  }
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
@@ -141,25 +163,13 @@ export default function SupportInbox({ user }: Props) {
 
     setSending(true);
     setError('');
-    const optimistic: SupportMessage = {
-      id: `pending-${Date.now()}`, body: text,
-      created_at: new Date().toISOString(), from_support: true, is_read: false,
-    };
-    setMessages(m => [...m, optimistic]);
+    // Optimistic: shown at once as "Sending…", confirmed when the reload lands.
+    const id = `pending-${Date.now()}`;
+    setOutbox(o => [...o, { id, creatorId: openId, body: text, failed: false }]);
     setDraft('');
     typingStop();
-
-    const ok = await sendSupportMessage(openId, user.id, text);
-    if (!ok) {
-      setMessages(m => m.filter(x => x.id !== optimistic.id));
-      setDraft(text);
-      setError("That didn't send. Try again.");
-    } else {
-      setNeedsOwner(false);
-      announce('replied', 'comms', openId);
-      await loadThread(openId);
-    }
     setSending(false);
+    await deliver(id, openId, text);
   }
 
   const open = threads.find(t => t.creator_id === openId) ?? null;
@@ -226,8 +236,9 @@ export default function SupportInbox({ user }: Props) {
       ) : threads.length === 0 ? (
         <EmptyState
           icon={MessageCircle}
-          title="No messages yet"
-          body="When a creator writes to Signal, the conversation appears here."
+          title="Inbox zero"
+          body="No creator has written in yet. When one does, the conversation lands here and in your notifications."
+          action={<Button tone="secondary" onClick={() => navigate('roster')}>Open the roster</Button>}
         />
       ) : (
         <div className="support-inbox">
@@ -368,6 +379,36 @@ export default function SupportInbox({ user }: Props) {
                       {timeAgo(m.created_at)}
                     </p>
                   </motion.div>
+                ))}
+                {outbox.filter(m => m.creatorId === openId).map(m => (
+                  <motion.button
+                    key={m.id}
+                    type="button"
+                    disabled={!m.failed}
+                    onClick={() => { if (m.failed) void deliver(m.id, m.creatorId, m.body); }}
+                    initial={reduce ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    aria-label={m.failed ? tr("Didn't send. Tap to retry") : undefined}
+                    style={{
+                      justifySelf: 'end', maxWidth: 'min(78%, 520px)', textAlign: 'right',
+                      background: 'none', border: 'none', padding: 0, fontFamily: 'inherit',
+                      cursor: m.failed ? 'pointer' : 'default',
+                    }}
+                  >
+                    <div style={{
+                      padding: '10px 13px', borderRadius: 'var(--r-lg)', textAlign: 'left',
+                      background: 'var(--accent)', color: 'var(--on-accent)',
+                      border: m.failed ? '1px solid var(--danger)' : '1px solid transparent',
+                      opacity: m.failed ? 0.75 : 0.6,
+                      fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap',
+                    }}>
+                      {m.body}
+                    </div>
+                    <p style={{ fontSize: 10.5, margin: '5px 2px 0', color: m.failed ? 'var(--danger)' : 'var(--text-faint)' }}>
+                      {m.failed ? tr("Didn't send · Tap to retry") : tr('Sending…')}
+                    </p>
+                  </motion.button>
                 ))}
                 <div ref={endRef} />
               </div>

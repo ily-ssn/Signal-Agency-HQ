@@ -13,6 +13,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { peekCache, putCache } from '../../lib/pageCache';
 import { motion } from 'motion/react';
 import { FileVideo, Clock, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { Profile } from '../../types';
@@ -186,14 +187,15 @@ function RevisionChecklist({ c }: { key?: React.Key; c: CreatorCampaignView }) {
 }
 
 export default function Content({ user, onNavigate }: Props) {
-  const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Same list as Campaigns, so either page warms the other (lib/pageCache).
+  const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>(() => peekCache<CreatorCampaignView[]>(user.id, 'creator-campaigns') ?? []);
+  const [loading, setLoading] = useState(() => peekCache(user.id, 'creator-campaigns') === undefined);
   const [filter, setFilter] = useState<'open' | 'all'>('open');
 
   useEffect(() => {
     let live = true;
     getCreatorCampaigns(user.id)
-      .then(c => { if (live) setCampaigns(c); })
+      .then(c => { putCache(user.id, 'creator-campaigns', c); if (live) setCampaigns(c); })
       .catch(() => null)
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
@@ -262,6 +264,9 @@ export default function Content({ user, onNavigate }: Props) {
               body={all.length === 0
                 ? t('When a brand picks you for a campaign, everything you owe them shows up here with its deadline and rights.')
                 : t('Nothing is outstanding. Switch to Everything to see what you have already put live.')}
+              action={all.length === 0
+                ? (onNavigate ? { label: t('Browse opportunities'), onClick: () => onNavigate('opportunities') } : undefined)
+                : { label: t('Show everything'), onClick: () => setFilter('all') }}
             />
           </Card>
         </motion.div>
