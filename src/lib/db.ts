@@ -1283,10 +1283,20 @@ export async function listSupportThreads(): Promise<SupportThread[]> {
   if (!isSupabaseConfigured) return [];
   const { data, error } = await supabase
     .from('comms_messages')
-    .select('thread_id, body, created_at, is_read, sender_id, creator:profiles!thread_id(full_name, avatar_url)')
+    // No embed: comms_messages.thread_id has no foreign key to profiles, so
+    // `profiles!thread_id` fails outright ("could not find a relationship")
+    // and the inbox showed "Inbox zero" beside an unread count of 1. Names
+    // are fetched in a second query instead.
+    .select('thread_id, body, created_at, is_read, sender_id')
     .order('created_at', { ascending: false })
     .limit(500);
   if (error) { console.error('[db] listSupportThreads:', error.message); return []; }
+  const ids = [...new Set(((data ?? []) as { thread_id: string }[]).map(r => r.thread_id))];
+  const people = new Map<string, { full_name: string | null; avatar_url: string | null }>();
+  if (ids.length) {
+    const { data: ps } = await supabase.from('profiles').select('id, full_name, avatar_url').in('id', ids);
+    for (const p of (ps ?? []) as { id: string; full_name: string | null; avatar_url: string | null }[]) people.set(p.id, p);
+  }
 
   const byThread = new Map<string, SupportThread>();
   for (const row of (data ?? []) as any[]) {
@@ -1296,8 +1306,8 @@ export async function listSupportThreads(): Promise<SupportThread[]> {
     if (!existing) {
       byThread.set(id, {
         creator_id: id,
-        creator_name: row.creator?.full_name ?? t('Creator'),
-        creator_avatar: row.creator?.avatar_url ?? null,
+        creator_name: people.get(id)?.full_name ?? t('Creator'),
+        creator_avatar: people.get(id)?.avatar_url ?? null,
         last_body: row.body,
         last_at: row.created_at,
         unread: fromCreator && !row.is_read ? 1 : 0,
