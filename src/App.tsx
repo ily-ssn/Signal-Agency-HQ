@@ -3,6 +3,7 @@ import { applyAppearance, resetAppearance } from './lib/appearance';
 import { setUserTimeZone } from './lib/clock';
 import { currentLang, hasChosenLanguage, isLangCode, setLanguage, useLanguage, t } from './lib/i18n';
 import { saveUiPrefs } from './lib/uiPrefs';
+import { USER_PATCH_EVENT } from './lib/userPatch';
 import { motion } from 'motion/react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
@@ -188,6 +189,15 @@ function AuthenticatedApp() {
   // Language changes remount the screen below (key), so every t() re-reads.
   const lang = useLanguage();
   const [user, setUser] = useState<Profile | null>(null);
+  // A page saved part of the profile (e.g. a new kit handle): show it everywhere now.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const patch = (e as CustomEvent<Partial<Profile>>).detail;
+      if (patch && typeof patch === 'object') setUser(u => (u ? { ...u, ...patch } : u));
+    };
+    window.addEventListener(USER_PATCH_EVENT, on);
+    return () => window.removeEventListener(USER_PATCH_EVENT, on);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [showWelcome, setShowWelcome] = useState(false);
   const [locked, setLocked] = useState(false);

@@ -54,6 +54,8 @@ function KitStrength({ user }: { user: Profile }) {
 import MediaKitDocument, { MEDIA_KIT_PRINT_CSS, type MediaKitData } from './MediaKitDocument';
 import { createPortal } from 'react-dom';
 import KitLookEditor from './KitLookEditor';
+import KitLinkEditor from './KitLinkEditor';
+import { looksLikeEmailHandle } from '../../lib/handle';
 import { t } from '../../lib/i18n';
 import { DEFAULT_LOOK, readKitLook, storeKitLook, kitPrintLook, safePosts, type KitPost, type KitLookSettings } from '../../lib/kitStyle';
 import { SIGNAL_EMAIL } from '../../lib/contacts';
@@ -886,6 +888,16 @@ export default function MediaKit({ user }: Props) {
             </AiPanel>
           </div>
 
+          {/* The kit's address: the creator's own handle, not their email. */}
+          <div className="mt-4 rounded-xl overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+            {looksLikeEmailHandle(user.username, user.email) && (
+              <p className="text-xs px-4 pt-3" style={{ color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                {t('Your link still uses the name from your email. Pick the handle brands know you by.')}
+              </p>
+            )}
+            <KitLinkEditor current={user.username ?? ''} onSaved={() => {}} last />
+          </div>
+
           {/* Share / export actions */}
           <div className="mt-4 space-y-2">
             {/* See it as a brand does, then send it. Preview opens the real
@@ -896,7 +908,7 @@ export default function MediaKit({ user }: Props) {
               target="_blank"
               rel="noopener noreferrer"
               aria-disabled={!user.username}
-              onClick={e => { if (!user.username) { e.preventDefault(); showToast('Set a username in Settings to get your kit link.'); return; } markKitShared(user.id); }}
+              onClick={e => { if (!user.username) { e.preventDefault(); showToast(t('Choose your kit link above first.')); return; } markKitShared(user.id); }}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
               style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', textDecoration: 'none' }}
             >

@@ -137,3 +137,15 @@ export function mediaKitUrl(handle: string, origin?: string): string {
   const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : 'https://withsignal.agency');
   return `${base}/kit/${handle}`;
 }
+
+/**
+ * Was this handle made from the person's email rather than chosen? Covers the
+ * old registration (local part + four digits) and the email fallback
+ * (local part, or local part + "-2"). Used to invite them to pick their own.
+ */
+export function looksLikeEmailHandle(username: string | null | undefined, email: string | null | undefined): boolean {
+  const u = String(username ?? '').toLowerCase();
+  const local = slugifyHandle(String(email ?? '').split('@')[0]);
+  if (!u || !local) return false;
+  return u === local || new RegExp(`^${local.replace(/[-]/g, '\\-')}(-?\\d{1,4})$`).test(u);
+}

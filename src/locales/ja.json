@@ -2969,5 +2969,7 @@
   "£{amount} at creators’ indicative rates (private — brands don’t see these)": "クリエイターの目安料金で£{amount}（非公開 — ブランドには表示されません）",
   "· team only": "· チームのみ",
   "“Big photo” uses your banner image if you have one, otherwise your profile photo.": "「大きな写真」には、バナー画像があればそれを、なければプロフィール写真を使います。",
-  "← All campaigns": "← すべてのキャンペーン"
+  "← All campaigns": "← すべてのキャンペーン",
+  "Choose your kit link above first.": "まず上でキットのリンクを選んでください。",
+  "Your link still uses the name from your email. Pick the handle brands know you by.": "リンクがまだメールアドレスの名前のままです。ブランドに知られている名前を選びましょう。"
 }

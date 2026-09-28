@@ -109,3 +109,17 @@ describe('the address it makes', () => {
       .toBe('https://withsignal.agency/kit/luxenovastudios');
   });
 });
+
+import { looksLikeEmailHandle } from './handle';
+describe('spotting a handle made from an email', () => {
+  it('flags the email name, with or without the old digits or a -2', () => {
+    expect(looksLikeEmailHandle('luxenovastudios4821', 'luxenovastudios@gmail.com')).toBe(true);
+    expect(looksLikeEmailHandle('luxenovastudios', 'luxenovastudios@gmail.com')).toBe(true);
+    expect(looksLikeEmailHandle('john-smith-2', 'john.smith@x.com')).toBe(true);
+  });
+  it('leaves a chosen handle alone', () => {
+    expect(looksLikeEmailHandle('luxenova', 'luxenovastudios@gmail.com')).toBe(false);
+    expect(looksLikeEmailHandle('amara-okafor', 'a.okafor99@gmail.com')).toBe(false);
+    expect(looksLikeEmailHandle(null, 'x@y.com')).toBe(false);
+  });
+});
