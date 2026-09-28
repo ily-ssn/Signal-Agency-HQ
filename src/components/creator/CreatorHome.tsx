@@ -484,14 +484,14 @@ function WeekStrip({ streak, done, total, kitPct, onKit }: {
   streak: number; done: number; total: number; kitPct: number | null; onKit: () => void;
 }) {
   const item: React.CSSProperties = {
-    display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 600,
+    display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600,
     color: D.dim, whiteSpace: 'nowrap', minHeight: 32,
   };
   const icon = { color: D.accentText, flexShrink: 0 } as const;
   return (
     <motion.div variants={rise} role="group" aria-label={t('Your week')} style={{
-      display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: S[5], rowGap: S[1],
-      padding: `${S[2]}px ${S[4]}px`, borderRadius: R.pill, border: `1px solid ${D.line}`, background: D.inset,
+      display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: S[4], rowGap: 0,
+      padding: `${S[2]}px ${S[4]}px`, borderRadius: 14, border: `1px solid ${D.line}`, background: D.inset,
     }}>
       <span style={item}>
         <Flame size={15} strokeWidth={2.2} aria-hidden style={icon} />
@@ -503,10 +503,10 @@ function WeekStrip({ streak, done, total, kitPct, onKit }: {
       </span>
       {kitPct !== null && (
         <button type="button" onClick={onKit} style={{ ...item, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-          <span aria-hidden style={{ width: 34, height: 5, borderRadius: R.pill, background: D.line, overflow: 'hidden', display: 'inline-block' }}>
+          <span aria-hidden style={{ width: 26, height: 5, borderRadius: R.pill, background: D.line, overflow: 'hidden', display: 'inline-block' }}>
             <span style={{ display: 'block', height: '100%', width: `${kitPct}%`, background: D.accent, borderRadius: R.pill }} />
           </span>
-          {t('Kit {pct}% strong', { pct: kitPct })}
+          {t('Kit {pct}%', { pct: kitPct })}
         </button>
       )}
     </motion.div>

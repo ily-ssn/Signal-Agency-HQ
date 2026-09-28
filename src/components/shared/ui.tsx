@@ -32,6 +32,9 @@ export const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 }
 export const SPRING_SOFT = { type: 'spring', stiffness: 260, damping: 32, mass: 1 } as const;
 export const INSTANT = { duration: 0 } as const;
 export const PRESS = { scale: 0.97 } as const;
+/** Icon buttons: a touch more travel than a full-width pressable. */
+export const PRESS_ICON = { scale: 0.92 } as const;
+export const HOVER = { scale: 1.05 } as const;
 
 /** True below the tablet breakpoint (768px) — where detail views become sheets. */
 export function useIsPhone(): boolean {

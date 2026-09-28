@@ -5,6 +5,7 @@ import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw, Trash
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
 import ApplicationDetail from './ApplicationDetail';
+import { SPRING } from '../shared/ui';
 import { waitingLabel } from '../../lib/relTime';
 import AddCreator from './AddCreator';
 import { useStoredState } from '../../lib/useStoredState';
@@ -444,9 +445,9 @@ export default function RegistrationApprovals({ user }: Props) {
               initial={{ opacity: 0, y: 40, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              transition={SPRING}
               style={{
-                position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)',
+                position: 'fixed', bottom: 24, left: '50%', x: '-50%',
                 width: 'min(90vw, 440px)', zIndex: 'var(--z-dialog)',
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-hi)',

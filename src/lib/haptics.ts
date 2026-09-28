@@ -29,6 +29,10 @@ export function haptic(kind: HapticKind = 'light'): void {
   try {
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
     if (reducedMotion()) return;
+    // Chrome refuses (and logs an error) before the first tap on the page —
+    // e.g. a celebration fired on arrival. Skip quietly instead.
+    const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    if (ua && !ua.hasBeenActive) return;
     navigator.vibrate(HAPTIC_PATTERNS[kind]);
   } catch {
     /* Some browsers throw when vibrate is called without a user gesture. */

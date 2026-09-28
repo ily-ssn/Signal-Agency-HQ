@@ -17,7 +17,7 @@ import { rememberPage } from '../../lib/sessionCache';
 import { useRoute, isAppPage } from '../../lib/router';
 import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
-import { EASE_OUT, SPRING } from '../shared/ui';
+import { EASE_OUT, SPRING, INSTANT, HOVER, PRESS_ICON } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
@@ -455,7 +455,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         <motion.span
                           aria-hidden
                           layoutId="creator-nav-active"
-                          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+                          transition={reduceMotion ? INSTANT : SPRING}
                           style={{
                             position: 'absolute', inset: 0, borderRadius: 'var(--r-lg)',
                             background: navActiveBg, zIndex: 0,
@@ -575,9 +575,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 onClick={() => navigate('notifications')}
                 aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                 className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 24 }}
+                whileHover={reduceMotion ? undefined : HOVER}
+                whileTap={reduceMotion ? undefined : PRESS_ICON}
+                transition={SPRING}
               >
                 <motion.div
                   animate={unreadCount > 0
@@ -647,9 +647,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                 onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
                 className="w-9 h-9 flex items-center justify-center rounded-xl"
                 style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                whileHover={reduceMotion ? undefined : HOVER}
+                whileTap={reduceMotion ? undefined : PRESS_ICON}
+                transition={SPRING}
                 title={theme === 'dark' ? t('Switch to light mode') : t('Switch to dark mode')}
               >
                 {theme === 'dark'
@@ -666,9 +666,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   aria-expanded={notifOpen}
                   className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
                   style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
-                  whileHover={{ scale: 1.1, background: 'var(--bg-elevated)' }}
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                  whileHover={reduceMotion ? { background: 'var(--bg-elevated)' } : { ...HOVER, background: 'var(--bg-elevated)' }}
+                  whileTap={reduceMotion ? undefined : PRESS_ICON}
+                  transition={SPRING}
                   onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
                   onMouseLeave={e => (e.currentTarget.style.background = notifOpen ? 'var(--bg-elevated)' : 'transparent')}
                 >
@@ -706,7 +706,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       initial={{ opacity: 0, y: -8, scale: 0.96 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                      transition={reduceMotion ? INSTANT : SPRING}
                       style={{
                         position: 'absolute', right: 0, top: 48, width: 380,
                         borderRadius: 20, overflow: 'hidden',
@@ -921,7 +921,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               {isActive && (
                 <motion.div
                   layoutId="creator-tab-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  transition={reduceMotion ? INSTANT : SPRING}
                   style={{
                     position: 'absolute',
                     inset: 0,
@@ -933,8 +933,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               )}
 
               <motion.div
-                whileTap={{ scale: 0.82 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.86 }}
+                transition={SPRING}
                 style={{ position: 'relative', zIndex: 1 }}
               >
                 <Icon

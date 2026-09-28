@@ -29,7 +29,7 @@ import { relTime } from '../../lib/relTime';
 import BottomSheet from '../shared/BottomSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
-import { EASE_OUT, SPRING } from '../shared/ui';
+import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
 import { prefetchWhenIdle } from '../../lib/prefetch';
@@ -546,7 +546,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       <motion.span
                         aria-hidden
                         layoutId="agency-nav-active"
-                        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+                        transition={reduceMotion ? INSTANT : SPRING}
                         style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r-lg)', background: 'var(--accent-dim)', zIndex: 0 }}
                       />
                     )}
@@ -760,7 +760,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     initial={{ opacity: 0, y: -8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                    transition={{ duration: 0.15 }}
+                    transition={reduceMotion ? INSTANT : SPRING}
                     style={{
                       position: 'absolute', right: 0, top: 48, width: 380,
                       borderRadius: 20, overflow: 'hidden',
@@ -1002,7 +1002,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               {isActive && (
                 <motion.div
                   layoutId="agency-tab-pill"
-                  transition={TAB_SPRING}
+                  transition={reduceMotion ? INSTANT : TAB_SPRING}
                   style={{
                     position: 'absolute',
                     inset: 0,
@@ -1014,8 +1014,8 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               )}
 
               <motion.div
-                whileTap={{ scale: 0.82 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.86 }}
+                transition={SPRING}
                 style={{ position: 'relative', zIndex: 1 }}
               >
                 <Icon

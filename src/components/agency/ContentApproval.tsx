@@ -20,7 +20,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FileCheck, RotateCcw, Sparkl
 import type { Profile } from '../../types';
 import { getCreatorCampaigns, getFeedbackHistory, getReviewQueue, reviewContent, type ReviewItem } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
-import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT } from '../shared/ui';
+import { Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT , SPRING } from '../shared/ui';
 import { useStoredState } from '../../lib/useStoredState';
 import { SavedReplyPicker } from './adminKit';
 import { AlsoHere, HereFaces, usePresenceRecord, announce, useColleagueDid, useOpenRequest, momentText } from './presence';
@@ -280,9 +280,11 @@ export default function ContentApproval({ user }: Props) {
             return (
               <motion.div
                 key={it.id}
+                // Opening a review panel pushes the cards below; they glide rather than jump.
+                layout={reduce ? false : 'position'}
                 initial={reduce ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03 }}
+                transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03, layout: SPRING }}
               >
                 <Card style={{ padding: 'var(--s-4) var(--s-5)' }}>
                   <div style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'flex-start', flexWrap: 'wrap' }}>

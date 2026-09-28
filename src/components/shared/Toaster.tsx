@@ -10,6 +10,7 @@
  */
 import { useEffect, useState, type Key } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { SPRING, INSTANT } from './ui';
 import { Check, AlertCircle, Bell } from 'lucide-react';
 import { t, useT } from '../../lib/i18n';
 
@@ -70,7 +71,7 @@ export default function Toaster() {
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={reduced ? INSTANT : SPRING}
             style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440,
                      padding: '11px 14px', borderRadius: 16, background: '#17171c', border: '1px solid rgba(255,255,255,0.12)',
                      boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.45))', color: '#f4f4f5', fontSize: 14, lineHeight: 1.4 }}>
@@ -100,11 +101,33 @@ export default function Toaster() {
  * undoes — there is no email to recall. Safer than a confirmation dialog on
  * every click, and faster for the common case.
  */
+// Saves waiting out an Undo window. If the tab is closed or hidden before the
+// window ends, they are saved THEN — closing the tab must not silently cancel
+// a decision someone made.
+const pendingCommits = new Map<number, () => void>();
+let nextCommit = 1;
+if (typeof window !== 'undefined') {
+  const flush = () => { for (const [id, run] of [...pendingCommits]) { pendingCommits.delete(id); run(); } };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+}
+
+/**
+ * Run `commit` after `ms` unless cancelled; runs early if the page goes away.
+ * Returns cancel().
+ */
+export function deferCommit(commit: () => void | Promise<void>, ms = 5000): () => void {
+  const id = nextCommit++;
+  const run = () => { clearTimeout(timer); pendingCommits.delete(id); void commit(); };
+  const timer = setTimeout(run, ms);
+  pendingCommits.set(id, run);
+  return () => { clearTimeout(timer); pendingCommits.delete(id); };
+}
+
 export function withUndo(text: string, commit: () => void | Promise<void>, onUndo?: () => void, ms = 5000): void {
-  let cancelled = false;
-  const timer = setTimeout(() => { if (!cancelled) void commit(); }, ms);
+  const cancel = deferCommit(commit, ms);
   toast(text, 'info', {
     label: t('Undo'),
-    run: () => { cancelled = true; clearTimeout(timer); onUndo?.(); toast(t('Undone — nothing was sent'), 'ok'); },
+    run: () => { cancel(); onUndo?.(); toast(t('Undone — nothing was sent'), 'ok'); },
   });
 }

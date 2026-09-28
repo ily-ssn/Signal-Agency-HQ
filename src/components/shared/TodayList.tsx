@@ -23,7 +23,7 @@ import { listDealCards } from '../../lib/dealCards';
 import { listMySlots, measurableFrom } from '../../lib/slots';
 import AliveIcon from './AliveIcon';
 import { t, tk } from '../../lib/i18n';
-import { toast } from './Toaster';
+import { toast, deferCommit } from './Toaster';
 
 const tr = t;   // `t` is shadowed by the to-do parameter in the handlers below
 
@@ -103,17 +103,15 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   function remove(t: Todo) {
     // Gone at once; deleted after the undo window, so Undo really undoes.
     setTodos(x => x.filter(y => y.id !== t.id));
-    let undone = false;
-    const timer = setTimeout(async () => {
-      if (undone) return;
+    const cancel = deferCommit(async () => {
       if (!(await deleteTodo(t.id))) {
         toast(tr("Couldn't remove that to-do."), 'error');
         void load();
       }
-    }, 5000);
+    });
     toast(tr('To-do removed'), 'info', {
       label: tr('Undo'),
-      run: () => { undone = true; clearTimeout(timer); setTodos(x => (x.some(y => y.id === t.id) ? x : [...x, t])); },
+      run: () => { cancel(); setTodos(x => (x.some(y => y.id === t.id) ? x : [...x, t])); },
     });
   }
 
