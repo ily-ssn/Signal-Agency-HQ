@@ -19,6 +19,7 @@ interface Props {
   style?: React.CSSProperties;
   className?: string;
   children: React.ReactNode;
+  key?: React.Key;
 }
 
 function Strip({ side, width, action }: { side: 'left' | 'right'; width: MotionValue<number>; action: Action }) {

@@ -20,7 +20,9 @@
 import CreatorNeedsCard from './CreatorNeedsCard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
+import BottomSheet from '../shared/BottomSheet';
+import { useIsPhone, SPRING, INSTANT } from '../shared/ui';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
   Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2,
@@ -131,6 +133,8 @@ export default function Roster({ user }: Props) {
   const [filter, setFilter] = useStoredState<string>('roster.filter', 'all');
   const [niche, setNiche] = useStoredState('roster.niche', '');
   const [open, setOpen] = useState<RosterEntry | null>(null);
+  const phone = useIsPhone();
+  const reduce = useReducedMotion();
   usePresenceRecord(open?.id);
   // Evidence waiting for review, per creator — the roster is where staff
   // notice it, without a separate queue page.
@@ -442,6 +446,7 @@ export default function Roster({ user }: Props) {
               key={c.id}
               type="button"
               onClick={() => setOpen(c)}
+              layoutId={phone || reduce ? undefined : `roster-card-${c.id}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: Math.min(i * 0.03, 0.3) }}
@@ -573,11 +578,14 @@ function Val({ v }: { v?: string | number | null }) {
 /** Everything about one creator, without leaving the roster. */
 function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry; staffId: string; onClose: () => void; onRemoved: () => void }) {
   const [removing, setRemoving] = useState(false);
+  const phone = useIsPhone();
+  const reduce = useReducedMotion();
   useEffect(() => {
+    if (phone) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [onClose]);
+  }, [onClose, phone]);
 
   const socials = [
     { Icon: Instagram, handle: c.instagram_handle, n: c.instagram_followers, url: (h: string) => `https://instagram.com/${h}` },
@@ -585,29 +593,8 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
     { Icon: Youtube, handle: c.youtube_handle, n: c.youtube_subscribers, url: (h: string) => `https://youtube.com/@${h}` },
   ].filter(s => s.handle);
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${c.full_name} on the roster`}
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'var(--lt-scrim, rgba(0,0,0,0.62))',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: S[4],
-      }}
-    >
-      <motion.div
-        onClick={e => e.stopPropagation()}
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        style={{
-          width: '100%', maxWidth: 620, maxHeight: '86svh', overflowY: 'auto',
-          background: F.surface, border: `1px solid ${F.lineHi}`,
-          borderRadius: R.card, padding: S[5], margin: 'auto',
-          boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.55))',
-        }}
-      >
+  const body = (
+      <>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: S[4], marginBottom: S[5] }}>
           <Avatar entry={c} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -726,6 +713,44 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
           This is their profile as it stands now — if they change it in their own
           settings, it changes here.
         </p>
+      </>
+  );
+
+  // Phones: a draggable sheet. Escape and focus are the sheet's.
+  if (phone) {
+    return (
+      <BottomSheet open onClose={onClose}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: `${S[3]}px ${S[5]}px ${S[6]}px` }}>{body}</div>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${c.full_name} on the roster`}
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 'var(--z-drawer)', background: 'var(--lt-scrim, rgba(0,0,0,0.62))',
+        display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: S[4],
+      }}
+    >
+      <motion.div
+        onClick={e => e.stopPropagation()}
+        // The row grows into this card (shared layoutId) — see the list.
+        layoutId={reduce ? undefined : `roster-card-${c.id}`}
+        initial={reduce ? false : { opacity: 0.6 }}
+        animate={{ opacity: 1 }}
+        transition={reduce ? INSTANT : SPRING}
+        style={{
+          width: '100%', maxWidth: 620, maxHeight: '86svh', overflowY: 'auto',
+          background: F.surface, border: `1px solid ${F.lineHi}`,
+          borderRadius: R.card, padding: S[5], margin: 'auto',
+          boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.55))',
+        }}
+      >
+        {body}
       </motion.div>
     </div>
   );

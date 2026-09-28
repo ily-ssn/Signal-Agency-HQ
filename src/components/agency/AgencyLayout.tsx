@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper, X } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper } from 'lucide-react';
 import { t } from '../../lib/i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {

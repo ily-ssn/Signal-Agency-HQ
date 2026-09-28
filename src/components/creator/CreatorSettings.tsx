@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { TwoFactorExplainer } from '../shared/TwoFactorNudge';
 import AppearancePicker from '../shared/AppearancePicker';
+import InstallPrompt from '../shared/InstallPrompt';
 import { withCommas } from '../../lib/numberInput';
 import { motion, AnimatePresence } from 'motion/react';
 import { Globe, Eye, EyeOff, Check, X, ShieldCheck, ShieldOff, Copy, ExternalLink, Loader2 } from 'lucide-react';
@@ -1579,6 +1580,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
       {/* ── YOUR LOOK ────────────────────────────────────────── */}
       <SectionHeader label={t('Language & display')} id="appearance" />
       <AppearancePicker user={user} />
+      <div style={{ marginTop: 12 }}><InstallPrompt /></div>
 
       {/* ── NOTIFICATIONS ────────────────────────────────────── */}
       <SectionHeader label={t('Notifications')} id="notifications" />

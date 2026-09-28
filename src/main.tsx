@@ -11,6 +11,8 @@ import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
 import { watchForCrashes } from './lib/crashWatch.ts';
 import { reloadOnceForNewBuild } from './lib/lazyWithRetry';
+// Catches beforeinstallprompt early; it fires once, long before Settings opens.
+import './lib/install';
 
 // Paint the person's own accent and font before anything renders.
 applyCachedAppearance();

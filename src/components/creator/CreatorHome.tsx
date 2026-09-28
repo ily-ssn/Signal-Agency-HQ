@@ -22,6 +22,7 @@
 import { Spotlight } from '../shared/Spotlight';
 import TwoFactorNudge from '../shared/TwoFactorNudge';
 import TodayList from '../shared/TodayList';
+import InstallPrompt from '../shared/InstallPrompt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
 import { motion } from 'motion/react';
@@ -464,6 +465,8 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
         </Card>
       </div>
 
+      {/* After a few visits, once, dismissible: Signal as an app. */}
+      <InstallPrompt variant="nudge" />
     </motion.div>
   );
 }
