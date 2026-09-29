@@ -6,6 +6,7 @@
  * shows a status that never saved is worse than one that takes a moment.
  */
 
+import { BackCircle } from '../../shared/ui';
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, Save, Loader2, Check, ExternalLink, Copy, Mail, Lock } from 'lucide-react';
@@ -171,7 +172,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
         color: F.dim, fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit',
         display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0,
       }}>
-        <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> {t('Brands')}
+        <BackCircle /> {t('Brands')}
       </button>
 
       <header style={{

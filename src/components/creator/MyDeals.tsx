@@ -37,8 +37,7 @@ import {
 } from '../../lib/db';
 import { formatPence, splitCommission } from '../../lib/commission';
 import {
-  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT,
-} from '../shared/ui';
+  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT, OpenArrow } from '../shared/ui';
 import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
 import { creatorAi, type BriefExplained, type SubmissionCheck } from '../../lib/creatorAi';
 import { t, tk } from '../../lib/i18n';
@@ -763,7 +762,7 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                       </div>
                       {c.live_url
                         ? <ExternalLink size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
-                        : <ChevronRight size={16} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />}
+                        : <OpenArrow />}
                     </button>
                   </Card>
                 </motion.div>

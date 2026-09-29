@@ -20,7 +20,7 @@ import { t, tk } from '../../lib/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Plus, Send, UserPlus, Wallet, X,
+  ArrowLeft, Check, ChevronRight, ExternalLink, Megaphone, Pencil, Plus, Send, UserPlus, Wallet, X,
 } from 'lucide-react';
 import type {
   Profile, Opportunity, CampaignStage, CampaignCreator, CampaignCreatorState,
@@ -49,8 +49,7 @@ import CampaignReport from './CampaignReport';
 import { AiBadge } from '../shared/AiPanel';
 import { matchRationale } from '../../lib/staffAi';
 import {
-  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT,
-} from '../shared/ui';
+  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT, BackCircle, OpenArrow } from '../shared/ui';
 
 interface Props { user: Profile }
 
@@ -166,7 +165,7 @@ function CampaignList({ onOpen }: { onOpen: (id: string) => void }) {
                     {c.deadline && ` · ${t('closes {date}', { date: new Date(c.deadline).toLocaleDateString('en-GB') })}`}
                   </p>
                 </div>
-                <ChevronRight size={16} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
+                <OpenArrow />
               </button>
             </Card>
           </motion.div>
@@ -632,6 +631,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [inviting, setInviting] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     const [all, cands] = await Promise.all([getCampaigns(), getCampaignCandidates(id)]);
@@ -676,13 +676,25 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
           color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, padding: '0 8px 0 0',
         }}
       >
-        <ArrowLeft size={15} aria-hidden /> {t('All campaigns')}
+        <BackCircle /> {t('All campaigns')}
       </button>
 
       <PageHeader
         title={campaign.title}
         subtitle={`${campaign.brand_name}${campaign.objective ? ` — ${campaign.objective}` : ''}`}
+        actions={!editing ? (
+          <Button tone="ghost" onClick={() => setEditing(true)}>
+            <Pencil size={14} aria-hidden /> {t('Edit campaign')}
+          </Button>
+        ) : undefined}
       />
+
+      {editing && (
+        <div style={{ marginBottom: 'var(--s-4)' }}>
+          <BriefForm user={user} existing={campaign as unknown as Record<string, unknown> & { id: string }}
+            onCreated={() => { setEditing(false); void load(); }} onCancel={() => setEditing(false)} />
+        </div>
+      )}
 
       {error && (
         <div role="alert" style={{
@@ -814,7 +826,7 @@ export default function Campaigns({ user }: Props) {
             color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, padding: '0 8px 0 0',
           }}
         >
-          <ArrowLeft size={15} aria-hidden /> {t('All campaigns')}
+          <BackCircle /> {t('All campaigns')}
         </button>
         <PageHeader
           title={t('New campaign brief')}

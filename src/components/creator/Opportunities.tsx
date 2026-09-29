@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
-import { StatStrip, CenteredState, EmptyState } from '../shared/ui';
+import { StatStrip, CenteredState, EmptyState, BackCircle, OpenArrow } from '../shared/ui';
 import { getOpportunities, getOpportunityById, setOpportunityInterest } from '../../lib/db';
 import {
   compensationLabel, deliverableLabel, deliverablesSummary,
@@ -155,6 +155,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
               {badges.map(b => <React.Fragment key={b.label}><Badge {...b} /></React.Fragment>)}
             </div>
           )}
+          <OpenArrow size={32} />
         </div>
 
         <p style={{
@@ -372,7 +373,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             marginBottom: 16, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
           }}
         >
-          <ArrowLeft size={15} strokeWidth={2.2} aria-hidden />
+          <BackCircle />
           {t('All opportunities')}
         </button>
 

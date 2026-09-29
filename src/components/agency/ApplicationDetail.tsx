@@ -37,7 +37,7 @@ import {
   approveApplication, reviewApplication, addApplicationNote, ensureApplicationId,
   staffResetApplication, staffDeleteApplication, removeCreatorAccount, sendSupportMessage,
 } from '../../lib/db';
-import { Card, Button } from '../shared/ui';
+import { Card, Button, BackCircle } from '../shared/ui';
 import { SavedReplyPicker, TypeToConfirm, confirmMatches, LastChanged, CreatorTimeline } from './adminKit';
 import { AlsoHere, usePresenceRecord, announce } from './presence';
 import { withUndo, toast } from '../shared/Toaster';
@@ -275,7 +275,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', marginBottom: 'var(--s-4)', flexWrap: 'wrap' }}>
         <Button tone="ghost" onClick={onBack}>
-          <ArrowLeft size={15} strokeWidth={2} aria-hidden /> {t('All applications')}
+          <BackCircle /> {t('All applications')}
         </Button>
         <span style={{
           fontSize: 10, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase',

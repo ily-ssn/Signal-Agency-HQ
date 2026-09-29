@@ -81,13 +81,16 @@
   --z-auth:     980;  /* lock screen, MFA, password reset */
   --z-toast:    1000; /* always readable, even over a dialog */
 
-  /* ── Radius ── the site is editorial: tight corners, hairline rules.
-     A 20px radius on a data card reads consumer-app, not agency. */
-  --r-xs: 2px;
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
-  --r-xl: 14px;
+  /* ── Radius ── soft and consistent, one family everywhere. Cards are
+     24px; anything inside a card gets the card's corner minus its padding
+     (--r-inner), so corners nest instead of fighting. Matches formKit's R. */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-card: 24px;
+  --r-inner: 14px;
   --r-pill: 9999px;
 
   /* ── Space ── 4px base. Proximity is meaning: the gap inside a group must
@@ -842,3 +845,26 @@ select option, select optgroup { background-color: #17171c; color: #f4f4f5; }
 select option:disabled { color: #8a8a93; }
 [data-theme="light"] select option, [data-theme="light"] select optgroup { background-color: #ffffff; color: #111114; }
 [data-theme="light"] select option:disabled { color: #8a8a93; }
+
+/* ── Round icon buttons (bell, theme, search, back) ────────────────────────
+   One shape for every icon-only control: a 40px circle with a hairline
+   border, a quiet hover and a press. Replaces a mix of squares and bare icons. */
+.icon-btn {
+  position: relative;
+  width: 40px; height: 40px; flex-shrink: 0;
+  display: inline-grid; place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.icon-btn:hover { background: var(--bg-elevated); border-color: var(--border-hi, var(--border)); color: var(--text-primary); }
+.icon-btn[aria-expanded="true"], .icon-btn[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text-primary); }
+.icon-btn--sm { width: 34px; height: 34px; }
+/* Arrows that point "back" flip in right-to-left languages. */
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+/* The ↗ lights up when its card is hovered or focused. */
+button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
+.opp-card:hover .open-arrow { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

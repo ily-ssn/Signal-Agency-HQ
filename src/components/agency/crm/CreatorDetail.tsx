@@ -11,6 +11,7 @@
  * nothing on this screen is passed to it.
  */
 
+import { BackCircle } from '../../shared/ui';
 import React from 'react';
 import { motion } from 'motion/react';
 import {
@@ -220,7 +221,7 @@ export default function CreatorDetail({ id, onBack, onChanged }: Props) {
           display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0,
         }}
       >
-        <ArrowLeft size={15} strokeWidth={2.2} aria-hidden /> {t('Creators')}
+        <BackCircle /> {t('Creators')}
       </button>
 
       {/* ── Head ── */}

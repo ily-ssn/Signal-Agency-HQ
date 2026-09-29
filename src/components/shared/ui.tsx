@@ -13,6 +13,7 @@
  * rendering the final state immediately rather than a broken half-animation.
  */
 
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
@@ -138,7 +139,7 @@ export function PageHeader({
 export const cardSurface: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
-  borderRadius: 'var(--r-lg)',
+  borderRadius: 'var(--r-card)',
 };
 
 export function Card({
@@ -426,5 +427,30 @@ export function CenteredState({ children }: { children: ReactNode }) {
     }}>
       <div style={{ width: '100%', maxWidth: 560 }}>{children}</div>
     </div>
+  );
+}
+
+/**
+ * The back arrow in a thin-outlined circle, placed before a back link's
+ * label ("← All campaigns"). Same circle as the header's icon buttons.
+ */
+export function BackCircle() {
+  return (
+    <span aria-hidden className="icon-btn icon-btn--sm" style={{ marginInlineEnd: 4, pointerEvents: 'none' }}>
+      <ArrowLeft size={15} strokeWidth={2} className="flip-rtl" />
+    </span>
+  );
+}
+
+/**
+ * The small ↗ in a card's corner: one consistent "open this" signal on
+ * campaigns, opportunities, creators and headlines. Decorative — the card
+ * itself is the button — so it is hidden from screen readers.
+ */
+export function OpenArrow({ size = 34 }: { size?: number }) {
+  return (
+    <span aria-hidden className="icon-btn open-arrow" style={{ width: size, height: size, pointerEvents: 'none' }}>
+      <ArrowUpRight size={Math.round(size * 0.45)} strokeWidth={2} className="flip-rtl" />
+    </span>
   );
 }

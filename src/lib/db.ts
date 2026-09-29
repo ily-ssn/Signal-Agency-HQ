@@ -1797,6 +1797,15 @@ export async function declineCreatorForCampaign(
   return { ok: true };
 }
 
+/** Edit a campaign's details, visibility and status (staff; RLS enforces it). */
+export async function updateCampaign(opportunityId: string, patch: Record<string, unknown>): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  const body: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() };
+  const { error } = await supabase.from('opportunities').update(body).eq('id', opportunityId);
+  if (error) { console.error('[db] updateCampaign:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
 /** Move the campaign along its one lifecycle. */
 export async function setCampaignStage(
   opportunityId: string,

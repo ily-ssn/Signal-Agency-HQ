@@ -22,7 +22,7 @@
 import React, { useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import type { Profile } from '../../types';
-import { createOpportunity } from '../../lib/db';
+import { createOpportunity, updateCampaign } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
 import { Card, Button } from '../shared/ui';
 import AiPanel, { AiList } from '../shared/AiPanel';
@@ -35,6 +35,9 @@ interface Props {
   user: Profile;
   onCreated: (id: string) => void;
   onCancel: () => void;
+  /** Editing an existing campaign: prefilled, saved in place, and with its
+   *  visibility (who sees it) and status (draft / open / closed). */
+  existing?: Record<string, unknown> & { id: string };
 }
 
 const FIELD: React.CSSProperties = {
@@ -94,8 +97,18 @@ function Field({
   );
 }
 
-export default function BriefForm({ user, onCreated, onCancel }: Props) {
-  const [d, setD] = useState<Draft>(EMPTY);
+export default function BriefForm({ user, onCreated, onCancel, existing }: Props) {
+  const [d, setD] = useState<Draft>(() => {
+    if (!existing) return EMPTY;
+    const out = { ...EMPTY };
+    for (const k of Object.keys(EMPTY) as (keyof Draft)[]) {
+      const v = existing[k];
+      if (typeof v === 'string') out[k] = k === 'deadline' ? v.slice(0, 10) : v;
+    }
+    return out;
+  });
+  const [status, setStatus] = useState<string>(String(existing?.status ?? 'draft'));
+  const [visibility, setVisibility] = useState<string>(String(existing?.visibility ?? 'invited'));
   const [notes, setNotes] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -148,6 +161,25 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
       return;
     }
     setSaving(true); setError('');
+    if (existing) {
+      const r = await updateCampaign(existing.id, {
+        title: d.title.trim(), brand_name: d.brand_name.trim(),
+        deadline: d.deadline || existing.deadline,
+        status, visibility,
+        // First time it opens: stamp when. Later edits keep the original date.
+        ...(status === 'published' && existing.status !== 'published' ? { published_at: new Date().toISOString() } : {}),
+        objective: d.objective.trim() || null, target_audience: d.target_audience.trim() || null,
+        target_market: d.target_market.trim() || null, product_service: d.product_service.trim() || null,
+        required_messages: d.required_messages.trim() || null, prohibited_claims: d.prohibited_claims.trim() || null,
+        reporting_expected: d.reporting_expected.trim() || null, usage_duration: d.usage_duration.trim() || null,
+        usage_territory: d.usage_territory.trim() || null, exclusivity_category: d.exclusivity_category.trim() || null,
+        exclusivity_duration: d.exclusivity_duration.trim() || null, internal_notes: d.internal_notes.trim() || null,
+      });
+      setSaving(false);
+      if (!r.ok) { setError(r.error ?? t('That did not save. Check your connection and try again.')); return; }
+      onCreated(existing.id);
+      return;
+    }
     const id = await createOpportunity({
       brand_name: d.brand_name.trim(),
       title: d.title.trim(),
@@ -223,6 +255,25 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
         )}
 
         <div style={{ display: 'grid', gap: 'var(--s-5)' }}>
+          {existing && (
+            <div style={{ display: 'grid', gap: 'var(--s-4)', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+              <Field label={t('Status')} hint={t('Open = creators who can see it may respond.')}>
+                <select value={status} onChange={e => setStatus(e.target.value)} style={FIELD}>
+                  <option value="draft">{t('Draft — staff only')}</option>
+                  <option value="published">{t('Open to creators')}</option>
+                  <option value="closed">{t('Closed')}</option>
+                  <option value="archived">{t('Archived')}</option>
+                </select>
+              </Field>
+              <Field label={t('Who can see it')} hint={t('Everyone approved gets a “New opportunity” notification when it opens.')}>
+                <select value={visibility} onChange={e => setVisibility(e.target.value)} style={FIELD}>
+                  <option value="roster">{t('All approved creators')}</option>
+                  <option value="invited">{t('Only creators you invite')}</option>
+                  <option value="private">{t('Nobody yet (private)')}</option>
+                </select>
+              </Field>
+            </div>
+          )}
           <Field label={t('Campaign title')}>
             <input value={d.title} onChange={e => set('title', e.target.value)}
               placeholder="SS26 Styling Edit" style={{ ...FIELD, ...aiStyle('title') }} />
@@ -327,7 +378,7 @@ export default function BriefForm({ user, onCreated, onCancel }: Props) {
         <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-4)', flexWrap: 'wrap' }}>
           <Button onClick={() => void save()} disabled={saving || !d.title.trim() || !d.brand_name.trim()}>
             <Check size={15} strokeWidth={2.2} aria-hidden />
-            {saving ? t('Saving…') : t('Create campaign')}
+            {saving ? t('Saving…') : existing ? t('Save changes') : t('Create campaign')}
           </Button>
           <Button tone="ghost" onClick={onCancel}>
             <X size={14} aria-hidden /> {t('Cancel')}

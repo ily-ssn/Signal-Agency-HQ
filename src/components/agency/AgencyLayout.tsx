@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
-import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper } from 'lucide-react';
+import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper, ChevronLeft, ChevronRight } from 'lucide-react';
 import { t, tk } from '../../lib/i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -197,6 +197,9 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
   ]), []);
   // Local copy so a new photo or name from My profile shows everywhere at once.
   const [user, setUser] = useState(signedIn);
+  // Sidebar folded to icons (remembered on this device).
+  const [collapsed, setCollapsed] = useState<boolean>(() => { try { return localStorage.getItem('signal_nav_collapsed') === '1'; } catch { return false; } });
+  const toggleCollapsed = () => setCollapsed(c => { const n = !c; try { localStorage.setItem('signal_nav_collapsed', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   // The URL decides the page. The old default was 'command', a surface that
   // no longer exists — staff now land on Applications, which is the thing
   // that actually needs a human every day.
@@ -492,8 +495,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           travels between rows. The two layouts had drifted into two
           products. */}
       <aside
-        className="hidden md:flex flex-col w-60 shrink-0"
+        className="hidden md:flex flex-col shrink-0"
+        data-collapsed={collapsed || undefined}
         style={{
+          width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
           margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 20,
           background: darkMode ? 'var(--bg-base)' : 'var(--bg-surface)', border: '1px solid var(--border)',
           overflow: 'hidden',
@@ -501,7 +506,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       >
         {/* Logo */}
         <div className="px-4 pt-5 pb-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5" style={{ justifyContent: collapsed ? 'center' : undefined, flexDirection: collapsed ? 'column' : undefined }}>
             <img
               src="/brand/generated/signal-mark.webp"
               alt=""
@@ -510,20 +515,29 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               height={217}
               style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
             />
-            <span className="syne font-black" style={{ fontSize: 17, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-              Signal
-            </span>
+            {!collapsed && (
+              <span className="syne font-black" style={{ fontSize: 17, color: 'var(--text-primary)', letterSpacing: '-0.02em', flex: 1 }}>
+                Signal
+              </span>
+            )}
+            <button type="button" className="icon-btn icon-btn--sm" onClick={toggleCollapsed}
+              aria-label={collapsed ? t('Expand the menu') : t('Collapse the menu')} aria-expanded={!collapsed}
+              style={{ width: 28, height: 28 }}>
+              {collapsed ? <ChevronRight size={14} className="flip-rtl" /> : <ChevronLeft size={14} className="flip-rtl" />}
+            </button>
           </div>
-          <div className="text-[10px] font-black uppercase tracking-[0.2em] mt-1" style={{ color: 'var(--text-faint)' }}>
-            {t('Management')}
-          </div>
+          {!collapsed && (
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] mt-1" style={{ color: 'var(--text-faint)' }}>
+              {t('Management')}
+            </div>
+          )}
         </div>
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px 8px' }} aria-label={t('Management')}>
           {navGroups.map(({ section, items }, i) => (
             <div key={section || i}>
-              {section && (
+              {section && !collapsed && (
                 <div style={{
                   padding: '14px 12px 5px', fontSize: 10, fontWeight: 700,
                   letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)',
@@ -539,6 +553,8 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     key={item.id}
                     onClick={() => navigate(item.id)}
                     aria-current={isActive ? 'page' : undefined}
+                    title={collapsed ? t(item.label) : undefined}
+                    aria-label={collapsed ? t(item.label) : undefined}
                     className="nav-item w-full flex items-center gap-2.5 rounded-xl text-sm text-left"
                     style={{
                       position: 'relative', height: 40, padding: '0 12px',
@@ -557,8 +573,9 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     )}
                     <Icon size={15} strokeWidth={isActive ? 2.2 : 1.8}
                       style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
-                    <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>
-                    <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>
+                    {!collapsed && <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>}
+                    {!collapsed && <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>}
+                    {collapsed && badges[item.id] && <span aria-hidden style={{ position: 'absolute', top: 8, right: 14, width: 7, height: 7, borderRadius: 99, background: 'var(--accent)', zIndex: 1 }} />}
                   </button>
                 );
               })}
@@ -661,7 +678,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={() => setPaletteOpen(true)}
-              className="w-9 h-9 flex items-center justify-center rounded-xl pressable"
+              className="icon-btn"
               aria-label={t('Search')}
             >
               <Search size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
@@ -670,7 +687,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             {/* Bell — opens notification sheet on mobile */}
             <button
               onClick={() => setMobileNotifOpen(true)}
-              className="relative w-10 h-10 flex items-center justify-center rounded-xl pressable"
+              className="icon-btn"
               aria-label={t('Notifications')}
             >
               <Bell size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
@@ -723,14 +740,14 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             {/* Search / command palette trigger — wide */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-colors"
+              className="flex items-center gap-3 px-4 h-10 rounded-full text-sm transition-colors"
               style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)', minWidth: 260 }}
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
             >
               <Search size={14} />
               <span className="flex-1 text-left">{t('Search or jump to...')}</span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
 
             {/* Notification bell */}
@@ -739,10 +756,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                 onClick={() => setNotifOpen(o => !o)}
                   aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                   aria-expanded={notifOpen}
-                className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
-                style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
-                onMouseLeave={e => (e.currentTarget.style.background = notifOpen ? 'var(--bg-elevated)' : 'transparent')}
+                className="icon-btn"
               >
                 <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
                 {unreadCount > 0 && (
@@ -916,8 +930,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             {/* Theme toggle */}
             <button
               onClick={() => setDarkMode(d => !d)}
-              className="w-8 h-8 rounded-xl flex items-center justify-center transition-colors"
-              style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
+              className="icon-btn"
               title={darkMode ? t('Switch to light mode') : t('Switch to dark mode')}
             >
               {darkMode ? <Sun size={14} strokeWidth={2} /> : <Moon size={14} strokeWidth={2} />}

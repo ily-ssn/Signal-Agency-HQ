@@ -571,15 +571,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             <div className="flex items-center gap-2">
               {/* Search and Ask Signal — phones had no way into the palette. */}
               <button type="button" onClick={() => setPaletteOpen(true)} aria-label={t('Search or ask Signal')}
-                className="pressable w-10 h-10 flex items-center justify-center rounded-xl"
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                className="icon-btn">
                 <Search size={19} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
               </button>
               {/* Notification bell — navigates to notifications page on mobile */}
               <motion.button
                 onClick={() => navigate('notifications')}
                 aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
-                className="pressable relative w-10 h-10 flex items-center justify-center rounded-xl"
+                className="icon-btn"
                 whileHover={reduceMotion ? undefined : HOVER}
                 whileTap={reduceMotion ? undefined : PRESS_ICON}
                 transition={SPRING}
@@ -631,7 +630,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             {/* Search */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-3 px-4 h-9 rounded-xl text-sm transition-colors"
+              className="flex items-center gap-3 px-4 h-10 rounded-full text-sm transition-colors"
               style={{
                 background: 'var(--bg-elevated)',
                 color: 'var(--text-faint)',
@@ -643,15 +642,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             >
               <Search size={14} />
               <span className="flex-1 text-left">{t('Search or jump to...')}</span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
             </button>
             <div className="flex items-center gap-2">
 
               {/* Theme toggle */}
               <motion.button
                 onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-                className="w-9 h-9 flex items-center justify-center rounded-xl"
-                style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+                className="icon-btn"
                 whileHover={reduceMotion ? undefined : HOVER}
                 whileTap={reduceMotion ? undefined : PRESS_ICON}
                 transition={SPRING}
@@ -669,13 +667,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   onClick={() => setNotifOpen(o => !o)}
                   aria-label={unreadCount > 0 ? t('Notifications, {n} unread', { n: unreadCount }) : t('Notifications')}
                   aria-expanded={notifOpen}
-                  className="relative w-9 h-9 flex items-center justify-center rounded-xl transition-colors"
-                  style={{ background: notifOpen ? 'var(--bg-elevated)' : 'transparent' }}
-                  whileHover={reduceMotion ? { background: 'var(--bg-elevated)' } : { ...HOVER, background: 'var(--bg-elevated)' }}
+                  className="icon-btn"
+                  whileHover={reduceMotion ? undefined : HOVER}
                   whileTap={reduceMotion ? undefined : PRESS_ICON}
                   transition={SPRING}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-elevated)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = notifOpen ? 'var(--bg-elevated)' : 'transparent')}
                 >
                   <motion.div
                     animate={unreadCount > 0
