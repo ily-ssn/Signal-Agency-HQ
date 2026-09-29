@@ -692,7 +692,7 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
       {editing && (
         <div style={{ marginBottom: 'var(--s-4)' }}>
           <BriefForm user={user} existing={campaign as unknown as Record<string, unknown> & { id: string }}
-            onCreated={() => { setEditing(false); void load(); }} onCancel={() => setEditing(false)} />
+            onCreated={() => { setEditing(false); void load(); }} onCancel={() => setEditing(false)} onDeleted={onBack} />
         </div>
       )}
 

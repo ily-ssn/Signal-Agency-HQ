@@ -20,9 +20,9 @@
  */
 
 import React, { useState } from 'react';
-import { Check, Sparkles, X } from 'lucide-react';
+import { Check, Sparkles, X, Trash2 } from 'lucide-react';
 import type { Profile } from '../../types';
-import { createOpportunity, updateCampaign } from '../../lib/db';
+import { createOpportunity, updateCampaign, deleteCampaign } from '../../lib/db';
 import { aiTask } from '../../lib/ai';
 import { Card, Button } from '../shared/ui';
 import AiPanel, { AiList } from '../shared/AiPanel';
@@ -38,6 +38,8 @@ interface Props {
   /** Editing an existing campaign: prefilled, saved in place, and with its
    *  visibility (who sees it) and status (draft / open / closed). */
   existing?: Record<string, unknown> & { id: string };
+  /** After a successful delete (editing only). */
+  onDeleted?: () => void;
 }
 
 const FIELD: React.CSSProperties = {
@@ -97,7 +99,7 @@ function Field({
   );
 }
 
-export default function BriefForm({ user, onCreated, onCancel, existing }: Props) {
+export default function BriefForm({ user, onCreated, onCancel, existing, onDeleted }: Props) {
   const [d, setD] = useState<Draft>(() => {
     if (!existing) return EMPTY;
     const out = { ...EMPTY };
@@ -209,6 +211,19 @@ export default function BriefForm({ user, onCreated, onCancel, existing }: Props
     setSaving(false);
     if (!id) { setError(t('That did not save. Check your connection and try again.')); return; }
     onCreated(id);
+  }
+
+  async function remove() {
+    if (!existing) return;
+    const title = String(existing.title ?? '');
+    const typed = window.prompt(t('This deletes “{title}”, its invitations and files for good. Type the campaign title to confirm.', { title }));
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== title.trim().toLowerCase()) { setError(t('The title didn’t match, so nothing was deleted.')); return; }
+    setSaving(true); setError('');
+    const r = await deleteCampaign(existing.id);
+    setSaving(false);
+    if (!r.ok) { setError(r.error ?? t('That didn’t delete.')); return; }
+    onDeleted?.();
   }
 
   const aiStyle = (k: keyof Draft): React.CSSProperties =>
@@ -383,6 +398,11 @@ export default function BriefForm({ user, onCreated, onCancel, existing }: Props
           <Button tone="ghost" onClick={onCancel}>
             <X size={14} aria-hidden /> {t('Cancel')}
           </Button>
+          {existing && (
+            <Button tone="ghost" onClick={() => void remove()} disabled={saving}>
+              <Trash2 size={14} aria-hidden /> <span style={{ color: 'var(--danger)' }}>{t('Delete campaign')}</span>
+            </Button>
+          )}
         </div>
       </Card>
     </div>

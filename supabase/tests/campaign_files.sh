@@ -34,4 +34,12 @@ expect "…but sees it once shared"                       "$(as $A "SELECT count
 expect "a creator can't add files"                      "$(as $A "INSERT INTO campaign_files (opportunity_id, path, name, uploaded_by) VALUES ('$O','$O/x.pdf','x','$A')" | grep -c 'row-level security')" "1"
 psql -q -d "$DB" -c "UPDATE opportunities SET status='draft' WHERE id='$O'"
 expect "a shared file disappears when the campaign isn't open to them" "$(as $A "SELECT count(*) FROM campaign_files")" "0"
+# 064: deleting a campaign
+P=22222222-2222-4222-a222-222222222222
+psql -q -d "$DB" -c "INSERT INTO opportunities (id, title, brand_name, status, visibility, deadline) VALUES ('$P','Test','X','draft','private', CURRENT_DATE + 30)"
+psql -q -d "$DB" -c "INSERT INTO campaign_creators (opportunity_id, creator_id, state) VALUES ('$P','$A','selected')" 2>/tmp/cc_err.txt || tail -2 /tmp/cc_err.txt
+expect "a campaign with a selected creator can't be deleted" "$(as $S "DELETE FROM opportunities WHERE id='$P' RETURNING 'gone'" | grep -c 'Archive it instead')" "1"
+psql -q -d "$DB" -c "UPDATE campaign_creators SET state='shortlisted' WHERE opportunity_id='$P'" >/dev/null 2>&1 || psql -q -d "$DB" -c "DELETE FROM campaign_creators WHERE opportunity_id='$P'"
+expect "one nobody was chosen for can be" "$(as $S "DELETE FROM opportunities WHERE id='$P' RETURNING 'gone'")" "gone"
+expect "a creator can't delete campaigns" "$(as $A "DELETE FROM opportunities WHERE id='$O' RETURNING 'gone'" | grep -c gone)" "0"
 echo; [ "$FAILS" -eq 0 ] && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }

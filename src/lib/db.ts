@@ -6,6 +6,7 @@
  * empty arrays / null so the UI shows proper empty states.
  */
 
+import { friendlyDbError } from './dbErrors';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import type {
   Profile, Deal, Brand, Program, Module, Lesson,
@@ -1803,6 +1804,18 @@ export async function updateCampaign(opportunityId: string, patch: Record<string
   const body: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() };
   const { error } = await supabase.from('opportunities').update(body).eq('id', opportunityId);
   if (error) { console.error('[db] updateCampaign:', error.message); return { ok: false, error: rlsMessage(error.message) }; }
+  return { ok: true };
+}
+
+/** Delete a campaign (staff). The database refuses once a creator is selected (064). */
+export async function deleteCampaign(opportunityId: string): Promise<MutationResult> {
+  if (!isSupabaseConfigured) return { ok: true };
+  // Files first: the rows cascade, the stored objects don't.
+  const { data: files } = await supabase.from('campaign_files').select('path').eq('opportunity_id', opportunityId);
+  const paths = ((files ?? []) as { path: string }[]).map(f => f.path);
+  const { error } = await supabase.from('opportunities').delete().eq('id', opportunityId);
+  if (error) { console.error('[db] deleteCampaign:', error.message); return { ok: false, error: friendlyDbError(error.message, rlsMessage(error.message)) }; }
+  if (paths.length) await supabase.storage.from('campaign-files').remove(paths);
   return { ok: true };
 }
 
