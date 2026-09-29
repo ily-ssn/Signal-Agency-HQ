@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "award-design": {
+      "source": "coroboros/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/award-design/SKILL.md",
+      "computedHash": "c488622533e88fe681415e3cca69023bd5d3a942050ce53dc9594a3cea5fc35c"
+    }
+  }
+}
