@@ -574,8 +574,11 @@ export async function setOpportunityInterest(
 
   if (error) {
     console.error('[db] setOpportunityInterest:', error.message);
+    // A short reference (the constraint or code) so Support can tell which
+    // database rule refused it without showing the raw error.
+    const ref = error.message.match(/constraint "([\w-]+)"/)?.[1] ?? (error as { code?: string }).code ?? '';
     return { ok: false, reason: /check constraint|violates|schema cache|does not exist/i.test(error.message)
-      ? t('That didn’t go through because of a problem on Signal’s side. Please try again shortly, or tell us in Support.')
+      ? t('That didn’t go through because of a problem on Signal’s side. Please try again shortly, or tell us in Support.') + (ref ? ` (ref: ${ref})` : '')
       : friendlyDbError(error.message, t('That didn’t go through. Try again.')) };
   }
   // RLS refusals affect zero rows without raising — treat that as denial

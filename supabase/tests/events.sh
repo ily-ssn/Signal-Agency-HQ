@@ -88,6 +88,16 @@ refused "a made-up country code is refused" "$(q authenticated $A "SELECT set_my
 expect "canonical countries are accepted" "$(q authenticated $A "SELECT set_my_metrics(jsonb_build_array(jsonb_build_object('platform','instagram','metric','audience_countries','value_text','[{\"c\":\"GB\",\"p\":58}]')))")" "1"
 refused "a creator cannot raise notifications directly" "$(q authenticated $A "SELECT signal_notify('$B','info','x','x',NULL,NULL,NULL,'x')")"
 
+echo "a refused notification never blocks the action (067)"
+O2=00000000-0000-4000-a000-0000000000f2
+psql -q -d "$DB" -c "INSERT INTO opportunities (id, brand_name, title, deadline) VALUES ('$O2', 'Fixture Brand', 'Autumn Drop', CURRENT_DATE + 30);
+  ALTER TABLE notifications ADD CONSTRAINT hostile_type_check CHECK (type::text <> 'deal') NOT VALID;" >/dev/null
+q authenticated $A "INSERT INTO opportunity_interests (opportunity_id, creator_id, status) VALUES ('$O2', '$A', 'interested')" >/dev/null
+expect "the interest is saved even though its alert was refused" "$(psql -d "$DB" -tA -c "SELECT count(*) FROM opportunity_interests WHERE opportunity_id='$O2' AND creator_id='$A'")" "1"
+expect "the refusal is recorded for staff" "$(psql -d "$DB" -tA -c "SELECT count(*) > 0 FROM notification_failures WHERE error LIKE '%hostile_type_check%'")" "t"
+expect "a creator cannot read the failure log" "$(q authenticated $A "SELECT count(*) FROM notification_failures")" "0"
+psql -q -d "$DB" -c "ALTER TABLE notifications DROP CONSTRAINT hostile_type_check" >/dev/null
+
 echo
 if [ "$FAILS" -eq 0 ]; then echo "events: all checks passed"; exit 0
 else echo "events: $FAILS check(s) FAILED"; exit 1; fi
