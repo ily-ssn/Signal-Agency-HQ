@@ -14,7 +14,7 @@ import { t } from '../../lib/i18n';
 export function AiBadge() {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 800, letterSpacing: '0.08em',
-                   textTransform: 'uppercase', padding: '2px 7px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
+                   textTransform: 'uppercase', padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
       <Sparkles size={10} aria-hidden /> {t('AI')}
     </span>
   );
@@ -44,13 +44,13 @@ export default function AiPanel<T>({ title, action, run, children, note = t('AI 
   }
 
   return (
-    <section aria-label={title} style={{ borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: compact ? 12 : 14 }}>
+    <section aria-label={title} style={{ borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: compact ? 12 : 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <AiBadge />
         <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', flex: 1, minWidth: 0 }}>{title}</span>
         {state === 'idle' && (
           <button type="button" onClick={() => void go()}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px', borderRadius: 999, border: '1px solid var(--accent)',
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)',
                      background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             <Sparkles size={13} aria-hidden /> {action}
           </button>

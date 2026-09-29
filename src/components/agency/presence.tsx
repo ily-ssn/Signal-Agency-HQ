@@ -347,13 +347,13 @@ export function AlsoHere({ page, record, style }: { page: string; record?: strin
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.2 }}
       style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 999,
+        display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 'var(--r-pill)',
         background: fresh ? 'rgba(63,185,80,0.1)' : 'rgba(245,165,36,0.1)',
         border: `1px solid ${fresh ? 'rgba(63,185,80,0.3)' : 'rgba(245,165,36,0.3)'}`,
         color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 600, ...style,
       }}
     >
-      <span aria-hidden style={{ width: 7, height: 7, borderRadius: 99, background: tone, flexShrink: 0 }} />
+      <span aria-hidden style={{ width: 7, height: 7, borderRadius: 'var(--r-pill)', background: tone, flexShrink: 0 }} />
       {parts.join(' · ')}
     </motion.div>
   );
@@ -364,7 +364,7 @@ export function Face({ p, size = 20, ring = 'var(--bg-surface)', overlap = 0 }: 
   const away = p.status === 'away';
   return (
     <span aria-hidden style={{
-      width: size, height: size, borderRadius: 999, flexShrink: 0, overflow: 'hidden',
+      width: size, height: size, borderRadius: 'var(--r-pill)', flexShrink: 0, overflow: 'hidden',
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       marginLeft: overlap ? -overlap : 0, border: `2px solid ${ring}`, boxSizing: 'border-box',
       background: 'var(--bg-elevated)', color: 'var(--text-primary)',
@@ -396,7 +396,7 @@ export function HereFaces({ page, record, size = 20 }: { page: string; record: s
       style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, paddingLeft: 2 }}>
       {shown.map((p, i) => <React.Fragment key={p.user_id}><Face p={p} size={size} overlap={i ? Math.round(size / 3) : 0} /></React.Fragment>)}
       {here.length > shown.length && (
-        <span style={{ width: size, height: size, borderRadius: 999, marginInlineStart: -Math.round(size / 3), display: 'grid', placeItems: 'center',
+        <span style={{ width: size, height: size, borderRadius: 'var(--r-pill)', marginInlineStart: -Math.round(size / 3), display: 'grid', placeItems: 'center',
           background: 'var(--bg-elevated)', border: '2px solid var(--bg-base)', color: 'var(--text-primary)', fontSize: Math.round(size * 0.42), fontWeight: 800 }}>
           +{here.length - shown.length}
         </span>

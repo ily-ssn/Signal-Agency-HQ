@@ -80,7 +80,7 @@ const EVIDENCE_LABEL: Record<CreatorEvidence['status'], { text: string; colour: 
 };
 
 const input: React.CSSProperties = {
-  width: '100%', background: D.inset, border: `1px solid ${D.line}`, borderRadius: 14,
+  width: '100%', background: D.inset, border: `1px solid ${D.line}`, borderRadius: 'var(--r-inner)',
   padding: '10px 12px', color: D.text, fontSize: 14.5, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
 };
 
@@ -180,7 +180,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
             </p>
           </div>
 
-          <p style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: 0, padding: '10px 12px', borderRadius: 14,
+          <p style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: 0, padding: '10px 12px', borderRadius: 'var(--r-inner)',
                       background: D.inset, border: `1px solid ${D.line}`, fontSize: 12.5, color: D.dim, lineHeight: 1.55 }}>
             <Lock size={13} aria-hidden style={{ marginTop: 2, flexShrink: 0, color: D.faint }} />
             {t('Screenshots are private to Signal’s team. Brands never see them — your media kit only shows that a figure was verified, and when.')}
@@ -234,7 +234,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
                   </div>
                   {readNote && (
                     <div role={readNote.ok ? 'status' : 'alert'}
-                      style={{ fontSize: 12.5, lineHeight: 1.55, padding: '10px 12px', borderRadius: 14, background: D.inset,
+                      style={{ fontSize: 12.5, lineHeight: 1.55, padding: '10px 12px', borderRadius: 'var(--r-inner)', background: D.inset,
                                border: `1px solid ${D.line}`, color: readNote.ok ? D.dim : D.bad, display: 'grid', gap: 4 }}>
                       {readNote.lines.map((l, i) => <p key={i} style={{ margin: 0 }}>{l}</p>)}
                       {readNote.ok && <p style={{ margin: 0, color: D.faint, fontSize: 11.5 }}>{t('AI can get things wrong — check it against the real thing.')}</p>}
@@ -354,7 +354,7 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
         <p style={{ fontSize: 13, color: D.faint, margin: 0 }}>{t('Save your {platform} figures above first, then add a screenshot that shows them.', { platform: t(def.label) })}</p>
       ) : (
         <>
-          <label style={{ display: 'flex', alignItems: 'center', gap: S[3], padding: '14px 16px', borderRadius: 16, cursor: 'pointer',
+          <label style={{ display: 'flex', alignItems: 'center', gap: S[3], padding: '14px 16px', borderRadius: 'var(--r-inner)', cursor: 'pointer',
                           border: `1px dashed ${file ? D.accent : D.lineHi}`, background: D.inset, transition: 'border-color 200ms' }}>
             {file ? <FileText size={18} aria-hidden style={{ color: D.accentText }} /> : <Upload size={18} aria-hidden style={{ color: D.faint }} />}
             <span style={{ fontSize: 13.5, color: file ? D.text : D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -404,7 +404,7 @@ function EvidenceBox({ creatorId, platform, metrics, evidence, onDone }: {
           {evidence.map(e => {
             const s = EVIDENCE_LABEL[e.status];
             return (
-              <li key={e.id} style={{ padding: '10px 12px', borderRadius: 14, border: `1px solid ${D.line}`, display: 'grid', gap: 4 }}>
+              <li key={e.id} style={{ padding: '10px 12px', borderRadius: 'var(--r-inner)', border: `1px solid ${D.line}`, display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: S[3], fontSize: 13 }}>
                   <span style={{ color: D.dim, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {e.file_name ?? t('Screenshot')} <span style={{ color: D.faint }} title={formatDay(e.created_at)}>· {relTime(e.created_at)}</span>

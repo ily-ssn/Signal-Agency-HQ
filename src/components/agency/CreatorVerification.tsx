@@ -32,7 +32,7 @@ const btn = (primary = false): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
 });
 const box: React.CSSProperties = {
-  background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14, padding: '8px 10px',
+  background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)', padding: '8px 10px',
   color: F.text, fontSize: 13.5, fontFamily: 'inherit', outline: 'none', width: '100%', boxSizing: 'border-box',
 };
 
@@ -197,10 +197,10 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
   return (
     <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: scheduled ? 0.45 : 1, y: 0 }}
       aria-busy={scheduled}
-      style={{ border: `1px solid rgba(245,165,36,0.3)`, borderRadius: 18, padding: S[4], display: 'grid', gap: S[3], background: F.raised,
+      style={{ border: `1px solid rgba(245,165,36,0.3)`, borderRadius: 'var(--r-card)', padding: S[4], display: 'grid', gap: S[3], background: F.raised,
                pointerEvents: scheduled ? 'none' : undefined }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr)', gap: S[4] }}>
-        <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${F.line}`, background: F.surface, aspectRatio: '9 / 16', display: 'grid', placeItems: 'center' }}>
+        <div style={{ borderRadius: 'var(--r-inner)', overflow: 'hidden', border: `1px solid ${F.line}`, background: F.surface, aspectRatio: '9 / 16', display: 'grid', placeItems: 'center' }}>
           {isImage && preview
             ? <a href={preview} target="_blank" rel="noopener noreferrer" aria-label={t('Open the screenshot full size')}>
                 <img src={preview} alt={t('{platform} analytics screenshot', { platform: platformDef(ev.platform).label })} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -212,7 +212,7 @@ function EvidenceReview({ ev, metrics, onDone }: { key?: React.Key; ev: CreatorE
             {platformDef(ev.platform).label} <span style={{ color: F.faint, fontWeight: 500 }} title={formatDay(ev.created_at)}>· {t('sent {when}', { when: relTime(ev.created_at) })}</span>
           </p>
           {(() => { const w = waitingLabel(ev.created_at); return w.late
-            ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: 'var(--warning)', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 99 }}>{w.text}</span>
+            ? <span style={{ justifySelf: 'start', fontSize: 11.5, fontWeight: 700, color: 'var(--warning)', background: 'rgba(245,165,36,0.12)', border: '1px solid rgba(245,165,36,0.25)', padding: '2px 8px', borderRadius: 'var(--r-pill)' }}>{w.text}</span>
             : null; })()}
           {ev.note && <p style={{ margin: 0, fontSize: 12.5, color: F.dim }}>“{ev.note}”</p>}
           <p style={{ margin: '4px 0 0', fontSize: 12, color: F.faint }}>{t('Confirm each figure matches the screenshot — correct it if not.')}</p>

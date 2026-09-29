@@ -31,7 +31,7 @@ function CardSkeleton({ h }: { h: number }) {
     <div style={{
       background: 'var(--bg-surface)',
       border: '1px solid var(--border)',
-      borderRadius: 20,
+      borderRadius: 'var(--r-card)',
       padding: 18,
       height: h,
     }}>
@@ -66,7 +66,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
         style={{
           margin: '10px 0 10px 10px',
           height: 'calc(100vh - 20px)',
-          borderRadius: 20,
+          borderRadius: 'var(--r-card)',
           background: 'var(--bg-surface)',
           border: '1px solid var(--border)',
           overflow: 'hidden',
@@ -75,7 +75,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
         {/* Logo row — the real mark, so there is nothing to swap in */}
         <div className="flex items-center gap-2.5 px-4 pt-5 pb-4">
           <div style={{
-            width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+            width: 28, height: 28, borderRadius: 'var(--r-inner)', flexShrink: 0,
             background: 'var(--accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
@@ -149,7 +149,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
                   {[0, 1, 2, 3, 4].map(i => (
                     <div key={i} style={{
                       background: 'var(--bg-surface)', border: '1px solid var(--border)',
-                      borderRadius: 20, padding: '15px 16px',
+                      borderRadius: 'var(--r-card)', padding: '15px 16px',
                     }}>
                       <Bar w="80%" h={10} />
                       <div style={{ height: 19 }} />

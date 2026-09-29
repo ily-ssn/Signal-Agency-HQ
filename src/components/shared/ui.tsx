@@ -472,7 +472,7 @@ export function FaceStack({ people, max = 4, size = 28, label }: {
       style={{ display: 'inline-flex', alignItems: 'center' }}>
       {shown.map((p, i) => (
         <span key={p.id} style={{
-          width: size, height: size, borderRadius: 999, border: ring, marginInlineStart: i ? -Math.round(size / 3) : 0,
+          width: size, height: size, borderRadius: 'var(--r-pill)', border: ring, marginInlineStart: i ? -Math.round(size / 3) : 0,
           overflow: 'hidden', display: 'grid', placeItems: 'center', background: 'var(--accent-dim)', color: 'var(--accent-text)',
           fontSize: Math.round(size * 0.36), fontWeight: 800, flexShrink: 0, position: 'relative', zIndex: max - i,
         }}>
@@ -481,7 +481,7 @@ export function FaceStack({ people, max = 4, size = 28, label }: {
       ))}
       {rest > 0 && (
         <span style={{
-          width: size, height: size, borderRadius: 999, border: ring, marginInlineStart: -Math.round(size / 3),
+          width: size, height: size, borderRadius: 'var(--r-pill)', border: ring, marginInlineStart: -Math.round(size / 3),
           display: 'grid', placeItems: 'center', background: 'var(--bg-elevated)', color: 'var(--text-primary)',
           fontSize: Math.round(size * 0.34), fontWeight: 800, flexShrink: 0,
         }}>+{rest}</span>
@@ -497,7 +497,7 @@ export function Dots({ value, of = 5, tone = 'accent', label }: { value: number;
   return (
     <span role="img" aria-label={label} title={label} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
       {Array.from({ length: of }, (_, i) => (
-        <span key={i} style={{ width: 7, height: 7, borderRadius: 99, background: i < filled ? colour : 'var(--border)' }} />
+        <span key={i} style={{ width: 7, height: 7, borderRadius: 'var(--r-pill)', background: i < filled ? colour : 'var(--border)' }} />
       ))}
     </span>
   );

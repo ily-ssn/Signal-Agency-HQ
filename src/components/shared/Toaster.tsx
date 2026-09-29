@@ -73,7 +73,7 @@ export default function Toaster() {
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
             transition={reduced ? INSTANT : SPRING}
             style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 440,
-                     padding: '11px 14px', borderRadius: 16, background: '#17171c', border: '1px solid rgba(255,255,255,0.12)',
+                     padding: '11px 14px', borderRadius: 'var(--r-inner)', background: '#17171c', border: '1px solid rgba(255,255,255,0.12)',
                      boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.45))', color: '#f4f4f5', fontSize: 14, lineHeight: 1.4 }}>
             {msg.tone === 'ok'
               ? <DrawnCheck colour={COLOUR.ok} reduce={!!reduced} key={msg.id} />

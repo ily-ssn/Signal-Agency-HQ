@@ -18,7 +18,7 @@ import { Card } from '../shared/ui';
 import { toast } from '../shared/Toaster';
 
 const chip = (on = false): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 999, cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
   border: '1px solid var(--border)', background: on ? 'var(--accent-dim)' : 'transparent', color: on ? 'var(--accent-text)' : 'var(--text-secondary)',
   fontFamily: 'inherit', fontSize: 13, fontWeight: 700,
 });
@@ -71,7 +71,7 @@ export default function CampaignAssets({ opportunityId, user, logoUrl, brandName
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ width: 64, height: 64, borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+          <div style={{ width: 64, height: 64, borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
             {logo ? <img src={logo} alt={t('Campaign logo')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-faint)' }}>{(brandName ?? '?').charAt(0).toUpperCase()}</span>}
           </div>
@@ -85,7 +85,7 @@ export default function CampaignAssets({ opportunityId, user, logoUrl, brandName
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <select aria-label={t('File type')} value={kind} onChange={e => setKind(e.target.value as FileKind)}
-            style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontFamily: 'inherit', fontSize: 13 }}>
+            style={{ minHeight: 36, padding: '0 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontFamily: 'inherit', fontSize: 13 }}>
             {FILE_KINDS.map(k => <option key={k.id} value={k.id}>{t(k.label)}</option>)}
           </select>
           <input ref={fileInput} type="file" multiple hidden onChange={e => { void addFiles(e.target.files); e.target.value = ''; }} />
@@ -98,7 +98,7 @@ export default function CampaignAssets({ opportunityId, user, logoUrl, brandName
         {files.length > 0 && (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
             {files.map(f => (
-              <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, border: '1px solid var(--border)', flexWrap: 'wrap' }}>
+              <li key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', flexWrap: 'wrap' }}>
                 <FileText size={16} aria-hidden style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
                 <button type="button" onClick={() => void open(f)} style={{ flex: 1, minWidth: 140, textAlign: 'start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-primary)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700 }}>
                   {f.name}
@@ -129,11 +129,11 @@ export function SharedCampaignFiles({ opportunityId }: { opportunityId: string }
   useEffect(() => { void listCampaignFiles(opportunityId).then(fs => setFiles(fs.filter(f => f.visible_to_creators))); }, [opportunityId]);
   if (!files.length) return null;
   return (
-    <section aria-label={t('Files from Signal')} style={{ display: 'grid', gap: 8, padding: '20px 22px', borderRadius: 20, border: '1px solid var(--border)', background: 'var(--surface-card)' }}>
+    <section aria-label={t('Files from Signal')} style={{ display: 'grid', gap: 8, padding: '20px 22px', borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)' }}>
       <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Files from Signal')}</h3>
       {files.map(f => (
         <button key={f.id} type="button" onClick={() => void campaignFileUrl(f.path).then(u => u ? window.open(u, '_blank', 'noopener,noreferrer') : toast(t('That file couldn’t be opened.'), 'error'))}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: 'var(--text-primary)' }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: 'var(--text-primary)' }}>
           <FileText size={16} aria-hidden style={{ color: 'var(--accent-text)' }} />
           <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>{f.name}</span>
           <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{t(FILE_KINDS.find(k => k.id === f.kind)?.label ?? 'Other')}</span>

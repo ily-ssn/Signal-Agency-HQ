@@ -55,7 +55,9 @@ export const F = {
 } as const;
 
 export const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 40, 8: 48 } as const;
-export const R = { card: 28, control: 16, panel: 20, pill: 999 } as const;
+// Three radii, each with a job: cards 24, anything inside a card (inputs,
+// panels, rows) 12, controls and chips a pill.
+export const R = { card: 24, control: 12, panel: 12, pill: 999 } as const;
 
 // An acid ring on paper measures ~1.1:1 — no ring at all — so on the light
 // theme the accent ring drops to --lt-focus (the legible olive). Dark keeps

@@ -358,7 +358,7 @@ export function WeekBars({
                 <div role="status" style={{
                   position: 'absolute', bottom: 'calc(100% + 8px)', left: '50%', transform: 'translateX(-50%)',
                   background: D.text, color: D.canvas, fontSize: 12, fontWeight: 700,
-                  padding: '4px 9px', borderRadius: 8, whiteSpace: 'nowrap', zIndex: 2,
+                  padding: '4px 9px', borderRadius: 'var(--r-inner)', whiteSpace: 'nowrap', zIndex: 2,
                   fontVariantNumeric: 'tabular-nums', pointerEvents: 'none',
                 }}>
                   {format(d.value)}
@@ -540,7 +540,7 @@ export function Empty({ title, body, icon, action }: { title: string; body: stri
       <p style={{ fontSize: 13, color: D.faint, margin: 0, lineHeight: 1.6, maxWidth: '34ch' }}>{body}</p>
       {action && (
         <button type="button" onClick={action.onClick} style={{
-          marginTop: S[2], minHeight: 36, padding: `0 ${S[4]}px`, borderRadius: 999, border: `1px solid ${D.line}`,
+          marginTop: S[2], minHeight: 36, padding: `0 ${S[4]}px`, borderRadius: 'var(--r-pill)', border: `1px solid ${D.line}`,
           background: 'transparent', color: D.text, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
         }}>{action.label}</button>
       )}

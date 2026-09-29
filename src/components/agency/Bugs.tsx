@@ -96,7 +96,7 @@ function Explain({ report }: { report: BugReport }) {
     return (
       <div style={{
         background: 'var(--lt-accent-wash, rgba(207,247,35,0.05))', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.22))',
-        borderRadius: 14, padding: S[4], marginBottom: S[3],
+        borderRadius: 'var(--r-inner)', padding: S[4], marginBottom: S[3],
       }}>
         <p style={{
           display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700,
@@ -207,7 +207,7 @@ export default function Bugs({ user }: Props) {
         <button
           onClick={() => void load()} disabled={loading} aria-label={t('Reload')}
           style={{
-            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
+            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)',
             padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
           }}
         >
@@ -327,7 +327,7 @@ export default function Bugs({ user }: Props) {
                     <Explain report={r} />
                     {r.note && (
                       <div style={{
-                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14,
+                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)',
                         padding: S[3], marginBottom: S[3],
                       }}>
                         <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: F.faint, margin: '0 0 6px' }}>
@@ -339,7 +339,7 @@ export default function Bugs({ user }: Props) {
 
                     {(r.stack || r.component_stack) && (
                       <pre style={{
-                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 14,
+                        background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)',
                         padding: S[3], margin: `0 0 ${S[3]}px`, overflowX: 'auto',
                         fontSize: 11.5, lineHeight: 1.6, color: F.dim, whiteSpace: 'pre-wrap',
                         maxHeight: 320, overflowY: 'auto',

@@ -33,7 +33,7 @@ function Headline({ item, big = false }: { item: NewsItem; big?: boolean; key?: 
   const tint = TOPIC_TINT[item.topic] ?? 'var(--lt-accent-mark, var(--accent))';
   return (
     <a href={item.link} target="_blank" rel="noopener noreferrer nofollow"
-      style={{ display: 'grid', gap: 8, alignContent: 'start', padding: big ? 18 : 16, borderRadius: 16, textDecoration: 'none',
+      style={{ display: 'grid', gap: 8, alignContent: 'start', padding: big ? 18 : 16, borderRadius: 'var(--r-inner)', textDecoration: 'none',
                border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', minHeight: big ? 0 : 150,
                position: 'relative', overflow: 'hidden' }}>
       <span aria-hidden style={{ position: 'absolute', insetInlineStart: 0, top: 0, bottom: 0, width: 3, background: tint }} />
@@ -72,7 +72,7 @@ export function Spotlight({ niche, onOpenNews }: { niche?: string | null; onOpen
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
         {items === undefined
-          ? [0, 1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 150, borderRadius: 16, background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
+          ? [0, 1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 150, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
           : items.slice(0, 4).map(i => <Headline key={i.link} item={i} />)}
       </div>
     </section>
@@ -93,14 +93,14 @@ export default function NewsPage({ niche }: { niche?: string | null }) {
           <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--text-secondary)' }}>{t('The latest from the platforms and the creator world. Articles open on the publisher’s site.')}</p>
         </div>
         <button type="button" onClick={reload} aria-label={t('Refresh')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
           <RefreshCw size={13} aria-hidden /> {t('Refresh')}
         </button>
       </header>
       <div role="tablist" aria-label={t('Topics')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {NEWS_TABS.map(x => (
           <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} onClick={() => setTab(x.id)}
-            style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer',
+            style={{ minHeight: 36, padding: '0 14px', borderRadius: 'var(--r-pill)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer',
                      border: x.id === tab ? '1px solid var(--accent-text)' : '1px solid var(--border)',
                      background: x.id === tab ? 'var(--accent-dim)' : 'transparent', color: x.id === tab ? 'var(--accent-text)' : 'var(--text-secondary)' }}>
             {t(x.label)}
@@ -108,14 +108,14 @@ export default function NewsPage({ niche }: { niche?: string | null }) {
         ))}
       </div>
       {items === null || (items && items.length === 0) ? (
-        <div style={{ display: 'grid', placeItems: 'center', gap: 10, padding: '48px 16px', borderRadius: 18, border: '1px dashed var(--border)', color: 'var(--text-secondary)', textAlign: 'center' }}>
+        <div style={{ display: 'grid', placeItems: 'center', gap: 10, padding: '48px 16px', borderRadius: 'var(--r-card)', border: '1px dashed var(--border)', color: 'var(--text-secondary)', textAlign: 'center' }}>
           <Newspaper size={22} aria-hidden />
           <span style={{ fontSize: 14 }}>{items === null ? t('News couldn’t load just now. Try Refresh in a minute.') : t('Nothing new here this week.')}</span>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
           {items === undefined
-            ? [0, 1, 2, 3, 4, 5].map(i => <div key={i} style={{ height: 140, borderRadius: 16, background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
+            ? [0, 1, 2, 3, 4, 5].map(i => <div key={i} style={{ height: 140, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
             : items.map(i => <Headline key={i.link} item={i} big />)}
         </div>
       )}

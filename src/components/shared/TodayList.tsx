@@ -126,7 +126,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
   const dateText = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <section aria-label={t('Today')} style={{ borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
+    <section aria-label={t('Today')} style={{ borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
       <header style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Today')}</h2>
@@ -138,7 +138,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
       </header>
 
       {items === null ? (
-        <div style={{ display: 'grid', gap: 8 }}>{[0, 1].map(k => <div key={k} className="skeleton" style={{ height: 40, borderRadius: 10 }} />)}</div>
+        <div style={{ display: 'grid', gap: 8 }}>{[0, 1].map(k => <div key={k} className="skeleton" style={{ height: 40, borderRadius: 'var(--r-inner)' }} />)}</div>
       ) : (
         <>
           {failed && <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-faint)' }}>{t('Dates didn’t load — your own list is below.')} <button type="button" onClick={() => void load()} style={{ background: 'none', border: 'none', color: 'var(--accent-text)', fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 13 }}>{t('Retry')}</button></p>}
@@ -155,8 +155,8 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
               <li key={it.key}>
                 <button type="button" onClick={() => onNavigate(it.page, it.id)}
                   style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 10px',
-                           borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', fontFamily: 'inherit' }}>
-                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, flexShrink: 0, background: TONE[it.when].color }} />
+                           borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: 'var(--r-pill)', flexShrink: 0, background: TONE[it.when].color }} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 13.5, color: 'var(--text-primary)', fontWeight: 600, lineHeight: 1.4 }}>{it.text}</span>
                     {it.who && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-faint)' }}>{it.who}</span>}
@@ -182,7 +182,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                     style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
                   <button type="button" role="checkbox" aria-checked={!!td.done_at} aria-label={td.done_at ? t('Not done: {task}', { task: td.body }) : t('Done: {task}', { task: td.body })}
                     onClick={() => void toggle(td)}
-                    style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
+                    style={{ width: 22, height: 22, borderRadius: 'var(--r-inner)', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
                              border: `1.5px solid ${td.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
                              background: td.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
                     {td.done_at && <Check size={14} strokeWidth={3} />}
@@ -209,9 +209,9 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
           <form onSubmit={e => { e.preventDefault(); void add(); }} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <label htmlFor={`todo-${userId}`} className="sr-only">{t('Add a to-do')}</label>
             <input id={`todo-${userId}`} value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder={t('Add a to-do — e.g. “film the reel thursday”')}
-              style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
+              style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
             <button type="submit" aria-label={t('Add to-do')} disabled={!draft.trim()}
-              style={{ width: 40, minHeight: 40, borderRadius: 10, border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',
+              style={{ width: 40, minHeight: 40, borderRadius: 'var(--r-inner)', border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',
                        background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)', color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)' }}>
               <Plus size={16} />
             </button>

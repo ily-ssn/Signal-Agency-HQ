@@ -19,7 +19,7 @@ import { toast } from '../shared/Toaster';
 import { t } from '../../lib/i18n';
 
 const LABEL = { fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' } as const;
-const AREA = { width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '9px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' } as const;
+const AREA = { width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '9px 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' } as const;
 
 export default function CreatorNeedsCard({ creatorId, name, need, interests, other, updatedAt, context }: {
   creatorId: string | null;
@@ -77,7 +77,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
   const empty = !need && labels.length === 0;
 
   return (
-    <section aria-label={t('Working relationship')} style={{ borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 16, display: 'grid', gap: 12 }}>
+    <section aria-label={t('Working relationship')} style={{ borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 16, display: 'grid', gap: 12 }}>
       <div>
         <div style={LABEL}>{t('Creator priority need')}</div>
         {need
@@ -90,7 +90,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
           <div style={LABEL}>{t('Support interests')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {labels.map(l => (
-              <span key={l} style={{ fontSize: 12.5, fontWeight: 600, padding: '4px 10px', borderRadius: 999, background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{l.startsWith('Other: ') ? t('Other: {text}', { text: l.slice(7) }) : t(l)}</span>
+              <span key={l} style={{ fontSize: 12.5, fontWeight: 600, padding: '4px 10px', borderRadius: 'var(--r-pill)', background: 'var(--bg-elevated)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{l.startsWith('Other: ') ? t('Other: {text}', { text: l.slice(7) }) : t(l)}</span>
             ))}
           </div>
         </div>
@@ -102,12 +102,12 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
             <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)' }}>{t('How we’re supporting {name}', { name: name.split(' ')[0] || t('them') })} <span style={{ fontWeight: 600, color: 'var(--text-faint)', fontSize: 12 }}>{t('· team only')}</span></span>
             {!empty && (
               <button type="button" onClick={() => void draft()} disabled={busy !== null}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 999, border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {busy === 'draft' ? <Loader2 size={13} className="animate-spin" /> : <AiBadge />} {t('Draft summary')}
               </button>
             )}
           </div>
-          {busy === 'load' ? <div className="skeleton" style={{ height: 120, borderRadius: 12 }} /> : (
+          {busy === 'load' ? <div className="skeleton" style={{ height: 120, borderRadius: 'var(--r-inner)' }} /> : (
             <>
               {([['goal', t('What we’re helping them achieve')], ['pain_point', t('Biggest current pain point')], ['focus', t('What we focus on first')]] as const).map(([k, l]) => (
                 <label key={k} style={{ display: 'grid', gap: 4 }}>
@@ -119,7 +119,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 {dirty && (
                   <button type="button" onClick={() => void save()} disabled={busy !== null}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {busy === 'save' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('Save')}
                   </button>
                 )}

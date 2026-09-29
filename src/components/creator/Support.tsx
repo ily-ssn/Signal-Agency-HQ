@@ -41,9 +41,9 @@ function StaffFace({ card }: { card?: SupportStaffCard }) {
   const initials = name.trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
   return card?.avatar_url
     ? <img src={card.avatar_url} alt="" width={34} height={34}
-        style={{ width: 34, height: 34, borderRadius: 999, objectFit: 'cover', display: 'block', border: '1px solid var(--border)' }} />
+        style={{ width: 34, height: 34, borderRadius: 'var(--r-pill)', objectFit: 'cover', display: 'block', border: '1px solid var(--border)' }} />
     : <span style={{
-        width: 34, height: 34, borderRadius: 999, display: 'grid', placeItems: 'center',
+        width: 34, height: 34, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center',
         background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 12, fontWeight: 800,
       }}>{initials}</span>;
 }
@@ -180,7 +180,7 @@ export default function Support({ user }: Props) {
                 {t('Ask about a campaign, a payment, or anything you are unsure about. Messages are private between you and Signal.')}
               </p>
               <button type="button" onClick={() => document.getElementById('support-draft')?.focus()} style={{
-                marginTop: 'var(--s-4)', minHeight: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                marginTop: 'var(--s-4)', minHeight: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
               }}>
                 {t('Write your first message')}
@@ -216,7 +216,7 @@ export default function Support({ user }: Props) {
                       <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{card?.name ?? 'Signal'}</strong>
                       <span style={{
                         fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
-                        padding: '2px 7px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)',
+                        padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--accent-dim)', color: 'var(--accent-text)',
                       }}>
                         {t('Signal · {title}', { title: card?.title ?? t('Manager') })}
                       </span>

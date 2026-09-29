@@ -22,7 +22,7 @@ import { toast } from '../shared/Toaster';
 import { t, tk } from '../../lib/i18n';
 
 const chip: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, padding: '0 12px', borderRadius: 999,
+  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, padding: '0 12px', borderRadius: 'var(--r-pill)',
   border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text-secondary)',
   fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
 };
@@ -73,7 +73,7 @@ export function SavedReplyPicker({ current, name, onInsert }: { current: string;
         <form onSubmit={e => { e.preventDefault(); if (title.trim()) void save(); }} style={{ display: 'inline-flex', gap: 6 }}>
           <input autoFocus value={title} onChange={e => setTitle(e.target.value)} maxLength={80} placeholder={t('Name it, e.g. Missing rate card')}
             aria-label={t('Name for this saved reply')}
-            style={{ minHeight: 32, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'inherit', width: 220 }} />
+            style={{ minHeight: 32, padding: '0 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 13, fontFamily: 'inherit', width: 220 }} />
           <button type="submit" style={{ ...chip, color: 'var(--accent-text)' }} disabled={!title.trim()}>{t('Save')}</button>
           <button type="button" style={chip} onClick={() => { setSaving(false); setTitle(''); }}>{t('Cancel')}</button>
         </form>
@@ -81,7 +81,7 @@ export function SavedReplyPicker({ current, name, onInsert }: { current: string;
       {open && (
         <div role="listbox" aria-label={t('Saved replies')} style={{
           position: 'absolute', top: 38, left: 0, zIndex: 'var(--z-popover)', width: 'min(360px, 85vw)', maxHeight: 320, overflowY: 'auto',
-          borderRadius: 16, background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.35))', padding: 6,
+          borderRadius: 'var(--r-inner)', background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.35))', padding: 6,
         }}>
           {replies === null && <p style={{ margin: 0, padding: 12, fontSize: 13, color: 'var(--text-faint)' }}>{t('Loading…')}</p>}
           {replies?.length === 0 && (
@@ -90,9 +90,9 @@ export function SavedReplyPicker({ current, name, onInsert }: { current: string;
             </p>
           )}
           {replies?.map(r => (
-            <div key={r.id} role="option" aria-selected={false} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, borderRadius: 10 }}>
+            <div key={r.id} role="option" aria-selected={false} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, borderRadius: 'var(--r-inner)' }}>
               <button type="button" onClick={() => { onInsert(fillReply(r.body, name)); setOpen(false); }}
-                style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 10px', borderRadius: 10, fontFamily: 'inherit' }}
+                style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 10px', borderRadius: 'var(--r-inner)', fontFamily: 'inherit' }}
                 onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
                 onMouseLeave={e => (e.currentTarget.style.background = 'none')}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{r.title}</div>
@@ -122,7 +122,7 @@ export function TypeToConfirm({ phrase, value, onChange }: { phrase: string; val
     <label style={{ display: 'grid', gap: 6, margin: '0 0 var(--s-3)', fontSize: 13, color: 'var(--text-secondary)' }}>
       <span>{t('Type')} <strong style={{ color: 'var(--text-primary)' }}>{phrase}</strong> {t('to confirm')}</span>
       <input value={value} onChange={e => onChange(e.target.value)} autoComplete="off" spellCheck={false}
-        style={{ minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit', maxWidth: 360 }} />
+        style={{ minHeight: 40, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit', maxWidth: 360 }} />
     </label>
   );
 }
@@ -158,7 +158,7 @@ export function CreatorTimeline({ creatorId, limit = 40 }: { creatorId: string; 
       <h3 style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)', margin: '0 0 var(--s-3)' }}>
         <History size={13} aria-hidden /> {t('History')}
       </h3>
-      {rows === null && <div className="skeleton" style={{ height: 80, borderRadius: 12 }} />}
+      {rows === null && <div className="skeleton" style={{ height: 80, borderRadius: 'var(--r-inner)' }} />}
       {rows?.length === 0 && (
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>
           {t('Nothing recorded yet. Decisions, emails, submissions and campaign moves appear here as they happen.')}
@@ -168,7 +168,7 @@ export function CreatorTimeline({ creatorId, limit = 40 }: { creatorId: string; 
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 0 }}>
           {rows.map((r, i) => (
             <li key={i} style={{ display: 'grid', gridTemplateColumns: '12px 1fr auto', gap: 10, alignItems: 'baseline', padding: '7px 0', borderBottom: i < rows.length - 1 ? '1px solid var(--border)' : 'none' }}>
-              <span aria-hidden style={{ width: 7, height: 7, borderRadius: 99, background: r.actor ? 'var(--accent)' : 'var(--text-faint)', transform: 'translateY(-1px)' }} />
+              <span aria-hidden style={{ width: 7, height: 7, borderRadius: 'var(--r-pill)', background: r.actor ? 'var(--accent)' : 'var(--text-faint)', transform: 'translateY(-1px)' }} />
               <span style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
                 {describeTimeline(r)}
                 {r.actor && <span style={{ color: 'var(--text-faint)' }}> · {r.actor}</span>}
@@ -206,7 +206,7 @@ export function EmailDelivery() {
   }
 
   return (
-    <section aria-label={t('Email delivery')} style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 'var(--s-5)', marginBottom: 'var(--s-5)' }}>
+    <section aria-label={t('Email delivery')} style={{ borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 'var(--s-5)', marginBottom: 'var(--s-5)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 'var(--s-3)' }}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
           <Mail size={15} aria-hidden /> {t('Email delivery')}
@@ -220,7 +220,7 @@ export function EmailDelivery() {
           ))}
         </div>
       </div>
-      {rows === null && <div className="skeleton" style={{ height: 60, borderRadius: 12 }} />}
+      {rows === null && <div className="skeleton" style={{ height: 60, borderRadius: 'var(--r-inner)' }} />}
       {rows?.length === 0 && (
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>
           {filter === 'problems' ? t('Every email has been delivered. Failures appear here with a button to send them again.') : t('No emails sent yet.')}
@@ -282,7 +282,7 @@ export function AirtableSyncPanel() {
   }
   const label: Record<AirtableSyncRow['status'], string> = { queued: t('Queued'), sending: t('Writing'), done: t('Written'), skipped: t('Not needed'), failed: t('Retrying'), dead: t('Failed') };
   return (
-    <section aria-label={t('Airtable write-back')} style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 'var(--s-5)' }}>
+    <section aria-label={t('Airtable write-back')} style={{ borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 'var(--s-5)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 'var(--s-3)' }}>
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Airtable write-back')}</h2>
         <div role="tablist" style={{ display: 'inline-flex', gap: 4 }}>
@@ -294,7 +294,7 @@ export function AirtableSyncPanel() {
           ))}
         </div>
       </div>
-      {rows === null && <div className="skeleton" style={{ height: 48, borderRadius: 12 }} />}
+      {rows === null && <div className="skeleton" style={{ height: 48, borderRadius: 'var(--r-inner)' }} />}
       {rows?.length === 0 && <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-faint)' }}>{t('Nothing written back yet. Only creators linked to an Airtable record are synced.')}</p>}
       {rows?.map((r, i) => (
         <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? '1px solid var(--border)' : 'none', flexWrap: 'wrap' }}>
@@ -326,7 +326,7 @@ export function BulkBar({ count, onClear, children }: { count: number; onClear: 
   return (
     <div role="region" aria-label={t('Bulk actions')} style={{
       position: 'sticky', bottom: 16, zIndex: 'var(--z-sticky)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-      margin: 'var(--s-3) 0', padding: '10px 14px', borderRadius: 16, background: 'var(--bg-elevated)',
+      margin: 'var(--s-3) 0', padding: '10px 14px', borderRadius: 'var(--r-inner)', background: 'var(--bg-elevated)',
       border: '1px solid var(--border-hi)', boxShadow: 'var(--lt-shadow-pop, 0 12px 32px rgba(0,0,0,0.35))',
     }}>
       <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{t('{count} selected', { count })}</strong>

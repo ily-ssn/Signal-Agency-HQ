@@ -53,7 +53,7 @@ export default function TwoFactorNudge({ onSetUp, staff = false }: { onSetUp: ()
   if (!show) return null;
   const dismiss = () => { try { localStorage.setItem(DISMISS, String(Date.now())); } catch { /* ignore */ } setShow(false); };
   return (
-    <section aria-label={t('Recommended: two-step sign-in')} style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface-card)', position: 'relative' }}>
+    <section aria-label={t('Recommended: two-step sign-in')} style={{ display: 'grid', gap: 10, padding: 16, borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--surface-card)', position: 'relative' }}>
       <button type="button" onClick={dismiss} aria-label={t('Not now')}
         style={{ position: 'absolute', top: 10, insetInlineEnd: 10, border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: 6 }}>
         <X size={15} />
@@ -72,11 +72,11 @@ export default function TwoFactorNudge({ onSetUp, staff = false }: { onSetUp: ()
       <TwoFactorExplainer />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" onClick={onSetUp}
-          style={{ minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
           {t('Turn it on')}
         </button>
         <button type="button" onClick={dismiss}
-          style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ minHeight: 40, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
           {t('Not now')}
         </button>
       </div>

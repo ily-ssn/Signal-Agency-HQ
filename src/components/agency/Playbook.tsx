@@ -21,7 +21,7 @@ import { relTime } from '../../lib/relTime';
 import AliveIcon from '../shared/AliveIcon';
 import { t } from '../../lib/i18n';
 
-const card = { borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 } as const;
+const card = { borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 } as const;
 
 export default function Playbook({ user }: { user: Profile }) {
   const canEdit = user.role === 'owner' || user.role === 'admin';
@@ -86,7 +86,7 @@ export default function Playbook({ user }: { user: Profile }) {
           </h2>
           <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'grid', gap: 6 }}>
             {questions.map(q => (
-              <li key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--bg-surface)' }}>
+              <li key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)' }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--text-primary)' }}>“{q.question}”</span>
                 <span style={{ fontSize: 12, color: 'var(--text-faint)', flexShrink: 0 }}>{relTime(q.created_at)}</span>
                 <button type="button" onClick={() => void resolve(q)} aria-label={t('Mark answered: {question}', { question: q.question })} title={t('Answered — remove from this list')}
@@ -99,7 +99,7 @@ export default function Playbook({ user }: { user: Profile }) {
       )}
 
       {entries === null ? (
-        <div style={{ display: 'grid', gap: 12 }}>{[0, 1, 2].map(k => <div key={k} className="skeleton" style={{ height: 120, borderRadius: 18 }} />)}</div>
+        <div style={{ display: 'grid', gap: 12 }}>{[0, 1, 2].map(k => <div key={k} className="skeleton" style={{ height: 120, borderRadius: 'var(--r-card)' }} />)}</div>
       ) : entries.length === 0 ? (
         <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--text-faint)' }}><AliveIcon icon={BookOpen} size={22} /> {t('The Playbook isn’t set up yet.')}</div>
       ) : entries.map(e => {
@@ -118,15 +118,15 @@ export default function Playbook({ user }: { user: Profile }) {
               <>
                 <textarea value={value} onChange={ev => setDrafts(d => ({ ...d, [e.id]: ev.target.value }))} rows={value ? Math.min(14, Math.max(4, value.split('\n').length + 1)) : 4}
                   aria-label={t('{title} — Signal\'s answer', { title: e.title })} placeholder={t('Write it the way you\'d explain it to someone on their first week.')}
-                  style={{ width: '100%', boxSizing: 'border-box', marginTop: 12, padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14.5, lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical' }} />
+                  style={{ width: '100%', boxSizing: 'border-box', marginTop: 12, padding: 12, borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14.5, lineHeight: 1.6, fontFamily: 'inherit', resize: 'vertical' }} />
                 {dirty && (
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                     <button type="button" onClick={() => void save(e)} disabled={saving === e.id}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
                       {saving === e.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('Save')}
                     </button>
                     <button type="button" onClick={() => setDrafts(d => { const n = { ...d }; delete n[e.id]; return n; })}
-                      style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Cancel')}</button>
+                      style={{ minHeight: 40, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Cancel')}</button>
                   </div>
                 )}
               </>
@@ -142,13 +142,13 @@ export default function Playbook({ user }: { user: Profile }) {
       {canEdit && entries && (adding ? (
         <form onSubmit={ev => { ev.preventDefault(); void add(); }} style={{ ...card, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input autoFocus value={newTitle} onChange={e => setNewTitle(e.target.value)} maxLength={120} placeholder={t('Section title, e.g. “Working with TikTok Shop”')} aria-label={t('New section title')}
-            style={{ flex: '1 1 260px', minHeight: 42, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14.5, fontFamily: 'inherit' }} />
-          <button type="submit" style={{ minHeight: 42, padding: '0 16px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Add')}</button>
-          <button type="button" onClick={() => setAdding(false)} style={{ minHeight: 42, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Cancel')}</button>
+            style={{ flex: '1 1 260px', minHeight: 42, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14.5, fontFamily: 'inherit' }} />
+          <button type="submit" style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Add')}</button>
+          <button type="button" onClick={() => setAdding(false)} style={{ minHeight: 42, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Cancel')}</button>
         </form>
       ) : (
         <button type="button" onClick={() => setAdding(true)}
-          style={{ justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 999, border: '1px dashed var(--border-hi)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)', border: '1px dashed var(--border-hi)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
           <Plus size={14} /> {t('Add a section')}
         </button>
       ))}

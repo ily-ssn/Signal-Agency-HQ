@@ -672,14 +672,14 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
             aria-valuemax={TOTAL_STEPS}
             aria-valuenow={step + 1}
             aria-label={t('Onboarding progress')}
-            style={{ position: 'relative', height: 3, background: 'var(--border-hi)', borderRadius: 999 }}
+            style={{ position: 'relative', height: 3, background: 'var(--border-hi)', borderRadius: 'var(--r-pill)' }}
           >
             <motion.div
               animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
               transition={reduce ? { duration: 0 } : { duration: 0.4, ease: EASE_OUT }}
               style={{
                 position: 'absolute', left: 0, top: 0, height: '100%',
-                borderRadius: 999, background: 'var(--accent)',
+                borderRadius: 'var(--r-pill)', background: 'var(--accent)',
               }}
             />
           </div>

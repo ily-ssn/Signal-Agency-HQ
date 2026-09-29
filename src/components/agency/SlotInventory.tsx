@@ -13,7 +13,7 @@ import { t } from '../../lib/i18n';
 import { slotInventory, verifySlot, formatLabel, platformOf, forecastText, slotDate, measurableFrom, views, commercialLabel, type Slot } from '../../lib/slots';
 
 const chip = (on: boolean): CSSProperties => ({
-  fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 999,
+  fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 'var(--r-pill)',
   background: on ? 'var(--accent-dim)' : 'var(--bg-elevated)', color: on ? 'var(--accent-text)' : 'var(--text-faint)', whiteSpace: 'nowrap',
 });
 
@@ -32,10 +32,10 @@ function Verify({ s, onDone }: { s: Slot; onDone: (x: Slot) => void }) {
     <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
       <input value={withCommas(v)} onChange={e => setV(withCommas(e.target.value))} inputMode="numeric" disabled={!ready} aria-label={t('Verified views for {concept}', { concept: s.concept })}
         placeholder={ready ? t('Views at 7 days') : t('From {date}', { date: slotDate(measurableFrom(s.goes_live_on)) })}
-        style={{ width: 150, minHeight: 36, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontFamily: 'inherit' }} />
+        style={{ width: 150, minHeight: 36, padding: '0 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontFamily: 'inherit' }} />
       <button type="button" disabled={!ready || !v || busy}
         onClick={async () => { setBusy(true); try { onDone(await verifySlot(s.id, Math.round(Number(v.replace(/[^0-9]/g, ''))))); toast(t('Verified')); } catch (e) { toast((e as Error).message, 'error'); } setBusy(false); }}
-        style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        style={{ minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />} {t('Verify')}
       </button>
     </span>
@@ -98,7 +98,7 @@ export default function SlotInventory(_: { user: Profile }) {
         </p>
       </header>
 
-      {rows === null && <div className="skeleton" style={{ height: 220, borderRadius: 18 }} />}
+      {rows === null && <div className="skeleton" style={{ height: 220, borderRadius: 'var(--r-card)' }} />}
 
       {toVerify.length > 0 && (
         <section aria-label={t('Needs verifying')}>
@@ -108,7 +108,7 @@ export default function SlotInventory(_: { user: Profile }) {
       )}
 
       {rows && weeks.length === 0 && (
-        <p style={{ margin: 0, padding: 28, textAlign: 'center', border: '1px solid var(--border)', borderRadius: 18, color: 'var(--text-secondary)' }}>
+        <p style={{ margin: 0, padding: 28, textAlign: 'center', border: '1px solid var(--border)', borderRadius: 'var(--r-card)', color: 'var(--text-secondary)' }}>
           {t('No slots planned in the next eight weeks. Creators plan them from their Slots page.')}
         </p>
       )}

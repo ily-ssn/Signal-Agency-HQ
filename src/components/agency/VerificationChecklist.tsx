@@ -45,7 +45,7 @@ const btn = (on = false, tone: 'ok' | 'warn' | 'bad' | 'plain' = 'plain'): React
   };
 };
 const box: React.CSSProperties = {
-  background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12, padding: '7px 10px', color: F.text,
+  background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)', padding: '7px 10px', color: F.text,
   fontSize: 13.5, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
 };
 
@@ -86,7 +86,7 @@ export function CheckFigure({ creatorId, handles, evidence, onDone }: { creatorI
   }
 
   return (
-    <div style={{ display: 'grid', gap: S[2], padding: S[3], borderRadius: 14, border: `1px solid ${F.line}`, background: F.raised }}>
+    <div style={{ display: 'grid', gap: S[2], padding: S[3], borderRadius: 'var(--r-inner)', border: `1px solid ${F.line}`, background: F.raised }}>
       <p style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: F.text }}>{t('Record a figure you checked')}</p>
       <p style={{ margin: 0, fontSize: 12.5, color: F.dim, lineHeight: 1.5 }}>{t('No submission needed. Brands see how it was checked.')}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: S[2], alignItems: 'center' }}>
@@ -192,14 +192,14 @@ export function VerificationChecklist({ creatorId, names: known }: { creatorId: 
           {t('{done} of {total} checked', { done, total: CHECKLIST.length })}{flagged ? ` · ${t('{n} flagged', { n: flagged })}` : ''}
         </span>
       </div>
-      <div aria-hidden style={{ height: 4, borderRadius: 99, background: F.line, overflow: 'hidden' }}>
+      <div aria-hidden style={{ height: 4, borderRadius: 'var(--r-pill)', background: F.line, overflow: 'hidden' }}>
         <div style={{ width: `${(done / CHECKLIST.length) * 100}%`, height: '100%', background: flagged ? 'var(--warning)' : 'var(--accent)', transition: 'width 300ms' }} />
       </div>
       {CHECKLIST.map(c => {
         const cur = byItem[c.item];
         const showNote = drafts[c.item] !== undefined || cur?.result === 'concern' || cur?.result === 'fail';
         return (
-          <div key={c.item} style={{ padding: '10px 12px', borderRadius: 12, border: `1px solid ${F.line}`, display: 'grid', gap: 6 }}>
+          <div key={c.item} style={{ padding: '10px 12px', borderRadius: 'var(--r-inner)', border: `1px solid ${F.line}`, display: 'grid', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: S[2], flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: 13.5, fontWeight: 700, color: F.text }}>{t(c.label)}</span>
               <span role="group" aria-label={t(c.label)} style={{ display: 'flex', gap: 4 }}>

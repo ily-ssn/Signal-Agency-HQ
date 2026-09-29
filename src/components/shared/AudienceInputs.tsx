@@ -22,7 +22,7 @@ const C = {
   // var(--lt-x, dark literal): exact on ink, paper values on the light theme.
   inset: 'var(--surface-inset)', line: 'var(--lt-line, rgba(255,255,255,0.07))', lineHi: 'var(--lt-line-hi, rgba(255,255,255,0.14))',
   text: 'var(--text-primary, #f4f4f5)', dim: 'var(--lt-text-dim, rgba(244,244,245,0.72))', faint: 'var(--lt-text-faint, rgba(244,244,245,0.5))',
-  accent: '#cff723', bad: 'var(--lt-danger, #f0685e)',
+  accent: 'var(--accent)', bad: 'var(--lt-danger, #f0685e)',
 };
 
 const num: React.CSSProperties = {
@@ -34,7 +34,7 @@ function Pct({ label, value, onChange, id }: { label: string; value: number | nu
   return (
     <label htmlFor={id} style={{ display: 'grid', gap: 6, flex: 1, minWidth: 0 }}>
       <span style={{ fontSize: 12, fontWeight: 700, color: C.faint }}>{label}</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 4, background: C.inset, border: `1px solid ${C.line}`, borderRadius: 14, padding: '9px 12px' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 4, background: C.inset, border: `1px solid ${C.line}`, borderRadius: 'var(--r-inner)', padding: '9px 12px' }}>
         <input id={id} type="number" inputMode="decimal" min={0} max={100} step={0.1} style={num}
           value={value ?? ''} placeholder="—"
           onChange={e => onChange(e.target.value === '' ? null : Math.max(0, Math.min(100, Number(e.target.value))))} />
@@ -64,7 +64,7 @@ export function GenderInput({ value, onChange, idPrefix }: { value: string; onCh
         <Pct id={`${idPrefix}-other`} label={t('Other')} value={g.other} onChange={v => set('other', v)} />
       </div>
       {total > 0 && (
-        <div aria-hidden style={{ display: 'flex', height: 6, borderRadius: 99, overflow: 'hidden', background: C.line }}>
+        <div aria-hidden style={{ display: 'flex', height: 6, borderRadius: 'var(--r-pill)', overflow: 'hidden', background: C.line }}>
           <motion.span animate={{ width: `${Math.min(g.women ?? 0, 100)}%` }} style={{ background: C.accent }} />
           <motion.span animate={{ width: `${Math.min(g.men ?? 0, 100)}%` }} style={{ background: 'rgba(207,247,35,0.45)' }} />
           <motion.span animate={{ width: `${Math.min(g.other ?? 0, 100)}%` }} style={{ background: 'rgba(207,247,35,0.2)' }} />
@@ -106,7 +106,7 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
       <AnimatePresence initial={false}>
         {list.map((x, i) => (
           <motion.div key={x.c} layout initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -8 }}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px 7px 12px', borderRadius: 14, border: `1px solid ${C.line}`, background: C.inset }}>
+            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px 7px 12px', borderRadius: 'var(--r-inner)', border: `1px solid ${C.line}`, background: C.inset }}>
             <Flag iso={x.c} width={20} />
             <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{countryName(x.c)}</span>
             {shares && <span style={{ display: 'flex', alignItems: 'center', gap: 3, width: 76 }}>
@@ -116,7 +116,7 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
               <span aria-hidden style={{ color: C.faint, fontSize: 13 }}>%</span>
             </span>}
             <button type="button" aria-label={t('Remove {name}', { name: countryName(x.c) })} onClick={() => emit(list.filter((_, j) => j !== i))}
-              style={{ display: 'grid', placeItems: 'center', width: 28, height: 28, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
+              style={{ display: 'grid', placeItems: 'center', width: 28, height: 28, borderRadius: 'var(--r-pill)', border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
               <X size={14} aria-hidden />
             </button>
           </motion.div>
@@ -125,7 +125,7 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
 
       {!full && (
         <div style={{ position: 'relative' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 14, padding: '10px 12px' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 'var(--r-inner)', padding: '10px 12px' }}>
             <Search size={14} aria-hidden style={{ color: C.faint, flexShrink: 0 }} />
             <input ref={inputRef} id={`${idPrefix}-search`} role="combobox" aria-expanded={open && matches.length > 0}
               aria-controls={`${idPrefix}-list`} aria-autocomplete="list" autoComplete="off"
@@ -144,11 +144,11 @@ export function CountriesInput({ value, onChange, idPrefix, shares = true }: { v
           </span>
           {open && matches.length > 0 && (
             <ul id={`${idPrefix}-list`} role="listbox" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', margin: 0, padding: 4, listStyle: 'none',
-              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
+              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 'var(--r-inner)', boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
               {matches.map((c, i) => (
                 <li key={c.code} role="option" aria-selected={i === active}
                   onMouseDown={e => { e.preventDefault(); add(c.code); }} onMouseEnter={() => setActive(i)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 14,
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 'var(--r-inner)', cursor: 'pointer', fontSize: 14,
                     color: C.text, background: i === active ? 'var(--lt-wash-hi, rgba(255,255,255,0.06))' : 'transparent' }}>
                   <Flag iso={c.code} width={18} />{c.name}
                 </li>
@@ -184,10 +184,10 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
       {value.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {value.map(v => (
-            <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 6px 5px 12px', borderRadius: 999, border: `1px solid ${C.lineHi}`, background: C.inset, color: C.text, fontSize: 13.5 }}>
+            <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 6px 5px 12px', borderRadius: 'var(--r-pill)', border: `1px solid ${C.lineHi}`, background: C.inset, color: C.text, fontSize: 13.5 }}>
               {v}
               <button type="button" aria-label={t('Remove {name}', { name: v })} onClick={() => onChange(value.filter(x => x !== v))}
-                style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, borderRadius: 99, border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
+                style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, borderRadius: 'var(--r-pill)', border: 'none', background: 'transparent', color: C.faint, cursor: 'pointer' }}>
                 <X size={13} aria-hidden />
               </button>
             </span>
@@ -196,7 +196,7 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
       )}
       {!full && (
         <div style={{ position: 'relative' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 14, padding: '10px 12px' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.inset, border: `1px solid ${open ? C.lineHi : C.line}`, borderRadius: 'var(--r-inner)', padding: '10px 12px' }}>
             <Search size={14} aria-hidden style={{ color: C.faint, flexShrink: 0 }} />
             <input id={`${idPrefix}-search`} role="combobox" aria-expanded={open && matches.length > 0} aria-controls={`${idPrefix}-list`} aria-autocomplete="list" autoComplete="off"
               placeholder={value.length ? t('Add another language') : t('Search languages')} value={query}
@@ -212,11 +212,11 @@ export function LanguagesInput({ value, onChange, idPrefix, max = 12 }: { value:
           </span>
           {open && matches.length > 0 && (
             <ul id={`${idPrefix}-list`} role="listbox" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', margin: 0, padding: 4, listStyle: 'none',
-              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 14, boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
+              background: 'var(--surface-card)', border: `1px solid ${C.lineHi}`, borderRadius: 'var(--r-inner)', boxShadow: 'var(--lt-shadow-pop, 0 16px 40px rgba(0,0,0,0.5))', maxHeight: 280, overflowY: 'auto' }}>
               {matches.map((l, i) => (
                 <li key={l.name} role="option" aria-selected={i === active}
                   onMouseDown={e => { e.preventDefault(); add(l.name); }} onMouseEnter={() => setActive(i)}
-                  style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 14,
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 10px', borderRadius: 'var(--r-inner)', cursor: 'pointer', fontSize: 14,
                     color: C.text, background: i === active ? 'var(--lt-wash-hi, rgba(255,255,255,0.06))' : 'transparent' }}>
                   <span>{l.name}</span>{l.native && <span style={{ color: C.faint }}>{l.native}</span>}
                 </li>

@@ -278,7 +278,7 @@ export default function Roster({ user }: Props) {
           disabled={loading}
           aria-label={t('Reload the roster')}
           style={{
-            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 12,
+            background: F.raised, border: `1px solid ${F.line}`, borderRadius: 'var(--r-inner)',
             padding: '9px 11px', cursor: loading ? 'wait' : 'pointer', flexShrink: 0,
           }}
         >
@@ -309,7 +309,7 @@ export default function Roster({ user }: Props) {
       {/* Find somebody */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S[3], marginBottom: S[5] }}>
         {/* Plain English → filters. The AI picks filters; the page applies them, visibly. */}
-        <div style={{ borderRadius: 16, border: `1px solid ${F.line}`, background: F.surface, padding: 12 }}>
+        <div style={{ borderRadius: 'var(--r-inner)', border: `1px solid ${F.line}`, background: F.surface, padding: 12 }}>
           <form
             onSubmit={e => { e.preventDefault(); void aiSearch(); }}
             style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}
@@ -332,7 +332,7 @@ export default function Roster({ user }: Props) {
                 type="submit"
                 disabled={aiBusy || aiQuery.trim().length < 3}
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 16px', borderRadius: 999,
+                  display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-pill)',
                   border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
                   fontSize: 13.5, fontWeight: 700, cursor: aiBusy ? 'wait' : 'pointer', fontFamily: 'inherit', flexShrink: 0,
                 }}

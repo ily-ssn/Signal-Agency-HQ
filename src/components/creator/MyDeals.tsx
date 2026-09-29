@@ -345,7 +345,7 @@ function AskCampaign({ brief, onNavigate }: {
 
   return (
     <section aria-label={t('Ask about this campaign')} style={{
-      borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 14,
+      borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 14,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <AiBadge />

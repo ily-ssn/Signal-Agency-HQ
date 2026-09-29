@@ -91,7 +91,7 @@ function CustomTooltip({ active, payload, label }: any) {
       style={{
         background: 'var(--bg-elevated)',
         border: '1px solid var(--border-hi)',
-        borderRadius: 10,
+        borderRadius: 'var(--r-inner)',
         padding: '8px 14px',
       }}
     >
@@ -171,7 +171,7 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
         style={{
           width: 32,
           height: 32,
-          borderRadius: 9,
+          borderRadius: 'var(--r-inner)',
           background: accent ? 'var(--accent-dim)' : 'var(--bg-elevated)',
           border: '1px solid var(--border)',
           display: 'flex',

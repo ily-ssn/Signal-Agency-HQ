@@ -298,7 +298,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
             <div
               role={expectation?.overdue ? 'status' : undefined}
               style={{
-                padding: '14px 16px', borderRadius: 12,
+                padding: '14px 16px', borderRadius: 'var(--r-inner)',
                 background: 'var(--surface-card)',
                 border: `1px solid ${expectation?.overdue ? 'var(--border)' : 'rgba(207,247,35,0.2)'}`,
               }}
@@ -318,7 +318,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
             </div>
 
             <div style={{
-              padding: '14px 16px', borderRadius: 12,
+              padding: '14px 16px', borderRadius: 'var(--r-inner)',
               background: 'var(--surface-card)', border: '1px solid var(--border)',
             }}>
               <p style={{
@@ -374,7 +374,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
                 key={i}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12,
-                  padding: '12px 16px', borderRadius: 12,
+                  padding: '12px 16px', borderRadius: 'var(--r-inner)',
                   background: step.active ? 'rgba(207,247,35,0.08)' : 'rgba(255,255,255,0.03)',
                   border: `1px solid ${step.active ? 'rgba(207,247,35,0.2)' : 'rgba(255,255,255,0.06)'}`,
                 }}
@@ -407,7 +407,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
           style={{
-            padding: '16px 20px', borderRadius: 14,
+            padding: '16px 20px', borderRadius: 'var(--r-inner)',
             background: 'rgba(255,255,255,0.03)',
             border: '1px solid rgba(255,255,255,0.08)',
             marginBottom: 28,
@@ -433,7 +433,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
               disabled={reapplying}
               style={{
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                minHeight: 44, padding: '0 22px', borderRadius: 12,
+                minHeight: 44, padding: '0 22px', borderRadius: 'var(--r-inner)',
                 background: 'var(--accent)', color: 'var(--on-accent)',
                 border: 'none', cursor: reapplying ? 'not-allowed' : 'pointer',
                 fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
@@ -461,7 +461,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 background: 'rgba(207,247,35,0.1)', border: '1px solid rgba(207,247,35,0.25)',
-                borderRadius: 10, cursor: 'pointer',
+                borderRadius: 'var(--r-inner)', cursor: 'pointer',
                 color: 'var(--accent-text)', fontSize: 13, fontWeight: 600,
                 padding: '8px 18px',
               }}

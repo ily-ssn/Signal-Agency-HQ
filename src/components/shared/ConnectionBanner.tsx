@@ -78,7 +78,7 @@ export default function ConnectionBanner() {
           style={{ position: 'fixed', top: 'calc(8px + env(safe-area-inset-top, 0px))', left: 0, right: 0, zIndex: 'var(--z-banner)',
                    display: 'flex', justifyContent: 'center', padding: '0 12px', pointerEvents: 'none' }}>
           <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10, maxWidth: 560, padding: '9px 14px',
-                        borderRadius: 14, background: '#17171c', border: '1px solid rgba(245,165,36,0.35)', color: '#f4f4f5',
+                        borderRadius: 'var(--r-inner)', background: '#17171c', border: '1px solid rgba(245,165,36,0.35)', color: '#f4f4f5',
                         fontSize: 13.5, lineHeight: 1.45, boxShadow: 'var(--lt-shadow-pop, 0 12px 32px rgba(0,0,0,0.4))' }}>
             {state === 'offline'
               ? <WifiOff size={15} aria-hidden style={{ color: '#f5a524', flexShrink: 0 }} />

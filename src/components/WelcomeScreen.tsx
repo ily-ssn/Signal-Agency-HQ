@@ -49,8 +49,8 @@ function initials(name: string): string {
 
 function Face({ src, name, size }: { src?: string | null; name: string; size: number }) {
   return src
-    ? <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 999, objectFit: 'cover', display: 'block', border: '3px solid var(--surface-card)' }} />
-    : <span aria-hidden style={{ width: size, height: size, borderRadius: 999, display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: size * 0.34, border: '3px solid var(--surface-card)' }}>{initials(name)}</span>;
+    ? <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 'var(--r-pill)', objectFit: 'cover', display: 'block', border: '3px solid var(--surface-card)' }} />
+    : <span aria-hidden style={{ width: size, height: size, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: size * 0.34, border: '3px solid var(--surface-card)' }}>{initials(name)}</span>;
 }
 
 /** Which kit questions this creator still needs — only those are asked. */
@@ -64,7 +64,7 @@ export function kitQuestions(u: Profile): Step[] {
 
 const btn = (primary: boolean): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, padding: '0 22px',
-  borderRadius: 999, border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer', fontFamily: 'inherit',
+  borderRadius: 'var(--r-pill)', border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer', fontFamily: 'inherit',
   fontSize: 15, fontWeight: 800, background: primary ? 'var(--accent)' : 'transparent',
   color: primary ? 'var(--on-accent)' : 'var(--text-primary)',
 });
@@ -175,7 +175,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                     : t('Your application was approved — you’re on the roster. Anything you need, message us in Support and your manager will pick it up.')}
                 </p>
                 {kitUrl && (
-                  <div style={{ marginTop: 22, padding: 16, borderRadius: 16, background: 'var(--surface-card)', border: '1px solid var(--border)' }}>
+                  <div style={{ marginTop: 22, padding: 16, borderRadius: 'var(--r-inner)', background: 'var(--surface-card)', border: '1px solid var(--border)' }}>
                     <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t('Your media kit is live')}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
                       <code style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14, color: 'var(--text-primary)' }}>{kitUrl.replace(/^https?:\/\//, '')}</code>
@@ -230,7 +230,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                 <p style={lead}>{t('Two or three lines, in your own words — what you make and who watches. This is the bio on your kit.')}</p>
                 <textarea value={bio} onChange={e => setBio(e.target.value)} maxLength={300} rows={4} aria-label={t('Your bio')}
                   placeholder={t('e.g. Honest skincare for sensitive skin, filmed in my bathroom in Leeds. Mostly women 18–34.')}
-                  style={{ width: '100%', boxSizing: 'border-box', marginTop: 20, padding: 14, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface-card)', color: 'var(--text-primary)', fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' }} />
+                  style={{ width: '100%', boxSizing: 'border-box', marginTop: 20, padding: 14, borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--surface-card)', color: 'var(--text-primary)', fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical' }} />
                 <div style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'right' }}>{bio.length}/300</div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
                   <button type="button" style={btn(true)} disabled={busy || bio.trim().length < 10}
@@ -247,7 +247,7 @@ export default function WelcomeScreen({ user, onDismiss }: Props) {
                 <div role="group" aria-label={t('Your main category')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
                   {NICHES.map(n => (
                     <button key={n} type="button" aria-pressed={niche === n} onClick={() => setNiche(n)}
-                      style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                      style={{ minHeight: 40, padding: '0 14px', borderRadius: 'var(--r-pill)', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer',
                                border: `1px solid ${niche === n ? 'var(--accent)' : 'var(--border)'}`,
                                background: niche === n ? 'var(--accent)' : 'transparent', color: niche === n ? 'var(--on-accent)' : 'var(--text-secondary)' }}>
                       {t(n)}

@@ -115,7 +115,7 @@ export default function PullToRefresh({ scrollRef, onRefresh, children }: Props)
         style={{
           position: 'absolute', top: 8, left: '50%', x: '-50%', y: spinnerY, zIndex: 5,
           opacity: spinnerOpacity, scale: spinnerScale, pointerEvents: 'none',
-          width: 36, height: 36, borderRadius: 999,
+          width: 36, height: 36, borderRadius: 'var(--r-pill)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           boxShadow: 'var(--lt-shadow-pop, 0 6px 18px rgba(0,0,0,0.3))',

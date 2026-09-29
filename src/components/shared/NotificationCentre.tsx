@@ -163,7 +163,7 @@ function NotificationRow({
             <span style={{
               fontSize: 9, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase',
               color: 'var(--danger)', background: 'rgba(240,68,56,0.12)',
-              border: '1px solid rgba(240,68,56,0.22)', borderRadius: 99,
+              border: '1px solid rgba(240,68,56,0.22)', borderRadius: 'var(--r-pill)',
               padding: '1px 7px', flexShrink: 0,
             }}>
               {t('URGENT')}
@@ -215,7 +215,7 @@ function NotificationRow({
               onNavigate?.(notification.action_page, target);
             }}
             style={{
-              marginTop: 7, padding: '3px 12px', borderRadius: 99,
+              marginTop: 7, padding: '3px 12px', borderRadius: 'var(--r-pill)',
               fontSize: 12, fontWeight: 600,
               background: 'var(--accent-dim)', color: 'var(--accent-text)',
               border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.28))', cursor: 'pointer',
@@ -241,7 +241,7 @@ function NotificationRow({
           onClick={(e) => { e.stopPropagation(); onDismiss(id); }}
           style={{
             background: 'none', border: 'none', cursor: 'pointer',
-            padding: 4, borderRadius: 6, color: 'var(--text-faint)',
+            padding: 4, borderRadius: 'var(--r-inner)', color: 'var(--text-faint)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; (e.currentTarget as HTMLButtonElement).style.background = 'var(--bg-elevated)'; }}
@@ -459,7 +459,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             disabled={!hasAny}
             style={{
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
-              borderRadius: 999, minHeight: 36, padding: '0 14px', fontSize: 13, fontWeight: 600,
+              borderRadius: 'var(--r-pill)', minHeight: 36, padding: '0 14px', fontSize: 13, fontWeight: 600,
               color: !hasAny ? 'var(--text-faint)' : 'var(--text-secondary)',
               cursor: !hasAny ? 'default' : 'pointer',
             }}
@@ -486,7 +486,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               key={tab.id}
               onClick={() => { setActiveTab(tab.id); setUnreadOnly(false); setVisibleCount(20); }}
               style={{
-                height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
+                height: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: isActive ? 'var(--accent)' : 'var(--bg-surface)',
                 color: isActive ? 'var(--on-accent)' : 'var(--text-secondary)',
                 border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
@@ -498,7 +498,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               {t(tab.label)}
               {tab.count > 0 && (
                 <span style={{
-                  fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
+                  fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--r-pill)',
                   background: isActive ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
                   color: isActive ? 'var(--on-accent)' : 'var(--text-faint)',
                 }}>
@@ -512,7 +512,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
         <button
           onClick={() => { setUnreadOnly(!unreadOnly); setActiveTab('all'); setVisibleCount(20); }}
           style={{
-            height: 34, padding: '0 14px', borderRadius: 99, cursor: 'pointer',
+            height: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
             background: unreadOnly ? 'var(--accent)' : 'var(--bg-surface)',
             color: unreadOnly ? 'var(--on-accent)' : 'var(--text-secondary)',
             border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
@@ -523,7 +523,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
           {t('Unread')}
           {unreadCount > 0 && (
             <span style={{
-              fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
+              fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--r-pill)',
               background: unreadOnly ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
               color: unreadOnly ? 'var(--on-accent)' : 'var(--text-faint)',
             }}>
@@ -559,7 +559,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 <div style={{
                   background: 'var(--bg-surface)',
                   border: '1px solid var(--border)',
-                  borderRadius: 16,
+                  borderRadius: 'var(--r-inner)',
                   overflow: 'hidden',
                 }}>
                   <AnimatePresence mode="popLayout">
@@ -596,7 +596,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 gap: 6,
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--border)',
-                borderRadius: 8,
+                borderRadius: 'var(--r-inner)',
                 padding: '9px 20px',
                 fontSize: 13,
                 fontWeight: 500,

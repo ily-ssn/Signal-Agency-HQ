@@ -448,7 +448,7 @@ export default function SupportInbox({ user }: Props) {
                     disabled={suggesting || messages.length === 0}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px',
-                      borderRadius: 999, border: '1px solid var(--accent)', background: 'transparent',
+                      borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)', background: 'transparent',
                       color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
                       cursor: suggesting || messages.length === 0 ? 'not-allowed' : 'pointer',
                     }}

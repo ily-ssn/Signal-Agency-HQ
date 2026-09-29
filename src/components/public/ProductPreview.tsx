@@ -218,7 +218,7 @@ export function OpportunityPreview({ tone = 'ink' }: { tone?: 'ink' | 'paper' })
                 letterSpacing: '0.12em',
                 textTransform: 'uppercase',
                 padding: '5px 10px',
-                borderRadius: 999,
+                borderRadius: 'var(--r-pill)',
                 whiteSpace: 'nowrap',
                 border: `1px solid ${onInk ? 'var(--pub-ink-line)' : 'var(--pub-paper-line)'}`,
                 color: onInk ? 'var(--pub-on-ink-mute)' : 'var(--pub-on-paper-mute)',

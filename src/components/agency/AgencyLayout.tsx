@@ -160,7 +160,7 @@ function AirtableTag() {
   return (
     <span title={t('This page reads and writes the Airtable CRM')} style={{
       fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase',
-      padding: '2px 7px', borderRadius: 999, border: '1px solid var(--border-hi)', color: 'var(--text-secondary)',
+      padding: '2px 7px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border-hi)', color: 'var(--text-secondary)',
     }}>
       Airtable
     </span>
@@ -179,7 +179,7 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
       title={badge.late ? t('Something here has waited too long') : undefined}
       style={{
         background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#0a0a0a',
-        borderRadius: 999, fontSize: 9, fontWeight: 800,
+        borderRadius: 'var(--r-pill)', fontSize: 9, fontWeight: 800,
         padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
       }}
     >
@@ -513,7 +513,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           position: 'absolute', top: 0, insetInlineStart: 0, zIndex: 45,
           boxShadow: navPeek ? '0 24px 60px rgba(0,0,0,0.35)' : undefined,
           width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
-          margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 20,
+          margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 'var(--r-card)',
           background: darkMode ? 'var(--bg-base)' : 'var(--bg-surface)', border: '1px solid var(--border)',
           overflow: 'hidden',
         }}
@@ -589,7 +589,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
                     {!collapsed && <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>}
                     {!collapsed && <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>}
-                    {collapsed && badges[item.id] && <span aria-hidden style={{ position: 'absolute', top: 8, right: 14, width: 7, height: 7, borderRadius: 99, background: 'var(--accent)', zIndex: 1 }} />}
+                    {collapsed && badges[item.id] && <span aria-hidden style={{ position: 'absolute', top: 8, right: 14, width: 7, height: 7, borderRadius: 'var(--r-pill)', background: 'var(--accent)', zIndex: 1 }} />}
                   </button>
                 );
               })}
@@ -807,7 +807,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     transition={reduceMotion ? INSTANT : SPRING}
                     style={{
                       position: 'absolute', right: 0, top: 48, width: 380,
-                      borderRadius: 20, overflow: 'hidden',
+                      borderRadius: 'var(--r-card)', overflow: 'hidden',
                       // SOLID. --bg-elevated is a translucent tint, so the page
                       // behind read straight through the list.
                       background: 'var(--surface-card)',
@@ -823,7 +823,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Notifications')}</span>
                         {unreadCount > 0 && (
-                          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--accent)', color: 'var(--on-accent)' }}>
                             {unreadCount}
                           </span>
                         )}
@@ -865,7 +865,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                           content: 'var(--accent)',
                           training: 'var(--warning)',
                           growth: 'var(--accent)',
-                          negotiation: '#f97316',
+                          negotiation: 'var(--warning)',
                           warning: 'var(--danger)',
                           success: 'var(--success)',
                           info: 'var(--text-secondary)',
@@ -894,7 +894,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                               const tint = GRADS[n.type] ?? GRADS.info;
                               return (
                                 <div aria-hidden style={{
-                                  width: 38, height: 38, borderRadius: 12, flexShrink: 0,
+                                  width: 38, height: 38, borderRadius: 'var(--r-inner)', flexShrink: 0,
                                   background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint === 'var(--accent)' ? 'var(--accent-text)' : tint,
                                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}>
@@ -1052,7 +1052,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    borderRadius: 14,
+                    borderRadius: 'var(--r-inner)',
                     background: 'var(--accent-dim)',
                     border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
                   }}
@@ -1253,7 +1253,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                         className="ios-row pressable w-full text-left"
                         style={{
                           background: isActive ? 'var(--accent-dim)' : 'transparent',
-                          borderRadius: 12,
+                          borderRadius: 'var(--r-inner)',
                         }}
                       >
                         <div
@@ -1295,7 +1295,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           <button
             onClick={() => { setNavSheetOpen(false); setFeedbackOpen(true); }}
             className="ios-row pressable w-full"
-            style={{ borderRadius: 12 }}
+            style={{ borderRadius: 'var(--r-inner)' }}
           >
             <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'var(--bg-elevated)' }}>
               <MessageSquarePlus size={16} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
@@ -1305,7 +1305,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           <button
             onClick={() => { setNavSheetOpen(false); onLogout(); }}
             className="ios-row pressable w-full"
-            style={{ borderRadius: 12 }}
+            style={{ borderRadius: 'var(--r-inner)' }}
           >
             <div
               className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"

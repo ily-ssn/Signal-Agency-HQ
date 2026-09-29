@@ -102,7 +102,7 @@ function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
   }
 
   const btn: React.CSSProperties = {
-    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999,
+    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)',
     border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
     fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   };
@@ -117,7 +117,7 @@ function PayoutUpdateDraft({ row }: { row: PayoutWithCreator }) {
 
   return (
     <section aria-label={t('Draft update to {name}', { name: row.creator_name })} style={{
-      flex: '1 1 100%', marginTop: 'var(--s-2)', borderRadius: 16, border: '1px solid var(--border)',
+      flex: '1 1 100%', marginTop: 'var(--s-2)', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)',
       background: 'var(--bg-surface)', padding: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

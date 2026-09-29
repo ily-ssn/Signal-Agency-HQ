@@ -22,7 +22,7 @@ export function linkedinHandle(input: string): string {
 }
 
 const input: CSSProperties = {
-  width: '100%', minHeight: 44, padding: '0 14px', borderRadius: 12, border: '1px solid var(--border)',
+  width: '100%', minHeight: 44, padding: '0 14px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)',
   background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 14.5, fontFamily: 'inherit', boxSizing: 'border-box',
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' };
@@ -89,26 +89,26 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
       <input ref={bannerFile} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={e => { void upload('banner', e.target.files?.[0]); e.target.value = ''; }} />
 
       {/* ── The card, live ── */}
-      <section aria-label={t('Preview')} style={{ borderRadius: 22, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-card)' }}>
+      <section aria-label={t('Preview')} style={{ borderRadius: 'var(--r-card)', overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-card)' }}>
         <div style={{ position: 'relative', height: 150, background: banner ? `center / cover no-repeat url(${JSON.stringify(banner)})` : 'var(--accent)' }}>
           <button type="button" onClick={() => bannerFile.current?.click()} disabled={busy !== null}
             style={{ position: 'absolute', right: 12, bottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px',
-                     borderRadius: 999, border: 'none', background: 'rgba(10,10,10,0.7)', color: '#f7f7f5', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                     borderRadius: 'var(--r-pill)', border: 'none', background: 'rgba(10,10,10,0.7)', color: '#f7f7f5', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             {busy === 'banner' ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {banner ? t('Change banner') : t('Add a banner')}
           </button>
         </div>
         <div style={{ padding: '0 22px 22px', marginTop: -44 }}>
           <button type="button" onClick={() => avatarFile.current?.click()} disabled={busy !== null} aria-label={avatar ? t('Change photo') : t('Add a photo')}
-            style={{ position: 'relative', width: 88, height: 88, borderRadius: 999, border: '4px solid var(--surface-card)', padding: 0, cursor: 'pointer',
+            style={{ position: 'relative', width: 88, height: 88, borderRadius: 'var(--r-pill)', border: '4px solid var(--surface-card)', padding: 0, cursor: 'pointer',
                      background: 'var(--bg-elevated)', overflow: 'hidden', display: 'grid', placeItems: 'center', color: 'var(--text-primary)', fontSize: 26, fontWeight: 800 }}>
             {avatar ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials(f.full_name || user.email || '?')}
-            <span aria-hidden style={{ position: 'absolute', right: 2, bottom: 2, width: 26, height: 26, borderRadius: 999, background: 'var(--accent)', color: 'var(--on-accent)', display: 'grid', placeItems: 'center' }}>
+            <span aria-hidden style={{ position: 'absolute', right: 2, bottom: 2, width: 26, height: 26, borderRadius: 'var(--r-pill)', background: 'var(--accent)', color: 'var(--on-accent)', display: 'grid', placeItems: 'center' }}>
               {busy === 'avatar' ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />}
             </span>
           </button>
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}>{f.full_name || t('Your name')}</span>
-            <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 999, background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
+            <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '3px 8px', borderRadius: 'var(--r-pill)', background: 'var(--accent-dim)', color: 'var(--accent-text)' }}>
               {f.title.trim() || t('Manager')}
             </span>
           </div>
@@ -121,7 +121,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
       </section>
 
       {/* ── The fields ── */}
-      <section style={{ display: 'grid', gap: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 20 }}>
+      <section style={{ display: 'grid', gap: 14, background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-card)', padding: 20 }}>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Name')}</span>
           <input style={input} value={f.full_name} maxLength={120} autoComplete="name" onChange={e => setF({ ...f, full_name: e.target.value })} /></label>
         <label style={{ display: 'grid', gap: 6 }}><span style={label}>{t('Title creators see')}</span>
@@ -139,7 +139,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
         {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13.5 }}>{error}</p>}
         <div>
           <button type="button" onClick={() => void save()} disabled={busy !== null}
-            style={{ minHeight: 44, padding: '0 20px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {busy === 'save' ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {t('Save profile')}
           </button>
         </div>

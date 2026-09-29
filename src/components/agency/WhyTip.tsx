@@ -51,7 +51,7 @@ export default function WhyTip({ topic }: { topic: keyof typeof WHY | string }) 
       </button>
       {open && (
         <span role="dialog" aria-label={t(why.title)}
-          style={{ position: 'absolute', zIndex: 'var(--z-popover)', top: '100%', left: 0, marginTop: 6, width: 'min(320px, 80vw)', padding: 14, borderRadius: 14,
+          style={{ position: 'absolute', zIndex: 'var(--z-popover)', top: '100%', left: 0, marginTop: 6, width: 'min(320px, 80vw)', padding: 14, borderRadius: 'var(--r-inner)',
                    background: 'var(--surface-card)', border: '1px solid var(--border-hi)', boxShadow: 'var(--lt-shadow-pop, 0 12px 32px rgba(0,0,0,0.35))', textAlign: 'left' }}>
           <span style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>{t(why.title)}</span>
           <span style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t(why.text)}</span>

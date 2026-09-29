@@ -33,15 +33,15 @@ export default function MoreSheet({ open, onClose, items, active, onPick, footer
                 return (
                   <button key={it.id} type="button" onClick={() => { onPick(it.id); onClose(); }} aria-current={on ? 'page' : undefined}
                     style={{
-                      position: 'relative', display: 'grid', justifyItems: 'center', gap: 8, padding: '14px 6px 12px', borderRadius: 18, cursor: 'pointer',
+                      position: 'relative', display: 'grid', justifyItems: 'center', gap: 8, padding: '14px 6px 12px', borderRadius: 'var(--r-card)', cursor: 'pointer',
                       border: `1px solid ${on ? 'var(--lt-accent-line, rgba(207,247,35,0.3))' : 'var(--border)'}`,
                       background: on ? 'var(--accent-dim)' : 'var(--bg-surface)', fontFamily: 'inherit',
                     }}>
-                    <span aria-hidden style={{ width: 40, height: 40, borderRadius: 999, display: 'grid', placeItems: 'center', background: 'var(--bg-elevated)' }}>
+                    <span aria-hidden style={{ width: 40, height: 40, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center', background: 'var(--bg-elevated)' }}>
                       <Icon size={19} strokeWidth={1.9} style={{ color: on ? 'var(--accent-text)' : 'var(--text-primary)' }} />
                     </span>
                     <span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.2, textAlign: 'center', color: on ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{t(it.label)}</span>
-                    {it.badge && <span aria-label={t('New')} style={{ position: 'absolute', top: 10, insetInlineEnd: 12, width: 8, height: 8, borderRadius: 99, background: 'var(--accent)' }} />}
+                    {it.badge && <span aria-label={t('New')} style={{ position: 'absolute', top: 10, insetInlineEnd: 12, width: 8, height: 8, borderRadius: 'var(--r-pill)', background: 'var(--accent)' }} />}
                   </button>
                 );
               })}
@@ -58,7 +58,7 @@ export default function MoreSheet({ open, onClose, items, active, onPick, footer
 export function MoreTab({ active, onClick, icon: Icon }: { active: boolean; onClick: () => void; icon: React.ElementType }) {
   return (
     <button type="button" onClick={onClick} className="tab-bar-item" aria-haspopup="dialog" aria-label={t('More pages')}>
-      {active && <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 14, background: 'var(--accent-dim)', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))' }} />}
+      {active && <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r-inner)', background: 'var(--accent-dim)', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))' }} />}
       <Icon size={20} strokeWidth={active ? 2.2 : 1.6} style={{ position: 'relative', zIndex: 1, color: active ? 'var(--accent-text)' : 'var(--text-faint)', opacity: active ? 1 : 0.65 }} />
       <span style={{ position: 'relative', zIndex: 1, fontSize: 10, lineHeight: 1, fontWeight: active ? 700 : 500, color: active ? 'var(--accent-text)' : 'var(--text-faint)', opacity: active ? 1 : 0.65 }}>{t('More')}</span>
     </button>

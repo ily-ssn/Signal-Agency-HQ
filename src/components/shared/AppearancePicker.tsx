@@ -28,7 +28,7 @@ export default function AppearancePicker({ user, onSaved }: { user: Profile; onS
   }
 
   return (
-    <section aria-label={t('Language & display')} style={{ borderRadius: 20, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 20, display: 'grid', gap: 18 }}>
+    <section aria-label={t('Language & display')} style={{ borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 20, display: 'grid', gap: 18 }}>
       <div>
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Language & display')}</h2>
         <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
@@ -46,7 +46,7 @@ export default function AppearancePicker({ user, onSaved }: { user: Profile; onS
             return (
               <button key={f.id} type="button" role="radio" aria-checked={on} onClick={() => void pickFont(f.id)}
                 style={{
-                  display: 'grid', gap: 4, textAlign: 'start', padding: '12px 14px', borderRadius: 14, cursor: 'pointer',
+                  display: 'grid', gap: 4, textAlign: 'start', padding: '12px 14px', borderRadius: 'var(--r-inner)', cursor: 'pointer',
                   border: on ? '2px solid var(--accent-text)' : '1px solid var(--border)', background: 'var(--bg-surface)',
                   color: 'var(--text-primary)', fontFamily: f.stack,
                 }}>

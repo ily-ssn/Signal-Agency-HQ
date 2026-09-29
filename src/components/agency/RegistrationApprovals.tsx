@@ -167,7 +167,7 @@ export default function RegistrationApprovals({ user }: Props) {
           whileTap={{ scale: 0.93 }}
           onClick={() => { void load(); }}
           disabled={loading}
-          style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}
+          style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-inner)', padding: '8px 10px', cursor: 'pointer' }}
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} style={{ color: 'var(--text-faint)' }} />
         </motion.button>
@@ -185,7 +185,7 @@ export default function RegistrationApprovals({ user }: Props) {
           animate={{ opacity: 1, y: 0 }}
           style={{
             display: 'flex', alignItems: 'flex-start', gap: 10,
-            padding: '12px 14px', marginBottom: 16, borderRadius: 12,
+            padding: '12px 14px', marginBottom: 16, borderRadius: 'var(--r-inner)',
             background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.22)',
           }}
         >
@@ -234,7 +234,7 @@ export default function RegistrationApprovals({ user }: Props) {
             whileTap={{ scale: 0.95 }}
             onClick={() => setFilter(tab.key)}
             style={{
-              padding: '6px 14px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+              padding: '6px 14px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
               background: filter === tab.key ? 'var(--accent)' : 'var(--bg-surface)',
               color: filter === tab.key ? 'var(--on-accent)' : 'var(--text-secondary)',
               border: `1px solid ${filter === tab.key ? 'var(--accent)' : 'var(--border)'}`,
@@ -246,7 +246,7 @@ export default function RegistrationApprovals({ user }: Props) {
             {tab.count !== undefined && tab.count > 0 && (
               <span style={{
                 background: filter === tab.key ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.25))' : 'var(--accent)',
-                color: 'var(--on-accent)', borderRadius: 999, fontSize: 10, fontWeight: 800,
+                color: 'var(--on-accent)', borderRadius: 'var(--r-pill)', fontSize: 10, fontWeight: 800,
                 padding: '1px 6px',
               }}>
                 {tab.count}
@@ -302,7 +302,7 @@ export default function RegistrationApprovals({ user }: Props) {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 28, delay: i * 0.05 }}
                 style={{
-                  borderRadius: 16,
+                  borderRadius: 'var(--r-inner)',
                   background: 'var(--bg-surface)',
                   border: '1px solid var(--border)',
                   overflow: 'hidden',
@@ -454,7 +454,7 @@ export default function RegistrationApprovals({ user }: Props) {
                 width: 'min(90vw, 440px)', zIndex: 'var(--z-dialog)',
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-hi)',
-                borderRadius: 20, padding: 24,
+                borderRadius: 'var(--r-card)', padding: 24,
               }}
             >
               <div className="syne font-black text-base mb-2" style={{ color: 'var(--text-primary)' }}>{t('Reject registration?')}</div>

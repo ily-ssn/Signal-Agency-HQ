@@ -74,7 +74,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
             initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             style={{ width: '100%', maxWidth: 480, margin: 'auto', background: 'var(--surface-card)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.12))',
-                     borderRadius: 24, padding: 24, display: 'grid', gap: 16, boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.5))', color: 'var(--lt-text, #f4f4f5)' }}>
+                     borderRadius: 'var(--r-card)', padding: 24, display: 'grid', gap: 16, boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.5))', color: 'var(--lt-text, #f4f4f5)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <div>
                 <h2 id="feedback-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{t('Send feedback')}</h2>
@@ -89,7 +89,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
             <div role="radiogroup" aria-label={t('What kind of feedback')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {CATEGORIES.map(c => (
                 <button key={c} role="radio" aria-checked={category === c} onClick={() => setCategory(c)}
-                  style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
+                  style={{ minHeight: 36, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
                            border: `1px solid ${category === c ? 'var(--lt-focus, #cff723)' : 'var(--lt-line-hi, rgba(255,255,255,0.12))'}`,
                            background: category === c ? 'var(--accent-dim)' : 'transparent', color: category === c ? 'var(--lt-text, #f4f4f5)' : 'var(--lt-text-dim, rgba(244,244,245,0.6))' }}>
                   {t(c)}
@@ -100,15 +100,15 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--lt-text-faint, rgba(244,244,245,0.5))' }}>{t('What happened?')}</span>
               <textarea ref={areaRef} value={text} onChange={e => { setText(e.target.value); setError(''); }} maxLength={4000} rows={5}
                 placeholder={category === 'Bug' ? t('What were you trying to do, and what happened instead?') : t('Tell us in your own words.')}
-                style={{ background: 'var(--surface-inset)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.1))', borderRadius: 14, padding: '10px 12px', color: 'var(--lt-text, #f4f4f5)',
+                style={{ background: 'var(--surface-inset)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.1))', borderRadius: 'var(--r-inner)', padding: '10px 12px', color: 'var(--lt-text, #f4f4f5)',
                          fontSize: 15, fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
             </label>
             <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lt-text-faint, rgba(244,244,245,0.4))' }}>{t('We attach the page you’re on and your device type — nothing else.')}</p>
             {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--lt-danger, #f0685e)' }}>{error}</p>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button onClick={onClose} style={{ minHeight: 42, padding: '0 16px', borderRadius: 999, border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.12))', background: 'transparent', color: 'var(--lt-text, #f4f4f5)', fontFamily: 'inherit', fontWeight: 600, cursor: 'pointer' }}>{t('Cancel')}</button>
+              <button onClick={onClose} style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.12))', background: 'transparent', color: 'var(--lt-text, #f4f4f5)', fontFamily: 'inherit', fontWeight: 600, cursor: 'pointer' }}>{t('Cancel')}</button>
               <button onClick={send} disabled={busy}
-                style={{ minHeight: 42, padding: '0 18px', borderRadius: 999, border: 'none', background: '#cff723', color: '#0a0a0a', fontFamily: 'inherit', fontWeight: 700, cursor: busy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontWeight: 700, cursor: busy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 {busy && <Loader2 size={14} className="animate-spin" aria-hidden />}
                 {busy ? t('Sending') : t('Send feedback')}
               </button>

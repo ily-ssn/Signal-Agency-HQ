@@ -416,7 +416,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
           margin: '10px 0 10px 10px',
           height: 'calc(100vh - 20px)',
-          borderRadius: 20,
+          borderRadius: 'var(--r-card)',
           background: sidebarBg,
           border: `1px solid ${sidebarBorder}`,
           overflow: 'hidden',
@@ -745,7 +745,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       transition={reduceMotion ? INSTANT : SPRING}
                       style={{
                         position: 'absolute', right: 0, top: 48, width: 380,
-                        borderRadius: 20, overflow: 'hidden',
+                        borderRadius: 'var(--r-card)', overflow: 'hidden',
                         background: 'var(--surface-card)', // solid: the tint let the page read through
                         border: '1px solid var(--border-hi)',
                         backdropFilter: 'blur(24px)',
@@ -759,7 +759,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Notifications')}</span>
                           {unreadCount > 0 && (
-                            <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)' }}>
+                            <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--accent)', color: 'var(--on-accent)' }}>
                               {unreadCount}
                             </span>
                           )}
@@ -801,7 +801,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                             content: 'var(--accent)',
                             training: 'var(--warning)',
                             growth: 'var(--accent)',
-                            negotiation: '#f97316',
+                            negotiation: 'var(--warning)',
                             warning: 'var(--danger)',
                             success: 'var(--success)',
                             info: 'var(--text-secondary)',
@@ -962,7 +962,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    borderRadius: 14,
+                    borderRadius: 'var(--r-inner)',
                     background: 'var(--accent-dim)',
                     border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
                   }}

@@ -83,7 +83,7 @@ export function TypingNote({ text }: { text: string | null }) {
           <span aria-hidden style={{ display: 'inline-flex', gap: 3 }}>
             {[0, 1, 2].map(i => (
               <motion.span key={i}
-                style={{ width: 4, height: 4, borderRadius: 99, background: 'var(--text-faint)', display: 'block' }}
+                style={{ width: 4, height: 4, borderRadius: 'var(--r-pill)', background: 'var(--text-faint)', display: 'block' }}
                 animate={reduce ? undefined : { opacity: [0.3, 1, 0.3] }}
                 transition={reduce ? undefined : { duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
               />

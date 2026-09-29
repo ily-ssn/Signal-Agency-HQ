@@ -37,7 +37,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       style={{
         width: 44,
         height: 26,
-        borderRadius: 13,
+        borderRadius: 'var(--r-inner)',
         background: on ? 'var(--success)' : 'var(--lt-track, rgba(255,255,255,0.12))',
         position: 'relative',
         transition: 'background 0.2s',
@@ -150,14 +150,14 @@ export default function PushNotificationSetup({ user }: Props) {
           >
             <div
               className="glass-card card-border"
-              style={{ borderRadius: 16, padding: '18px 18px 18px' }}
+              style={{ borderRadius: 'var(--r-inner)', padding: '18px 18px 18px' }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
                 <div
                   style={{
                     width: 42,
                     height: 42,
-                    borderRadius: 11,
+                    borderRadius: 'var(--r-inner)',
                     background: 'var(--accent-dim)',
                     display: 'flex',
                     alignItems: 'center',
@@ -180,7 +180,7 @@ export default function PushNotificationSetup({ user }: Props) {
                     style={{
                       width: '100%',
                       height: 42,
-                      borderRadius: 10,
+                      borderRadius: 'var(--r-inner)',
                       background: 'var(--accent)',
                       border: 'none',
                       cursor: 'pointer',
@@ -211,7 +211,7 @@ export default function PushNotificationSetup({ user }: Props) {
             <div
               className="glass-card"
               style={{
-                borderRadius: 14,
+                borderRadius: 'var(--r-inner)',
                 padding: '14px 16px',
                 display: 'flex',
                 alignItems: 'center',
@@ -247,7 +247,7 @@ export default function PushNotificationSetup({ user }: Props) {
                 gap: 7,
                 background: 'rgba(62,207,142,0.12)',
                 border: '1px solid rgba(62,207,142,0.25)',
-                borderRadius: 20,
+                borderRadius: 'var(--r-card)',
                 padding: '6px 13px',
               }}
             >
@@ -271,7 +271,7 @@ export default function PushNotificationSetup({ user }: Props) {
       {/* In-app notifications */}
       <div style={{ marginBottom: 28 }}>
         <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('IN-APP')}</p>
-        <div className="glass-card card-border" style={{ borderRadius: 14, overflow: 'hidden' }}>
+        <div className="glass-card card-border" style={{ borderRadius: 'var(--r-inner)', overflow: 'hidden' }}>
           {categories.map(({ key, label, Icon }, idx) => {
             const on = isCreator
               ? creatorToggles[key as CreatorKey]
@@ -303,7 +303,7 @@ export default function PushNotificationSetup({ user }: Props) {
                       style={{
                         width: 34,
                         height: 34,
-                        borderRadius: 9,
+                        borderRadius: 'var(--r-inner)',
                         background: on ? 'var(--accent-dim)' : 'var(--bg-elevated)',
                         display: 'flex',
                         alignItems: 'center',
@@ -329,7 +329,7 @@ export default function PushNotificationSetup({ user }: Props) {
       {/* Email digest */}
       <div style={{ marginBottom: 28 }}>
         <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('EMAIL')}</p>
-        <div className="glass-card card-border" style={{ borderRadius: 14, padding: '14px 16px' }}>
+        <div className="glass-card card-border" style={{ borderRadius: 'var(--r-inner)', padding: '14px 16px' }}>
           <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: '0 0 10px' }}>{t('Digest frequency')}</p>
           <div style={{ display: 'flex', gap: 8 }}>
             {(['none', 'daily', 'weekly'] as EmailFreq[]).map((freq) => (
@@ -340,7 +340,7 @@ export default function PushNotificationSetup({ user }: Props) {
                 style={{
                   flex: 1,
                   height: 38,
-                  borderRadius: 9,
+                  borderRadius: 'var(--r-inner)',
                   background: emailFreq === freq ? 'var(--accent)' : 'var(--bg-elevated)',
                   border: `1px solid ${emailFreq === freq ? 'var(--accent)' : 'var(--border)'}`,
                   cursor: 'pointer',
@@ -367,7 +367,7 @@ export default function PushNotificationSetup({ user }: Props) {
       {/* Quiet hours */}
       <div style={{ marginBottom: 28 }}>
         <p className="ios-section-header" style={{ marginBottom: 10 }}>{t('QUIET HOURS')}</p>
-        <div className="glass-card card-border" style={{ borderRadius: 14, overflow: 'hidden' }}>
+        <div className="glass-card card-border" style={{ borderRadius: 'var(--r-inner)', overflow: 'hidden' }}>
           {/* Toggle row */}
           <div
             className="ios-row"
@@ -409,7 +409,7 @@ export default function PushNotificationSetup({ user }: Props) {
                         width: '100%',
                         background: 'var(--bg-elevated)',
                         border: '1px solid var(--border)',
-                        borderRadius: 8,
+                        borderRadius: 'var(--r-inner)',
                         padding: '9px 10px',
                         color: 'var(--text-primary)',
                         fontSize: 14,
@@ -429,7 +429,7 @@ export default function PushNotificationSetup({ user }: Props) {
                         width: '100%',
                         background: 'var(--bg-elevated)',
                         border: '1px solid var(--border)',
-                        borderRadius: 8,
+                        borderRadius: 'var(--r-inner)',
                         padding: '9px 10px',
                         color: 'var(--text-primary)',
                         fontSize: 14,

@@ -215,7 +215,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       {/* When something needs them, it is THE card: solid lime, the one
           highlighted card on the page (the rest stay quiet). */}
       <motion.header variants={rise} style={next ? {
-        background: D.accent, color: D.onAccent, borderRadius: 28, padding: `${S[6]}px ${S[6]}px ${S[5]}px`,
+        background: D.accent, color: D.onAccent, borderRadius: 'var(--r-card)', padding: `${S[6]}px ${S[6]}px ${S[5]}px`,
         position: 'relative', overflow: 'hidden',
       } : undefined}>
         <p style={{ fontSize: 13.5, color: next ? 'currentColor' : D.faint, opacity: next ? 0.72 : 1, margin: 0 }}>
@@ -499,7 +499,7 @@ function WeekStrip({ streak, done, total, kitPct, onKit }: {
   return (
     <motion.div variants={rise} role="group" aria-label={t('Your week')} style={{
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: S[4], rowGap: 0,
-      padding: `${S[2]}px ${S[4]}px`, borderRadius: 14, border: `1px solid ${D.line}`, background: D.inset,
+      padding: `${S[2]}px ${S[4]}px`, borderRadius: 'var(--r-inner)', border: `1px solid ${D.line}`, background: D.inset,
     }}>
       <span style={item}>
         <Flame size={15} strokeWidth={2.2} aria-hidden style={icon} />
@@ -561,10 +561,10 @@ function SetupChecklist({ user, go, onStrength }: { user: Profile; go: (p: Creat
           {steps.map(st => (
             <li key={st.id}>
               <button onClick={() => go(st.page)} disabled={st.done}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: S[3], padding: '10px 8px', borderRadius: 12,
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: S[3], padding: '10px 8px', borderRadius: 'var(--r-inner)',
                          background: st === next ? 'var(--lt-accent-wash, rgba(207,247,35,0.06))' : 'transparent', border: 'none', textAlign: 'left',
                          cursor: st.done ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                <span aria-hidden style={{ width: 20, height: 20, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center',
+                <span aria-hidden style={{ width: 20, height: 20, borderRadius: 'var(--r-pill)', flexShrink: 0, display: 'grid', placeItems: 'center',
                   background: st.done ? D.accent : 'transparent', border: st.done ? 'none' : `1.5px solid ${D.lineHi}` }}>
                   {st.done && <Check size={12} strokeWidth={3} style={{ color: D.onAccent }} />}
                 </span>

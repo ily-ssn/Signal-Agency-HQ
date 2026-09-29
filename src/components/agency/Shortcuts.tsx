@@ -52,7 +52,7 @@ export function useShortcuts(opts: { go: (page: string) => void; search: () => v
 }
 
 const Kbd = ({ children }: { children: ReactNode }) => (
-  <kbd style={{ display: 'inline-block', minWidth: 22, padding: '2px 6px', borderRadius: 6, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', fontSize: 12, fontFamily: 'inherit', textAlign: 'center', color: 'var(--text-primary)' }}>{children}</kbd>
+  <kbd style={{ display: 'inline-block', minWidth: 22, padding: '2px 6px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', fontSize: 12, fontFamily: 'inherit', textAlign: 'center', color: 'var(--text-primary)' }}>{children}</kbd>
 );
 
 export default function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -75,7 +75,7 @@ export default function ShortcutHelp({ open, onClose }: { open: boolean; onClose
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', background: 'var(--lt-scrim, rgba(0,0,0,0.55))', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <motion.div onClick={e => e.stopPropagation()} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 12, opacity: 0 }}
-            style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', borderRadius: 20, background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', padding: 20 }}>
+            style={{ width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto', borderRadius: 'var(--r-card)', background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)', padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <h2 id="shortcuts-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>{t('Keyboard shortcuts')}</h2>
               <button onClick={onClose} aria-label={t('Close')} style={{ background: 'none', border: 'none', color: 'var(--text-faint)', cursor: 'pointer' }}><X size={16} /></button>

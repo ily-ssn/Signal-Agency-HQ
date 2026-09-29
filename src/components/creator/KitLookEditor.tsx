@@ -32,9 +32,9 @@ void [
   tk('Background'), tk('Body text'), tk('Header'), tk('Headline numbers'), tk('Corners'),
 ];
 
-const box: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border-hi)', borderRadius: 16, padding: 20 };
+const box: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border-hi)', borderRadius: 'var(--r-inner)', padding: 20 };
 const input: CSSProperties = {
-  width: '100%', minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)',
+  width: '100%', minHeight: 40, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)',
   background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: 13.5, fontFamily: 'inherit', boxSizing: 'border-box',
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' };
@@ -65,7 +65,7 @@ function Choice<T extends string>({ name, value, options, onChange, render }: {
           return (
             <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
               style={{
-                minHeight: 38, padding: '0 14px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
+                minHeight: 38, padding: '0 14px', borderRadius: 'var(--r-inner)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
                 background: on ? 'var(--accent-dim)' : 'var(--bg-elevated)', color: on ? 'var(--text-primary)' : 'var(--text-secondary)',
                 border: `1px solid ${on ? 'var(--accent-text)' : 'var(--border)'}`, display: 'inline-flex', alignItems: 'center', gap: 8,
               }}>
@@ -100,7 +100,7 @@ function Swatches({ id, value, onChange, extra }: {
             <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={t(a.label)} title={t(a.label)}
               onClick={() => onChange(a.id)}
               style={{
-                width: 34, height: 34, borderRadius: 999, background: a.hex, cursor: 'pointer', display: 'grid', placeItems: 'center',
+                width: 34, height: 34, borderRadius: 'var(--r-pill)', background: a.hex, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 border: on ? '2px solid var(--text-primary)' : '2px solid transparent', outline: '1px solid var(--border)', outlineOffset: 2,
               }}>
               {on && <Check size={15} strokeWidth={3} color={textOn(a.hex)} aria-hidden />}
@@ -110,7 +110,7 @@ function Swatches({ id, value, onChange, extra }: {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
         <label style={{
-          position: 'relative', width: 34, height: 34, borderRadius: 999, flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
+          position: 'relative', width: 34, height: 34, borderRadius: 'var(--r-pill)', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
           background: custom ?? 'var(--bg-elevated)', border: custom ? '2px solid var(--text-primary)' : '1px dashed var(--border-hi)',
         }}>
           {custom ? <Check size={15} strokeWidth={3} color={textOn(custom)} aria-hidden /> : <Plus size={15} aria-hidden style={{ color: 'var(--text-faint)' }} />}
@@ -174,7 +174,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
           right={
             <button type="button" onClick={() => onLook({ ...DEFAULT_LOOK })} disabled={isDefault}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, padding: '0 12px', borderRadius: 999, fontFamily: 'inherit',
+                display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, padding: '0 12px', borderRadius: 'var(--r-pill)', fontFamily: 'inherit',
                 fontSize: 12.5, fontWeight: 600, cursor: isDefault ? 'default' : 'pointer', opacity: isDefault ? 0.5 : 1,
                 border: '1px solid var(--border-hi)', background: 'var(--bg-elevated)', color: 'var(--text-primary)',
               }}>
@@ -207,7 +207,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
             const v = kitVars({ ...look, theme: o.id });
             return (<>
               <span aria-hidden style={{ width: 18, height: 18, borderRadius: 5, background: v['--sk-paper'], border: '1px solid var(--border-hi)', display: 'grid', placeItems: 'center' }}>
-                <span style={{ width: 8, height: 8, borderRadius: 99, background: v['--sk-ink'] }} />
+                <span style={{ width: 8, height: 8, borderRadius: 'var(--r-pill)', background: v['--sk-ink'] }} />
               </span>
               {t(o.label)}
             </>);
@@ -224,7 +224,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
             return (
               <button key={ty.id} type="button" role="radio" aria-checked={on} onClick={() => set('type', ty.id)}
                 style={{
-                  textAlign: 'left', padding: '12px 12px 10px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
+                  textAlign: 'left', padding: '12px 12px 10px', borderRadius: 'var(--r-inner)', cursor: 'pointer', fontFamily: 'inherit',
                   background: on ? 'var(--accent-dim)' : 'var(--bg-elevated)', border: `1px solid ${on ? 'var(--accent-text)' : 'var(--border)'}`,
                   color: 'var(--text-primary)', display: 'grid', gap: 4, minWidth: 0,
                 }}>
@@ -277,12 +277,12 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
         <Heading id="kit-logo" icon={<ImageIcon size={14} />}>{t('Logo')}</Heading>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {look.logo && (
-            <span style={{ display: 'grid', placeItems: 'center', height: 56, minWidth: 56, padding: '0 10px', borderRadius: 10, background: vars['--sk-paper'], border: '1px solid var(--border)' }}>
+            <span style={{ display: 'grid', placeItems: 'center', height: 56, minWidth: 56, padding: '0 10px', borderRadius: 'var(--r-inner)', background: vars['--sk-paper'], border: '1px solid var(--border)' }}>
               <img src={look.logo} alt={t('Your logo')} style={{ maxHeight: 40, maxWidth: 160, objectFit: 'contain', display: 'block' }} />
             </span>
           )}
           <button type="button" onClick={() => { target.current = 'logo'; file.current?.click(); }} disabled={uploading !== null}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 16px', borderRadius: 999,
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)',
                      border: '1px dashed var(--border-hi)', background: 'transparent', color: 'var(--text-primary)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
             <ImagePlus size={15} aria-hidden /> {uploading === 'logo' ? t('Uploading…') : look.logo ? t('Change logo') : t('Add a logo')}
           </button>
@@ -316,7 +316,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '72px 1fr auto', gap: 12, alignItems: 'start' }}>
                 <button type="button" onClick={() => { target.current = i; file.current?.click(); }}
                   aria-label={t('Change image for post {n}', { n: i + 1 })}
-                  style={{ width: 72, height: 90, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', padding: 0, cursor: 'pointer', background: 'var(--bg-elevated)' }}>
+                  style={{ width: 72, height: 90, borderRadius: 'var(--r-inner)', overflow: 'hidden', border: '1px solid var(--border)', padding: 0, cursor: 'pointer', background: 'var(--bg-elevated)' }}>
                   {uploading === i ? <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{t('Uploading…')}</span>
                     : <img src={p.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
                 </button>
@@ -346,7 +346,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
 
         {posts.length < MAX_POSTS && (
           <button type="button" onClick={() => { target.current = posts.length; file.current?.click(); }} disabled={uploading !== null}
-            style={{ marginTop: posts.length ? 14 : 0, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 16px', borderRadius: 999,
+            style={{ marginTop: posts.length ? 14 : 0, display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)',
                      border: '1px dashed var(--border-hi)', background: 'transparent', color: 'var(--text-primary)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
             <ImagePlus size={15} aria-hidden /> {uploading === posts.length ? t('Uploading…') : t('Add a post')}
           </button>

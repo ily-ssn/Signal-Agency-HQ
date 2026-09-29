@@ -81,7 +81,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
   const kinds = useMemo(() => Array.from(new Set(all.map(e => e.kind))) as CalKind[], [all]);
   const pickedEvents = days.get(picked) ?? [];
 
-  const navBtn = { width: 38, height: 38, borderRadius: 999, cursor: 'pointer', background: 'transparent', border: '1px solid var(--border)',
+  const navBtn = { width: 38, height: 38, borderRadius: 'var(--r-pill)', cursor: 'pointer', background: 'transparent', border: '1px solid var(--border)',
                    color: 'var(--text-secondary)', display: 'grid', placeItems: 'center' } as const;
 
   return (
@@ -121,14 +121,14 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
 
       {error && <p role="alert" style={{ fontSize: 13.5, color: 'var(--danger)', margin: '0 0 12px' }}>{error}</p>}
 
-      <div style={{ border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', background: 'var(--surface-card)' }}>
+      <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-card)', overflow: 'hidden', background: 'var(--surface-card)' }}>
         <div className="scal-grid">
           {DAY_NAMES.map((d, i) => {
             // Today's weekday stands out as a solid pill while this month is on screen.
             const todayCol = month === now.getMonth() && cursor.getFullYear() === now.getFullYear() && i === (now.getDay() + 6) % 7;
             return (
               <div key={d} style={{ padding: '8px 6px', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: todayCol ? 'var(--bg-base)' : 'var(--text-faint)' }}>
-                <span style={todayCol ? { background: 'var(--text-primary)', borderRadius: 999, padding: '3px 9px' } : undefined}>{t(d)}</span>
+                <span style={todayCol ? { background: 'var(--text-primary)', borderRadius: 'var(--r-pill)', padding: '3px 9px' } : undefined}>{t(d)}</span>
               </div>
             );
           })}
@@ -152,7 +152,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                 }}>
                 <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                   <span style={{
-                    fontSize: 12.5, fontWeight: 700, width: 24, height: 24, borderRadius: 999, display: 'grid', placeItems: 'center',
+                    fontSize: 12.5, fontWeight: 700, width: 24, height: 24, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center',
                     background: isToday ? 'var(--accent)' : 'transparent', color: isToday ? 'var(--on-accent)' : 'var(--text-primary)',
                   }}>{d.getDate()}</span>
                   {isToday && (
@@ -175,7 +175,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                 ))}
                 {list.length > 3 && <span className="scal-more" style={{ fontSize: 11, color: 'var(--text-faint)' }}>{t('+{n} more', { n: list.length - 3 })}</span>}
                 <span className="scal-dots" aria-hidden>
-                  {list.slice(0, 4).map((e, n) => <span key={n} style={{ width: 6, height: 6, borderRadius: 999, background: KIND_COLOR[e.kind] }} />)}
+                  {list.slice(0, 4).map((e, n) => <span key={n} style={{ width: 6, height: 6, borderRadius: 'var(--r-pill)', background: KIND_COLOR[e.kind] }} />)}
                 </span>
               </button>
             );
@@ -194,7 +194,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
       )}
 
       {/* The picked day, in full */}
-      <section aria-label={t('The selected day')} style={{ marginTop: 18, borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
+      <section aria-label={t('The selected day')} style={{ marginTop: 18, borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 18 }}>
         <h2 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
           {new Date(`${picked}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </h2>
@@ -205,7 +205,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
             {pickedEvents.map((e, n) => (
               <li key={n}>
                 <button type="button" onClick={() => e.page && onNavigate(e.page, e.ref_id)}
-                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 10px', borderRadius: 12,
+                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 10px', borderRadius: 'var(--r-inner)',
                            border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', fontFamily: 'inherit' }}>
                   <span aria-hidden style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: KIND_COLOR[e.kind] }} />
                   <span style={{ flex: 1, minWidth: 0 }}>

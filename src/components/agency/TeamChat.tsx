@@ -22,8 +22,8 @@ import { toast } from '../shared/Toaster';
 function Avatar({ name, src, size = 34 }: { name: string; src?: string | null; size?: number }) {
   const letters = name.trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase() || '?';
   return src
-    ? <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 999, objectFit: 'cover', flexShrink: 0 }} />
-    : <span aria-hidden style={{ width: size, height: size, borderRadius: 999, flexShrink: 0, display: 'grid', placeItems: 'center', background: 'var(--accent-dim)', color: 'var(--accent-text)', fontSize: size * 0.36, fontWeight: 800 }}>{letters}</span>;
+    ? <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: 'var(--r-pill)', objectFit: 'cover', flexShrink: 0 }} />
+    : <span aria-hidden style={{ width: size, height: size, borderRadius: 'var(--r-pill)', flexShrink: 0, display: 'grid', placeItems: 'center', background: 'var(--accent-dim)', color: 'var(--accent-text)', fontSize: size * 0.36, fontWeight: 800 }}>{letters}</span>;
 }
 
 export default function TeamChat({ user }: { user: Profile }) {
@@ -89,17 +89,17 @@ export default function TeamChat({ user }: { user: Profile }) {
     <Page>
       <PageHeader title={t('Team chat')} subtitle={t('Message the team, or one colleague privately. Creators never see this.')} />
       <div className="team-chat" style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 280px) 1fr', gap: 16, minHeight: 520 }}>
-        <nav aria-label={t('Conversations')} style={{ display: 'grid', alignContent: 'start', gap: 4, borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 8 }}>
+        <nav aria-label={t('Conversations')} style={{ display: 'grid', alignContent: 'start', gap: 4, borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', padding: 8 }}>
           {rows.map(r => {
             const on = r.id === thread;
             const unread = isUnread(latest[r.id], user.id, reads[r.id]);
             const last = latest[r.id];
             return (
               <button key={r.id} type="button" onClick={() => setThread(r.id)} aria-current={on ? 'true' : undefined}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit',
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 'var(--r-inner)', border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit',
                          background: on ? 'var(--accent-dim)' : 'transparent', color: 'var(--text-primary)' }}>
                 {r.team
-                  ? <span aria-hidden style={{ width: 34, height: 34, borderRadius: 999, display: 'grid', placeItems: 'center', background: 'var(--bg-surface)', border: '1px solid var(--border)' }}><Users size={16} /></span>
+                  ? <span aria-hidden style={{ width: 34, height: 34, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center', background: 'var(--bg-surface)', border: '1px solid var(--border)' }}><Users size={16} /></span>
                   : <Avatar name={r.label} src={r.avatar} />}
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: unread ? 800 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span>
@@ -107,13 +107,13 @@ export default function TeamChat({ user }: { user: Profile }) {
                     {last ? last.body : r.sub}
                   </span>
                 </span>
-                {unread && <span aria-label={t('Unread')} style={{ width: 9, height: 9, borderRadius: 99, background: 'var(--lt-accent-mark, var(--accent))', flexShrink: 0 }} />}
+                {unread && <span aria-label={t('Unread')} style={{ width: 9, height: 9, borderRadius: 'var(--r-pill)', background: 'var(--lt-accent-mark, var(--accent))', flexShrink: 0 }} />}
               </button>
             );
           })}
         </nav>
 
-        <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', borderRadius: 18, border: '1px solid var(--border)', background: 'var(--surface-card)', minHeight: 520, overflow: 'hidden' }}>
+        <section aria-label={title} style={{ display: 'flex', flexDirection: 'column', borderRadius: 'var(--r-card)', border: '1px solid var(--border)', background: 'var(--surface-card)', minHeight: 520, overflow: 'hidden' }}>
           <header style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
             <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-primary)' }}>{title}</div>
             <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{other ? t('Private — just you two') : t('Everyone on staff can read this')}</div>
@@ -131,7 +131,7 @@ export default function TeamChat({ user }: { user: Profile }) {
                   {!mine && <Avatar name={who?.full_name ?? '?'} src={who?.avatar_url} size={28} />}
                   <div style={{ maxWidth: '72%' }}>
                     {!mine && !other && <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', margin: '0 0 3px 4px' }}>{who?.full_name ?? t('Former colleague')}</div>}
-                    <div style={{ padding: '9px 13px', borderRadius: 16, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 14.5, lineHeight: 1.5,
+                    <div style={{ padding: '9px 13px', borderRadius: 'var(--r-inner)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 14.5, lineHeight: 1.5,
                                   background: mine ? 'var(--accent)' : 'var(--bg-surface)', color: mine ? 'var(--on-accent)' : 'var(--text-primary)',
                                   border: mine ? 'none' : '1px solid var(--border)' }}>{m.body}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-faint)', margin: '3px 4px 0', textAlign: mine ? 'end' : 'start' }}>{fmtStamp(m.created_at)}</div>
@@ -145,9 +145,9 @@ export default function TeamChat({ user }: { user: Profile }) {
             <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={1} maxLength={4000}
               aria-label={t('Message')} placeholder={other ? t('Message {name}…', { name: title.split(' ')[0] }) : t('Message the team…')}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-              style={{ flex: 1, resize: 'none', minHeight: 44, padding: '11px 14px', borderRadius: 14, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 15, fontFamily: 'inherit' }} />
+              style={{ flex: 1, resize: 'none', minHeight: 44, padding: '11px 14px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 15, fontFamily: 'inherit' }} />
             <button type="submit" disabled={!draft.trim() || sending} aria-label={t('Send')}
-              style={{ minWidth: 44, minHeight: 44, borderRadius: 14, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: !draft.trim() ? 0.5 : 1 }}>
+              style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-inner)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: !draft.trim() ? 0.5 : 1 }}>
               {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizonal size={16} />}
             </button>
           </form>

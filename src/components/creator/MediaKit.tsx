@@ -42,8 +42,8 @@ function KitStrength({ user }: { user: Profile }) {
         <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Kit strength')}</span>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
       </div>
-      <div style={{ height: 5, borderRadius: 99, background: 'var(--bg-surface)', margin: '8px 0 10px', overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)', borderRadius: 99, transition: 'width 500ms' }} />
+      <div style={{ height: 5, borderRadius: 'var(--r-pill)', background: 'var(--bg-surface)', margin: '8px 0 10px', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)', borderRadius: 'var(--r-pill)', transition: 'width 500ms' }} />
       </div>
       <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
         {t('To make it stronger: {list}.', { list: missing.map(m => m.label.toLowerCase()).join(', ') })}

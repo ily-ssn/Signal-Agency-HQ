@@ -51,8 +51,7 @@ interface Props {
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-surface)',
   border: '1px solid var(--border)',
-  borderRadius: 20,
-  boxShadow: 'var(--lt-shadow-sm, 0 1px 2px rgba(0,0,0,0.18))',
+  borderRadius: 'var(--r-card)',
 };
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
@@ -67,7 +66,7 @@ function Badge({ label, tone }: { label: string; tone: BadgeTone }) {
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
-      fontSize: 10.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999,
+      fontSize: 10.5, fontWeight: 700, padding: '4px 10px', borderRadius: 'var(--r-pill)',
       background: c.bg, color: c.fg, whiteSpace: 'nowrap',
     }}>
       {/* shape as well as colour — status is never colour-only */}
@@ -79,11 +78,11 @@ function Badge({ label, tone }: { label: string; tone: BadgeTone }) {
 
 function BrandMark({ name, logo, size = 40 }: { name?: string | null; logo?: string | null; size?: number }) {
   if (logo) {
-    return <img src={logo} alt="" loading="lazy" style={{ width: size, height: size, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />;
+    return <img src={logo} alt="" loading="lazy" style={{ width: size, height: size, borderRadius: 'var(--r-inner)', objectFit: 'cover', flexShrink: 0 }} />;
   }
   return (
     <span aria-hidden style={{
-      width: size, height: size, borderRadius: 12, flexShrink: 0,
+      width: size, height: size, borderRadius: 'var(--r-inner)', flexShrink: 0,
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
       background: 'var(--bg-elevated)', border: '1px solid var(--border)',
       color: 'var(--text-secondary)', fontSize: size * 0.36, fontWeight: 800,
@@ -393,7 +392,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             body={t('It may have closed, been withdrawn, or it isn\'t open to your account.')}
             action={
               <button type="button" onClick={closeOpportunity} className="opp-focus" style={{
-                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
               }}>
                 {t('Back to opportunities')}
@@ -418,7 +417,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             position: 'fixed', left: '50%', transform: 'translateX(-50%)',
             bottom: 'calc(var(--tab-bar-height, 64px) + env(safe-area-inset-bottom, 0px) + 16px)',
             zIndex: 'var(--z-drawer)', display: 'flex', alignItems: 'center', gap: 8,
-            padding: '11px 18px', borderRadius: 999,
+            padding: '11px 18px', borderRadius: 'var(--r-pill)',
             background: 'var(--bg-elevated)', border: '1px solid var(--border-hi)',
             boxShadow: 'var(--lt-shadow-pop, 0 8px 30px rgba(0,0,0,0.25))',
             fontSize: 13, fontWeight: 600, color: 'var(--text-primary)',
@@ -473,7 +472,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             aria-label={t('Search opportunities')}
             className="opp-focus"
             style={{
-              width: '100%', height: 42, borderRadius: 999,
+              width: '100%', height: 42, borderRadius: 'var(--r-pill)',
               paddingLeft: 38, paddingRight: 16,
               background: 'var(--bg-surface)', border: '1px solid var(--border)',
               color: 'var(--text-primary)', fontSize: 13, outline: 'none',
@@ -492,7 +491,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
                 aria-pressed={active}
                 className="opp-focus"
                 style={{
-                  height: 42, padding: '0 15px', borderRadius: 999, cursor: 'pointer',
+                  height: 42, padding: '0 15px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                   whiteSpace: 'nowrap', flexShrink: 0,
                   fontSize: 12.5, fontWeight: 700,
                   background: active ? 'var(--accent)' : 'var(--bg-surface)',
@@ -526,7 +525,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           body={t('Something went wrong reaching Signal. Check your connection and try again.')}
           action={
             <button type="button" onClick={() => void load()} className="opp-focus" style={{
-              height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+              height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
               background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
             }}>
               {t('Try again')}
@@ -540,7 +539,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             body={t('Try a different search term or clear the filters to see everything available to you.')}
             action={
               <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="opp-focus" style={{
-                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'var(--bg-elevated)', color: 'var(--text-primary)',
                 border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
               }}>
@@ -555,7 +554,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             body={t('Partnerships land here when they match your profile or a brand invites you. A fuller profile helps Signal match you.')}
             action={onNavigate && (
               <button type="button" onClick={() => onNavigate('settings')} className="opp-focus" style={{
-                height: 40, padding: '0 18px', borderRadius: 999, cursor: 'pointer',
+                height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'var(--bg-elevated)', color: 'var(--text-primary)',
                 border: '1px solid var(--border)', fontSize: 13, fontWeight: 700,
               }}>
@@ -681,7 +680,7 @@ function DetailBody({
 
         {actionError && (
           <div role="alert" style={{
-            padding: '11px 14px', borderRadius: 12, marginBottom: 14,
+            padding: '11px 14px', borderRadius: 'var(--r-inner)', marginBottom: 14,
             background: 'rgba(240,68,56,0.08)', border: '1px solid rgba(240,68,56,0.22)',
             fontSize: 12.5, color: 'var(--danger)', lineHeight: 1.5,
           }}>
@@ -690,7 +689,7 @@ function DetailBody({
         )}
 
         {confirmDecline ? (
-          <div style={{ background: 'var(--bg-elevated)', borderRadius: 16, padding: 16 }}>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--r-inner)', padding: 16 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
               {t('Not for you?')}
             </p>
@@ -706,7 +705,7 @@ function DetailBody({
                   onClick={() => onDecline(r)}
                   className="opp-focus"
                   style={{
-                    height: 32, padding: '0 13px', borderRadius: 999,
+                    height: 32, padding: '0 13px', borderRadius: 'var(--r-pill)',
                     background: 'var(--bg-surface)', border: '1px solid var(--border)',
                     color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600,
                     cursor: submitting ? 'wait' : 'pointer',
@@ -718,14 +717,14 @@ function DetailBody({
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={submitting} onClick={() => onDecline()} className="opp-focus" style={{
-                height: 38, padding: '0 16px', borderRadius: 999, cursor: submitting ? 'wait' : 'pointer',
+                height: 38, padding: '0 16px', borderRadius: 'var(--r-pill)', cursor: submitting ? 'wait' : 'pointer',
                 background: 'var(--bg-surface)', border: '1px solid var(--border)',
                 color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700,
               }}>
                 {t('Pass without a reason')}
               </button>
               <button type="button" onClick={() => setConfirmDecline(false)} className="opp-focus" style={{
-                height: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer',
+                height: 38, padding: '0 16px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'none', border: 'none', color: 'var(--text-faint)', fontSize: 12.5, fontWeight: 600,
               }}>
                 {t('Cancel')}
@@ -740,7 +739,7 @@ function DetailBody({
               disabled={!cta.enabled || submitting}
               className="opp-focus"
               style={{
-                height: 46, padding: '0 24px', borderRadius: 999,
+                height: 46, padding: '0 24px', borderRadius: 'var(--r-pill)',
                 background: cta.enabled ? 'var(--success)' : 'var(--bg-elevated)',
                 color: cta.enabled ? '#fff' : 'var(--text-secondary)',
                 border: cta.enabled ? 'none' : '1px solid var(--border)',
@@ -768,7 +767,7 @@ function DetailBody({
 
             {cta.canDecline && cta.enabled && (
               <button type="button" onClick={() => setConfirmDecline(true)} disabled={submitting} className="opp-focus" style={{
-                height: 46, padding: '0 20px', borderRadius: 999, cursor: 'pointer',
+                height: 46, padding: '0 20px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                 background: 'transparent', border: '1px solid var(--border)',
                 color: 'var(--text-secondary)', fontSize: 13.5, fontWeight: 600,
                 display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -817,7 +816,7 @@ function DetailBody({
             {deliverables.map((d, i) => (
               <li key={i} className="flex items-start gap-2.5" style={{ fontSize: 13, color: 'var(--text-primary)' }}>
                 <span aria-hidden style={{
-                  width: 20, height: 20, borderRadius: 6, flexShrink: 0, marginTop: 1,
+                  width: 20, height: 20, borderRadius: 'var(--r-inner)', flexShrink: 0, marginTop: 1,
                   background: 'var(--accent-dim)', color: 'var(--accent-text)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: 10.5, fontWeight: 800,

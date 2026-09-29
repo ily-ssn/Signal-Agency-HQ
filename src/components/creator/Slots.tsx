@@ -19,14 +19,14 @@ import AiPanel from '../shared/AiPanel';
 import { creatorAi } from '../../lib/creatorAi';
 import { t } from '../../lib/i18n';
 
-const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 18, padding: 18 };
+const card: CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 'var(--r-card)', padding: 18 };
 const input: CSSProperties = {
-  width: '100%', minHeight: 42, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg-elevated)',
+  width: '100%', minHeight: 42, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-elevated)',
   color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box',
 };
 const label: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' };
 const btn = (primary = false): CSSProperties => ({
-  minHeight: 42, padding: '0 16px', borderRadius: 999, border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer',
+  minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer',
   background: primary ? 'var(--accent)' : 'transparent', color: primary ? 'var(--on-accent)' : 'var(--text-primary)',
   fontWeight: 700, fontSize: 14, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
 });
@@ -147,7 +147,7 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
   return (
     <article style={card} aria-label={s.concept}>
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-        <div style={{ textAlign: 'center', minWidth: 56, borderRadius: 12, background: 'var(--bg-elevated)', padding: '8px 0' }} aria-hidden>
+        <div style={{ textAlign: 'center', minWidth: 56, borderRadius: 'var(--r-inner)', background: 'var(--bg-elevated)', padding: '8px 0' }} aria-hidden>
           <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1, color: 'var(--text-primary)' }}>{new Date(`${s.goes_live_on}T12:00:00Z`).getUTCDate()}</div>
           <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>
             {new Date(`${s.goes_live_on}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}
@@ -171,8 +171,8 @@ function SlotRow({ s, onChange, onRemove }: { key?: string; s: Slot; onChange: (
           </div>
           {s.actual_views != null && (
             <div role="img" aria-label={t('Forecast {low}–{high} views, actual {actual}', { low: views(s.forecast_low), high: views(s.forecast_high), actual: views(s.actual_views) })}
-              style={{ position: 'relative', height: 10, marginTop: 10, borderRadius: 99, background: 'var(--bg-elevated)' }}>
-              <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(s.forecast_low / max) * 100}%`, width: `${((s.forecast_high - s.forecast_low) / max) * 100}%`, background: 'var(--accent-dim)', borderRadius: 99 }} />
+              style={{ position: 'relative', height: 10, marginTop: 10, borderRadius: 'var(--r-pill)', background: 'var(--bg-elevated)' }}>
+              <span style={{ position: 'absolute', top: 0, bottom: 0, left: `${(s.forecast_low / max) * 100}%`, width: `${((s.forecast_high - s.forecast_low) / max) * 100}%`, background: 'var(--accent-dim)', borderRadius: 'var(--r-pill)' }} />
               <span style={{ position: 'absolute', top: -3, bottom: -3, width: 4, left: `calc(${(s.actual_views / max) * 100}% - 2px)`, background: 'var(--text-primary)', borderRadius: 2 }} />
             </div>
           )}
@@ -279,7 +279,7 @@ export default function Slots({ user }: { user: Profile }) {
                   </span>
                   <button type="button" onClick={() => { setSeed({ concept: idea.concept, n: Date.now() }); setPlanning(true); }}
                     aria-label={t('Use this idea: {concept}', { concept: idea.concept })}
-                    style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent',
+                    style={{ minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent',
                              color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {t('Use this')}
                   </button>
@@ -290,7 +290,7 @@ export default function Slots({ user }: { user: Profile }) {
         </AiPanel>
       )}
 
-      {slots === null && <div className="skeleton" style={{ height: 160, borderRadius: 18 }} />}
+      {slots === null && <div className="skeleton" style={{ height: 160, borderRadius: 'var(--r-card)' }} />}
       {slots?.length === 0 && !planning && (
         <div style={{ ...card, textAlign: 'center', padding: 36, color: 'var(--text-secondary)' }}>
           <p style={{ margin: '0 0 6px', fontWeight: 700, color: 'var(--text-primary)' }}>{t('No slots yet')}</p>

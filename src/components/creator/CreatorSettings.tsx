@@ -193,7 +193,7 @@ function SettingsNav() {
                 aria-current={on ? 'true' : undefined}
                 style={{
                   width: '100%', textAlign: 'left', cursor: 'pointer',
-                  padding: '10px 14px', borderRadius: 12, border: 'none',
+                  padding: '10px 14px', borderRadius: 'var(--r-inner)', border: 'none',
                   background: on ? 'var(--accent-dim)' : 'transparent',
                   color: on ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 14, fontWeight: on ? 700 : 500, fontFamily: 'inherit',

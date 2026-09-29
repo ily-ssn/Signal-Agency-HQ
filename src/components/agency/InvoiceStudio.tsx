@@ -136,7 +136,7 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
   }
 
   const btn: React.CSSProperties = {
-    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999,
+    display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)',
     border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
     fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   };
@@ -151,7 +151,7 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
 
   return (
     <section aria-label={t('Draft chase for {invoice}', { invoice: row.invoice_number ?? row.bill_to })} style={{
-      flex: '1 1 100%', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 12,
+      flex: '1 1 100%', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', padding: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <AiBadge />

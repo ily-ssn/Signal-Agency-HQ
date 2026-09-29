@@ -328,7 +328,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
             <span style={{ fontSize: 12, color: 'var(--text-faint)', marginInlineEnd: 2 }}>{t('In:')}</span>
             {([['all', t('Everything')], ['pages', t('Pages')], ['actions', t('Actions')], ...(searchCrm ? [['crm', t('Creators & brands')]] : [])] as [typeof scope, string][]).map(([id, label]) => (
               <button key={id} type="button" role="radio" aria-checked={scope === id} onClick={() => { setScope(id); setSelectedIndex(0); inputRef.current?.focus(); }}
-                style={{ height: 26, padding: '0 10px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                style={{ height: 26, padding: '0 10px', borderRadius: 'var(--r-pill)', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                          border: `1px solid ${scope === id ? 'var(--text-primary)' : 'var(--border)'}`,
                          background: scope === id ? 'var(--text-primary)' : 'transparent', color: scope === id ? 'var(--bg-base)' : 'var(--text-secondary)' }}>
                 {label}
@@ -342,13 +342,13 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
               <div style={{ padding: '0.5rem', marginBottom: 4 }}>
                 {!asked || asked.q !== query.trim() ? (
                   <button type="button" onClick={() => void ask()}
-                    style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '0.625rem 0.75rem', borderRadius: 10,
+                    style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '0.625rem 0.75rem', borderRadius: 'var(--r-inner)',
                              border: '1px solid var(--lt-accent-line, var(--accent))', background: 'var(--accent-dim)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
                     <AiBadge /> <span style={{ flex: 1, minWidth: 0 }}>{t('Ask Signal: “{question}”', { question: query.trim() })}</span>
                     <kbd style={{ fontSize: 11, color: 'var(--text-faint)' }}>Enter</kbd>
                   </button>
                 ) : (
-                  <div role="status" style={{ padding: '0.75rem', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
+                  <div role="status" style={{ padding: '0.75rem', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}><AiBadge /><span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{t('Ask Signal')}</span></div>
                     {asked.busy ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>{t('Thinking…')}</p>
                       : asked.error ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-faint)' }}>{asked.error}</p>
@@ -358,13 +358,13 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                             {asked.page && pages.some(p => p.id === asked.page) && (
                               <button type="button" onClick={() => onNavigate(asked.page!)}
-                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                                 {t('Open {page}', { page: pages.find(p => p.id === asked.page)?.label })}
                               </button>
                             )}
                             {asked.handoff && (
                               <button type="button" onClick={() => onNavigate('support')}
-                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 999, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-primary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                                 {t('Message my manager')}
                               </button>
                             )}

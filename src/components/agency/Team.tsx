@@ -171,7 +171,7 @@ export default function Team({ user }: Props) {
                         <input value={typed} onChange={e => setTyped(e.target.value)} autoFocus autoComplete="off"
                           placeholder={t('Type {name} to confirm', { name: m.full_name || m.email })}
                           aria-label={t('Type {name} to confirm removing their access', { name: m.full_name || m.email })}
-                          style={{ minHeight: 34, padding: '0 10px', borderRadius: 10, border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12.5, fontFamily: 'inherit', width: 220 }} />
+                          style={{ minHeight: 34, padding: '0 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border-hi)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 12.5, fontFamily: 'inherit', width: 220 }} />
                         <Button
                           tone="secondary"
                           onClick={() => { setConfirmId(null); setTyped(''); }}

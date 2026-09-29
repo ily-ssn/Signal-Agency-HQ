@@ -282,7 +282,7 @@ function CandidateRow({
                   aria-label={t('Why {name} fits — AI suggestion', { name: c.full_name })}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 10px 0 4px',
-                    background: 'none', border: '1px solid var(--border)', borderRadius: 999, cursor: fit.busy ? 'default' : 'pointer',
+                    background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--r-pill)', cursor: fit.busy ? 'default' : 'pointer',
                     fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'inherit',
                   }}>
                   <AiBadge /> {fit.busy ? t('Thinking…') : t('Why they fit')}

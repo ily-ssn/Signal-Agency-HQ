@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Tailwind's rounded-* scale folded onto the same three radii. */
+@theme {
+  --radius-sm: 12px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 24px;
+  --radius-3xl: 24px;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    Signal — product design tokens
 
@@ -84,14 +94,17 @@
   /* ── Radius ── soft and consistent, one family everywhere. Cards are
      24px; anything inside a card gets the card's corner minus its padding
      (--r-inner), so corners nest instead of fighting. Matches formKit's R. */
-  --r-xs: 4px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 18px;
-  --r-xl: 24px;
+  /* Three radii, each with a job: --r-card for a top-level card, --r-inner
+     for anything inside one (inputs, rows, panels, tiles), --r-pill for
+     controls, chips and status. The older names alias onto these. */
   --r-card: 24px;
-  --r-inner: 14px;
+  --r-inner: 12px;
   --r-pill: 9999px;
+  --r-xs: 4px;
+  --r-sm: var(--r-inner);
+  --r-md: var(--r-inner);
+  --r-lg: var(--r-card);
+  --r-xl: var(--r-card);
 
   /* ── Space ── 4px base. Proximity is meaning: the gap inside a group must
      stay visibly smaller than the gap between groups. */
@@ -166,7 +179,7 @@ body, #root {
      because an acid ring on paper (~1.1:1) is no ring at all. */
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: var(--r-inner);
 }
 
 /* ── Inputs — 16px minimum prevents iOS zoom ────────────────── */
@@ -318,12 +331,12 @@ button, a, [role="button"] {
 .card-elevated {
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.2);
+  border-radius: var(--r-card);
+  /* Flat: a card sits ON the page, not above it. Elevation is kept for
+     things that really float (menus, sheets, dialogs, toasts). */
 }
 .card-elevated:hover {
   border-color: var(--border-hi);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 8px 28px rgba(0,0,0,0.25);
 }
 
 [data-theme="light"] .glass {
@@ -343,7 +356,7 @@ button, a, [role="button"] {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
+  border-radius: var(--r-pill);
   background: var(--accent);
   animation: badge-ping 1.8s cubic-bezier(0,0,0.2,1) infinite;
 }
@@ -391,7 +404,7 @@ button, a, [role="button"] {
   position: relative;
   background: rgba(255,255,255,0.03);
   border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 16px;
+  border-radius: var(--r-inner);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -400,10 +413,7 @@ button, a, [role="button"] {
 .glass-card {
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.08);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-radius: 20px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.25), 0 4px 20px rgba(0,0,0,0.15);
+  border-radius: var(--r-card);
 }
 
 /* ── Accent utilities ───────────────────────────────────────── */
@@ -461,7 +471,7 @@ button, a, [role="button"] {
   justify-content: center;
   gap: 3px;
   padding: 8px 14px;
-  border-radius: 14px;
+  border-radius: var(--r-inner);
   flex: 1;
   min-height: 48px;
   position: relative;
@@ -605,7 +615,7 @@ button, a, [role="button"] {
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-  border-radius: 8px;
+  border-radius: var(--r-inner);
 }
 
 /* ── Platform gradients ─────────────────────────────────────── */
@@ -650,7 +660,7 @@ button, a, [role="button"] {
 
 /* ── Pill badge ─────────────────────────────────────────────── */
 .pill {
-  border-radius: 99px;
+  border-radius: var(--r-pill);
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
@@ -759,12 +769,6 @@ button, a, [role="button"] {
 [data-theme="light"] .glass {
   border-color: var(--border);
 }
-[data-theme="light"] .card-elevated {
-  box-shadow: 0 1px 2px rgba(10,10,10,0.04), 0 4px 14px rgba(10,10,10,0.04);
-}
-[data-theme="light"] .card-elevated:hover {
-  box-shadow: 0 2px 6px rgba(10,10,10,0.06), 0 8px 24px rgba(10,10,10,0.06);
-}
 [data-theme="light"] .card-border {
   background: var(--bg-surface);
   border-color: var(--border);
@@ -772,7 +776,6 @@ button, a, [role="button"] {
 [data-theme="light"] .glass-card {
   background: var(--bg-surface);
   border-color: var(--border);
-  box-shadow: 0 1px 2px rgba(10,10,10,0.04), 0 4px 16px rgba(10,10,10,0.04);
 }
 [data-theme="light"] .accent-border { border-color: rgba(74,86,0,0.32); }
 [data-theme="light"] .xp-bar { background: rgba(10,10,10,0.07); }
@@ -858,7 +861,7 @@ select option:disabled { color: #8a8a93; }
   position: relative;
   width: 40px; height: 40px; flex-shrink: 0;
   display: inline-grid; place-items: center;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-secondary);
@@ -877,7 +880,7 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
 /* Date-range pill (Money, reports): calendar icon + period + chevron. */
 .date-pill {
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 14px;
-  border-radius: 999px; border: 1px solid var(--border); background: var(--bg-surface);
+  border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--bg-surface);
   color: var(--text-secondary); font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .date-pill:hover { border-color: var(--border-hi, var(--border)); color: var(--text-primary); }

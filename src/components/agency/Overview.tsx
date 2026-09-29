@@ -248,7 +248,7 @@ export default function Overview({ user, onNavigate }: Props) {
               <span style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                 <span className="num" style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1 }}>{k.n}</span>
                 {k.late > 0 && (
-                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: 'rgba(250,114,104,0.14)', color: 'var(--danger)' }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 6px', borderRadius: 'var(--r-pill)', background: 'rgba(250,114,104,0.14)', color: 'var(--danger)' }}>
                     {t('{n} late', { n: k.late })}
                   </span>
                 )}
@@ -503,7 +503,7 @@ function HealthStrip({ health }: { health: Record<string, HealthCheck> | null | 
               : c.note.startsWith('Last sent ') ? t('Last sent {date}', { date: fmtDateTime(c.note.slice(10), { day: 'numeric', month: 'short' }) }) : t(c.note);
             return (
               <div key={k} style={{ display: 'flex', gap: S[2], alignItems: 'flex-start', padding: `${S[2]}px ${S[3]}px`, borderRadius: R.control, border: `1px solid ${D.line}` }}>
-                <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 99, background: colour, flexShrink: 0 }} />
+                <span aria-hidden style={{ width: 8, height: 8, marginTop: 6, borderRadius: 'var(--r-pill)', background: colour, flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: D.text }}>{t(label)}</div>
                   <div style={{ fontSize: 12.5, color: D.dim, lineHeight: 1.45 }}>

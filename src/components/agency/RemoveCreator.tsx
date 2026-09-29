@@ -66,7 +66,7 @@ export default function RemoveCreator({ name, userId, applicationId, campaigns, 
 
   return (
     <div role="group" aria-label={t('Remove {name}', { name })} style={{
-      padding: 'var(--s-4)', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--danger) 30%, transparent)',
+      padding: 'var(--s-4)', borderRadius: 'var(--r-inner)', border: '1px solid color-mix(in srgb, var(--danger) 30%, transparent)',
       background: 'color-mix(in srgb, var(--danger) 6%, var(--bg-surface))',
     }}>
       {onCampaigns ? (

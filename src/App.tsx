@@ -185,11 +185,11 @@ function Reconnecting({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: 
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
           <button type="button" onClick={onRetry}
-            style={{ minHeight: 44, padding: '0 20px', borderRadius: 999, border: 'none', background: 'var(--accent, #cff723)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
+            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent, #cff723)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
             {t('Try now')}
           </button>
           <button type="button" onClick={onSignOut}
-            style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, border: '1px solid var(--border, #27272a)', background: 'transparent', color: 'var(--text-secondary, #a1a1aa)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+            style={{ minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border, #27272a)', background: 'transparent', color: 'var(--text-secondary, #a1a1aa)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
             {t('Sign out')}
           </button>
         </div>
@@ -610,11 +610,10 @@ function AuthenticatedApp() {
           <div className="flex flex-col gap-3">
             <a
               href="mailto:shayne@withsignal.agency"
-              className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm text-white"
+              className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm"
               style={{
                 height: 48,
-                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                boxShadow: '0 4px 20px rgba(99,102,241,0.30)',
+                background: 'var(--accent)', color: 'var(--on-accent)',
                 textDecoration: 'none',
               }}
             >
@@ -721,63 +720,22 @@ function SettleAppUrl() {
 }
 
 function LoadingSpinner() {
+  // Fast and plain: the mark, the name, one thin lime bar. No glow, no
+  // pulsing type — loading is feedback, not a show.
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ background: '#0a0a0f', position: 'relative', overflow: 'hidden' }}
-    >
-      {/* Deep ambient bloom */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'radial-gradient(ellipse 60% 50% at 50% 50%, rgba(99,102,241,0.13) 0%, transparent 70%)',
-        pointerEvents: 'none',
-      }} />
-
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32, position: 'relative' }}>
-        {/* The real Signal mark. This previously drew an invented indigo
-            orb with an "S" in it — a placeholder brand mark, not Signal's. */}
-        <div style={{ position: 'relative', width: 200, display: 'flex', justifyContent: 'center' }}>
-          <motion.img
-            src="/brand/generated/signal-mark.webp"
-            alt="Signal"
-            width={200}
-            height={85}
-            animate={{ opacity: [0.72, 1, 0.72] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            style={{ width: 200, height: 'auto', display: 'block' }}
-          />
+    <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base, #0a0a0a)' }}
+      role="status" aria-label={t('Loading')}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <img src="/brand/generated/signal-mark.webp" alt="" aria-hidden width={512} height={217} style={{ width: 44, height: 'auto', display: 'block' }} />
+          <span className="syne font-black" style={{ fontSize: 20, color: 'var(--text-primary, #f7f7f5)', letterSpacing: '-0.02em' }}>Signal</span>
         </div>
-
-        {/* Text + shimmer bar */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-          <motion.p
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-            className="syne font-black"
-            style={{ fontSize: 18, color: '#f1f5f9', letterSpacing: '-0.01em' }}
-          >
-            Signal.
-          </motion.p>
-
-          {/* Shimmer progress bar */}
-          <div style={{
-            width: 120, height: 3, borderRadius: 99,
-            background: 'rgba(255,255,255,0.08)',
-            overflow: 'hidden',
-            position: 'relative',
-          }}>
-            <motion.div
-              animate={{ x: ['-100%', '200%'] }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-              style={{
-                position: 'absolute', top: 0, left: 0,
-                width: '50%', height: '100%',
-                background: 'linear-gradient(90deg, transparent, rgba(99,102,241,0.9), rgba(139,92,246,0.7), transparent)',
-                borderRadius: 99,
-              }}
-            />
-          </div>
+        <div style={{ width: 96, height: 3, borderRadius: 'var(--r-pill)', background: 'var(--border, rgba(255,255,255,0.08))', overflow: 'hidden', position: 'relative' }}>
+          <motion.div
+            animate={{ x: ['-100%', '200%'] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ position: 'absolute', top: 0, left: 0, width: '50%', height: '100%', background: 'var(--accent, #cff723)', borderRadius: 'var(--r-pill)' }}
+          />
         </div>
       </div>
     </div>
