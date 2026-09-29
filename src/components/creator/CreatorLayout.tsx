@@ -10,11 +10,12 @@ import {
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
   ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
-import { Handshake as HandshakeIcon, CalendarClock, CalendarRange, Newspaper } from 'lucide-react';
+import { Handshake as HandshakeIcon, CalendarClock, CalendarRange, Newspaper, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { CREATOR_NAV, CREATOR_PRIMARY_NAV_IDS as PRIMARY_NAV_IDS, type CreatorPage } from '../../lib/permissions';
 import { rememberPage } from '../../lib/sessionCache';
 import { useRoute, isAppPage } from '../../lib/router';
+import { useNavCollapse } from '../../lib/navCollapse';
 import { toast, withUndo } from '../shared/Toaster';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT, SPRING, INSTANT, HOVER, PRESS_ICON } from '../shared/ui';
@@ -22,6 +23,7 @@ import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
+import NotificationReader from '../shared/NotificationReader';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { celebrate, isWinNotification, isRecent, setCelebrationAccent } from '../../lib/celebrate';
 import { colourHex } from '../../lib/kitStyle';
@@ -115,6 +117,8 @@ function notifAccent(type: string): string {
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
+  // Sidebar folded to icons (remembered on this device; shared with staff side's key).
+  const { collapsed, pinned: navPinned, peek: navPeek, toggle: toggleCollapsed, hover: navHover } = useNavCollapse();
   // The pages people open most, fetched quietly in the background.
   useEffect(() => prefetchWhenIdle([
     () => import('./MyEarnings'), () => import('./Content'), () => import('./Support'), () => import('./MediaKit'),
@@ -282,6 +286,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     }, () => setNotifications(snapshot));
   }
 
+  const [reading, setReading] = useState<import('../../types').AppNotification | null>(null);
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
   /** Open what a notification is about: mark it read, go there, close the list. */
   function openNotification(n: import('../../types').AppNotification) {
@@ -289,6 +294,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
       void markNotificationsRead(user.id, [n.id]);
     }
+    // An announcement (What's new, Welcome) points at no one thing: read it
+    // in full instead of "navigating" to the page you're already on.
+    const general = !n.action_id && (!isAppPage(n.action_page) || ['home', 'overview', 'notifications'].includes(String(n.action_page)));
+    if (general) { setNotifOpen(false); setReading(n); return; }
     if (isAppPage(n.action_page)) {
       const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
       navigate(n.action_page as CreatorPage, id);
@@ -393,9 +402,16 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
       {/* ── Desktop sidebar ──────────────────────────────────── */}
+      {/* Collapsed + hovered, the rail opens OVER the page (this spacer keeps
+          the page still). */}
+      <div className="hidden md:block shrink-0" style={{ position: 'relative', width: (navPinned ? 76 : 240) + 10, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)' }}>
       <aside
-        className="hidden md:flex flex-col w-60 shrink-0"
+        {...navHover}
+        className="flex flex-col"
         style={{
+          position: 'absolute', top: 0, insetInlineStart: 0, zIndex: 45,
+          boxShadow: navPeek ? '0 24px 60px rgba(0,0,0,0.35)' : undefined,
+          width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
           margin: '10px 0 10px 10px',
           height: 'calc(100vh - 20px)',
           borderRadius: 20,
@@ -406,7 +422,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
         }}
       >
         {/* Logo row */}
-        <div className="flex items-center justify-between px-4 pt-5 pb-4">
+        <div className="flex items-center justify-between px-4 pt-5 pb-4" style={{ flexDirection: collapsed ? 'column' : undefined, gap: collapsed ? 10 : undefined }}>
           <div className="flex items-center gap-2.5">
             <img
               src="/brand/generated/signal-mark.webp"
@@ -416,8 +432,12 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               height={217}
               style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
             />
-            <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.02em' }}>Signal</span>
+            {!collapsed && <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.02em' }}>Signal</span>}
           </div>
+          <button type="button" className="icon-btn icon-btn--sm" onClick={toggleCollapsed} style={{ width: 28, height: 28 }}
+            aria-label={navPinned ? t('Expand the menu') : t('Collapse the menu')} aria-expanded={!navPinned}>
+            {navPinned ? <ChevronRight size={14} className="flip-rtl" /> : <ChevronLeft size={14} className="flip-rtl" />}
+          </button>
         </div>
 
         {/* Nav */}
@@ -428,7 +448,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               const isActive = activePage === item.id;
               return (
                 <React.Fragment key={item.id}>
-                  {item.section && (
+                  {item.section && !collapsed && (
                     <div style={{
                       padding: '14px 12px 5px',
                       fontSize: 10, fontWeight: 700,
@@ -443,7 +463,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       data-tour={item.id}
                       onClick={() => navigate(item.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className="nav-item w-full flex items-center gap-2.5 rounded-xl text-sm"
+                      title={collapsed ? t(item.label) : undefined} aria-label={collapsed ? t(item.label) : undefined}
+                      className={`nav-item w-full flex items-center gap-2.5 rounded-xl text-sm ${collapsed ? 'justify-center' : ''}`}
                       style={{
                         position: 'relative',
                         height: 40, padding: '0 12px',
@@ -473,7 +494,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         strokeWidth={isActive ? 2.2 : 1.8}
                         style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }}
                       />
-                      <span style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>
+                      {!collapsed && <span style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>}
                     </button>
                   </motion.div>
                 </React.Fragment>
@@ -483,13 +504,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           {/* More / Less toggle */}
         </nav>
 
-        <div style={{ padding: '0 10px 10px' }}><HelpCard staff={false} onOpen={() => navigate('support')} /></div>
+        {!collapsed && <div style={{ padding: '0 10px 10px' }}><HelpCard staff={false} onOpen={() => navigate('support')} /></div>}
 
         {/* User footer */}
         <div style={{ borderTop: `1px solid ${footerBorder}`, padding: '8px 10px 10px' }}>
           <button
             onClick={() => navigate('settings')}
-            className="w-full flex items-center gap-2.5 text-left rounded-xl transition-colors"
+            className={`w-full flex items-center gap-2.5 text-left rounded-xl transition-colors ${collapsed ? 'justify-center' : ''}`}
             style={{ padding: '8px 10px', background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)')}
             onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
@@ -503,46 +524,52 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             }}>
               {avatarInitial(user.full_name)}
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            {!collapsed && <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: userNameColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.full_name}
               </div>
               <div style={{ fontSize: 11, color: userEmailColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.email || t('creator')}
               </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
+            </div>}
+            {!collapsed && <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0 }}>
               <ChevronUp size={11} style={{ color: chevronColor }} />
               <ChevronDown size={11} style={{ color: chevronColor }} />
-            </div>
+            </div>}
           </button>
           <button
             onClick={() => setFeedbackOpen(true)}
-            className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
+            className={`w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors ${collapsed ? 'justify-center' : ''}`}
             style={{ height: 32, padding: '0 10px', color: signOutColor, background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-primary)')}
             onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
           >
             <MessageSquarePlus size={13} strokeWidth={1.8} />
-            {t('Send feedback')}
+            {!collapsed && t('Send feedback')}
           </button>
           <button
             onClick={onLogout}
-            className="w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors"
+            className={`w-full flex items-center gap-2 rounded-xl text-xs font-medium transition-colors ${collapsed ? 'justify-center' : ''}`}
             style={{ height: 32, padding: '0 10px', color: signOutColor, background: 'transparent', border: 'none', cursor: 'pointer' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--danger)')}
             onMouseLeave={e => (e.currentTarget.style.color = signOutColor)}
           >
             <LogOut size={13} strokeWidth={1.8} />
-            {t('Sign out')}
+            {!collapsed && t('Sign out')}
           </button>
-          <div className="flex items-center justify-between" style={{ height: 40, padding: '0 10px' }}>
-            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Language')}</span>
-            <FlagButton userId={user.id} />
-          </div>
+          {collapsed ? <div className="flex justify-center" style={{ paddingTop: 4 }}><FlagButton userId={user.id} /></div> : (
+            <div className="flex items-center justify-between" style={{ height: 40, padding: '0 10px' }}>
+              <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Language')}</span>
+              <FlagButton userId={user.id} />
+            </div>
+          )}
         </div>
       </aside>
+      </div>
 
+      <NotificationReader n={reading} onClose={() => setReading(null)}
+        onGo={reading && isAppPage(reading.action_page) && !['home', 'overview', 'notifications'].includes(String(reading.action_page))
+          ? r => { setReading(null); navigate(r.action_page as CreatorPage, null); } : undefined} />
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* ── Main column ──────────────────────────────────────── */}

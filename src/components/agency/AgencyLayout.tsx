@@ -3,6 +3,7 @@ import { fmtDateTime } from '../../lib/clock';
 import { staffAi } from '../../lib/staffAi';
 import { getCalendar, dayKey, addDays } from '../../lib/calendar';
 import { Bug, LayoutGrid, MessageSquarePlus, Keyboard, UserRound, CalendarRange, BookOpen, Newspaper, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavCollapse } from '../../lib/navCollapse';
 import { t, tk } from '../../lib/i18n';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -33,6 +34,7 @@ import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
+import NotificationReader from '../shared/NotificationReader';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { lazyRetry } from '../../lib/lazyWithRetry';
@@ -199,8 +201,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
   // Local copy so a new photo or name from My profile shows everywhere at once.
   const [user, setUser] = useState(signedIn);
   // Sidebar folded to icons (remembered on this device).
-  const [collapsed, setCollapsed] = useState<boolean>(() => { try { return localStorage.getItem('signal_nav_collapsed') === '1'; } catch { return false; } });
-  const toggleCollapsed = () => setCollapsed(c => { const n = !c; try { localStorage.setItem('signal_nav_collapsed', n ? '1' : '0'); } catch { /* ignore */ } return n; });
+  const { collapsed, pinned: navPinned, peek: navPeek, toggle: toggleCollapsed, hover: navHover } = useNavCollapse();
   // The URL decides the page. The old default was 'command', a surface that
   // no longer exists — staff now land on Applications, which is the thing
   // that actually needs a human every day.
@@ -374,6 +375,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     });
   }
 
+  const [reading, setReading] = useState<import('../../types').AppNotification | null>(null);
   const openNotificationRef = useRef<(n: import('../../types').AppNotification) => void>();
   /** Open what a notification is about: mark it read, go there, close the list. */
   function openNotification(n: import('../../types').AppNotification & { groupIds?: string[] }) {
@@ -389,6 +391,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       setNotifications(prev => prev.map(x => (x.id === n.id ? { ...x, is_read: true } : x)));
       void markNotificationsRead(user.id, [n.id]);
     }
+    // An announcement (What's new, Welcome) points at no one thing: read it
+    // in full instead of "navigating" to the page you're already on.
+    const general = !n.action_id && (!isAppPage(n.action_page) || ['home', 'overview', 'notifications'].includes(String(n.action_page)));
+    if (general) { setNotifOpen(false); setReading(n); return; }
     if (isAppPage(n.action_page)) {
       const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
       navigate(n.action_page as AgencyPage, id);
@@ -495,10 +501,16 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           rows of one height, quiet section labels and one active pill that
           travels between rows. The two layouts had drifted into two
           products. */}
+      {/* Collapsed + hovered, the rail opens OVER the page (this spacer keeps
+          the page still). */}
+      <div className="hidden md:block shrink-0" style={{ position: 'relative', width: (navPinned ? 76 : 240) + 10, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)' }}>
       <aside
-        className="hidden md:flex flex-col shrink-0"
+        {...navHover}
+        className="flex flex-col"
         data-collapsed={collapsed || undefined}
         style={{
+          position: 'absolute', top: 0, insetInlineStart: 0, zIndex: 45,
+          boxShadow: navPeek ? '0 24px 60px rgba(0,0,0,0.35)' : undefined,
           width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
           margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 20,
           background: darkMode ? 'var(--bg-base)' : 'var(--bg-surface)', border: '1px solid var(--border)',
@@ -522,9 +534,9 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               </span>
             )}
             <button type="button" className="icon-btn icon-btn--sm" onClick={toggleCollapsed}
-              aria-label={collapsed ? t('Expand the menu') : t('Collapse the menu')} aria-expanded={!collapsed}
+              aria-label={navPinned ? t('Expand the menu') : t('Collapse the menu')} aria-expanded={!navPinned}
               style={{ width: 28, height: 28 }}>
-              {collapsed ? <ChevronRight size={14} className="flip-rtl" /> : <ChevronLeft size={14} className="flip-rtl" />}
+              {navPinned ? <ChevronRight size={14} className="flip-rtl" /> : <ChevronLeft size={14} className="flip-rtl" />}
             </button>
           </div>
           {!collapsed && (
@@ -590,17 +602,17 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
 
         {/* User footer */}
         <div
-          className="px-3 py-4 border-t"
+          className={collapsed ? "py-4 border-t flex flex-col items-center gap-1" : "px-3 py-4 border-t"}
           style={{ borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center gap-2.5 px-2 mb-2">
+          <div className={collapsed ? "flex justify-center mb-2" : "flex items-center gap-2.5 px-2 mb-2"} title={collapsed ? user.full_name : undefined}>
             <div
               className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
               style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)' }}
             >
               {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </div>
-            <div className="flex-1 min-w-0">
+            {!collapsed && <div className="flex-1 min-w-0">
               <div
                 className="text-xs font-semibold truncate"
                 style={{ color: 'var(--text-primary)' }}
@@ -613,40 +625,40 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               >
                 {getRoleLabel(user.role)}
               </div>
-            </div>
+            </div>}
           </div>
           <button
-            onClick={() => setFeedbackOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            onClick={() => setFeedbackOpen(true)} title={collapsed ? t('Send feedback') : undefined} aria-label={collapsed ? t('Send feedback') : undefined}
+            className={`${collapsed ? 'justify-center' : ''} w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors`}
             style={{ color: 'var(--text-faint)' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <MessageSquarePlus size={14} strokeWidth={1.8} />
-            {t('Send feedback')}
+            {!collapsed && t('Send feedback')}
           </button>
           <button
-            onClick={() => setHelpOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            onClick={() => setHelpOpen(true)} title={collapsed ? t('Shortcuts') : undefined} aria-label={collapsed ? t('Shortcuts') : undefined}
+            className={`${collapsed ? 'justify-center' : ''} w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors`}
             style={{ color: 'var(--text-faint)' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--text-secondary)')}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <Keyboard size={14} strokeWidth={1.8} />
-            <span className="flex-1 text-left">{t('Shortcuts')}</span>
-            <span className="text-[10px] px-1.5 rounded" style={{ border: '1px solid var(--border)' }}>?</span>
+            {!collapsed && <span className="flex-1 text-left">{t('Shortcuts')}</span>}
+            {!collapsed && <span className="text-[10px] px-1.5 rounded" style={{ border: '1px solid var(--border)' }}>?</span>}
           </button>
           <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors"
+            onClick={onLogout} title={collapsed ? t('Sign out') : undefined} aria-label={collapsed ? t('Sign out') : undefined}
+            className={`${collapsed ? 'justify-center' : ''} w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors`}
             style={{ color: 'var(--text-faint)' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--danger)')}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
           >
             <LogOut size={14} strokeWidth={1.8} />
-            {t('Sign out')}
+            {!collapsed && t('Sign out')}
           </button>
-          {!collapsed && (
+          {collapsed ? <FlagButton userId={user.id} /> : (
             <div className="flex items-center justify-between" style={{ height: 40, padding: '0 10px' }}>
               <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Language')}</span>
               <FlagButton userId={user.id} />
@@ -654,6 +666,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           )}
         </div>
       </aside>
+      </div>
 
       {/* ── Main column ─────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -1013,6 +1026,9 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       )}
 
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <NotificationReader n={reading} onClose={() => setReading(null)}
+        onGo={reading && isAppPage(reading.action_page) && !['home', 'overview', 'notifications'].includes(String(reading.action_page))
+          ? r => { setReading(null); navigate(r.action_page as AgencyPage, null); } : undefined} />
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* ── Mobile bottom tab bar ────────────────────────────── */}

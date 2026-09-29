@@ -192,7 +192,9 @@ function NotificationRow({
         </p>
 
         {/* Action button */}
-        {action_label && (
+        {/* Announcements (What's new, Welcome) are read right here — a button
+            to "go" to the page you're already on would do nothing. */}
+        {action_label && !(!notification.action_id && ['home', 'overview', 'notifications'].includes(String(notification.action_page))) && (
           <button
             onClick={(e) => {
               e.stopPropagation();
