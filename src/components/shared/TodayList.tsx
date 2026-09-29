@@ -184,8 +184,8 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                   <button type="button" role="checkbox" aria-checked={!!td.done_at} aria-label={td.done_at ? t('Not done: {task}', { task: td.body }) : t('Done: {task}', { task: td.body })}
                     onClick={() => void toggle(td)}
                     style={{ width: 22, height: 22, borderRadius: 'var(--r-pill)', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
-                             border: `1.5px solid ${td.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
-                             background: td.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
+                             border: `1.5px solid ${td.done_at ? 'var(--primary)' : 'var(--border-hi)'}`,
+                             background: td.done_at ? 'var(--primary)' : 'transparent', color: 'var(--on-primary)' }}>
                     {td.done_at && <Check size={14} strokeWidth={3} />}
                   </button>
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: td.done_at ? 'var(--text-faint)' : 'var(--text-primary)',
@@ -213,7 +213,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
               style={{ flex: 1, minWidth: 0, minHeight: 40, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit' }} />
             <button type="submit" aria-label={t('Add to-do')} disabled={!draft.trim()}
               style={{ width: 40, minHeight: 40, borderRadius: 'var(--r-inner)', border: 'none', cursor: draft.trim() ? 'pointer' : 'default', display: 'grid', placeItems: 'center',
-                       background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)', color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)' }}>
+                       background: draft.trim() ? 'var(--primary)' : 'var(--bg-elevated)', color: draft.trim() ? 'var(--on-primary)' : 'var(--text-faint)' }}>
               <Plus size={16} />
             </button>
           </form>

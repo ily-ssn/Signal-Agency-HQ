@@ -49,9 +49,19 @@
      Rationed on purpose: primary action, active navigation, focus. When
      everything is the accent, nothing is. */
   --accent:     #cff723;
-  --accent-dim: rgba(207,247,35,0.12);
+  /* Selected / active surfaces are NEUTRAL: a grey pill with the lime left
+     to the icon or a thin mark. (This used to be a lime tint, and with it on
+     every active tab, chip and pill the accent stopped meaning anything.) */
+  --accent-dim: rgba(255,255,255,0.08);
   /* Text/icons sitting ON an accent fill. */
   --on-accent:  #0a0a0a;
+  /* ── Primary action ── white on ink, ink on paper. The main button on a
+     screen is neutral; lime is kept for signals — unread, progress, the
+     current step, what's new — so that when it appears it means something. */
+  --primary:    #f4f4f5;
+  --on-primary: #0a0a0a;
+  /* Text on a warning/danger fill (count badges). */
+  --on-status:  #0a0a0a;
   /* Accent used AS text. On ink the acid itself is 15.8:1, so these are the
      same value here — but they must stay separate tokens, because on paper
      acid measures ~1.1:1 and the light theme has to override this one alone. */
@@ -248,8 +258,11 @@ button, a, [role="button"] {
      the accent has to carry emphasis AS TEXT, it drops to the same hue at a
      legible lightness (~8:1 on paper) rather than reverting to plain ink, so
      the emphasis survives the theme switch. Status colours darken likewise. */
-  --accent-dim: rgba(207,247,35,0.22);
+  --accent-dim: rgba(10,10,10,0.06);
   --accent-text: #4a5600;
+  --primary:    #0a0a0a;
+  --on-primary: #ffffff;
+  --on-status:  #ffffff;
   --success: #12805c;
   --warning: #935200;
   --danger:  #b42318;
@@ -286,10 +299,10 @@ button, a, [role="button"] {
   --lt-ink:          #0a0a0a;
   --lt-scheme:       light;
   --lt-surface:      #ffffff;
-  --lt-onaccent-wash: rgba(10,10,10,0.12);
+  --lt-onaccent-wash: rgba(255,255,255,0.22);
   --lt-focus:        var(--accent-text);
-  --lt-accent-line:  rgba(74,86,0,0.32);
-  --lt-accent-wash:  rgba(207,247,35,0.14);
+  --lt-accent-line:  rgba(10,10,10,0.14);
+  --lt-accent-wash:  rgba(10,10,10,0.03);
   /* The accent as a small MARK (a dot, a 3px rule) on paper: acid is
      invisible at that size, so it deepens to a yellow-green that still
      reads as the accent (~3:1 on white). */
@@ -306,7 +319,7 @@ button, a, [role="button"] {
   --bg-base: #0a0a0a; --bg-surface: rgba(255,255,255,0.04); --bg-elevated: rgba(255,255,255,0.07);
   --border: rgba(255,255,255,0.08); --border-hi: rgba(255,255,255,0.14);
   --text-primary: #f7f7f5; --text-secondary: rgba(247,247,245,0.72); --text-faint: rgba(247,247,245,0.55);
-  --accent-dim: rgba(207,247,35,0.12); --accent-text: #cff723;
+  --accent-dim: rgba(255,255,255,0.08); --accent-text: #cff723; --primary: #f4f4f5; --on-primary: #0a0a0a; --on-status: #0a0a0a;
   --success: #3ecf8e; --warning: #f5a524; --danger: #fa7268;
   --surface-card: #17171c; --surface-inset: #101014; --surface-hover: #1c1c22; --page: #0b0b0e;
   --text-dim: rgba(244,244,242,0.62); --line: rgba(255,255,255,0.08); --line-hi: rgba(255,255,255,0.18);
@@ -895,7 +908,7 @@ select option:disabled { color: #8a8a93; }
 [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 /* The ↗ lights up when its card is hovered or focused. */
 button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
-.opp-card:hover .open-arrow { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.opp-card:hover .open-arrow { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
 /* Date-range pill (Money, reports): calendar icon + period + chevron. */
 .date-pill {

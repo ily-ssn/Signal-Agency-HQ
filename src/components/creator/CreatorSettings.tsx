@@ -999,8 +999,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           <div
             className="w-full h-full rounded-full flex items-center justify-center syne font-black text-2xl"
             style={{
-              background: 'var(--accent)',
-              color: 'var(--on-accent)',
+              background: 'var(--primary)',
+              color: 'var(--on-primary)',
             }}
           >
             {avatarLoading ? (
@@ -1066,7 +1066,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               className="text-xs font-semibold px-3 rounded-lg"
               style={{
                 minHeight: 32, background: 'var(--accent-dim)', color: 'var(--accent-text)',
-                border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.3))',
+                border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))',
               }}
             >
               {bannerLoading ? t('Uploading…') : bannerUrl ? t('Replace') : t('Upload')}
@@ -1097,14 +1097,14 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         <div
           style={{
             width: '100%', aspectRatio: '3 / 1', borderRadius: 'var(--r-md)',
-            overflow: 'hidden', border: '1px solid var(--border)',
-            background: bannerUrl ? 'var(--bg-elevated)' : 'var(--accent)',
+            overflow: 'hidden', border: bannerUrl ? '1px solid var(--border)' : '1.5px dashed var(--border-hi)',
+            background: 'var(--bg-elevated)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
           {bannerUrl
             ? <img src={bannerUrl} alt={t('Your media kit banner')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-accent)' }}>{t('No banner yet')}</span>}
+            : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-faint)' }}>{t('No banner yet')}</span>}
         </div>
       </div>
 
@@ -1236,7 +1236,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           icon={
             <div
               className="w-[22px] h-[22px] rounded-md flex items-center justify-center"
-              style={{ background: 'rgba(207,247,35,0.18)' }}
+              style={{ background: 'var(--accent-dim)' }}
             >
               <Globe size={13} style={{ color: 'var(--accent-text)' }} />
             </div>
@@ -1383,7 +1383,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     onClick={handleSavePassword}
                     disabled={pwSaving}
                     className="flex-1 text-center text-sm font-semibold py-2.5 rounded-xl transition-opacity hover:opacity-80 disabled:opacity-60"
-                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                    style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                   >
                     {pwSaving ? t('Updating…') : t('Save')}
                   </button>
@@ -1490,7 +1490,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
             <button
               onClick={startEnroll}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.3))' }}
+              style={{ background: 'var(--accent-dim)', color: 'var(--accent-text)', border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))' }}
             >
               <ShieldCheck size={14} strokeWidth={2} />
               {t('Enable 2FA')}
@@ -1532,7 +1532,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                       onClick={verifyEnroll}
                       disabled={verifyCode.length !== 6}
                       className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity disabled:opacity-50"
-                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                      style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                     >
                       <Check size={14} strokeWidth={2.5} />
                       {t('Verify & Activate')}
@@ -1629,15 +1629,15 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
           disabled={saving}
           className="flex items-center gap-2 px-6 py-3 rounded-2xl shadow-xl text-sm font-bold transition-opacity disabled:opacity-60"
           style={{
-            background: 'var(--accent)',
-            color: 'var(--on-accent)',
+            background: 'var(--primary)',
+            color: 'var(--on-primary)',
             boxShadow: 'none',
           }}
         >
           {saving ? (
             <svg className="animate-spin" width={14} height={14} viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" style={{ stroke: 'var(--lt-onaccent-wash, rgba(0,0,0,0.2))' }} strokeWidth="3" />
-              <path d="M12 2a10 10 0 0 1 10 10" style={{ stroke: 'var(--on-accent)' }} strokeWidth="3" strokeLinecap="round" />
+              <path d="M12 2a10 10 0 0 1 10 10" style={{ stroke: 'var(--on-primary)' }} strokeWidth="3" strokeLinecap="round" />
             </svg>
           ) : (
             <Check size={14} strokeWidth={2.5} />

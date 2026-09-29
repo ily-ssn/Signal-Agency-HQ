@@ -36,7 +36,7 @@ export default function NotificationReader({ n, onClose, onGo }: { n: AppNotific
         <div style={{ display: 'flex', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
           {onGo && n.action_label && (
             <button type="button" onClick={() => onGo(n)}
-              style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
               {n.action_label}
             </button>
           )}

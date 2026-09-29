@@ -28,7 +28,7 @@ import { t } from '../../lib/i18n';
 const btn = (primary = false): React.CSSProperties => ({
   minHeight: 36, padding: '0 14px', borderRadius: R.pill, cursor: 'pointer', fontFamily: 'inherit',
   fontSize: 13, fontWeight: 700, border: primary ? 'none' : `1px solid ${F.line}`,
-  background: primary ? F.accent : 'transparent', color: primary ? F.onAccent : F.text,
+  background: primary ? F.primary : 'transparent', color: primary ? F.onPrimary : F.text,
   display: 'inline-flex', alignItems: 'center', gap: 6,
 });
 const box: React.CSSProperties = {

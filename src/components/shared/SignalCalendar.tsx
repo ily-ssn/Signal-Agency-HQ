@@ -153,7 +153,7 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                 <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                   <span style={{
                     fontSize: 12.5, fontWeight: 700, width: 24, height: 24, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center',
-                    background: isToday ? 'var(--accent)' : 'transparent', color: isToday ? 'var(--on-accent)' : 'var(--text-primary)',
+                    background: isToday ? 'var(--primary)' : 'transparent', color: isToday ? 'var(--on-primary)' : 'var(--text-primary)',
                   }}>{d.getDate()}</span>
                   {isToday && (
                     <span className="scal-more" aria-label={t('Now')} style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

@@ -219,7 +219,7 @@ export default function Overview({ user, onNavigate }: Props) {
             onClick={go(first.page)}
             style={{
               marginTop: S[4], height: 48, padding: `0 ${S[5]}px`, borderRadius: R.pill,
-              background: D.accent, color: D.onAccent, border: 'none',
+              background: D.primary, color: D.onPrimary, border: 'none',
               fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', gap: S[2],
               transition: 'transform 120ms ease',

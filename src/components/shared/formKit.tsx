@@ -49,6 +49,9 @@ export const F = {
   accent:     'var(--accent)',
   accentText: 'var(--accent-text)',
   onAccent:   'var(--on-accent)',
+  /** The main button: white on ink, ink on paper. Lime is for signals. */
+  primary:    'var(--primary)',
+  onPrimary:  'var(--on-primary)',
   danger:     'var(--danger)',
   ok:         'var(--success)',
   warn:       'var(--warning)',
@@ -735,8 +738,8 @@ export function PrimaryButton({
       onBlur={e => (e.currentTarget.style.boxShadow = 'none')}
       style={{
         height: 54, padding: `0 ${S[6]}px`, borderRadius: R.pill,
-        background: disabled ? F.raised : (fill ?? F.accent),
-        color: disabled ? F.faint : (on ?? F.onAccent),
+        background: disabled ? F.raised : (fill ?? F.primary),
+        color: disabled ? F.faint : (on ?? F.onPrimary),
         border: `1px solid ${disabled ? F.line : 'transparent'}`,
         fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',

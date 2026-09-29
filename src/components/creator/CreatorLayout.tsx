@@ -374,7 +374,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       <Suspense fallback={
         <div className="flex min-h-screen items-center justify-center" style={{ background: 'var(--bg-base)' }}>
           <div className="w-10 h-10 rounded-2xl flex items-center justify-center syne font-black text-lg"
-            style={{ color: 'var(--on-accent)',  background: 'var(--accent)' }}>S</div>
+            style={{ color: 'var(--on-primary)',  background: 'var(--primary)' }}>S</div>
         </div>
       }>
         <CreatorOnboarding
@@ -512,9 +512,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           >
             <div style={{
               width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-              background: 'var(--accent)',
+              background: 'var(--primary)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--on-accent)', fontSize: 12, fontWeight: 800,
+              color: 'var(--on-primary)', fontSize: 12, fontWeight: 800,
               boxShadow: 'none',
             }}>
               {avatarInitial(user.full_name)}
@@ -629,7 +629,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       exit={{ scale: 0, opacity: 0 }}
                       transition={{ type: 'spring', stiffness: 600, damping: 20 }}
                       className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                      style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                     >
                       {unreadCount}
                     </motion.span>
@@ -720,7 +720,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         // its own overshoot gives the pop [0, 1.3, 1] was after.
                         transition={{ type: 'spring', stiffness: 600, damping: 18 }}
                         className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                        style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                        style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                       >
                         {unreadCount}
                       </motion.span>
@@ -885,7 +885,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     inset: 0,
                     borderRadius: 'var(--r-inner)',
                     background: 'var(--accent-dim)',
-                    border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
+                    border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))',
                   }}
                 />
               )}

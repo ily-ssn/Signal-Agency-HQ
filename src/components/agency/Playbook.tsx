@@ -122,7 +122,7 @@ export default function Playbook({ user }: { user: Profile }) {
                 {dirty && (
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                     <button type="button" onClick={() => void save(e)} disabled={saving === e.id}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
                       {saving === e.id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('Save')}
                     </button>
                     <button type="button" onClick={() => setDrafts(d => { const n = { ...d }; delete n[e.id]; return n; })}
@@ -143,7 +143,7 @@ export default function Playbook({ user }: { user: Profile }) {
         <form onSubmit={ev => { ev.preventDefault(); void add(); }} style={{ ...card, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input autoFocus value={newTitle} onChange={e => setNewTitle(e.target.value)} maxLength={120} placeholder={t('Section title, e.g. “Working with TikTok Shop”')} aria-label={t('New section title')}
             style={{ flex: '1 1 260px', minHeight: 42, padding: '0 12px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 14.5, fontFamily: 'inherit' }} />
-          <button type="submit" style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Add')}</button>
+          <button type="submit" style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Add')}</button>
           <button type="button" onClick={() => setAdding(false)} style={{ minHeight: 42, padding: '0 14px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{t('Cancel')}</button>
         </form>
       ) : (

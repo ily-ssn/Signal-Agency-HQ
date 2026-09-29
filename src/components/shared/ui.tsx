@@ -285,7 +285,7 @@ type ButtonTone = 'primary' | 'secondary' | 'ghost';
 
 const TONES: Record<ButtonTone, React.CSSProperties> = {
   // Acid with ink on it. Direction matters: light text on acid is 1.24:1.
-  primary:   { background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid transparent' },
+  primary:   { background: 'var(--primary)', color: 'var(--on-primary)', border: '1px solid transparent' },
   secondary: { background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border)' },
   ghost:     { background: 'transparent', color: 'var(--text-secondary)', border: '1px solid transparent' },
 };

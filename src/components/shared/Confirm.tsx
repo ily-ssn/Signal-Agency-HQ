@@ -75,7 +75,7 @@ export function ConfirmHost() {
             style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', fontWeight: 800, fontSize: 14, fontFamily: 'inherit',
                      cursor: ready ? 'pointer' : 'not-allowed', opacity: ready ? 1 : 0.45,
                      border: p.danger ? '1.5px solid var(--danger)' : 'none',
-                     background: p.danger ? 'transparent' : 'var(--accent)', color: p.danger ? 'var(--danger)' : 'var(--on-accent)' }}>
+                     background: p.danger ? 'transparent' : 'var(--primary)', color: p.danger ? 'var(--danger)' : 'var(--on-primary)' }}>
             {p.confirmLabel ?? t('Confirm')}
           </button>
         </div>

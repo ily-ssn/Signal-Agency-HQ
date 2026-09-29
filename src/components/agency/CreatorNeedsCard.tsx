@@ -102,7 +102,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
             <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)' }}>{t('How we’re supporting {name}', { name: name.split(' ')[0] || t('them') })} <span style={{ fontWeight: 600, color: 'var(--text-faint)', fontSize: 12 }}>{t('· team only')}</span></span>
             {!empty && (
               <button type="button" onClick={() => void draft()} disabled={busy !== null}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border-hi)', background: 'transparent', color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {busy === 'draft' ? <Loader2 size={13} className="animate-spin" /> : <AiBadge />} {t('Draft summary')}
               </button>
             )}
@@ -119,7 +119,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 {dirty && (
                   <button type="button" onClick={() => void save()} disabled={busy !== null}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
                     {busy === 'save' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('Save')}
                   </button>
                 )}

@@ -117,7 +117,7 @@ function StepIcon({ children }: { children: React.ReactNode }) {
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: 44, height: 44, borderRadius: 'var(--r-md)', marginBottom: 'var(--s-4)',
-        background: 'var(--accent)', color: 'var(--on-accent)',
+        background: 'var(--primary)', color: 'var(--on-primary)',
       }}
     >
       {children}
@@ -172,8 +172,8 @@ function NextBtn({
         // borderless disabled button vanished into the page. It needs an edge
         // to still read as a button that is merely not ready yet.
         border: disabled ? '1px solid var(--border-hi)' : '1px solid transparent',
-        background: disabled ? 'var(--bg-elevated)' : 'var(--accent)',
-        color: disabled ? 'var(--text-faint)' : 'var(--on-accent)',
+        background: disabled ? 'var(--bg-elevated)' : 'var(--primary)',
+        color: disabled ? 'var(--text-faint)' : 'var(--on-primary)',
         fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

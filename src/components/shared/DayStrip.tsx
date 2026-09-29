@@ -38,7 +38,7 @@ export default function DayStrip({ creatorId, onOpen }: { creatorId?: string | n
           title={`${t(KIND_LABEL[e.kind])}: ${e.title}${e.creator_name ? ` — ${e.creator_name}` : ''}`}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8, padding: '5px 12px 5px 5px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer',
-            background: i === 0 ? 'var(--accent)' : 'rgba(255,255,255,0.08)', color: i === 0 ? 'var(--on-accent)' : '#f4f4f5',
+            background: i === 0 ? '#f4f4f5' : 'rgba(255,255,255,0.08)', color: i === 0 ? '#0a0a0a' : '#f4f4f5',
             fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0,
           }}>
           <span aria-hidden style={{ width: 24, height: 24, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 800,

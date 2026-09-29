@@ -190,8 +190,8 @@ export default function FollowUps({ onNavigate }: Props) {
                   style={{
                     border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                     fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: R.pill,
-                    background: kind === id ? F.accent : 'transparent',
-                    color: kind === id ? F.onAccent : F.dim,
+                    background: kind === id ? F.primary : 'transparent',
+                    color: kind === id ? F.onPrimary : F.dim,
                   }}
                 >
                   {label}

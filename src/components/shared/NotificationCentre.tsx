@@ -129,7 +129,7 @@ function NotificationRow({
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } }}
       style={{
         cursor: 'pointer',
-        background: !is_read ? 'rgba(207,247,35,0.03)' : 'transparent',
+        background: !is_read ? 'var(--lt-accent-wash, rgba(255,255,255,0.04))' : 'transparent',
         borderBottom: isLast ? 'none' : '1px solid var(--border)',
         position: 'relative',
         transition: 'background 120ms',
@@ -188,7 +188,7 @@ function NotificationRow({
         {open && tour && (
           <button type="button" onClick={e => { e.stopPropagation(); openTour(tour, staff); }}
             style={{ marginTop: 10, minHeight: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer',
-                     background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit',
+                     background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit',
                      display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {t('Read more')} <ArrowRight size={14} className="flip-rtl" aria-hidden />
           </button>
@@ -219,7 +219,7 @@ function NotificationRow({
               marginTop: 7, padding: '3px 12px', borderRadius: 'var(--r-pill)',
               fontSize: 12, fontWeight: 600,
               background: 'var(--accent-dim)', color: 'var(--accent-text)',
-              border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.28))', cursor: 'pointer',
+              border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))', cursor: 'pointer',
             }}
           >
             {action_label} →
@@ -488,9 +488,9 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               onClick={() => { setActiveTab(tab.id); setUnreadOnly(false); setVisibleCount(20); }}
               style={{
                 height: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
-                background: isActive ? 'var(--accent)' : 'var(--bg-surface)',
-                color: isActive ? 'var(--on-accent)' : 'var(--text-secondary)',
-                border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
+                background: isActive ? 'var(--primary)' : 'var(--bg-surface)',
+                color: isActive ? 'var(--on-primary)' : 'var(--text-secondary)',
+                border: isActive ? '1px solid var(--primary)' : '1px solid var(--border)',
                 fontSize: 13, fontWeight: isActive ? 700 : 500,
                 display: 'flex', alignItems: 'center', gap: 6,
                 transition: 'background-color 120ms, color 120ms, border-color 120ms',
@@ -501,7 +501,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 <span style={{
                   fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--r-pill)',
                   background: isActive ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
-                  color: isActive ? 'var(--on-accent)' : 'var(--text-faint)',
+                  color: isActive ? 'var(--on-primary)' : 'var(--text-faint)',
                 }}>
                   {tab.count}
                 </span>
@@ -514,9 +514,9 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
           onClick={() => { setUnreadOnly(!unreadOnly); setActiveTab('all'); setVisibleCount(20); }}
           style={{
             height: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
-            background: unreadOnly ? 'var(--accent)' : 'var(--bg-surface)',
-            color: unreadOnly ? 'var(--on-accent)' : 'var(--text-secondary)',
-            border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
+            background: unreadOnly ? 'var(--primary)' : 'var(--bg-surface)',
+            color: unreadOnly ? 'var(--on-primary)' : 'var(--text-secondary)',
+            border: unreadOnly ? '1px solid var(--primary)' : '1px solid var(--border)',
             fontSize: 13, fontWeight: unreadOnly ? 700 : 500,
             display: 'flex', alignItems: 'center', gap: 6, transition: 'background-color 120ms, color 120ms, border-color 120ms',
           }}
@@ -526,7 +526,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             <span style={{
               fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--r-pill)',
               background: unreadOnly ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
-              color: unreadOnly ? 'var(--on-accent)' : 'var(--text-faint)',
+              color: unreadOnly ? 'var(--on-primary)' : 'var(--text-faint)',
             }}>
               {unreadCount}
             </span>

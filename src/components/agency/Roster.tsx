@@ -333,7 +333,7 @@ export default function Roster({ user }: Props) {
                 disabled={aiBusy || aiQuery.trim().length < 3}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-pill)',
-                  border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+                  border: '1px solid var(--border-hi)', background: 'transparent', color: 'var(--text-primary)',
                   fontSize: 13.5, fontWeight: 700, cursor: aiBusy ? 'wait' : 'pointer', fontFamily: 'inherit', flexShrink: 0,
                 }}
               >

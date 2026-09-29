@@ -393,7 +393,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             action={
               <button type="button" onClick={closeOpportunity} className="opp-focus" style={{
                 height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
-                background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
+                background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', fontSize: 13, fontWeight: 700,
               }}>
                 {t('Back to opportunities')}
               </button>
@@ -494,9 +494,9 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
                   height: 42, padding: '0 15px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
                   whiteSpace: 'nowrap', flexShrink: 0,
                   fontSize: 12.5, fontWeight: 700,
-                  background: active ? 'var(--accent)' : 'var(--bg-surface)',
-                  color: active ? 'var(--on-accent)' : 'var(--text-secondary)',
-                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                  background: active ? 'var(--primary)' : 'var(--bg-surface)',
+                  color: active ? 'var(--on-primary)' : 'var(--text-secondary)',
+                  border: `1px solid ${active ? 'var(--primary)' : 'var(--border)'}`,
                 }}
               >
                 {f.label}
@@ -526,7 +526,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           action={
             <button type="button" onClick={() => void load()} className="opp-focus" style={{
               height: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
-              background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 700,
+              background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', fontSize: 13, fontWeight: 700,
             }}>
               {t('Try again')}
             </button>

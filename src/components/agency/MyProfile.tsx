@@ -90,7 +90,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
 
       {/* ── The card, live ── */}
       <section aria-label={t('Preview')} style={{ borderRadius: 'var(--r-card)', overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-card)' }}>
-        <div style={{ position: 'relative', height: 150, background: banner ? `center / cover no-repeat url(${JSON.stringify(banner)})` : 'var(--accent)' }}>
+        <div style={{ position: 'relative', height: 150, background: banner ? `center / cover no-repeat url(${JSON.stringify(banner)})` : 'var(--bg-elevated)' }}>
           <button type="button" onClick={() => bannerFile.current?.click()} disabled={busy !== null}
             style={{ position: 'absolute', right: 12, bottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px',
                      borderRadius: 'var(--r-pill)', border: 'none', background: 'rgba(10,10,10,0.7)', color: '#f7f7f5', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -102,7 +102,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
             style={{ position: 'relative', width: 88, height: 88, borderRadius: 'var(--r-pill)', border: '4px solid var(--surface-card)', padding: 0, cursor: 'pointer',
                      background: 'var(--bg-elevated)', overflow: 'hidden', display: 'grid', placeItems: 'center', color: 'var(--text-primary)', fontSize: 26, fontWeight: 800 }}>
             {avatar ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials(f.full_name || user.email || '?')}
-            <span aria-hidden style={{ position: 'absolute', right: 2, bottom: 2, width: 26, height: 26, borderRadius: 'var(--r-pill)', background: 'var(--accent)', color: 'var(--on-accent)', display: 'grid', placeItems: 'center' }}>
+            <span aria-hidden style={{ position: 'absolute', right: 2, bottom: 2, width: 26, height: 26, borderRadius: 'var(--r-pill)', background: 'var(--primary)', color: 'var(--on-primary)', display: 'grid', placeItems: 'center' }}>
               {busy === 'avatar' ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />}
             </span>
           </button>
@@ -139,7 +139,7 @@ export default function MyProfile({ user, onSaved }: { user: Profile; onSaved: (
         {error && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13.5 }}>{error}</p>}
         <div>
           <button type="button" onClick={() => void save()} disabled={busy !== null}
-            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {busy === 'save' ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {t('Save profile')}
           </button>
         </div>

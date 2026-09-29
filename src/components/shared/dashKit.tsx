@@ -58,6 +58,8 @@ export const D = {
   accent: F.accent,
   accentText: F.accentText,
   onAccent: F.onAccent,
+  primary: F.primary,
+  onPrimary: F.onPrimary,
   ok: F.ok,
   warn: F.warn,
   bad: F.danger,
@@ -144,7 +146,9 @@ export function Card({
 }) {
   const reduce = useReducedMotion();
   const clickable = Boolean(onClick) || interactive;
-  const bg = tone === 'hero' ? D.accent : tone === 'inset' ? D.inset : D.card;
+  // `hero` is marked, not painted: a lime rule down its edge on a normal
+  // card. A solid lime slab made everything around it read as secondary.
+  const bg = tone === 'inset' ? D.inset : D.card;
   return (
     <motion.div
       variants={rise}
@@ -156,10 +160,11 @@ export function Card({
       transition={{ duration: 0.2, ease: EASE_OUT }}
       style={{
         background: bg,
-        border: `1px solid ${tone === 'hero' ? 'transparent' : D.line}`,
+        border: `1px solid ${tone === 'hero' ? D.lineHi : D.line}`,
+        boxShadow: tone === 'hero' ? `inset 3px 0 0 ${D.accent}` : undefined,
         borderRadius: R.card,
         padding: 'clamp(18px, 2.2vw, 26px)',
-        color: tone === 'hero' ? D.onAccent : D.text,
+        color: D.text,
         cursor: clickable ? 'pointer' : undefined,
         minWidth: 0,
         ...style,
@@ -191,8 +196,8 @@ export function Stat({
   // Inside a StatGroup the figures share one surface; the lead figure is
   // marked by its colour, not by a lime box of its own.
   const hero = tone === 'hero' && !grouped;
-  const ink = hero ? D.onAccent : D.text;
-  const quiet = hero ? 'rgba(20,20,10,0.62)' : D.faint;
+  const ink = hero ? D.accentText : D.text;
+  const quiet = D.faint;
 
   return (
     <Card tone={hero ? 'hero' : 'plain'} onClick={onOpen} label={onOpen ? `${label}: ${value}` : undefined}
@@ -206,10 +211,10 @@ export function Stat({
         {onOpen && (
           <span aria-hidden style={{
             width: 26, height: 26, borderRadius: R.pill, flexShrink: 0,
-            border: `1px solid ${hero ? 'rgba(20,20,10,0.22)' : D.line}`,
+            border: `1px solid ${D.line}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            <ArrowUpRight size={13} strokeWidth={2.2} style={{ color: hero ? D.onAccent : D.dim }} />
+            <ArrowUpRight size={13} strokeWidth={2.2} style={{ color: D.dim }} />
           </span>
         )}
       </div>

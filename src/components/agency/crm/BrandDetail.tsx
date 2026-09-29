@@ -151,7 +151,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
         <p style={{ fontSize: 15, color: F.text }}>{error || t('That brand could not be found.')}</p>
         <button onClick={onBack} style={{
           marginTop: S[4], height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill,
-          background: F.accent, border: 'none', color: F.onAccent,
+          background: F.primary, border: 'none', color: F.onPrimary,
           fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
         }}>
           {t('Back to brands')}
@@ -243,8 +243,8 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
             onClick={save} disabled={!dirty || saving}
             style={{
               height: 38, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
-              background: saved ? 'rgba(62,207,142,0.18)' : dirty ? F.accent : F.raised,
-              color: saved ? 'var(--success)' : dirty ? F.onAccent : F.faint,
+              background: saved ? 'rgba(62,207,142,0.18)' : dirty ? F.primary : F.raised,
+              color: saved ? 'var(--success)' : dirty ? F.onPrimary : F.faint,
               fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
               cursor: dirty && !saving ? 'pointer' : 'default',
               display: 'inline-flex', alignItems: 'center', gap: 6,

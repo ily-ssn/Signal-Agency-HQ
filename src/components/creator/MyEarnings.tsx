@@ -49,9 +49,9 @@ const STAGE_BADGE: Record<DealStage, { bg: string; color: string; label: string 
   prospecting:     { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: tk('Prospecting')     },
   pitched:         { bg: 'rgba(100,116,139,0.12)', color: 'var(--text-secondary)', label: tk('Pitched')         },
   negotiating:     { bg: 'rgba(245,165,36,0.12)',  color: 'var(--warning)', label: tk('Negotiating')     },
-  contracted:      { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: tk('Contracted')      },
+  contracted:      { bg: 'var(--accent-dim)',  color: 'var(--accent-text)', label: tk('Contracted')      },
   brief_delivered: { bg: 'rgba(14,165,233,0.15)',  color: 'var(--lt-info, #38bdf8)', label: tk('Brief Delivered') },
-  content_live:    { bg: 'rgba(207,247,35,0.15)',  color: 'var(--accent-text)', label: tk('Content Live')    },
+  content_live:    { bg: 'var(--accent-dim)',  color: 'var(--accent-text)', label: tk('Content Live')    },
   payment_pending: { bg: 'rgba(245,165,36,0.15)',  color: 'var(--warning)', label: tk('Payment Pending') },
   closed:          { bg: 'rgba(62,207,142,0.15)',  color: 'var(--success)', label: tk('Paid')            },
 };

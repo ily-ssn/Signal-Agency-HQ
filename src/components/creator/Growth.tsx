@@ -129,16 +129,16 @@ export default function Growth({ user, onNavigate }: Props) {
       <motion.div variants={rise}>
         <Card tone="hero">
           <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em',
-                      textTransform: 'uppercase', color: 'rgba(20,20,10,0.62)', margin: 0 }}>
+                      textTransform: 'uppercase', color: D.accentText, margin: 0 }}>
             {t('You are a')}
           </p>
           <h2 className="syne" style={{
-            fontSize: 'clamp(21px, 2.6vw, 28px)', fontWeight: 800, color: D.onAccent,
+            fontSize: 'clamp(21px, 2.6vw, 28px)', fontWeight: 800, color: D.text,
             margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em',
           }}>
             {t(MEMBERSHIP_LABEL[membership])}
           </h2>
-          <p style={{ fontSize: 14.5, color: 'rgba(20,20,10,0.72)', margin: `${S[2]}px 0 0`,
+          <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`,
                       lineHeight: 1.6, maxWidth: '56ch' }}>
             {t(MEMBERSHIP_BLURB[membership])}
           </p>
@@ -206,8 +206,8 @@ export default function Growth({ user, onNavigate }: Props) {
                 disabled={sending || !message.trim()}
                 style={{
                   height: 44, padding: `0 ${S[5]}px`, borderRadius: R.pill, border: 'none',
-                  background: sent ? 'rgba(62,207,142,0.18)' : message.trim() ? D.accent : D.inset,
-                  color: sent ? D.ok : message.trim() ? D.onAccent : D.faint,
+                  background: sent ? 'rgba(62,207,142,0.18)' : message.trim() ? D.primary : D.inset,
+                  color: sent ? D.ok : message.trim() ? D.onPrimary : D.faint,
                   fontSize: 14.5, fontWeight: 700, fontFamily: 'inherit',
                   cursor: message.trim() && !sending ? 'pointer' : 'default',
                   display: 'inline-flex', alignItems: 'center', gap: S[2],

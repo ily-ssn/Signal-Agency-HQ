@@ -96,7 +96,7 @@ function WriteUp({ data }: { data: { summary: string; highlights: string[] } }) 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
         <button type="button" onClick={() => void copy()}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)',
-                   border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+                   border: '1px solid var(--border-hi)', background: 'transparent', color: 'var(--text-primary)',
                    fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
           {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? t('Copied') : t('Copy')}
         </button>

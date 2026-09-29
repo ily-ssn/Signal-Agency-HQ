@@ -278,7 +278,7 @@ export default function AnalyticsPanel({ user }: { user: Profile }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: S[3], flexWrap: 'wrap' }}>
                 <button onClick={save} disabled={!changed.length || saving}
                   style={{ height: 42, padding: `0 ${S[5]}px`, borderRadius: R.pill, border: 'none',
-                           background: changed.length ? D.accent : D.inset, color: changed.length ? D.onAccent : D.faint,
+                           background: changed.length ? D.primary : D.inset, color: changed.length ? D.onPrimary : D.faint,
                            fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: changed.length && !saving ? 'pointer' : 'default',
                            display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   {saving && <Loader2 size={14} className="animate-spin" aria-hidden />}

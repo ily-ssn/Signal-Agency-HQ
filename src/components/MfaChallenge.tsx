@@ -131,7 +131,7 @@ export default function MfaChallenge({ onVerified, onSignOut }: Props) {
         <span aria-hidden style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           width: 44, height: 44, borderRadius: 'var(--r-md)', marginBottom: 'var(--s-4)',
-          background: 'var(--accent)', color: 'var(--on-accent)',
+          background: 'var(--primary)', color: 'var(--on-primary)',
         }}>
           <ShieldCheck size={19} strokeWidth={2.2} />
         </span>

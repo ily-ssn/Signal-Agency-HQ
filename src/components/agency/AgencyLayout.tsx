@@ -172,7 +172,7 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
       aria-label={badge.late ? t('{n} waiting, overdue', { n: badge.n }) : t('{n} waiting', { n: badge.n })}
       title={badge.late ? t('Something here has waited too long') : undefined}
       style={{
-        background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#0a0a0a',
+        background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: 'var(--on-status)',
         borderRadius: 'var(--r-pill)', fontSize: 9, fontWeight: 800,
         padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
       }}
@@ -720,7 +720,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               {unreadCount > 0 && (
                 <span
                   className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black"
-                  style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                  style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                 >
                   {unreadCount}
                 </span>
@@ -731,7 +731,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <button
               onClick={() => setProfileOpen(true)}
               className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 pressable"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', overflow: 'hidden' }}
+              style={{ background: 'var(--primary)', color: 'var(--on-primary)', overflow: 'hidden' }}
             >
               {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </button>
@@ -790,7 +790,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     <span className="badge-ping" style={{ position: 'absolute', inset: 0, borderRadius: '9999px' }} />
                     <span
                       className="relative w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black"
-                      style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                      style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
                     >
                       {unreadCount}
                     </span>
@@ -898,7 +898,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               aria-label={t('My profile')}
               title={t('My profile')}
               className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', padding: 0, cursor: 'pointer', overflow: 'hidden' }}
+              style={{ background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', padding: 0, cursor: 'pointer', overflow: 'hidden' }}
             >
               {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </button>
@@ -984,7 +984,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                     inset: 0,
                     borderRadius: 'var(--r-inner)',
                     background: 'var(--accent-dim)',
-                    border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.18))',
+                    border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))',
                   }}
                 />
               )}
@@ -1053,7 +1053,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               // Touch: swipe left to clear — the × beside it does the same.
               <SwipeRow key={n.id}
                 left={{ label: t('Clear'), icon: <X size={13} aria-hidden />, tone: 'var(--danger-dim, rgba(240,68,56,0.16))', removes: true, onCommit: () => clearOne(n) }}
-                style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.04))' }}>
+                style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(255,255,255,0.04))' }}>
               <button type="button" onClick={() => openNotification(n)}
                 className="flex items-start gap-3 pl-5 pr-2 py-3.5 w-full text-left"
                 style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', flex: 1, minWidth: 0 }}>
@@ -1082,7 +1082,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
         <div className="px-5 py-4 flex flex-col gap-4" style={{ flex: 1, overflowY: 'auto' }}>
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
+              style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}>
               {user.avatar_url ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : avatarInitial(user.full_name)}
             </div>
             <div>
@@ -1189,7 +1189,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                         <div
                           className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                           style={{
-                            background: isActive ? 'var(--lt-accent-wash, rgba(207,247,35,0.2))' : 'var(--bg-elevated)',
+                            background: isActive ? 'var(--lt-accent-wash, rgba(255,255,255,0.04))' : 'var(--bg-elevated)',
                           }}
                         >
                           <Icon

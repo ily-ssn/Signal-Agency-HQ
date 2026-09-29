@@ -27,7 +27,7 @@ const input: CSSProperties = {
 const label: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' };
 const btn = (primary = false): CSSProperties => ({
   minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: primary ? 'none' : '1px solid var(--border)', cursor: 'pointer',
-  background: primary ? 'var(--accent)' : 'transparent', color: primary ? 'var(--on-accent)' : 'var(--text-primary)',
+  background: primary ? 'var(--primary)' : 'transparent', color: primary ? 'var(--on-primary)' : 'var(--text-primary)',
   fontWeight: 700, fontSize: 14, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
 });
 const today = () => new Date().toISOString().slice(0, 10);

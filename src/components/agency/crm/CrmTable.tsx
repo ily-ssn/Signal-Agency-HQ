@@ -309,7 +309,7 @@ export default function CrmTable(p: Props) {
               onClick={p.onRefresh}
               style={{
                 marginTop: S[4], height: 38, padding: `0 ${S[4]}px`, borderRadius: R.pill,
-                background: F.accent, border: 'none', color: F.onAccent,
+                background: F.primary, border: 'none', color: F.onPrimary,
                 fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
               }}
             >

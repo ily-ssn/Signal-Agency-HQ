@@ -237,8 +237,8 @@ export default function Content({ user, onNavigate }: Props) {
                   style={{
                     border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                     fontSize: 13, fontWeight: 700, padding: '7px 15px', borderRadius: R.pill,
-                    background: filter === f ? D.accent : 'transparent',
-                    color: filter === f ? D.onAccent : D.dim,
+                    background: filter === f ? D.primary : 'transparent',
+                    color: filter === f ? D.onPrimary : D.dim,
                   }}
                 >
                   {f === 'open' ? t('Open') : t('Everything')}

@@ -119,8 +119,8 @@ export default function KitLinkEditor({
               disabled={busy || !dirty}
               className="text-xs font-bold rounded-lg px-3 py-1.5 inline-flex items-center gap-1.5"
               style={{
-                background: dirty ? 'var(--accent)' : 'var(--bg-elevated)',
-                color: dirty ? 'var(--on-accent)' : 'var(--text-faint)',
+                background: dirty ? 'var(--primary)' : 'var(--bg-elevated)',
+                color: dirty ? 'var(--on-primary)' : 'var(--text-faint)',
                 opacity: busy ? 0.7 : 1,
               }}
             >

@@ -278,7 +278,7 @@ export default function EmailStudio({ user }: Props) {
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-md)',
-                background: 'var(--accent)', color: 'var(--on-accent)',
+                background: 'var(--primary)', color: 'var(--on-primary)',
                 border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
               }}
             >

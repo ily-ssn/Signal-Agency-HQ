@@ -145,7 +145,7 @@ function TourDialog({ kind, staff, onClose }: { key?: React.Key; kind: TourKind;
                 initial={reduce ? false : { scale: 0.6, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }}
                 transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 22, delay: 0.05 }}
                 style={{ width: 64, height: 64, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center',
-                         background: 'var(--accent)', color: 'var(--on-accent)' }}>
+                         background: 'var(--primary)', color: 'var(--on-primary)' }}>
                 <Icon size={28} strokeWidth={2} />
               </motion.span>
               <h2 style={{ margin: '20px 0 0', fontSize: 22, fontWeight: 800, lineHeight: 1.2, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>{t(step.title)}</h2>
@@ -172,7 +172,7 @@ function TourDialog({ kind, staff, onClose }: { key?: React.Key; kind: TourKind;
             )}
             <button ref={nextRef} type="button" onClick={() => (last ? onClose() : go(1))}
               style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                       background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                       background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {last ? t('Got it') : t('Next')} {!last && <ArrowRight size={15} className="flip-rtl" />}
             </button>
           </div>

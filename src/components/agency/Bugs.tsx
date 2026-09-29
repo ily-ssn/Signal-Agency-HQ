@@ -95,7 +95,7 @@ function Explain({ report }: { report: BugReport }) {
   if (text) {
     return (
       <div style={{
-        background: 'var(--lt-accent-wash, rgba(207,247,35,0.05))', border: '1px solid var(--lt-accent-line, rgba(207,247,35,0.22))',
+        background: 'var(--lt-accent-wash, rgba(255,255,255,0.04))', border: '1px solid var(--lt-accent-line, rgba(255,255,255,0.14))',
         borderRadius: 'var(--r-inner)', padding: S[4], marginBottom: S[3],
       }}>
         <p style={{
@@ -359,7 +359,7 @@ export default function Bugs({ user }: Props) {
                           disabled={busy === r.id}
                           style={{
                             height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
-                            background: F.accent, color: F.onAccent, fontSize: 13.5, fontWeight: 700,
+                            background: F.primary, color: F.onPrimary, fontSize: 13.5, fontWeight: 700,
                             cursor: 'pointer', fontFamily: 'inherit',
                             display: 'inline-flex', alignItems: 'center', gap: 6,
                           }}

@@ -365,8 +365,8 @@ export default function SupportInbox({ user }: Props) {
                       padding: '10px 13px', borderRadius: 'var(--r-lg)',
                       // Mirrored from the creator's view: OUR messages are the
                       // accent here, theirs are neutral.
-                      background: m.from_support ? 'var(--accent)' : 'var(--bg-elevated)',
-                      color: m.from_support ? 'var(--on-accent)' : 'var(--text-primary)',
+                      background: m.from_support ? 'var(--primary)' : 'var(--bg-elevated)',
+                      color: m.from_support ? 'var(--on-primary)' : 'var(--text-primary)',
                       border: m.from_support ? '1px solid transparent' : '1px solid var(--border)',
                       fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap',
                     }}>
@@ -398,7 +398,7 @@ export default function SupportInbox({ user }: Props) {
                   >
                     <div style={{
                       padding: '10px 13px', borderRadius: 'var(--r-lg)', textAlign: 'left',
-                      background: 'var(--accent)', color: 'var(--on-accent)',
+                      background: 'var(--primary)', color: 'var(--on-primary)',
                       border: m.failed ? '1px solid var(--danger)' : '1px solid transparent',
                       opacity: m.failed ? 0.75 : 0.6,
                       fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap',
@@ -448,8 +448,8 @@ export default function SupportInbox({ user }: Props) {
                     disabled={suggesting || messages.length === 0}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px',
-                      borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)', background: 'transparent',
-                      color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+                      borderRadius: 'var(--r-pill)', border: '1px solid var(--border-hi)', background: 'transparent',
+                      color: 'var(--text-primary)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
                       cursor: suggesting || messages.length === 0 ? 'not-allowed' : 'pointer',
                     }}
                   >
@@ -499,8 +499,8 @@ export default function SupportInbox({ user }: Props) {
                   height: 42, width: 46, flexShrink: 0, borderRadius: 'var(--r-md)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   border: 'none', fontFamily: 'inherit',
-                  background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)',
-                  color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)',
+                  background: draft.trim() ? 'var(--primary)' : 'var(--bg-elevated)',
+                  color: draft.trim() ? 'var(--on-primary)' : 'var(--text-faint)',
                   cursor: draft.trim() && !sending ? 'pointer' : 'not-allowed',
                 }}
               >

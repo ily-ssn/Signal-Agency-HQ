@@ -35,7 +35,7 @@ function Verify({ s, onDone }: { s: Slot; onDone: (x: Slot) => void }) {
         style={{ width: 150, minHeight: 36, padding: '0 10px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontFamily: 'inherit' }} />
       <button type="button" disabled={!ready || !v || busy}
         onClick={async () => { setBusy(true); try { onDone(await verifySlot(s.id, Math.round(Number(v.replace(/[^0-9]/g, ''))))); toast(t('Verified')); } catch (e) { toast((e as Error).message, 'error'); } setBusy(false); }}
-        style={{ minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        style={{ minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />} {t('Verify')}
       </button>
     </span>

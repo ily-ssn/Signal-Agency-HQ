@@ -612,7 +612,7 @@ function AuthenticatedApp() {
               className="pressable w-full flex items-center justify-center rounded-xl font-semibold text-sm"
               style={{
                 height: 48,
-                background: 'var(--accent)', color: 'var(--on-accent)',
+                background: 'var(--primary)', color: 'var(--on-primary)',
                 textDecoration: 'none',
               }}
             >

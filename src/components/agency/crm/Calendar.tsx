@@ -226,8 +226,8 @@ export default function Calendar({ onNavigate }: Props) {
                 >
                   <span style={{
                     fontSize: 12, fontWeight: isToday ? 800 : 600,
-                    color: isToday ? F.onAccent : inMonth ? F.dim : F.faint,
-                    background: isToday ? F.accent : 'transparent',
+                    color: isToday ? F.onPrimary : inMonth ? F.dim : F.faint,
+                    background: isToday ? F.primary : 'transparent',
                     borderRadius: R.pill, padding: isToday ? '1px 7px' : 0,
                     alignSelf: 'flex-start',
                   }}>

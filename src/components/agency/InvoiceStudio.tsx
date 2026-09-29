@@ -137,7 +137,7 @@ function InvoiceChaseDraft({ row }: { row: InvoiceRow }) {
 
   const btn: React.CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)',
-    border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-text)',
+    border: '1px solid var(--border-hi)', background: 'transparent', color: 'var(--text-primary)',
     fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
   };
 

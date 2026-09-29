@@ -44,7 +44,7 @@ function StaffFace({ card }: { card?: SupportStaffCard }) {
         style={{ width: 34, height: 34, borderRadius: 'var(--r-pill)', objectFit: 'cover', display: 'block', border: '1px solid var(--border)' }} />
     : <span style={{
         width: 34, height: 34, borderRadius: 'var(--r-pill)', display: 'grid', placeItems: 'center',
-        background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 12, fontWeight: 800,
+        background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12, fontWeight: 800,
       }}>{initials}</span>;
 }
 
@@ -181,7 +181,7 @@ export default function Support({ user }: Props) {
               </p>
               <button type="button" onClick={() => document.getElementById('support-draft')?.focus()} style={{
                 marginTop: 'var(--s-4)', minHeight: 40, padding: '0 18px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
-                background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
+                background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
               }}>
                 {t('Write your first message')}
               </button>
@@ -228,8 +228,8 @@ export default function Support({ user }: Props) {
                     // The creator's own words are the accent; Signal's are a
                     // neutral surface. Direction is carried by side AND by
                     // colour, so it survives a screenshot at a glance.
-                    background: m.from_support ? 'var(--bg-elevated)' : 'var(--accent)',
-                    color: m.from_support ? 'var(--text-primary)' : 'var(--on-accent)',
+                    background: m.from_support ? 'var(--bg-elevated)' : 'var(--primary)',
+                    color: m.from_support ? 'var(--text-primary)' : 'var(--on-primary)',
                     border: m.from_support ? '1px solid var(--border)' : '1px solid transparent',
                     fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
                   }}>
@@ -263,7 +263,7 @@ export default function Support({ user }: Props) {
                 >
                   <div style={{
                     padding: '10px 13px', borderRadius: 'var(--r-lg)', textAlign: 'left',
-                    background: 'var(--accent)', color: 'var(--on-accent)',
+                    background: 'var(--primary)', color: 'var(--on-primary)',
                     border: m.failed ? '1px solid var(--danger)' : '1px solid transparent',
                     opacity: m.failed ? 0.75 : 0.6,
                     fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
@@ -318,8 +318,8 @@ export default function Support({ user }: Props) {
               height: 42, width: 46, flexShrink: 0, borderRadius: 'var(--r-md)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               border: 'none', fontFamily: 'inherit',
-              background: draft.trim() ? 'var(--accent)' : 'var(--bg-elevated)',
-              color: draft.trim() ? 'var(--on-accent)' : 'var(--text-faint)',
+              background: draft.trim() ? 'var(--primary)' : 'var(--bg-elevated)',
+              color: draft.trim() ? 'var(--on-primary)' : 'var(--text-faint)',
               cursor: draft.trim() && !sending ? 'pointer' : 'not-allowed',
               transition: 'background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out)',
             }}

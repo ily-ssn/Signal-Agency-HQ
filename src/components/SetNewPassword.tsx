@@ -99,7 +99,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
         <span aria-hidden style={{
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           width: 44, height: 44, borderRadius: 'var(--r-md)', marginBottom: 'var(--s-4)',
-          background: 'var(--accent)', color: 'var(--on-accent)',
+          background: 'var(--primary)', color: 'var(--on-primary)',
         }}>
           <KeyRound size={19} strokeWidth={2.2} />
         </span>
@@ -172,8 +172,8 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
             style={{
               minHeight: 46, borderRadius: 'var(--r-md)', border: 'none',
               fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
-              background: busy || !password || !confirm ? 'var(--bg-elevated)' : 'var(--accent)',
-              color: busy || !password || !confirm ? 'var(--text-faint)' : 'var(--on-accent)',
+              background: busy || !password || !confirm ? 'var(--bg-elevated)' : 'var(--primary)',
+              color: busy || !password || !confirm ? 'var(--text-faint)' : 'var(--on-primary)',
               cursor: busy || !password || !confirm ? 'not-allowed' : 'pointer',
             }}
           >

@@ -108,7 +108,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button onClick={onClose} style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.12))', background: 'transparent', color: 'var(--lt-text, #f4f4f5)', fontFamily: 'inherit', fontWeight: 600, cursor: 'pointer' }}>{t('Cancel')}</button>
               <button onClick={send} disabled={busy}
-                style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', fontWeight: 700, cursor: busy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                style={{ minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontFamily: 'inherit', fontWeight: 700, cursor: busy ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 {busy && <Loader2 size={14} className="animate-spin" aria-hidden />}
                 {busy ? t('Sending') : t('Send feedback')}
               </button>

@@ -31,7 +31,7 @@ export default function InstallPrompt({ variant = 'settings' }: { variant?: 'set
       {mode === 'prompt' && (
         <button type="button" onClick={() => { haptic('light'); void promptInstall(); }} style={{
           display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px', borderRadius: 'var(--r-pill)',
-          border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 13, fontWeight: 700,
+          border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 13, fontWeight: 700,
           fontFamily: 'inherit', cursor: 'pointer', flexShrink: 0,
         }}>
           <Download size={14} strokeWidth={2.4} aria-hidden /> {t('Install')}

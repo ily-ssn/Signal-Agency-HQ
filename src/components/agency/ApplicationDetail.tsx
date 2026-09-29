@@ -261,8 +261,8 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
   const draftButton = (kind: 'decline' | 'more_info') => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '0 0 var(--s-2)' }}>
       <button type="button" onClick={() => void draftIt(kind)} disabled={drafting || busy}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)',
-                 background: 'transparent', color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, cursor: drafting ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--border-hi)',
+                 background: 'transparent', color: 'var(--text-primary)', fontSize: 13, fontWeight: 700, cursor: drafting ? 'default' : 'pointer', fontFamily: 'inherit' }}>
         <AiBadge />
         {drafting ? <><Loader2 size={13} className="animate-spin" aria-hidden /> {t('Drafting…')}</> : t('Draft it for me')}
       </button>

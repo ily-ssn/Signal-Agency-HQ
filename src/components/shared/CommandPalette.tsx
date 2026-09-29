@@ -354,7 +354,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
                           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                             {asked.page && pages.some(p => p.id === asked.page) && (
                               <button type="button" onClick={() => onNavigate(asked.page!)}
-                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                style={{ minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                                 {t('Open {page}', { page: pages.find(p => p.id === asked.page)?.label })}
                               </button>
                             )}

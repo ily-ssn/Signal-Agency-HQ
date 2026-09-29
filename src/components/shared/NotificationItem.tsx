@@ -58,7 +58,7 @@ export function NotificationItem({ n, onOpen, last, icon }: {
         width: '100%', textAlign: 'start', display: 'flex', alignItems: 'flex-start', gap: 12,
         padding: '13px 18px', border: 'none', borderRadius: 0, fontFamily: 'inherit', cursor: 'pointer',
         borderBottom: last ? 'none' : '1px solid var(--border)',
-        background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.04))',
+        background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(255,255,255,0.04))',
       }}>
       <NotificationAvatar n={n} icon={icon} />
       <span style={{ flex: 1, minWidth: 0 }}>

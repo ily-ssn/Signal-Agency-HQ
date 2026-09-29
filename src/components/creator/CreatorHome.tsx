@@ -212,11 +212,13 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       <motion.div variants={rise}><DayStrip creatorId={user.id} onOpen={(page, id) => go(page as CreatorPage, id ?? undefined)} /></motion.div>
 
       {/* ── The one thing ── */}
-      {/* When something needs them, it is THE card: solid lime, the one
-          highlighted card on the page (the rest stay quiet). */}
+      {/* When something needs them, it is THE card — marked by a lime rule
+          and label, not painted lime: the colour is the signal, the card
+          stays calm and the button is the page's one white action. */}
       <motion.header variants={rise} style={next ? {
-        background: D.accent, color: D.onAccent, borderRadius: 'var(--r-card)', padding: `${S[6]}px ${S[6]}px ${S[5]}px`,
-        position: 'relative', overflow: 'hidden',
+        background: D.card, color: D.text, border: `1px solid ${D.lineHi}`, borderRadius: 'var(--r-card)',
+        padding: `${S[6]}px ${S[6]}px ${S[5]}px`, position: 'relative', overflow: 'hidden',
+        boxShadow: `inset 3px 0 0 ${D.accent}`,
       } : undefined}>
         <p style={{ fontSize: 13.5, color: next ? 'currentColor' : D.faint, opacity: next ? 0.72 : 1, margin: 0 }}>
           {t('{greet}, {name}.', { greet, name: firstName })}
@@ -231,7 +233,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           <>
             <p style={{
               fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-              color: 'currentColor', opacity: 0.78, margin: `${S[2]}px 0 0`,
+              color: D.accentText, margin: `${S[2]}px 0 0`,
             }}>
               {t(next.eyebrow)}{next.dueLabel ? ` · ${next.dueLabel}` : ''}
             </p>
@@ -244,7 +246,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
               onClick={() => go(next.cta.page as CreatorPage)}
               style={{
                 marginTop: S[4], height: 48, padding: `0 ${S[5]}px`, borderRadius: R.pill,
-                background: D.onAccent, color: D.accent, border: 'none',
+                background: D.primary, color: D.onPrimary, border: 'none',
                 fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
                 display: 'inline-flex', alignItems: 'center', gap: S[2],
                 transition: 'transform 120ms ease',
@@ -540,7 +542,7 @@ function SetupChecklist({ user, go, onStrength }: { user: Profile; go: (p: Creat
         <div style={{ display: 'flex', alignItems: 'center', gap: S[4], flexWrap: 'wrap' }}>
           <span aria-hidden style={{
             width: 44, height: 44, borderRadius: R.pill, flexShrink: 0,
-            background: 'var(--lt-accent-wash, rgba(207,247,35,0.10))', border: `1px solid var(--lt-accent-line, rgba(207,247,35,0.25))`,
+            background: 'var(--lt-accent-wash, rgba(255,255,255,0.04))', border: `1px solid var(--lt-accent-line, rgba(255,255,255,0.14))`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <Sparkles size={19} strokeWidth={1.9} style={{ color: D.accentText }} />
@@ -562,7 +564,7 @@ function SetupChecklist({ user, go, onStrength }: { user: Profile; go: (p: Creat
             <li key={st.id}>
               <button onClick={() => go(st.page)} disabled={st.done}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: S[3], padding: '10px 8px', borderRadius: 'var(--r-inner)',
-                         background: st === next ? 'var(--lt-accent-wash, rgba(207,247,35,0.06))' : 'transparent', border: 'none', textAlign: 'left',
+                         background: st === next ? 'var(--lt-accent-wash, rgba(255,255,255,0.04))' : 'transparent', border: 'none', textAlign: 'left',
                          cursor: st.done ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 <span aria-hidden style={{ width: 20, height: 20, borderRadius: 'var(--r-pill)', flexShrink: 0, display: 'grid', placeItems: 'center',
                   background: st.done ? D.accent : 'transparent', border: st.done ? 'none' : `1.5px solid ${D.lineHi}` }}>

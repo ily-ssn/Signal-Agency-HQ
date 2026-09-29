@@ -132,7 +132,7 @@ export default function TeamChat({ user }: { user: Profile }) {
                   <div style={{ maxWidth: '72%' }}>
                     {!mine && !other && <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', margin: '0 0 3px 4px' }}>{who?.full_name ?? t('Former colleague')}</div>}
                     <div style={{ padding: '9px 13px', borderRadius: 'var(--r-inner)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 14.5, lineHeight: 1.5,
-                                  background: mine ? 'var(--accent)' : 'var(--bg-surface)', color: mine ? 'var(--on-accent)' : 'var(--text-primary)',
+                                  background: mine ? 'var(--primary)' : 'var(--bg-surface)', color: mine ? 'var(--on-primary)' : 'var(--text-primary)',
                                   border: mine ? 'none' : '1px solid var(--border)' }}>{m.body}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-faint)', margin: '3px 4px 0', textAlign: mine ? 'end' : 'start' }}>{fmtStamp(m.created_at)}</div>
                   </div>
@@ -147,7 +147,7 @@ export default function TeamChat({ user }: { user: Profile }) {
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
               style={{ flex: 1, resize: 'none', minHeight: 44, padding: '11px 14px', borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: 15, fontFamily: 'inherit' }} />
             <button type="submit" disabled={!draft.trim() || sending} aria-label={t('Send')}
-              style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-inner)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: !draft.trim() ? 0.5 : 1 }}>
+              style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-inner)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: !draft.trim() ? 0.5 : 1 }}>
               {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizonal size={16} />}
             </button>
           </form>

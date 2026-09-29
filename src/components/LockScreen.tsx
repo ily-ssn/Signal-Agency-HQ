@@ -210,7 +210,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         >
           <span style={{
             width: 38, height: 38, borderRadius: 'var(--r-md)', flexShrink: 0,
-            background: 'var(--accent)', color: 'var(--on-accent)',
+            background: 'var(--primary)', color: 'var(--on-primary)',
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 13, fontWeight: 800, overflow: 'hidden',
           }}>
@@ -245,7 +245,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               disabled={loading}
               style={{
                 width: '100%', minHeight: 46, borderRadius: 'var(--r-md)',
-                background: 'var(--accent)', color: 'var(--on-accent)',
+                background: 'var(--primary)', color: 'var(--on-primary)',
                 border: 'none', cursor: loading ? 'progress' : 'pointer',
                 fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
@@ -259,7 +259,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
               onClick={() => handleUnlock()}
               style={{
                 width: '100%', minHeight: 46, borderRadius: 'var(--r-md)',
-                background: 'var(--accent)', color: 'var(--on-accent)',
+                background: 'var(--primary)', color: 'var(--on-primary)',
                 border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
               }}
@@ -326,8 +326,8 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                     // Disabled goes NEUTRAL rather than faded acid. Acid at
                     // 50% opacity over ink lands on a muddy olive that reads
                     // as a broken colour instead of an inactive control.
-                    background: loading || !password ? 'var(--bg-elevated)' : 'var(--accent)',
-                    color: loading || !password ? 'var(--text-faint)' : 'var(--on-accent)',
+                    background: loading || !password ? 'var(--bg-elevated)' : 'var(--primary)',
+                    color: loading || !password ? 'var(--text-faint)' : 'var(--on-primary)',
                     border: 'none', fontSize: 13, fontWeight: 700,
                     cursor: loading || !password ? 'not-allowed' : 'pointer',
                     transition: 'background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out)',

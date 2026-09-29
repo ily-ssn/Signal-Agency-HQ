@@ -56,7 +56,7 @@ export default function NeedsEditor({ user, onSaved }: { user: Profile; onSaved?
             return (
               <button key={i.key} type="button" aria-pressed={on} onClick={() => toggle(i.key)}
                 style={{ minHeight: 38, padding: '0 12px', borderRadius: 'var(--r-pill)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                         border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'transparent', color: on ? 'var(--on-accent)' : 'var(--text-secondary)' }}>
+                         border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, background: on ? 'var(--primary)' : 'transparent', color: on ? 'var(--on-primary)' : 'var(--text-secondary)' }}>
                 {t(i.label)}
               </button>
             );
@@ -76,7 +76,7 @@ export default function NeedsEditor({ user, onSaved }: { user: Profile; onSaved?
       {dirty && (
         <div>
           <button type="button" onClick={() => void save()} disabled={busy}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 18px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--primary)', color: 'var(--on-primary)', fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('Save')}
           </button>
         </div>

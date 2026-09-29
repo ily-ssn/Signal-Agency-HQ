@@ -235,9 +235,9 @@ export default function RegistrationApprovals({ user }: Props) {
             onClick={() => setFilter(tab.key)}
             style={{
               padding: '6px 14px', borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
-              background: filter === tab.key ? 'var(--accent)' : 'var(--bg-surface)',
-              color: filter === tab.key ? 'var(--on-accent)' : 'var(--text-secondary)',
-              border: `1px solid ${filter === tab.key ? 'var(--accent)' : 'var(--border)'}`,
+              background: filter === tab.key ? 'var(--primary)' : 'var(--bg-surface)',
+              color: filter === tab.key ? 'var(--on-primary)' : 'var(--text-secondary)',
+              border: `1px solid ${filter === tab.key ? 'var(--primary)' : 'var(--border)'}`,
               cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6,
             }}
@@ -245,8 +245,8 @@ export default function RegistrationApprovals({ user }: Props) {
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
               <span style={{
-                background: filter === tab.key ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.25))' : 'var(--accent)',
-                color: 'var(--on-accent)', borderRadius: 'var(--r-pill)', fontSize: 10, fontWeight: 800,
+                background: filter === tab.key ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--accent)',
+                color: filter === tab.key ? 'var(--on-primary)' : 'var(--on-accent)', borderRadius: 'var(--r-pill)', fontSize: 10, fontWeight: 800,
                 padding: '1px 6px',
               }}>
                 {tab.count}
@@ -312,7 +312,7 @@ export default function RegistrationApprovals({ user }: Props) {
                   {/* Avatar */}
                   <div
                     className="w-11 h-11 rounded-full flex items-center justify-center syne font-black text-sm shrink-0"
-                    style={{ color: 'var(--on-accent)',  background: 'var(--accent)', boxShadow: 'none' }}
+                    style={{ color: 'var(--on-primary)',  background: 'var(--primary)', boxShadow: 'none' }}
                   >
                     {initials}
                   </div>

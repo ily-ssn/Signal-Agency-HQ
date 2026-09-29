@@ -272,8 +272,8 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
             disabled={saving || !dirty}
             style={{
               height: 44, padding: `0 ${S[5]}px`, borderRadius: R.pill, border: 'none',
-              background: saved ? 'rgba(62,207,142,0.18)' : dirty ? D.accent : D.inset,
-              color: saved ? D.ok : dirty ? D.onAccent : D.faint,
+              background: saved ? 'rgba(62,207,142,0.18)' : dirty ? D.primary : D.inset,
+              color: saved ? D.ok : dirty ? D.onPrimary : D.faint,
               fontSize: 14.5, fontWeight: 700, fontFamily: 'inherit',
               cursor: dirty && !saving ? 'pointer' : 'default',
               display: 'inline-flex', alignItems: 'center', gap: S[2],
@@ -297,14 +297,14 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
       <motion.div variants={rise}>
         <Card tone="hero">
           <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.08em',
-                      textTransform: 'uppercase', color: 'rgba(20,20,10,0.62)', margin: 0 }}>
+                      textTransform: 'uppercase', color: D.accentText, margin: 0 }}>
             {t('Your status')}
           </p>
           <h2 className="syne" style={{ fontSize: 'clamp(20px, 2.4vw, 26px)', fontWeight: 800,
-                                        color: D.onAccent, margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em' }}>
+                                        color: D.text, margin: `${S[2]}px 0 0`, letterSpacing: '-0.02em' }}>
             {t(MEMBERSHIP_LABEL[membership])}
           </h2>
-          <p style={{ fontSize: 14.5, color: 'rgba(20,20,10,0.72)', margin: `${S[2]}px 0 0`,
+          <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`,
                       lineHeight: 1.6, maxWidth: '52ch' }}>
             {t(MEMBERSHIP_BLURB[membership])}
           </p>
@@ -313,8 +313,8 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
               onClick={() => onNavigate?.('growth')}
               style={{
                 marginTop: S[4], height: 42, padding: `0 ${S[4]}px`, borderRadius: R.pill,
-                background: 'rgba(20,20,10,0.12)', border: '1px solid rgba(20,20,10,0.22)',
-                color: D.onAccent, fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
+                background: D.primary, border: 'none',
+                color: D.onPrimary, fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
               }}
             >
               {t('What Managed Creators get')}

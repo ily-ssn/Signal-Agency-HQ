@@ -216,8 +216,8 @@ export default function GrowthInbox({ user }: Props) {
                 style={{
                   border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                   fontSize: 13, fontWeight: 700, padding: '7px 15px', borderRadius: R.pill,
-                  background: filter === f ? F.accent : 'transparent',
-                  color: filter === f ? F.onAccent : F.dim,
+                  background: filter === f ? F.primary : 'transparent',
+                  color: filter === f ? F.onPrimary : F.dim,
                 }}
               >
                 {f === 'open' ? (newCount ? t('Open ({n})', { n: newCount }) : t('Open')) : t('Everything')}
@@ -339,8 +339,8 @@ export default function GrowthInbox({ user }: Props) {
                             disabled={suggesting}
                             style={{
                               display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px',
-                              borderRadius: R.pill, border: '1px solid var(--accent)', background: 'transparent',
-                              color: 'var(--accent-text)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+                              borderRadius: R.pill, border: '1px solid var(--border-hi)', background: 'transparent',
+                              color: 'var(--text-primary)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
                               cursor: suggesting ? 'not-allowed' : 'pointer',
                             }}
                           >
@@ -366,8 +366,8 @@ export default function GrowthInbox({ user }: Props) {
                         disabled={busy || !draft.trim()}
                         style={{
                           height: 40, padding: `0 ${S[4]}px`, borderRadius: R.pill, border: 'none',
-                          background: draft.trim() ? F.accent : F.raised,
-                          color: draft.trim() ? F.onAccent : F.faint,
+                          background: draft.trim() ? F.primary : F.raised,
+                          color: draft.trim() ? F.onPrimary : F.faint,
                           fontSize: 14, fontWeight: 700, fontFamily: 'inherit',
                           cursor: draft.trim() && !busy ? 'pointer' : 'default',
                           display: 'inline-flex', alignItems: 'center', gap: 7,

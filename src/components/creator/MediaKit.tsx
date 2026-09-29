@@ -283,9 +283,9 @@ function PreviewCard({
         <div
           className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-black mb-3 border-[3px] overflow-hidden"
           style={{
-            background: 'var(--accent)',
+            background: 'var(--primary)',
             borderColor: 'var(--bg-base)',
-            color: 'var(--on-accent)',
+            color: 'var(--on-primary)',
             fontFamily: 'Syne, sans-serif',
           }}
         >
@@ -446,7 +446,7 @@ function PreviewCard({
         {/* CTA */}
         <button
           className="w-full py-3 rounded-xl text-sm font-bold transition-opacity hover:opacity-85"
-          style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+          style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
         >
           {t('Book Me')}
         </button>
@@ -903,7 +903,7 @@ export default function MediaKit({ user }: Props) {
               aria-disabled={!user.username}
               onClick={e => { if (!user.username) { e.preventDefault(); showToast(t('Choose your kit link above first.')); return; } markKitShared(user.id); }}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
-              style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', textDecoration: 'none' }}
+              style={{ background: 'var(--primary)', border: 'none', color: 'var(--on-primary)', textDecoration: 'none' }}
             >
               <ExternalLink size={14} strokeWidth={2} />
               {t('Preview live kit')}
@@ -955,7 +955,7 @@ export default function MediaKit({ user }: Props) {
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-80"
               style={{
                 background: previewOpen ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                border: `1px solid ${previewOpen ? 'rgba(207,247,35,0.3)' : 'var(--border-hi)'}`,
+                border: `1px solid ${previewOpen ? 'var(--text-secondary)' : 'var(--border-hi)'}`,
                 color: previewOpen ? 'var(--accent-text)' : 'var(--text-primary)',
               }}
             >
@@ -1214,7 +1214,7 @@ export default function MediaKit({ user }: Props) {
                     className="flex items-center gap-3 cursor-pointer p-3 rounded-xl transition-colors"
                     style={{
                       background: checked ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                      border: `1px solid ${checked ? 'rgba(207,247,35,0.25)' : 'var(--border)'}`,
+                      border: `1px solid ${checked ? 'var(--border-hi)' : 'var(--border)'}`,
                     }}
                   >
                     <input
@@ -1261,11 +1261,11 @@ export default function MediaKit({ user }: Props) {
             style={{
               background: published
                 ? 'rgba(62,207,142,0.2)'
-                : 'var(--accent)',
+                : 'var(--primary)',
               border: published
                 ? '1px solid rgba(62,207,142,0.4)'
                 : 'none',
-              color: published ? 'var(--success)' : 'var(--on-accent)',
+              color: published ? 'var(--success)' : 'var(--on-primary)',
             }}
           >
             <AnimatePresence mode="wait">
