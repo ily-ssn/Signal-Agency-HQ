@@ -108,7 +108,8 @@ for (const cf of ['blocked', 'error']) {
   const retry = page.getByRole('button', { name: /retry bot check/i });
   check(`${cf}: a Retry bot check control is offered`, await retry.count() === 1);
   check(`${cf}: Google sign-in is still available`, await page.getByRole('button', { name: /google/i }).count() >= 1);
-  await submit(page); await page.waitForTimeout(600);
+  // Submit first re-runs the check and waits up to 9s for it to pass.
+  await submit(page); await page.waitForTimeout(10500);
   check(`${cf}: the attempt goes to the auth server with NO token (it decides, not the page)`,
         sent.auth.length === 1 && sent.auth[0].token === null, JSON.stringify(sent.auth));
   check(`${cf}: the page does not claim a check happened`, sent.verifyCalls === 0);
@@ -135,6 +136,31 @@ for (const cf of ['blocked', 'error']) {
   await page.waitForTimeout(800);
   check('blip: after Retry the check runs and the warning goes away',
         (await page.getByText(/Couldn.t run the bot check/i).count()) === 0);
+  await page.close();
+}
+
+// ── 7. Blocked at first, fine by the time they press the button ──
+// Submit re-runs the check itself, so the request carries a real token
+// instead of being sent without one and refused.
+{
+  const page = await b.newPage({ viewport: { width: 1200, height: 1000 } });
+  let blocked = true; const tokens = [];
+  await page.route('**/api/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.route('**/rest/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/auth/v1/**', r => {
+    const req = r.request();
+    if (req.method() === 'POST') tokens.push(JSON.parse(req.postData() || '{}').gotrue_meta_security?.captcha_token ?? null);
+    r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', msg: 'Invalid login credentials' }) });
+  });
+  await page.route('https://challenges.cloudflare.com/**', r => blocked ? r.abort() : r.fulfill({ status: 200, contentType: 'application/javascript',
+    body: `window.turnstile = { render(el, o) { setTimeout(() => o.callback('tok-rerun'), 50); return 'w1'; }, remove() {}, reset() {} };` }));
+  await page.goto('http://localhost:5199/login', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /retry bot check/i }).waitFor({ timeout: 15000 }).catch(() => {});
+  await page.fill('input[type="email"]', 'fixture@example.invalid');
+  await page.fill('input[type="password"]', 'not-a-real-password');
+  blocked = false;
+  await submit(page); await page.waitForTimeout(2500);
+  check('rerun on submit: the request carries the fresh token', tokens[0] === 'tok-rerun', JSON.stringify(tokens));
   await page.close();
 }
 

@@ -410,6 +410,24 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   // fresh one; also how "Retry bot check" gets a second chance to load.
   const [captchaKey, setCaptchaKey] = useState(0);
   const resetCaptcha = () => { setCaptchaToken(''); setCaptchaDown(false); setCaptchaKey(k => k + 1); };
+  // The latest token, readable from inside an async submit.
+  const tokenRef = React.useRef('');
+  tokenRef.current = captchaToken;
+  /**
+   * The bot check failed to load (common on a patchy phone connection, or
+   * Safari with Private Relay). Rather than send a request Supabase will
+   * refuse, run the check again and give it a few seconds to pass. Returns
+   * the token, or '' if it still could not run — then the request goes
+   * without one and Supabase decides, exactly as before.
+   */
+  const rerunCaptcha = async (): Promise<string> => {
+    resetCaptcha();
+    for (let waited = 0; waited < 9000; waited += 300) {
+      await new Promise(r => setTimeout(r, 300));
+      if (tokenRef.current) return tokenRef.current;
+    }
+    return '';
+  };
   /** Supabase's error, or ours if it was the CAPTCHA that refused. */
   const authError = (message: string) =>
     isCaptchaRefusal(message) ? t(CAPTCHA_REFUSED) : friendlyAuthError(message);
@@ -457,10 +475,18 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText('');
+    let token = captchaToken;
+    let down = captchaDown;
+    if (turnstileEnabled && captchaDown && !token) {
+      setBusy(true);
+      token = await rerunCaptcha();
+      setBusy(false);
+      down = !token; // still couldn't run: send without, and Supabase decides
+    }
 
     // The token goes to Supabase, which verifies it — see src/lib/captcha.ts
     // for why this page no longer checks it itself.
-    if (!readyToSubmit(turnstileEnabled, captchaToken, captchaDown)) {
+    if (!readyToSubmit(turnstileEnabled, token, down)) {
       setErrorText(t(CAPTCHA_PENDING));
       return;
     }
@@ -480,7 +506,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: appRootUrl(), ...captchaOptions(captchaToken) },
+        options: { emailRedirectTo: appRootUrl(), ...captchaOptions(token) },
       });
       setBusy(false);
       resetCaptcha();
@@ -496,7 +522,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       return;
     }
     const { error } = await supabase.auth.signInWithPassword({
-      email, password, options: captchaOptions(captchaToken),
+      email, password, options: captchaOptions(token),
     });
     if (error) { setErrorText(authError(error.message)); resetCaptcha(); }
     setBusy(false);

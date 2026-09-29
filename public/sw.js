@@ -1,4 +1,4 @@
-const CACHE_NAME = 'signal-v5';
+const CACHE_NAME = 'signal-v6';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -21,6 +21,12 @@ self.addEventListener('fetch', e => {
   if (e.request.url.includes('/api/')) return;
 
   const url = new URL(e.request.url);
+
+  // Other sites are none of our business: Cloudflare's bot check (which must
+  // be fetched straight from Cloudflare, never proxied or served stale),
+  // Supabase, fonts. Passing them through the worker only added a way for
+  // them to fail — and a failed one used to get our index.html back.
+  if (url.origin !== self.location.origin) return;
 
   // Hashed /assets/* — cache-first (content-addressed)
   if (url.pathname.startsWith('/assets/')) {
