@@ -233,7 +233,7 @@ export default function PublicMediaKit() {
   const year = new Date().getFullYear();
   const rise = (i: number) => (reduce ? {} : {
     initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.45, delay: 0.05 + i * 0.07, ease: [0.16, 1, 0.3, 1] as const },
+    transition: { duration: 0.32, delay: 0.05 + i * 0.07, ease: [0.16, 1, 0.3, 1] as const },
   });
   const voice = voiceLine(profile.bio);
   const restOfBio = voice ? profile.bio.trim().slice(voice.length).trim() : profile.bio.trim();

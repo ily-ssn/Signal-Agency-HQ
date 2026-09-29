@@ -724,7 +724,7 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                   key={c.id}
                   initial={reduce ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03 }}
                 >
                   <Card style={{ padding: 0 }}>
                     <button

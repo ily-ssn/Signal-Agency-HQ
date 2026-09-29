@@ -35,7 +35,10 @@ export const INSTANT = { duration: 0 } as const;
 export const PRESS = { scale: 0.97 } as const;
 /** Icon buttons: a touch more travel than a full-width pressable. */
 export const PRESS_ICON = { scale: 0.92 } as const;
-export const HOVER = { scale: 1.05 } as const;
+/** Hover is shown by colour (see .icon-btn), not by things growing. */
+export const HOVER = {} as const;
+/** The three durations, in seconds: a colour change, a small move, a panel. */
+export const DUR = { fast: 0.12, base: 0.2, slow: 0.32 } as const;
 
 /** True below the tablet breakpoint (768px) — where detail views become sheets. */
 export function useIsPhone(): boolean {
@@ -104,7 +107,7 @@ export function PageHeader({
     <motion.header
       initial={reduce ? false : { opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: EASE_OUT }}
+      transition={{ duration: 0.32, ease: EASE_OUT }}
       style={{
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
         gap: 'var(--s-4)', flexWrap: 'wrap', marginBottom: 'var(--s-6)',
@@ -226,7 +229,7 @@ export function EmptyState({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.34, ease: EASE_OUT }}
+      transition={{ duration: 0.32, ease: EASE_OUT }}
       style={{
         ...cardSurface,
         display: 'flex', flexDirection: 'column', alignItems: 'center',

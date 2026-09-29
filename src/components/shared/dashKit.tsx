@@ -86,9 +86,13 @@ export const stagger: Variants = {
   show: { transition: { staggerChildren: 0.04, delayChildren: 0.02 } },
 };
 
+// Pages no longer fade and slide in section by section: content is simply
+// there. Motion is kept for changes of state (a sheet opening, a row being
+// removed, the active tab moving). The variants stay so call sites needn't
+// change.
 export const rise: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_OUT } },
+  hidden: { opacity: 1 },
+  show: { opacity: 1 },
 };
 
 /**
@@ -148,8 +152,7 @@ export function Card({
       tabIndex={onClick ? 0 : undefined}
       aria-label={label}
       onKeyDown={onClick ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
-      whileHover={clickable && !reduce ? { y: -2 } : undefined}
-      transition={{ duration: 0.16, ease: EASE_OUT }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
       style={{
         background: bg,
         border: `1px solid ${tone === 'hero' ? 'transparent' : D.line}`,
@@ -267,7 +270,7 @@ export function SectionTitle({ children, action, onAction }: {
             background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
             fontSize: 13, fontWeight: 600, color: D.dim, padding: 0,
             display: 'inline-flex', alignItems: 'center', gap: 4,
-            transition: 'color 150ms ease',
+            transition: 'color 120ms ease',
           }}
           onMouseEnter={e => (e.currentTarget.style.color = D.text)}
           onMouseLeave={e => (e.currentTarget.style.color = D.dim)}
@@ -352,7 +355,7 @@ export function WeekBars({
               <motion.div
                 initial={reduce ? false : { scaleY: 0 }}
                 animate={{ scaleY: 1 }}
-                transition={{ duration: 0.42, ease: EASE_OUT, delay: 0.05 + i * 0.035 }}
+                transition={{ duration: 0.32, ease: EASE_OUT, delay: 0.05 + i * 0.035 }}
                 style={{
                   // Thin marks. A bar as wide as its gap reads as a block of
                   // colour rather than a measurement, and the week stops
@@ -373,7 +376,7 @@ export function WeekBars({
                     : 'none',
                   border: empty ? `1px solid ${D.line}` : 'none',
                   opacity: hover === null || hover === i ? 1 : 0.42,
-                  transition: 'opacity 150ms ease',
+                  transition: 'opacity 120ms ease',
                 }}
               />
               {hover === i && (
@@ -395,7 +398,7 @@ export function WeekBars({
         {data.map((d, i) => (
           <span key={d.day + i} style={{
             flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: 600,
-            color: hover === i ? D.text : D.faint, transition: 'color 150ms ease',
+            color: hover === i ? D.text : D.faint, transition: 'color 120ms ease',
           }}>
             {d.day}
           </span>

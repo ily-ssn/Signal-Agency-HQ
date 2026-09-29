@@ -358,7 +358,7 @@ export default function SupportInbox({ user }: Props) {
                     key={m.id}
                     initial={reduce ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.02 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT, delay: Math.min(i, 6) * 0.02 }}
                     style={{ justifySelf: m.from_support ? 'end' : 'start', maxWidth: 'min(78%, 520px)' }}
                   >
                     <div style={{
@@ -388,7 +388,7 @@ export default function SupportInbox({ user }: Props) {
                     onClick={() => { if (m.failed) void deliver(m.id, m.creatorId, m.body); }}
                     initial={reduce ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
                     aria-label={m.failed ? t("Didn't send. Tap to retry") : undefined}
                     style={{
                       justifySelf: 'end', maxWidth: 'min(78%, 520px)', textAlign: 'right',

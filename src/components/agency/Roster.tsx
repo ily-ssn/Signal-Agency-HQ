@@ -262,7 +262,7 @@ export default function Roster({ user }: Props) {
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 96 }}>
       <motion.div
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
         style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[4], marginBottom: S[5] }}
       >
         <div>
@@ -457,7 +457,7 @@ export default function Roster({ user }: Props) {
                 display: 'flex', alignItems: 'center', gap: S[4], textAlign: 'left',
                 background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel,
                 padding: S[4], cursor: 'pointer', fontFamily: 'inherit', width: '100%',
-                transition: 'border-color 150ms ease, background-color 150ms ease',
+                transition: 'border-color 120ms ease, background-color 120ms ease',
               }}
               onMouseEnter={e => (e.currentTarget.style.borderColor = F.lineHi)}
               onMouseLeave={e => (e.currentTarget.style.borderColor = F.line)}

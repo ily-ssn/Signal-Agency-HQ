@@ -193,7 +193,7 @@ export default function Bugs({ user }: Props) {
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1000, paddingBottom: 96 }}>
       <motion.div
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
         style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[4], marginBottom: S[5] }}
       >
         <div>

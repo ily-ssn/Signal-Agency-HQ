@@ -825,7 +825,7 @@ export default function MediaKit({ user }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: 0.32 }}
         className="mb-6"
       >
         <h1 className="syne text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
@@ -843,7 +843,7 @@ export default function MediaKit({ user }: Props) {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.05 }}
+          transition={{ duration: 0.32, delay: 0.05 }}
           className="w-full lg:w-[360px] shrink-0"
         >
           <PreviewCard
@@ -987,7 +987,7 @@ export default function MediaKit({ user }: Props) {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.25 }}
+                  transition={{ duration: 0.2 }}
                   className="overflow-hidden"
                 >
                   <div
@@ -1022,7 +1022,7 @@ export default function MediaKit({ user }: Props) {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.1 }}
+          transition={{ duration: 0.32, delay: 0.1 }}
           className="flex-1 min-w-0 space-y-4"
         >
 

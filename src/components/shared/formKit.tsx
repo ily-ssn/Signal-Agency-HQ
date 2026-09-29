@@ -155,7 +155,7 @@ const controlBase: React.CSSProperties = {
   background: F.raised, borderRadius: R.control,
   fontSize: 15, color: F.text, fontFamily: 'inherit',
   outline: 'none',
-  transition: `border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease`,
+  transition: `border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease`,
 };
 
 export interface FieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -181,7 +181,7 @@ export function Field({
           <span aria-hidden style={{
             position: 'absolute', left: S[4], top: '50%', transform: 'translateY(-50%)',
             display: 'flex', color: focused ? F.text : F.faint,
-            transition: 'color 150ms ease', pointerEvents: 'none', zIndex: 1,
+            transition: 'color 120ms ease', pointerEvents: 'none', zIndex: 1,
           }}>
             {icon}
           </span>
@@ -341,7 +341,7 @@ export function Picker({
             <span style={{ color: F.dim, fontVariantNumeric: 'tabular-nums' }}>{selected.trailing}</span>
           )}
           <ChevronDown size={17} strokeWidth={2} aria-hidden
-            style={{ color: F.faint, transform: open ? 'rotate(180deg)' : 'none', transition: `transform 180ms ${EASE}` }} />
+            style={{ color: F.faint, transform: open ? 'rotate(180deg)' : 'none', transition: `transform 200ms ${EASE}` }} />
         </button>
 
         {open && (
@@ -683,7 +683,7 @@ export function Stepper({ steps, current, onJump, accent = F.accent }: {
                   color: done ? F.onAccent : now ? F.page : F.faint,
                   border: `1px solid ${done ? accent : now ? F.text : F.line}`,
                   cursor: reachable ? 'pointer' : 'default',
-                  transition: 'background-color 180ms ease, color 180ms ease, border-color 180ms ease',
+                  transition: 'background-color 200ms ease, color 200ms ease, border-color 200ms ease',
                 }}
               >
                 {done ? <Check size={15} strokeWidth={3} aria-hidden /> : i + 1}
@@ -701,7 +701,7 @@ export function Stepper({ steps, current, onJump, accent = F.accent }: {
               <span aria-hidden style={{
                 flex: 1, height: 1, marginTop: 16, minWidth: 8,
                 background: i < current ? accent : F.line,
-                transition: 'background-color 220ms ease',
+                transition: 'background-color 200ms ease',
               }} />
             )}
           </React.Fragment>
@@ -741,7 +741,7 @@ export function PrimaryButton({
         fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: S[2],
-        transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+        transition: 'background-color 120ms ease, color 120ms ease, border-color 120ms ease',
         ...style,
       }}
     >
@@ -769,7 +769,7 @@ export function QuietButton({
         fontSize: 15, fontWeight: 600, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: S[2],
-        transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+        transition: 'background-color 120ms ease, color 120ms ease, border-color 120ms ease',
         ...style,
       }}
     >
@@ -821,7 +821,7 @@ export function ChipGroup({
                 border: `1px solid ${on ? F.text : F.line}`,
                 background: on ? F.text : 'transparent',
                 color: on ? F.page : blocked ? 'var(--lt-disabled, rgba(244,244,242,0.28))' : F.dim,
-                transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+                transition: 'background-color 120ms ease, color 120ms ease, border-color 120ms ease',
               }}
             >
               {t(o)}

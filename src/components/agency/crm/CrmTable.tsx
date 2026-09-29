@@ -403,7 +403,7 @@ export default function CrmTable(p: Props) {
                   <motion.tr
                     key={rec.id}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    transition={{ duration: 0.18, delay: Math.min(i, 10) * 0.012 }}
+                    transition={{ duration: 0.2, delay: Math.min(i, 10) * 0.012 }}
                     onClick={() => p.onOpen(rec)}
                     tabIndex={0}
                     onKeyDown={e => { if (e.key === 'Enter') p.onOpen(rec); }}

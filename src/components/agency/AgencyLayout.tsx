@@ -882,7 +882,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                               padding: '13px 18px',
                               borderBottom: i < Math.min(notifications.length, 8) - 1 ? '1px solid var(--border)' : 'none',
                               background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
-                              cursor: 'pointer', transition: 'background 0.12s',
+                              cursor: 'pointer', transition: 'background 120ms',
                             }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
                             onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
@@ -981,7 +981,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           className="flex-1 overflow-y-auto mobile-nav-pad md:pb-0"
           style={{
             background: 'var(--bg-base)',
-            transition: 'filter 0.2s ease',
+            transition: 'filter 200ms ease',
             filter: paletteOpen ? 'blur(3px) brightness(0.7)' : 'none',
             position: 'relative', overscrollBehaviorY: 'contain',
           }}
@@ -998,7 +998,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               animate={{ opacity: 1, y: 0 }}
               // The old page gets out of the way almost at once (80ms) so the
               // new one is never kept waiting; it then settles in over 200ms.
-              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.08, ease: 'linear' } }}
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.12, ease: 'linear' } }}
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
             >
               <PresenceProvider value={others}><React.Fragment key={refreshKey}><ErrorBoundary>{renderPage()}</ErrorBoundary></React.Fragment></PresenceProvider>

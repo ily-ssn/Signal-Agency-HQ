@@ -72,7 +72,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
           style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-dialog)', background: 'var(--lt-scrim, rgba(0,0,0,0.6))', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: 16 }}>
           <motion.div onClick={e => e.stopPropagation()}
             initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             style={{ width: '100%', maxWidth: 480, margin: 'auto', background: 'var(--surface-card)', border: '1px solid var(--lt-line-hi, rgba(255,255,255,0.12))',
                      borderRadius: 'var(--r-card)', padding: 24, display: 'grid', gap: 16, boxShadow: 'var(--lt-shadow-modal, 0 24px 64px rgba(0,0,0,0.5))', color: 'var(--lt-text, #f4f4f5)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>

@@ -272,7 +272,7 @@ export default function GrowthInbox({ user }: Props) {
               <motion.div
                 key={r.id}
                 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
+                transition={{ duration: 0.2 }}
                 style={{ position: 'relative', background: F.surface, border: `1px solid ${picked.has(r.id) ? F.accent : F.line}`, borderRadius: R.card }}
               >
                 <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)}

@@ -157,7 +157,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
     <motion.div
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.3, ease: EASE_OUT }}
+      transition={{ duration: 0.32, ease: EASE_OUT }}
       role="dialog"
       aria-modal="true"
       aria-label={t('Session locked')}
@@ -178,7 +178,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         <motion.div
           initial={reduce ? false : { opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: EASE_OUT }}
+          transition={{ duration: 0.32, ease: EASE_OUT }}
           style={{ textAlign: 'center', marginBottom: 'var(--s-10)' }}
         >
           <p
@@ -200,7 +200,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.06, ease: EASE_OUT }}
+          transition={{ duration: 0.32, delay: 0.06, ease: EASE_OUT }}
           style={{
             display: 'flex', alignItems: 'center', gap: 'var(--s-3)',
             padding: 'var(--s-3)', marginBottom: 'var(--s-4)',
@@ -235,7 +235,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.12, ease: EASE_OUT }}
+          transition={{ duration: 0.32, delay: 0.12, ease: EASE_OUT }}
         >
           {/* The ordinary path: one button, no credentials, because nothing
               was revoked. Credentials appear only once `expired` is true. */}
@@ -280,7 +280,7 @@ export default function LockScreen({ user, onUnlock, onSignOut }: LockScreenProp
                 // Skipped entirely under reduced motion, where the message
                 // below carries it instead.
                 animate={shake && !reduce ? { x: [-7, 7, -5, 5, -2, 2, 0] } : { x: 0 }}
-                transition={{ duration: 0.42 }}
+                transition={{ duration: 0.32 }}
                 style={{
                   display: 'flex', alignItems: 'center', overflow: 'hidden',
                   background: 'var(--bg-surface)',

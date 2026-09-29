@@ -184,7 +184,7 @@ export default function InviteCreators({
                   borderRadius: 'var(--r-md)', cursor: 'pointer', fontFamily: 'inherit',
                   background: on ? 'var(--accent-dim)' : 'var(--bg-surface)',
                   border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
-                  transition: 'background-color 150ms, border-color 150ms',
+                  transition: 'background-color 120ms, border-color 120ms',
                 }}
               >
                 <span aria-hidden style={{

@@ -40,7 +40,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         borderRadius: 'var(--r-inner)',
         background: on ? 'var(--success)' : 'var(--lt-track, rgba(255,255,255,0.12))',
         position: 'relative',
-        transition: 'background 0.2s',
+        transition: 'background 200ms',
         border: 'none',
         padding: 0,
         cursor: 'pointer',
@@ -145,7 +145,7 @@ export default function PushNotificationSetup({ user }: Props) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: 0.2 }}
             style={{ marginBottom: 24 }}
           >
             <div
@@ -309,7 +309,7 @@ export default function PushNotificationSetup({ user }: Props) {
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
-                        transition: 'background 0.2s',
+                        transition: 'background 200ms',
                       }}
                     >
                       <Icon size={16} color={on ? 'var(--accent-text)' : 'var(--text-faint)'} />
@@ -344,7 +344,7 @@ export default function PushNotificationSetup({ user }: Props) {
                   background: emailFreq === freq ? 'var(--accent)' : 'var(--bg-elevated)',
                   border: `1px solid ${emailFreq === freq ? 'var(--accent)' : 'var(--border)'}`,
                   cursor: 'pointer',
-                  transition: 'background 0.18s, border 0.18s',
+                  transition: 'background 200ms, border 200ms',
                 }}
               >
                 <span
@@ -352,7 +352,7 @@ export default function PushNotificationSetup({ user }: Props) {
                     color: emailFreq === freq ? 'var(--on-accent)' : 'var(--text-secondary)',
                     fontSize: 13,
                     fontWeight: emailFreq === freq ? 600 : 400,
-                    transition: 'color 0.18s',
+                    transition: 'color 200ms',
                     textTransform: 'capitalize',
                   }}
                 >
@@ -394,7 +394,7 @@ export default function PushNotificationSetup({ user }: Props) {
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.22 }}
+                transition={{ duration: 0.2 }}
                 style={{ overflow: 'hidden' }}
               >
                 <div style={{ height: 1, background: 'var(--border)', margin: '0 16px' }} />

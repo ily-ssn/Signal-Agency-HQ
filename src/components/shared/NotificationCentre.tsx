@@ -137,14 +137,14 @@ function NotificationRow({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -16, scale: 0.97 }}
-      transition={{ duration: 0.22, delay: index * 0.04 }}
+      transition={{ duration: 0.2, delay: index * 0.04 }}
       onClick={() => onRead(id)}
       style={{
         cursor: 'pointer',
         background: !is_read ? 'rgba(207,247,35,0.03)' : 'transparent',
         borderBottom: isLast ? 'none' : '1px solid var(--border)',
         position: 'relative',
-        transition: 'background 0.12s',
+        transition: 'background 120ms',
       }}
       whileHover={{ background: 'var(--lt-wash, rgba(255,255,255,0.03))' }}
     >
@@ -492,7 +492,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
                 fontSize: 13, fontWeight: isActive ? 700 : 500,
                 display: 'flex', alignItems: 'center', gap: 6,
-                transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
+                transition: 'background-color 120ms, color 120ms, border-color 120ms',
               }}
             >
               {t(tab.label)}
@@ -517,7 +517,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
             color: unreadOnly ? 'var(--on-accent)' : 'var(--text-secondary)',
             border: unreadOnly ? '1px solid var(--accent)' : '1px solid var(--border)',
             fontSize: 13, fontWeight: unreadOnly ? 700 : 500,
-            display: 'flex', alignItems: 'center', gap: 6, transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
+            display: 'flex', alignItems: 'center', gap: 6, transition: 'background-color 120ms, color 120ms, border-color 120ms',
           }}
         >
           {t('Unread')}
@@ -602,7 +602,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                 fontWeight: 500,
                 color: 'var(--text-secondary)',
                 cursor: 'pointer',
-                transition: 'background-color 0.15s, color 0.15s, border-color 0.15s',
+                transition: 'background-color 120ms, color 120ms, border-color 120ms',
               }}
               onMouseEnter={(e) => {
                 (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)';

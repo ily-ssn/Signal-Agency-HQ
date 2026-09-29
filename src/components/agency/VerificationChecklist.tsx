@@ -193,7 +193,7 @@ export function VerificationChecklist({ creatorId, names: known }: { creatorId: 
         </span>
       </div>
       <div aria-hidden style={{ height: 4, borderRadius: 'var(--r-pill)', background: F.line, overflow: 'hidden' }}>
-        <div style={{ width: `${(done / CHECKLIST.length) * 100}%`, height: '100%', background: flagged ? 'var(--warning)' : 'var(--accent)', transition: 'width 300ms' }} />
+        <div style={{ width: `${(done / CHECKLIST.length) * 100}%`, height: '100%', background: flagged ? 'var(--warning)' : 'var(--accent)', transition: 'width 320ms' }} />
       </div>
       {CHECKLIST.map(c => {
         const cur = byItem[c.item];

@@ -97,6 +97,13 @@
   /* Three radii, each with a job: --r-card for a top-level card, --r-inner
      for anything inside one (inputs, rows, panels, tiles), --r-pill for
      controls, chips and status. The older names alias onto these. */
+  /* Motion: three durations and one curve. Fast for colour, base for a
+     small move, slow for a panel. Long or looping motion only for real
+     state (a spinner, someone typing). */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --r-card: 24px;
   --r-inner: 12px;
   --r-pill: 9999px;
@@ -358,7 +365,7 @@ button, a, [role="button"] {
   inset: 0;
   border-radius: var(--r-pill);
   background: var(--accent);
-  animation: badge-ping 1.8s cubic-bezier(0,0,0.2,1) infinite;
+  animation: badge-ping 1.8s cubic-bezier(0,0,0.2,1) 2; /* on arrival, then still */
 }
 
 /* ── Confetti particle ──────────────────────────────────────── */
@@ -476,7 +483,7 @@ button, a, [role="button"] {
   min-height: 48px;
   position: relative;
   -webkit-tap-highlight-color: transparent;
-  transition: opacity 0.12s ease;
+  transition: opacity 120ms ease;
 }
 
 .tab-bar-item:active {
@@ -639,7 +646,7 @@ button, a, [role="button"] {
   min-height: 52px;
   gap: 12px;
   border-bottom: 1px solid rgba(255,255,255,0.05);
-  transition: background 0.12s ease;
+  transition: background 120ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 .ios-row:active {
@@ -675,7 +682,7 @@ button, a, [role="button"] {
 .pressable {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.12s var(--ease-out), opacity 0.12s ease;
+  transition: transform 120ms var(--ease-out), opacity 120ms ease;
   will-change: transform;
 }
 .pressable:active {
@@ -705,7 +712,7 @@ button, a, [role="button"] {
 @media (hover: hover) {
   .assistant-bubble .copy-btn-wrapper {
     opacity: 0;
-    transition: opacity 0.15s ease;
+    transition: opacity 120ms ease;
   }
   .assistant-bubble:hover .copy-btn-wrapper {
     opacity: 1;
@@ -816,14 +823,14 @@ button, a, [role="button"] {
   [role="button"]:not([aria-disabled="true"]):not([data-no-press]),
   [role="tab"], [role="radio"], a.btn {
     transition-property: transform, background-color, border-color, color, opacity, box-shadow;
-    transition-duration: 160ms;
+    transition-duration: 200ms;
     transition-timing-function: var(--ease-out);
   }
   button:not(:disabled):not([data-no-press]):active,
   [role="button"]:not([aria-disabled="true"]):not([data-no-press]):active,
   [role="tab"]:active, [role="radio"]:active, a.btn:active {
     transform: scale(0.97);
-    transition-duration: 60ms;
+    transition-duration: 120ms;
   }
 
   /* Switching light/dark cross-fades instead of snapping (class set for
@@ -832,7 +839,7 @@ button, a, [role="button"] {
   html.theme-switching *,
   html.theme-switching *::before,
   html.theme-switching *::after {
-    transition: background-color 280ms var(--ease-out), border-color 280ms var(--ease-out),
+    transition: background-color 320ms var(--ease-out), border-color 320ms var(--ease-out),
                 color 200ms var(--ease-out), fill 200ms var(--ease-out) !important;
   }
 }
@@ -866,7 +873,7 @@ select option:disabled { color: #8a8a93; }
   background: var(--bg-surface);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 .icon-btn:hover { background: var(--bg-elevated); border-color: var(--border-hi, var(--border)); color: var(--text-primary); }
 .icon-btn[aria-expanded="true"], .icon-btn[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text-primary); }

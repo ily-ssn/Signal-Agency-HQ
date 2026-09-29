@@ -245,7 +245,7 @@ export default function FollowUps({ onNavigate }: Props) {
               <motion.section
                 key={bucket.id}
                 initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
+                transition={{ duration: 0.2 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: S[2], marginBottom: S[3] }}>
                   <h2 style={{

@@ -237,7 +237,7 @@ function LoginForm({
               initial={prefersReduced ? { opacity: 1 } : { opacity: 0, height: 0 }}
               animate={prefersReduced ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              transition={{ duration: 0.22, ease: EASE }}
+              transition={{ duration: 0.2, ease: EASE }}
               style={{ overflow: 'hidden' }}
             >
               {/* assertive: the submit that failed was user-initiated, so the

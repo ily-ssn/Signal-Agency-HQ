@@ -183,7 +183,7 @@ export function PublicNav({ cta }: { cta?: NavCta } = {}) {
         background: scrolled ? 'rgba(10,10,10,0.82)' : 'transparent',
         backdropFilter: scrolled ? 'blur(14px)' : 'none',
         WebkitBackdropFilter: scrolled ? 'blur(14px)' : 'none',
-        transition: 'background-color 300ms, border-color 300ms, top 300ms, width 300ms',
+        transition: 'background-color 320ms, border-color 320ms, top 320ms, width 320ms',
       }}
     >
       <nav aria-label={t('Primary')} className="pub-shell">

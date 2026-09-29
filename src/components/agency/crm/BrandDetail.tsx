@@ -164,7 +164,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
     <motion.div
       className="page-pad mobile-nav-pad mx-auto"
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
+      transition={{ duration: 0.2 }}
       style={{ maxWidth: 1100, paddingBottom: 96, display: 'grid', gap: S[4] }}
     >
       <button onClick={onBack} style={{

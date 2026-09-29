@@ -257,7 +257,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
       <motion.div
         initial={reduce ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         style={{
           width: '100%', maxWidth: wide ? 980 : 440, margin: 'auto 0',
           display: 'grid', alignItems: 'center',
@@ -375,7 +375,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                         color: selected ? on : C.dim,
                         fontSize: 'clamp(11.5px, 3.1vw, 13px)', fontWeight: 600, fontFamily: 'inherit',
                         whiteSpace: 'nowrap',
-                        transition: 'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
+                        transition: 'background-color 120ms ease, border-color 120ms ease, color 120ms ease',
                       }}
                     >
                       <span style={{ display: 'flex', color: selected ? on : tint, flexShrink: 0 }}>
@@ -413,7 +413,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
                   initial={reduce ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15, ease: 'easeOut' }}
+                  transition={{ duration: 0.12, ease: 'easeOut' }}
                   style={{
                     margin: 0, padding: S[4], borderRadius: R.panel,
                     background: 'rgba(240,104,94,0.10)',
@@ -444,7 +444,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
               cursor: canSubmit && !busy ? 'pointer' : 'not-allowed',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: S[2],
-              transition: 'background-color 150ms ease, color 150ms ease, border-color 150ms ease',
+              transition: 'background-color 120ms ease, color 120ms ease, border-color 120ms ease',
             }}
           >
             {busy ? t('Saving…') : <>{t('Next steps')} <ArrowRight size={16} strokeWidth={2.2} aria-hidden /></>}
@@ -479,7 +479,7 @@ export default function RegistrationForm({ authUser, onComplete, onCancel }: Pro
               background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
               color: C.faint, fontSize: 13, padding: S[2],
               display: 'inline-flex', alignItems: 'center', gap: 6,
-              transition: 'color 150ms ease',
+              transition: 'color 120ms ease',
             }}
             onMouseEnter={e => (e.currentTarget.style.color = C.text)}
             onMouseLeave={e => (e.currentTarget.style.color = C.faint)}

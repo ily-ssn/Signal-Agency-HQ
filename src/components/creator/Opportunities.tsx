@@ -127,7 +127,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
       {...(reduceMotion ? {} : {
         initial: { opacity: 0, y: 8 },
         animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.28, delay: Math.min(index, 6) * 0.035, ease: [0.16, 1, 0.3, 1] as const },
+        transition: { duration: 0.32, delay: Math.min(index, 6) * 0.035, ease: [0.16, 1, 0.3, 1] as const },
       })}
     >
       <button

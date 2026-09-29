@@ -36,9 +36,9 @@ function DrawnCheck({ colour, reduce }: { key?: Key; colour: string; reduce: boo
   return (
     <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}>
       <motion.circle cx="12" cy="12" r="10" fill="none" stroke={colour} strokeWidth="2" opacity={0.35}
-        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.28, ease: 'easeOut' }} />
+        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, ease: 'easeOut' }} />
       <motion.path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke={colour} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
-        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.3, ease: 'easeOut', delay: 0.18 }} />
+        initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, ease: 'easeOut', delay: 0.18 }} />
     </svg>
   );
 }

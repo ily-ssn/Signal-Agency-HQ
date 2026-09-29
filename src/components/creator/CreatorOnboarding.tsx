@@ -177,7 +177,7 @@ function NextBtn({
         fontSize: 15, fontWeight: 700, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-        transition: 'background-color 150ms, color 150ms',
+        transition: 'background-color 120ms, color 120ms',
       }}
     >
       {label} {icon ?? <ArrowRight size={16} aria-hidden />}
@@ -258,7 +258,7 @@ function ChipGroup({
               background: active ? 'var(--accent-dim)' : 'var(--bg-surface)',
               color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
               fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-              transition: 'border-color 150ms, background-color 150ms, color 150ms',
+              transition: 'border-color 120ms, background-color 120ms, color 120ms',
             }}
           >
             {t(opt)}
@@ -676,7 +676,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
           >
             <motion.div
               animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
-              transition={reduce ? { duration: 0 } : { duration: 0.4, ease: EASE_OUT }}
+              transition={reduce ? { duration: 0 } : { duration: 0.32, ease: EASE_OUT }}
               style={{
                 position: 'absolute', left: 0, top: 0, height: '100%',
                 borderRadius: 'var(--r-pill)', background: 'var(--accent)',
@@ -693,7 +693,7 @@ export default function CreatorOnboarding({ user, onComplete, onSkip }: Props) {
             initial="enter"
             animate="center"
             exit="exit"
-            transition={reduce ? { duration: 0.12 } : { duration: 0.26, ease: EASE_OUT }}
+            transition={reduce ? { duration: 0.12 } : { duration: 0.32, ease: EASE_OUT }}
           >
             {step === 0 && (
               <StepPersonal

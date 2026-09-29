@@ -284,7 +284,7 @@ export default function ContentApproval({ user }: Props) {
                 layout={reduce ? false : 'position'}
                 initial={reduce ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03, layout: SPRING }}
+                transition={{ duration: 0.2, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03, layout: SPRING }}
               >
                 <Card style={{ padding: 'var(--s-4) var(--s-5)' }}>
                   <div style={{ display: 'flex', gap: 'var(--s-3)', alignItems: 'flex-start', flexWrap: 'wrap' }}>

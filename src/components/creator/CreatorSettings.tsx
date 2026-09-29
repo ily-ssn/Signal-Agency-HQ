@@ -197,7 +197,7 @@ function SettingsNav() {
                   background: on ? 'var(--accent-dim)' : 'transparent',
                   color: on ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 14, fontWeight: on ? 700 : 500, fontFamily: 'inherit',
-                  transition: 'background-color 150ms ease, color 150ms ease',
+                  transition: 'background-color 120ms ease, color 120ms ease',
                 }}
                 onMouseEnter={e => { if (!on) e.currentTarget.style.color = 'var(--text-primary)'; }}
                 onMouseLeave={e => { if (!on) e.currentTarget.style.color = 'var(--text-secondary)'; }}
@@ -513,7 +513,7 @@ function ProfileStrengthCard({
     <motion.div
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: 0.32 }}
       className="glass-card rounded-2xl overflow-hidden mb-6"
       style={{ border: `1px solid color-mix(in srgb, ${barColor} 20%, transparent)` }}
     >
@@ -1188,7 +1188,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                   background: active ? 'var(--accent-dim)' : 'var(--bg-elevated)',
                   color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
                   fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                  transition: 'border-color 150ms, background-color 150ms, color 150ms',
+                  transition: 'border-color 120ms, background-color 120ms, color 120ms',
                 }}
               >
                 {t(n)}
@@ -1339,7 +1339,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+              transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
               style={{ overflow: 'hidden', background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border)' }}
             >
               <div className="px-4 py-3 flex flex-col gap-3">

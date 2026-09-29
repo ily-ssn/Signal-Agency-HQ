@@ -164,7 +164,7 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay }}
+      transition={{ duration: 0.32, delay }}
       className="card-border pressable p-4 flex flex-col gap-2"
     >
       <div
@@ -390,7 +390,7 @@ export default function MyEarnings({ user }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.22 }}
+        transition={{ duration: 0.32, delay: 0.22 }}
         className="card-border p-5"
       >
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
@@ -491,7 +491,7 @@ export default function MyEarnings({ user }: Props) {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.97 }}
-                  transition={{ duration: 0.22, delay: i * 0.05 }}
+                  transition={{ duration: 0.2, delay: i * 0.05 }}
                   className="ios-row pressable px-4 py-3 card-border"
                   style={{
                     borderLeft: `3px solid ${GROUP_INDICATOR[group]}`,

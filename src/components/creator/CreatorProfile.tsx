@@ -390,7 +390,7 @@ export default function CreatorProfile({ user, onNavigate }: Props) {
                 width: 42, height: 24, borderRadius: R.pill, flexShrink: 0, padding: 3,
                 background: draft.available_for_paid ? D.accent : 'var(--lt-track, rgba(255,255,255,0.12))',
                 display: 'flex', justifyContent: draft.available_for_paid ? 'flex-end' : 'flex-start',
-                transition: 'background 160ms ease',
+                transition: 'background 200ms ease',
               }}>
                 <span style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff' }} />
               </span>

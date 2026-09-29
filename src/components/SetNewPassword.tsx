@@ -84,7 +84,7 @@ export default function SetNewPassword({ onDone, onSignOut }: Props) {
     <motion.div
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.3, ease: EASE_OUT }}
+      transition={{ duration: 0.32, ease: EASE_OUT }}
       role="dialog"
       aria-modal="true"
       aria-label={t('Set a new password')}

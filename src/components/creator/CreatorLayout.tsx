@@ -623,7 +623,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                   animate={unreadCount > 0
                     ? { rotate: [0, -18, 18, -12, 12, -6, 6, 0] }
                     : { rotate: 0 }}
-                  transition={{ duration: 0.7, repeat: Infinity, repeatDelay: 6, ease: 'easeInOut' }}
+                  transition={{ duration: 0.7, ease: 'easeInOut' }}
                 >
                   <Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)' }} />
                 </motion.div>
@@ -712,9 +712,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     animate={unreadCount > 0
                       ? { rotate: [0, -18, 18, -12, 12, -6, 6, 0] }
                       : { rotate: 0 }}
-                    transition={{ duration: 0.65, repeat: Infinity, repeatDelay: 7, ease: 'easeInOut' }}
+                    transition={{ duration: 0.65, ease: 'easeInOut' }}
                   >
-                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)', transition: 'color 0.3s' }} />
+                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)', transition: 'color 320ms' }} />
                   </motion.div>
                   <AnimatePresence>
                     {unreadCount > 0 && (
@@ -818,7 +818,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                                 padding: '13px 18px',
                                 borderBottom: i < notifications.length - 1 ? '1px solid var(--border)' : 'none',
                                 background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
-                                cursor: 'pointer', transition: 'background 0.12s',
+                                cursor: 'pointer', transition: 'background 120ms',
                               }}
                               onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
                               onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
@@ -919,7 +919,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               animate={{ opacity: 1, y: 0 }}
               // The old page gets out of the way almost at once (80ms) so the
               // new one is never kept waiting; it then settles in over 200ms.
-              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.08, ease: 'linear' } }}
+              exit={reduceMotion ? { opacity: 1 } : { opacity: 0, transition: { duration: 0.12, ease: 'linear' } }}
               transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT }}
               style={{ height: '100%' }}
             >

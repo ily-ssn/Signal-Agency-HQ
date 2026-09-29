@@ -247,7 +247,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
                 background: D.onAccent, color: D.accent, border: 'none',
                 fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
                 display: 'inline-flex', alignItems: 'center', gap: S[2],
-                transition: 'transform 150ms ease',
+                transition: 'transform 120ms ease',
               }}
               onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-1px)')}
               onMouseLeave={e => (e.currentTarget.style.transform = 'none')}
