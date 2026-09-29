@@ -129,7 +129,7 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {actions && <div style={{ display: 'flex', gap: 'var(--s-2)', flexShrink: 0 }}>{actions}</div>}
+      {actions && <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>{actions}</div>}
     </motion.header>
   );
 }

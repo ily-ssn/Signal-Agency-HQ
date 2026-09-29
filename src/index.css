@@ -676,7 +676,12 @@ button, a, [role="button"] {
 /* ── Mobile page padding ────────────────────────────────────── */
 .page-pad {
   padding: 16px;
+  /* Pages lay out as a one-column grid. An unsized column grows to its
+     widest child (a scrolling chip strip, a long select), which pushed whole
+     pages wider than a phone. Pin it to the page width; inline templates win. */
+  grid-template-columns: minmax(0, 1fr);
 }
+.page-pad > * { min-width: 0; }
 @media (min-width: 768px) {
   .page-pad { padding: 24px 32px; }
 }

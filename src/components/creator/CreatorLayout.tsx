@@ -8,7 +8,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard, Briefcase, Zap, Bell, LogOut, X, MessageSquarePlus,
   ImageIcon, BellRing, Search, Wallet, Settings, Sun, Moon, LifeBuoy,
-  ChevronUp, ChevronDown, FileVideo, BarChart3, UserRound, Sparkles,
+  ChevronUp, ChevronDown, FileVideo, LayoutGrid, BarChart3, UserRound, Sparkles,
 } from 'lucide-react';
 import { Handshake as HandshakeIcon, CalendarClock, CalendarRange, Newspaper, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
@@ -24,6 +24,7 @@ import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
 import NotificationReader from '../shared/NotificationReader';
+import MoreSheet, { MoreTab } from '../shared/MoreSheet';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { celebrate, isWinNotification, isRecent, setCelebrationAccent } from '../../lib/celebrate';
 import { colourHex } from '../../lib/kitStyle';
@@ -81,7 +82,7 @@ const PAGE_ICONS: Record<CreatorPage, React.ElementType> = {
 
 // Five, not twelve. A phone tab bar past five items is a row of unreadable
 // glyphs; the rest are one tap away behind More.
-const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'deals', 'content', 'earnings'];
+const MOBILE_TABS: CreatorPage[] = ['home', 'opportunities', 'proposals', 'deals'];
 const MOBILE_TAB_LABELS: Record<CreatorPage, string> = {
   home: tk('Home'), notifications: tk('Alerts'), opportunities: tk('Opps'), proposals: tk('Deals'), slots: tk('Slots'), schedule: tk('Calendar'),
   deals: tk('Campaigns'), content: tk('Content'), earnings: tk('Money'),
@@ -118,6 +119,7 @@ function notifAccent(type: string): string {
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
   // Sidebar folded to icons (remembered on this device; shared with staff side's key).
+  const [moreOpen, setMoreOpen] = useState(false);
   const { collapsed, pinned: navPinned, peek: navPeek, toggle: toggleCollapsed, hover: navHover } = useNavCollapse();
   // The pages people open most, fetched quietly in the background.
   useEffect(() => prefetchWhenIdle([
@@ -824,9 +826,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                               {/* Round gradient avatar */}
                               <div style={{
                                 width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
-                                background: GRADS[n.type] ?? GRADS.info,
+                                background: `color-mix(in srgb, ${GRADS[n.type] ?? GRADS.info} 24%, var(--bg-elevated))`,
+                                border: `1px solid color-mix(in srgb, ${GRADS[n.type] ?? GRADS.info} 50%, transparent)`,
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: GRADS[n.type] === 'var(--accent)' ? 'var(--lt-ink, #fff)' : '#fff', fontSize: 14, fontWeight: 800,
+                                color: 'var(--text-primary)', fontSize: 14, fontWeight: 800,
                               }}>
                                 {n.title.trim().charAt(0).toUpperCase()}
                               </div>
@@ -993,7 +996,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             </button>
           );
         })}
+        <MoreTab icon={LayoutGrid} active={moreOpen || !MOBILE_TABS.includes(activePage)} onClick={() => setMoreOpen(true)} />
       </nav>
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} active={activePage}
+        items={CREATOR_NAV.filter(n => !MOBILE_TABS.includes(n.id)).map(n => ({ id: n.id, label: n.label, section: n.section, icon: PAGE_ICONS[n.id] }))}
+        onPick={id => navigate(id as CreatorPage)} />
 
     </div>
   );

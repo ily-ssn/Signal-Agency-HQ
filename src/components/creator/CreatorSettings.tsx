@@ -264,7 +264,7 @@ function RowCountry({
         id="settings-country"
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="flex-1 bg-transparent text-sm outline-none"
+        className="flex-1 bg-transparent text-sm outline-none min-w-0"
         style={{ color: value ? 'var(--text-primary)' : 'var(--text-faint)', fontFamily: 'inherit' }}
       >
         <option value="">{t('Not set')}</option>
@@ -321,7 +321,7 @@ function RowInput({
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 bg-transparent text-sm outline-none text-right"
+        className="flex-1 bg-transparent text-sm outline-none text-right min-w-0"
         style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
       />
     </div>
@@ -360,7 +360,7 @@ function RowSocialInput({
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 bg-transparent text-sm outline-none"
+        className="flex-1 bg-transparent text-sm outline-none min-w-0"
         style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
       />
     </div>
@@ -1351,7 +1351,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     value={currentPassword}
                     onChange={e => setCurrentPassword(e.target.value)}
                     placeholder={t('Current password')}
-                    className="flex-1 bg-transparent text-sm outline-none"
+                    className="flex-1 bg-transparent text-sm outline-none min-w-0"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
                   <button onClick={() => setShowCurrent(o => !o)} style={{ color: 'var(--text-faint)' }}>
@@ -1365,7 +1365,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
                     placeholder={t('New password')}
-                    className="flex-1 bg-transparent text-sm outline-none"
+                    className="flex-1 bg-transparent text-sm outline-none min-w-0"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
                   <button onClick={() => setShowNew(o => !o)} style={{ color: 'var(--text-faint)' }}>
@@ -1379,7 +1379,7 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     placeholder={t('Confirm new password')}
-                    className="flex-1 bg-transparent text-sm outline-none"
+                    className="flex-1 bg-transparent text-sm outline-none min-w-0"
                     style={{ color: 'var(--text-primary)', caretColor: 'var(--accent)' }}
                   />
                   <button onClick={() => setShowConfirm(o => !o)} style={{ color: 'var(--text-faint)' }}>
@@ -1652,8 +1652,8 @@ export default function CreatorSettings({ user, onLogout }: CreatorSettingsProps
         >
           {saving ? (
             <svg className="animate-spin" width={14} height={14} viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" style={{ stroke: 'var(--lt-onaccent-wash, rgba(255,255,255,0.35))' }} strokeWidth="3" />
-              <path d="M12 2a10 10 0 0 1 10 10" style={{ stroke: 'var(--lt-ink, #fff)' }} strokeWidth="3" strokeLinecap="round" />
+              <circle cx="12" cy="12" r="10" style={{ stroke: 'var(--lt-onaccent-wash, rgba(0,0,0,0.2))' }} strokeWidth="3" />
+              <path d="M12 2a10 10 0 0 1 10 10" style={{ stroke: 'var(--on-accent)' }} strokeWidth="3" strokeLinecap="round" />
             </svg>
           ) : (
             <Check size={14} strokeWidth={2.5} />

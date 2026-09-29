@@ -13,6 +13,18 @@
   --dc-body: 'Montserrat', system-ui, sans-serif;
   color: var(--dc-ink); font-family: var(--dc-body); font-size: 14.5px; line-height: 1.55;
   isolation: isolate; color-scheme: light;
+  /* The card is always paper, so app parts drawn inside it (the AI panel,
+     buttons, badges) must use the paper palette too — in dark mode they
+     otherwise kept near-white and lime text on this light ground. */
+  --text-primary: #121212; --text-secondary: rgba(18,18,18,0.72); --text-faint: rgba(18,18,18,0.6);
+  --text-dim: rgba(18,18,18,0.66);
+  --accent-text: #4a5600; --accent-dim: rgba(207,247,35,0.22);
+  --border: rgba(18,18,18,0.12); --border-hi: rgba(18,18,18,0.18);
+  --bg-base: #fbfaf7; --bg-surface: #ffffff; --bg-elevated: #ffffff;
+  --surface-card: #ffffff; --surface-inset: #f3f0ea; --surface-hover: #efeee9;
+  --line: rgba(18,18,18,0.10); --line-hi: rgba(18,18,18,0.18);
+  --success: #12805c; --warning: #935200; --danger: #b42318;
+  --lt-accent-line: rgba(74,86,0,0.32); --lt-wash: rgba(18,18,18,0.035); --lt-ink: #0a0a0a;
 }
 .dc *, .dc *::before, .dc *::after { box-sizing: border-box; }
 .dc svg { display: inline-block; vertical-align: -2px; flex-shrink: 0; }

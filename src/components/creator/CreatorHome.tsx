@@ -207,7 +207,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
     <motion.div
       className="page-pad mobile-nav-pad mx-auto"
       variants={stagger} initial="hidden" animate="show"
-      style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
+      style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S[5] }}
     >
       <motion.div variants={rise}><DayStrip creatorId={user.id} onOpen={(page, id) => go(page as CreatorPage, id ?? undefined)} /></motion.div>
 

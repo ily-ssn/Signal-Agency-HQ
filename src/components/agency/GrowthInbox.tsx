@@ -295,7 +295,7 @@ export default function GrowthInbox({ user }: Props) {
                         {r.creator_name}
                       </span>
                       {r.creator_membership && (
-                        <Chip tone="var(--lt-text-faint, rgba(255,255,255,0.45))">{t(MEMBERSHIP_LABEL[r.creator_membership])}</Chip>
+                        <Chip tone="var(--text-secondary)">{t(MEMBERSHIP_LABEL[r.creator_membership])}</Chip>
                       )}
                       <Chip tone={STATUS_TONE[r.status]}>{t(STATUS_LABEL[r.status])}</Chip>
                       <HereFaces page="growth-inbox" record={r.id} />

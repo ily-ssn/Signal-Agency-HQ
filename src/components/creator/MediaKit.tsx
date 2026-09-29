@@ -89,7 +89,12 @@ function brandInitials(name: string): string {
     .toUpperCase();
 }
 
-// Deterministic colour from brand name
+// Deterministic colour from brand name. Used as a TINT behind ink initials,
+// never as a solid fill under white text (white on lime was unreadable).
+function brandTile(name: string): React.CSSProperties {
+  const c = brandColor(name);
+  return { background: `color-mix(in srgb, ${c} 22%, var(--bg-elevated))`, color: 'var(--text-primary)', border: `1px solid color-mix(in srgb, ${c} 45%, transparent)` };
+}
 function brandColor(name: string): string {
   const palette = [
     'var(--accent)', 'var(--accent)', 'var(--success)', 'var(--warning)',
@@ -133,7 +138,9 @@ function PlatformStatBox({ icon, label, value, color }: PlatformStatBoxProps) {
           {label}
         </span>
       </div>
-      <div className="num text-base font-black" style={{ color }}>
+      {/* The number stays ink; the platform colour is on the logo only —
+          pink/red numerals on white (or lime on paper) were hard to read. */}
+      <div className="num text-base font-black" style={{ color: 'var(--text-primary)' }}>
         {value}
       </div>
     </div>
@@ -425,7 +432,7 @@ function PreviewCard({
                   >
                     <div
                       className="w-5 h-5 rounded-md flex items-center justify-center text-[8px] font-black shrink-0"
-                      style={{ background: brandColor(name), color: '#fff' }}
+                      style={brandTile(name)}
                     >
                       {brandInitials(name)}
                     </div>
@@ -1232,7 +1239,7 @@ export default function MediaKit({ user }: Props) {
                     />
                     <div
                       className="w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0"
-                      style={{ background: brandColor(deal.brand_name), color: '#fff' }}
+                      style={brandTile(deal.brand_name)}
                     >
                       {brandInitials(deal.brand_name)}
                     </div>

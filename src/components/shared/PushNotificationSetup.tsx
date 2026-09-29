@@ -189,7 +189,7 @@ export default function PushNotificationSetup({ user }: Props) {
                       justifyContent: 'center',
                     }}
                   >
-                    <span className="syne" style={{ color: 'var(--lt-ink, #fff)', fontSize: 14, fontWeight: 700 }}>{t('Enable')}</span>
+                    <span className="syne" style={{ color: 'var(--on-accent)', fontSize: 14, fontWeight: 700 }}>{t('Enable')}</span>
                   </button>
                 </div>
               </div>
@@ -349,7 +349,7 @@ export default function PushNotificationSetup({ user }: Props) {
               >
                 <span
                   style={{
-                    color: emailFreq === freq ? 'var(--lt-ink, #fff)' : 'var(--text-secondary)',
+                    color: emailFreq === freq ? 'var(--on-accent)' : 'var(--text-secondary)',
                     fontSize: 13,
                     fontWeight: emailFreq === freq ? 600 : 400,
                     transition: 'color 0.18s',

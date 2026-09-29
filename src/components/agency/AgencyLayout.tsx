@@ -28,6 +28,7 @@ import { toast, withUndo } from '../shared/Toaster';
 import { groupNotifications } from '../../lib/groupNotifications';
 import { relTime } from '../../lib/relTime';
 import BottomSheet from '../shared/BottomSheet';
+import { MoreTab } from '../shared/MoreSheet';
 
 import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
@@ -177,7 +178,7 @@ function NavBadge({ badge }: { badge?: { n: number; late: boolean } }) {
       aria-label={badge.late ? t('{n} waiting, overdue', { n: badge.n }) : t('{n} waiting', { n: badge.n })}
       title={badge.late ? t('Something here has waited too long') : undefined}
       style={{
-        background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#fff',
+        background: badge.late ? 'var(--danger, #f0685e)' : 'var(--warning)', color: '#0a0a0a',
         borderRadius: 999, fontSize: 9, fontWeight: 800,
         padding: '1px 5px', lineHeight: 1.6, flexShrink: 0,
       }}
@@ -1088,6 +1089,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             </button>
           );
         })}
+        <MoreTab icon={Menu} active={navSheetOpen || !MOBILE_TABS.includes(activePage)} onClick={() => setNavSheetOpen(true)} />
       </nav>
 
       {/* ── Mobile notifications sheet ───────────────────────── */}

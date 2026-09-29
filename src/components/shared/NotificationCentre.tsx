@@ -95,10 +95,12 @@ function AvatarCircle({ title, type }: { title: string; type: AppNotification['t
   return (
     <div style={{
       width: 46, height: 46, borderRadius: '50%', flexShrink: 0,
-      background: GRADIENTS[type] ?? GRADIENTS.info,
+      // A tint of the type's colour behind ink/paper text: white on a solid
+      // acid or green fill measured ~1.2:1 and was unreadable.
+      background: `color-mix(in srgb, ${GRADIENTS[type] ?? GRADIENTS.info} 24%, var(--bg-elevated))`,
+      border: `1px solid color-mix(in srgb, ${GRADIENTS[type] ?? GRADIENTS.info} 50%, transparent)`,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      // White on acid is ~1.2:1; on paper the acid avatars take ink.
-      color: ['deal', 'content', 'growth'].includes(type) ? 'var(--lt-ink, #fff)' : '#fff',
+      color: 'var(--text-primary)',
       fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em',
     }}>
       {title.trim().charAt(0).toUpperCase()}
@@ -497,8 +499,8 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
               {tab.count > 0 && (
                 <span style={{
                   fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
-                  background: isActive ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.22))' : 'var(--bg-elevated)',
-                  color: isActive ? 'var(--lt-ink, #fff)' : 'var(--text-faint)',
+                  background: isActive ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
+                  color: isActive ? 'var(--on-accent)' : 'var(--text-faint)',
                 }}>
                   {tab.count}
                 </span>
@@ -522,8 +524,8 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
           {unreadCount > 0 && (
             <span style={{
               fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 99,
-              background: unreadOnly ? 'var(--lt-onaccent-wash, rgba(255,255,255,0.22))' : 'var(--bg-elevated)',
-              color: unreadOnly ? 'var(--lt-ink, #fff)' : 'var(--text-faint)',
+              background: unreadOnly ? 'var(--lt-onaccent-wash, rgba(0,0,0,0.14))' : 'var(--bg-elevated)',
+              color: unreadOnly ? 'var(--on-accent)' : 'var(--text-faint)',
             }}>
               {unreadCount}
             </span>
