@@ -11,7 +11,7 @@ import type { Server } from 'http';
 const sent: Array<{ to: string | string[]; subject: string; html: string; replyTo?: string }> = [];
 let deliveryFails = false;
 
-vi.mock('../api/services.js', () => ({
+vi.mock('../api/_lib/services.js', () => ({
   verifyTurnstile: vi.fn(),
   FROM: { notifications: 'Signal <test@example.invalid>' },
   REPLY_TO: 'reply@example.invalid',

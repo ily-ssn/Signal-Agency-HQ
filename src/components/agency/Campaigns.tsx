@@ -49,7 +49,7 @@ import CampaignReport from './CampaignReport';
 import { AiBadge } from '../shared/AiPanel';
 import { matchRationale } from '../../lib/staffAi';
 import {
-  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT, BackCircle, OpenArrow } from '../shared/ui';
+  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, Skeleton, EASE_OUT, BackCircle, OpenArrow, FaceStack } from '../shared/ui';
 
 interface Props { user: Profile }
 
@@ -730,6 +730,12 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
         </div>
       </Card>
 
+      {selected.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 'var(--s-3)' }}>
+          <FaceStack people={selected.map(c => ({ id: c.id, name: c.full_name, avatar: c.avatar_url }))} size={32} max={5} />
+          <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('{n} selected for this campaign', { n: selected.length })}</span>
+        </div>
+      )}
       <StatStrip
         primary={{ label: t('Selected'), value: selected.length, tone: selected.length > 0 ? 'success' : 'default' }}
         stats={[

@@ -454,3 +454,51 @@ export function OpenArrow({ size = 34 }: { size?: number }) {
     </span>
   );
 }
+
+/**
+ * Overlapping faces with a round "+n" for the rest (Intelly-style). Used for
+ * the creators on a campaign and who's looking at a record.
+ */
+export function FaceStack({ people, max = 4, size = 28, label }: {
+  people: { id: string; name: string; avatar?: string | null }[]; max?: number; size?: number; label?: string;
+}) {
+  if (!people.length) return null;
+  const shown = people.slice(0, max);
+  const rest = people.length - shown.length;
+  const ring = '2px solid var(--bg-base)';
+  const initials = (n: string) => n.trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase() || '?';
+  return (
+    <span role="img" aria-label={label ?? people.map(p => p.name).join(', ')} title={label ?? people.map(p => p.name).join(', ')}
+      style={{ display: 'inline-flex', alignItems: 'center' }}>
+      {shown.map((p, i) => (
+        <span key={p.id} style={{
+          width: size, height: size, borderRadius: 999, border: ring, marginInlineStart: i ? -Math.round(size / 3) : 0,
+          overflow: 'hidden', display: 'grid', placeItems: 'center', background: 'var(--accent-dim)', color: 'var(--accent-text)',
+          fontSize: Math.round(size * 0.36), fontWeight: 800, flexShrink: 0, position: 'relative', zIndex: max - i,
+        }}>
+          {p.avatar ? <img src={p.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials(p.name)}
+        </span>
+      ))}
+      {rest > 0 && (
+        <span style={{
+          width: size, height: size, borderRadius: 999, border: ring, marginInlineStart: -Math.round(size / 3),
+          display: 'grid', placeItems: 'center', background: 'var(--bg-elevated)', color: 'var(--text-primary)',
+          fontSize: Math.round(size * 0.34), fontWeight: 800, flexShrink: 0,
+        }}>+{rest}</span>
+      )}
+    </span>
+  );
+}
+
+/** A row of five dots, filled for how far something has got (HelixCRM-style). */
+export function Dots({ value, of = 5, tone = 'accent', label }: { value: number; of?: number; tone?: 'accent' | 'warn' | 'bad'; label: string }) {
+  const filled = Math.max(0, Math.min(of, Math.round(value)));
+  const colour = tone === 'warn' ? 'var(--warning)' : tone === 'bad' ? 'var(--danger)' : 'var(--lt-accent-mark, var(--accent))';
+  return (
+    <span role="img" aria-label={label} title={label} style={{ display: 'inline-flex', gap: 3, alignItems: 'center' }}>
+      {Array.from({ length: of }, (_, i) => (
+        <span key={i} style={{ width: 7, height: 7, borderRadius: 99, background: i < filled ? colour : 'var(--border)' }} />
+      ))}
+    </span>
+  );
+}

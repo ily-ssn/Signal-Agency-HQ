@@ -396,7 +396,10 @@ export function HereFaces({ page, record, size = 20 }: { page: string; record: s
       style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, paddingLeft: 2 }}>
       {shown.map((p, i) => <React.Fragment key={p.user_id}><Face p={p} size={size} overlap={i ? Math.round(size / 3) : 0} /></React.Fragment>)}
       {here.length > shown.length && (
-        <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-faint)', marginLeft: 4 }}>+{here.length - shown.length}</span>
+        <span style={{ width: size, height: size, borderRadius: 999, marginInlineStart: -Math.round(size / 3), display: 'grid', placeItems: 'center',
+          background: 'var(--bg-elevated)', border: '2px solid var(--bg-base)', color: 'var(--text-primary)', fontSize: Math.round(size * 0.42), fontWeight: 800 }}>
+          +{here.length - shown.length}
+        </span>
       )}
     </span>
   );

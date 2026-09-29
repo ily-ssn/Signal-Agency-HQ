@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 import type { Server } from 'http';
 
 const state = { kit: null as Record<string, unknown> | null, metrics: [] as unknown[], rpcCalls: [] as string[] };
-vi.mock('../api/services.js', () => ({
+vi.mock('../api/_lib/services.js', () => ({
   verifyTurnstile: vi.fn(), FROM: { notifications: 'x' }, REPLY_TO: 'x',
   sendEmail: vi.fn(async () => ({ ok: true })),
 }));

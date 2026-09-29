@@ -3,20 +3,20 @@ import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit } from 'express-rate-limit';
-import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './services.js';
-import { TEMPLATES as EMAIL_TEMPLATES, esc } from './emails.js';
-import { complete as aiComplete, chainStatus } from './ai-providers.js';
-import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks.js';
-import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './creator-ai.js';
-import { runStaffTask } from './staff-ai.js';
-import { getNews } from './news.js';
-import { dispatchPushes } from './push.js';
-import { applySync, type SyncRow } from './airtable-sync.js';
+import { verifyTurnstile, sendEmail, FROM, REPLY_TO } from './_lib/services.js';
+import { TEMPLATES as EMAIL_TEMPLATES, esc } from './_lib/emails.js';
+import { complete as aiComplete, chainStatus } from './_lib/ai-providers.js';
+import { draftBrief, draftMatchRationale, consolidateFeedback } from './_lib/ai-tasks.js';
+import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './_lib/creator-ai.js';
+import { runStaffTask } from './_lib/staff-ai.js';
+import { getNews } from './_lib/news.js';
+import { dispatchPushes } from './_lib/push.js';
+import { applySync, type SyncRow } from './_lib/airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
   isTableKey, hasAirtable, AirtableError, searchFormula, andFormula, q, diagnose, getSchema,
   type TableKey, type AirtableRecord,
-} from './airtable.js';
+} from './_lib/airtable.js';
 
 /**
  * A rejected promise nobody caught KILLS THE PROCESS on Node 18 and later.

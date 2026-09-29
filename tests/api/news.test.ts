@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseRss, mergeNews, queryFor, getNews, plain, __clearNewsCache } from './news.js';
+import { parseRss, mergeNews, queryFor, getNews, plain, __clearNewsCache } from '../../api/_lib/news.js';
 
 const RSS = `<?xml version="1.0"?><rss><channel>
 <item><title>TikTok tests longer videos - Social Media Today</title><link>https://news.example/a</link><pubDate>Sat, 26 Sep 2026 10:00:00 GMT</pubDate><source url="https://sm.example">Social Media Today</source></item>

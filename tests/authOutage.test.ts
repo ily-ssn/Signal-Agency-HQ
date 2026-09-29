@@ -8,7 +8,7 @@ import type { Server } from 'http';
 
 const state = { authError: null as null | { message: string; status?: number }, user: null as null | { id: string } };
 
-vi.mock('../api/ai-providers.js', () => ({ complete: vi.fn(), chainStatus: () => [] }));
+vi.mock('../api/_lib/ai-providers.js', () => ({ complete: vi.fn(), chainStatus: () => [] }));
 vi.mock('@anthropic-ai/sdk', () => ({ default: class { messages = { create: vi.fn(), stream: vi.fn() }; } }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({

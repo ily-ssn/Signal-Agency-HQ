@@ -22,11 +22,11 @@ const state = {
   taskCalls: 0,
 };
 
-vi.mock('../api/ai-providers.js', () => ({
+vi.mock('../api/_lib/ai-providers.js', () => ({
   complete: vi.fn(async () => { state.aiCalls += 1; return { text: 'mocked', provider: 'mock' }; }),
   chainStatus: () => [],
 }));
-vi.mock('../api/ai-tasks.js', () => ({
+vi.mock('../api/_lib/ai-tasks.js', () => ({
   draftBrief: vi.fn(async () => { state.taskCalls += 1; return { ok: true }; }),
   draftMatchRationale: vi.fn(async () => { state.taskCalls += 1; return { ok: true }; }),
   consolidateFeedback: vi.fn(async () => { state.taskCalls += 1; return { ok: true }; }),

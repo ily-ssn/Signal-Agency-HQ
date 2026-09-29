@@ -199,7 +199,8 @@ export default function Overview({ user, onNavigate }: Props) {
       style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
     >
       {/* ── Who and what ── */}
-      <motion.header variants={rise}>
+      <motion.header variants={rise} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[5], flexWrap: 'wrap' }}>
+        <div>
         <p style={{ fontSize: 13.5, color: D.faint, margin: 0 }}>
           {greet}, {user.full_name.split(' ')[0]}.
         </p>
@@ -229,6 +230,29 @@ export default function Overview({ user, onNavigate }: Props) {
             {t('Every application is read, every payout is settled and nothing has broken. A good morning to start something.')}
           </p>
         )}
+        </div>
+        {/* The day in big numbers, each with a small badge when it's late. */}
+        <div style={{ display: 'flex', gap: S[5], alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          {([
+            { n: queues.registrations?.n ?? 0, label: t('Applications'), late: queues.registrations?.overdue ?? 0, page: 'registrations' },
+            { n: queues.comms?.n ?? 0, label: t('Messages'), late: queues.comms?.overdue ?? 0, page: 'comms' },
+            { n: queues.approval?.n ?? 0, label: t('Content'), late: queues.approval?.overdue ?? 0, page: 'approval' },
+            { n: today.filter(x => x.tone === 'late').length, label: t('Late'), late: 0, page: null },
+          ] as const).map(k => (
+            <button key={k.label} type="button" onClick={k.page ? go(k.page as AgencyPage) : undefined} disabled={!k.page}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: k.page ? 'pointer' : 'default', textAlign: 'start', fontFamily: 'inherit', color: D.text }}>
+              <span style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                <span className="num" style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1 }}>{k.n}</span>
+                {k.late > 0 && (
+                  <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 6px', borderRadius: 999, background: 'rgba(250,114,104,0.14)', color: 'var(--danger)' }}>
+                    {t('{n} late', { n: k.late })}
+                  </span>
+                )}
+              </span>
+              <span style={{ display: 'block', fontSize: 12.5, color: D.faint, marginTop: 4 }}>{k.label}</span>
+            </button>
+          ))}
+        </div>
       </motion.header>
 
       {/* ── Morning briefing: a draft read of the queues above, nothing more ── */}

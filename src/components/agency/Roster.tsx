@@ -23,7 +23,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
 import BottomSheet from '../shared/BottomSheet';
-import { useIsPhone, SPRING, INSTANT } from '../shared/ui';
+import { useIsPhone, SPRING, INSTANT, Dots } from '../shared/ui';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
   Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2,
@@ -478,7 +478,12 @@ export default function Roster({ user }: Props) {
                         fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em', color: tone,
                         border: `1px solid ${p?.flagged ? 'rgba(245,165,36,0.35)' : F.line}`, padding: '2px 7px', borderRadius: R.pill,
                       }}>
-                        {p?.flagged ? t('{n} flagged', { n: p.flagged }) : p ? t('Checks {done}/{total}', { done: p.done, total }) : t('Not checked yet')}
+                        {p?.flagged ? t('{n} flagged', { n: p.flagged }) : p ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <Dots value={(p.done / total) * 5} label={t('Checks {done}/{total}', { done: p.done, total })} />
+                            {t('Checks {done}/{total}', { done: p.done, total })}
+                          </span>
+                        ) : t('Not checked yet')}
                       </span>
                     );
                   })()}

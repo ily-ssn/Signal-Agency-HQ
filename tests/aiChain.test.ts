@@ -25,13 +25,13 @@ describe('the chain', () => {
     process.env.OPENROUTER_API_KEY = 'or';
     process.env.GEMINI_API_KEY = 'gm';
     process.env.ANTHROPIC_API_KEY = 'an';
-    const { buildChain } = await import('../api/ai-providers');
+    const { buildChain } = await import('../api/_lib/ai-providers');
     expect(buildChain().map(p => p.name)).toEqual(['openrouter', 'gemini', 'anthropic']);
   });
 
   it('leaves Gemini out when no key is set', async () => {
     process.env.ANTHROPIC_API_KEY = 'an';
-    const { buildChain } = await import('../api/ai-providers');
+    const { buildChain } = await import('../api/_lib/ai-providers');
     expect(buildChain().map(p => p.name)).toEqual(['anthropic']);
   });
 
@@ -48,7 +48,7 @@ describe('the chain', () => {
     }));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { complete } = await import('../api/ai-providers');
+    const { complete } = await import('../api/_lib/ai-providers');
     const r = await complete({ system: 's', messages: [{ role: 'user', content: 'hi' }] });
     expect(r.provider).toBe('gemini');
     expect(r.text).toBe('from gemini');

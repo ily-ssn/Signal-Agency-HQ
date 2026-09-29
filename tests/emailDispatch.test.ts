@@ -18,7 +18,7 @@ const state = {
   failNext: false,
 };
 
-vi.mock('../api/services.js', () => ({
+vi.mock('../api/_lib/services.js', () => ({
   verifyTurnstile: vi.fn(),
   FROM: { notifications: 'Signal <test@example.invalid>' },
   REPLY_TO: 'reply@example.invalid',
@@ -108,7 +108,7 @@ describe('sending', () => {
 });
 
 describe('templates', async () => {
-  const { TEMPLATES } = await import('../api/emails');
+  const { TEMPLATES } = await import('../api/_lib/emails');
 
   it('every template renders a subject, HTML and a plain-text twin', () => {
     for (const [k, t] of Object.entries(TEMPLATES)) {

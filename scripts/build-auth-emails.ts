@@ -11,7 +11,7 @@
  *   npx tsx scripts/build-auth-emails.ts
  */
 import { writeFileSync, mkdirSync } from 'fs';
-import { layout } from '../api/emails';
+import { layout } from '../api/_lib/emails';
 
 const OUT = 'supabase/auth-emails';
 mkdirSync(OUT, { recursive: true });

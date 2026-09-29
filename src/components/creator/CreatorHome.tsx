@@ -209,13 +209,18 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
     >
       {/* ── The one thing ── */}
-      <motion.header variants={rise}>
-        <p style={{ fontSize: 13.5, color: D.faint, margin: 0 }}>
+      {/* When something needs them, it is THE card: solid lime, the one
+          highlighted card on the page (the rest stay quiet). */}
+      <motion.header variants={rise} style={next ? {
+        background: D.accent, color: D.onAccent, borderRadius: 28, padding: `${S[6]}px ${S[6]}px ${S[5]}px`,
+        position: 'relative', overflow: 'hidden',
+      } : undefined}>
+        <p style={{ fontSize: 13.5, color: next ? 'currentColor' : D.faint, opacity: next ? 0.72 : 1, margin: 0 }}>
           {t('{greet}, {name}.', { greet, name: firstName })}
         </p>
         <h1 className="syne" style={{
           fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
-          color: D.text, margin: `${S[1]}px 0 0`, lineHeight: 1.1, maxWidth: '22ch',
+          color: next ? 'currentColor' : D.text, margin: `${S[1]}px 0 0`, lineHeight: 1.1, maxWidth: '22ch',
         }}>
           {next ? next.headline : todayCount > 0 ? (todayCount === 1 ? t('{n} thing on today', { n: todayCount }) : t('{n} things on today', { n: todayCount })) : t('You are all caught up')}
         </h1>
@@ -223,12 +228,12 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           <>
             <p style={{
               fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-              color: D.accentText, margin: `${S[2]}px 0 0`,
+              color: 'currentColor', opacity: 0.78, margin: `${S[2]}px 0 0`,
             }}>
               {t(next.eyebrow)}{next.dueLabel ? ` · ${next.dueLabel}` : ''}
             </p>
             {next.detail && (
-              <p style={{ fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '48ch' }}>
+              <p style={{ fontSize: 14.5, color: 'currentColor', opacity: 0.8, margin: `${S[2]}px 0 0`, lineHeight: 1.6, maxWidth: '48ch' }}>
                 {next.detail}
               </p>
             )}
@@ -236,7 +241,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
               onClick={() => go(next.cta.page as CreatorPage)}
               style={{
                 marginTop: S[4], height: 48, padding: `0 ${S[5]}px`, borderRadius: R.pill,
-                background: D.accent, color: D.onAccent, border: 'none',
+                background: D.onAccent, color: D.accent, border: 'none',
                 fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
                 display: 'inline-flex', alignItems: 'center', gap: S[2],
                 transition: 'transform 150ms ease',

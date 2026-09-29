@@ -22,7 +22,7 @@ const state = {
   claimFails: false,
 };
 
-vi.mock('../api/airtable.js', async (orig) => {
+vi.mock('../api/_lib/airtable.js', async (orig) => {
   const real = await orig<Record<string, unknown>>();
   return {
     ...real,

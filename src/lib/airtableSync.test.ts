@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planStatus, SYNC_FIELDS, PIPELINE } from '../../api/airtable-sync';
+import { planStatus, SYNC_FIELDS, PIPELINE } from '../../api/_lib/airtable-sync';
 import { CREATOR_FIELDS, CREATOR_STATUSES } from './crm/fields';
 
 describe('Airtable write-back mapping', () => {

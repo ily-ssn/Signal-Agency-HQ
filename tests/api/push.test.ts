@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pushUrl, pushPayload } from './push.js';
+import { pushUrl, pushPayload } from '../../api/_lib/push.js';
 
 describe('where a push opens', () => {
   it('goes to the page and record the notification names', () => {
