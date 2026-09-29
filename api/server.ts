@@ -10,6 +10,7 @@ import { draftBrief, draftMatchRationale, consolidateFeedback } from './ai-tasks
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './creator-ai.js';
 import { runStaffTask } from './staff-ai.js';
 import { getNews } from './news.js';
+import { dispatchPushes } from './push.js';
 import { applySync, type SyncRow } from './airtable-sync.js';
 import {
   listPage, listAll, getRecord, updateRecord, createRecord,
@@ -1181,12 +1182,34 @@ app.all('/api/email/dispatch', dispatchLimiter, async (req, res, next) => {
 }, needsServiceRole, async (req, res) => {
   try {
     const r = await dispatchEmails();
+    // Push notifications ride along: every nudge that sends mail sends
+    // whatever pushes are queued too (062).
+    const p = await dispatchPushes((fn, args) => supabase.rpc(fn, args)).catch(e => { console.error('[push/dispatch]', (e as Error).message); return null; });
     // The daily cron also sweeps the Airtable queue, so a failed write-back
     // is retried even on a day nobody opens the dashboard.
     if (isCron(req)) await dispatchAirtable(50).catch(e => console.error('[airtable/sync cron]', (e as Error).message));
-    return res.json({ ok: true, ...r });
+    return res.json({ ok: true, ...r, push: p });
   } catch (e) {
     console.error('[email/dispatch]', (e as Error).message);
+    return res.status(502).json({ ok: false });
+  }
+});
+
+/**
+ * Push dispatch on its own. Called by the database the moment a push is
+ * queued (062, pg_net, with PUSH_DISPATCH_SECRET) and by the app after
+ * actions; like /api/email/dispatch it takes nothing from the caller and only
+ * sends what the database queued, so any signed-in account may nudge it.
+ */
+app.all('/api/push/dispatch', dispatchLimiter, async (req, res, next) => {
+  const secret = process.env.PUSH_DISPATCH_SECRET;
+  if (isCron(req) || (secret && req.headers['x-push-secret'] === secret)) return next();
+  return verifyAuth(req, res, next);
+}, needsServiceRole, async (_req, res) => {
+  try {
+    return res.json({ ok: true, ...(await dispatchPushes((fn, args) => supabase.rpc(fn, args))) });
+  } catch (e) {
+    console.error('[push/dispatch]', (e as Error).message);
     return res.status(502).json({ ok: false });
   }
 });

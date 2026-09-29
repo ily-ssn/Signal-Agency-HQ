@@ -49,6 +49,9 @@ const clientFiles = walk('src').filter(f => !/\.test\.tsx?$/.test(f));
  *   VITE_POSTHOG_HOST       an address
  *   VITE_TURNSTILE_SITE_KEY the site key is meant to be in the page; the
  *                           SECRET key is server-side and named differently
+ *   VITE_VAPID_PUBLIC_KEY   the PUBLIC half of the push key pair; browsers
+ *                           need it to subscribe. The private half is
+ *                           VAPID_PRIVATE_KEY, server-only (062)
  */
 const ALLOWED = new Set([
   'VITE_SUPABASE_URL',
@@ -57,6 +60,7 @@ const ALLOWED = new Set([
   'VITE_POSTHOG_KEY',
   'VITE_POSTHOG_HOST',
   'VITE_TURNSTILE_SITE_KEY',
+  'VITE_VAPID_PUBLIC_KEY',
   'VITE_APP_URL',
   'VITE_API_URL',
 ]);

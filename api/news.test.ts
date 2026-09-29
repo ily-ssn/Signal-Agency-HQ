@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseRss, mergeNews, queryFor, getNews, plain, __clearNewsCache } from './news';
+import { parseRss, mergeNews, queryFor, getNews, plain, __clearNewsCache } from './news.js';
 
 const RSS = `<?xml version="1.0"?><rss><channel>
 <item><title>TikTok tests longer videos - Social Media Today</title><link>https://news.example/a</link><pubDate>Sat, 26 Sep 2026 10:00:00 GMT</pubDate><source url="https://sm.example">Social Media Today</source></item>
@@ -18,7 +18,7 @@ describe('parsing a feed', () => {
   it('drops non-http links and empty titles, so nothing becomes markup or a script', () => {
     const items = parseRss(RSS, 'tiktok');
     expect(items).toHaveLength(2);
-    expect(items.every(i => i.link.startsWith('https://'))).toBe(true);
+    expect(items.every((i: { link: string }) => i.link.startsWith('https://'))).toBe(true);
     expect(plain('<img src=x onerror=alert(1)>Hi &lt;there&gt;')).toBe('Hi <there>');
   });
 });
@@ -36,7 +36,7 @@ describe('merging', () => {
   it('newest first, one copy of each headline', () => {
     const a = parseRss(RSS, 'tiktok'); const b = parseRss(RSS, 'instagram');
     const m = mergeNews([a, b]);
-    expect(m.map(i => i.title)).toEqual(['Instagram adds Reels & more', 'TikTok tests longer videos']);
+    expect(m.map((i: { title: string }) => i.title)).toEqual(['Instagram adds Reels & more', 'TikTok tests longer videos']);
   });
 });
 

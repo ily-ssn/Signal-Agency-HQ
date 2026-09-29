@@ -828,3 +828,17 @@ button, a, [role="button"] {
 
 /* Keyboard focus appears softly rather than blinking on. */
 :focus-visible { transition: outline-offset 120ms var(--ease-out); }
+
+/* ── Native dropdown lists ─────────────────────────────────────────────────
+   Windows draws a <select>'s open list with the page's text colour on a WHITE
+   background unless told otherwise — light-grey options on white, unreadable
+   (the campaign Stage dropdown). Give every list the theme's own surface and
+   text, and tell the browser which scheme its native controls should use. */
+html:not([data-theme="light"]) { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+/* Solid colours: the theme's surface tokens are translucent, and a
+   translucent option background still shows the white list underneath. */
+select option, select optgroup { background-color: #17171c; color: #f4f4f5; }
+select option:disabled { color: #8a8a93; }
+[data-theme="light"] select option, [data-theme="light"] select optgroup { background-color: #ffffff; color: #111114; }
+[data-theme="light"] select option:disabled { color: #8a8a93; }

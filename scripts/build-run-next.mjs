@@ -16,7 +16,7 @@ const DIR = 'supabase/migrations';
 
 /** The migrations the live database has not had. */
 const FROM = 27;
-const TO = 61;
+const TO = 62;
 /**
  * 022 (the money tables) never landed on the live database. It is NOT in
  * RUN_NEXT: it goes in APPLY_022_MONEY.sql, behind a pre-flight that stops

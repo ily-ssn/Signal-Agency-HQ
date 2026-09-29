@@ -453,6 +453,7 @@ export async function getOpportunities(
       : Promise.resolve({ data: [], error: null } as const),
   ]);
 
+  let feedRows = (feedRes.data ?? []) as Opportunity[];
   if (feedRes.error) {
     // Fallback for databases that haven't run migration 005/006 yet.
     // open_opportunities, not the table: 031 revoked the brand's budget, the
@@ -465,7 +466,9 @@ export async function getOpportunities(
       console.error('[db] getOpportunities:', error.message);
       throw new Error(t('Opportunities could not be loaded.'));
     }
-    return (data ?? []) as Opportunity[];
+    // Merge this creator's interest and invitations here too: without them
+    // Home kept saying "New opportunity" after they'd already responded.
+    feedRows = (data ?? []) as Opportunity[];
   }
 
   // Without these the cards would show "not interested" and "not invited"
@@ -483,7 +486,7 @@ export async function getOpportunities(
       .map(r => [r.opportunity_id, r.created_at])
   );
 
-  return (feedRes.data ?? []).map((o: Opportunity) => {
+  return feedRows.map((o: Opportunity) => {
     const interest = interests.get(o.id) ?? null;
     return {
       ...o,
@@ -519,12 +522,21 @@ export async function getOpportunityById(
       : Promise.resolve({ data: null, error: null } as const),
   ]);
 
-  if (feedRes.error) { console.error('[db] getOpportunityById:', feedRes.error.message); return null; }
-  if (!feedRes.data) return null; // not found OR not authorised — same answer
+  // The same fallback the LIST uses (getOpportunities): where opportunity_feed
+  // errors, the list quietly showed open_opportunities while this page said
+  // "isn't available" for the very card the creator had just tapped.
+  let row = feedRes.data as Opportunity | null;
+  if (feedRes.error || !row) {
+    if (feedRes.error) console.error('[db] getOpportunityById feed:', feedRes.error.message);
+    const alt = await supabase.from('open_opportunities').select('*').eq('id', opportunityId).maybeSingle();
+    if (alt.error) console.error('[db] getOpportunityById open:', alt.error.message);
+    row = (alt.data as Opportunity | null) ?? null;
+  }
+  if (!row) return null; // not found OR not authorised — same answer
 
   const interest = (interestRes.data ?? null) as OpportunityInterest | null;
   return {
-    ...(feedRes.data as Opportunity),
+    ...row,
     interest,
     has_expressed_interest: interest?.status === 'interested' || interest?.status === 'selected',
     is_invited: !!inviteRes.data,

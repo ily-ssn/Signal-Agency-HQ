@@ -21,6 +21,7 @@ import { EASE_OUT, SPRING, INSTANT, HOVER, PRESS_ICON } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
+import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { celebrate, isWinNotification, isRecent, setCelebrationAccent } from '../../lib/celebrate';
 import { colourHex } from '../../lib/kitStyle';
 import { updateProfile, getNotifications, subscribeToNotifications, markNotificationsRead, createNotification, deleteNotifications } from '../../lib/db';
@@ -227,7 +228,11 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
       toast(n.title, 'info', isAppPage(n.action_page) ? { label: t('View'), run: () => openNotificationRef.current?.(n) } : undefined);
+      // Signal open in a background tab: a system notification too (062).
+      void showLocal(n);
     });
+    // This device already allowed notifications: keep its push subscription fresh.
+    void ensurePushSubscribed();
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
 

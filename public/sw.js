@@ -1,4 +1,4 @@
-const CACHE_NAME = 'signal-v6';
+const CACHE_NAME = 'signal-v7';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -62,4 +62,37 @@ self.addEventListener('fetch', e => {
         )
       )
   );
+});
+
+// ── Push notifications (062) ──────────────────────────────────────────────
+// The server sends { title, body, url, tag }. The tag is the notification's
+// id, so the same notification shown by an open tab is replaced, not doubled.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  const url = typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/dashboard';
+  e.waitUntil(self.registration.showNotification(d.title || 'Signal', {
+    body: d.body || '',
+    tag: d.tag || undefined,
+    icon: '/brand/generated/icon-192.png',
+    badge: '/brand/generated/icon-192.png',
+    data: { url },
+  }));
+});
+
+// Tap: focus an open Signal tab on that page, or open one.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/dashboard';
+  e.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const tab of tabs) {
+      if (new URL(tab.url).origin === self.location.origin) {
+        await tab.focus();
+        if ('navigate' in tab) { try { await tab.navigate(url); } catch { /* cross-state */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

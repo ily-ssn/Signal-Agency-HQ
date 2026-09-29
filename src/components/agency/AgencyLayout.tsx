@@ -33,6 +33,7 @@ import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
 import { prefetchWhenIdle } from '../../lib/prefetch';
+import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
 const TeamChat               = React.lazy(lazyRetry(() => import('./TeamChat')));
@@ -247,7 +248,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       // Something happened while they were here: say so, once, with a way
       // straight to it. The bell still carries it if they miss this.
       toast(n.title, 'info', isAppPage(n.action_page) ? { label: t('View'), run: () => openNotificationRef.current?.(n) } : undefined);
+      // Signal open in a background tab: a system notification too (062).
+      void showLocal(n);
     });
+    // This device already allowed notifications: keep its push subscription fresh.
+    void ensurePushSubscribed();
     return () => { cancelled = true; unsub(); };
   }, [user.id]);
 

@@ -1554,6 +1554,8 @@
  "Nothing yet.",
  "Nothing.",
  "Notifications",
+ "Notifications are allowed, but Signal’s push keys aren’t set up yet. You’ll still get them while Signal is open.",
+ "Notifications are on for this device.",
  "Notifications, {n} unread",
  "Numbers",
  "Nunito (rounded)",

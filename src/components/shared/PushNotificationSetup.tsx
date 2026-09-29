@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import type { Profile } from '../../types';
 import { t, tk } from '../../lib/i18n';
+import { enablePush } from '../../lib/push';
+import { toast } from './Toaster';
 
 interface Props {
   user: Profile;
@@ -111,11 +113,14 @@ export default function PushNotificationSetup({ user }: Props) {
   const [quietFrom, setQuietFrom] = useState('22:00');
   const [quietTo, setQuietTo] = useState('08:00');
 
+  // Real now: permission, then a push subscription saved to the account
+  // (062). It used to stop at the permission prompt.
   function requestPushPermission() {
     if (typeof Notification === 'undefined') return;
-    Notification.requestPermission().then((result) => {
-      setPermissionState(result);
-      // Actual VAPID subscription would happen here
+    void enablePush().then(state => {
+      setPermissionState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
+      if (state === 'not-configured') toast(t('Notifications are allowed, but Signal’s push keys aren’t set up yet. You’ll still get them while Signal is open.'), 'info');
+      else if (state === 'granted') toast(t('Notifications are on for this device.'), 'ok');
     });
   }
 
