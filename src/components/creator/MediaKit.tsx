@@ -1,3 +1,4 @@
+import { toast as signalToast } from '../shared/Toaster';
 import React, { useState, useCallback, useEffect } from 'react';
 import { priorityContext } from '../../lib/creatorNeeds';
 import { motion, AnimatePresence } from 'motion/react';
@@ -153,26 +154,11 @@ interface ToastProps {
   // React 19: key is part of props type
   key?: React.Key;
 }
+// Hands the message to the one app-wide toaster (a second, green, blurred
+// toast here looked like another product).
 function Toast({ message }: ToastProps) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 8, scale: 0.95 }}
-      transition={{ duration: 0.2 }}
-      className="fixed bottom-6 left-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-xl"
-      style={{
-        transform: 'translateX(-50%)',
-        background: 'rgba(62,207,142,0.15)',
-        border: '1px solid rgba(62,207,142,0.3)',
-        color: 'var(--success)',
-        backdropFilter: 'blur(12px)',
-      }}
-    >
-      <Check size={14} strokeWidth={2.5} />
-      {message}
-    </motion.div>
-  );
+  React.useEffect(() => { signalToast(message, 'ok'); }, [message]);
+  return null;
 }
 
 // ── Section heading ───────────────────────────────────────────

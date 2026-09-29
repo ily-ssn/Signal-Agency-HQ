@@ -39,6 +39,7 @@ import NotificationReader from '../shared/NotificationReader';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { lazyRetry } from '../../lib/lazyWithRetry';
+import { NotificationItem } from '../shared/NotificationItem';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
 const TeamChat               = React.lazy(lazyRetry(() => import('./TeamChat')));
 const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
@@ -127,14 +128,6 @@ function avatarInitial(name: string): string {
     : name.slice(0, 2).toUpperCase();
 }
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 60) return t('{n}m ago', { n: m });
-  const h = Math.floor(m / 60);
-  if (h < 24) return t('{n}h ago', { n: h });
-  return t('{n}d ago', { n: Math.floor(h / 24) });
-}
 
 // ── Page fallback while lazy component loads ──────────────────
 function PageFallback() {
@@ -856,80 +849,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                           <Bell size={20} strokeWidth={1.5} />
                           {t('All caught up')}
                         </div>
-                      ) : groupNotifications(notifications).slice(0, 8).map((n, i) => {
-                        const GRADS: Record<string, string> = {
-                          deal: 'var(--accent)',
-                          payment: 'var(--success)',
-                          content: 'var(--accent)',
-                          training: 'var(--warning)',
-                          growth: 'var(--accent)',
-                          negotiation: 'var(--warning)',
-                          warning: 'var(--danger)',
-                          success: 'var(--success)',
-                          info: 'var(--text-secondary)',
-                        };
-                        return (
-                          <div
-                            key={n.id}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => openNotification(n)}
-                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n); } }}
-                            style={{
-                              display: 'flex', alignItems: 'flex-start', gap: 12,
-                              padding: '13px 18px',
-                              borderBottom: i < Math.min(notifications.length, 8) - 1 ? '1px solid var(--border)' : 'none',
-                              background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
-                              cursor: 'pointer', transition: 'background 120ms',
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                            onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
-                          >
-                            {(() => {
-                              // The icon of the page it opens — a bug for Bugs,
-                              // a handshake for Proposals — not the letter "S".
-                              const NIcon = (n.action_page && PAGE_ICONS[n.action_page as AgencyPage]) || Bell;
-                              const tint = GRADS[n.type] ?? GRADS.info;
-                              return (
-                                <div aria-hidden style={{
-                                  width: 38, height: 38, borderRadius: 'var(--r-inner)', flexShrink: 0,
-                                  background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint === 'var(--accent)' ? 'var(--accent-text)' : tint,
-                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                }}>
-                                  <NIcon size={17} strokeWidth={2} />
-                                </div>
-                              );
-                            })()}
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                                <p style={{
-                                  margin: 0, fontSize: 13, lineHeight: '17px',
-                                  fontWeight: n.is_read ? 500 : 700,
-                                  color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
-                                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0,
-                                }}>
-                                  {n.title}
-                                </p>
-                                <span style={{ fontSize: 11, color: 'var(--text-faint)', flexShrink: 0, paddingTop: 1 }}>
-                                  {timeAgo(n.created_at)}
-                                </span>
-                              </div>
-                              <p style={{
-                                margin: '2px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--text-faint)',
-                                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                              } as React.CSSProperties}>
-                                {n.message}
-                              </p>
-                            </div>
-                            {!n.is_read && (
-                              <div style={{
-                                width: 8, height: 8, borderRadius: '50%', flexShrink: 0, marginTop: 5,
-                                background: 'var(--accent)', boxShadow: 'none',
-                              }} />
-                            )}
-                          </div>
-                        );
-                      })}
+                      ) : groupNotifications(notifications).slice(0, 8).map((n, i, all) => (
+                        // The icon of the page it opens — a bug for Bugs, a handshake for Proposals.
+                        <NotificationItem key={n.id} n={n} onOpen={openNotification} last={i === all.length - 1}
+                          icon={(n.action_page && PAGE_ICONS[n.action_page as AgencyPage]) || Bell} />
+                      ))}
                     </div>
 
                     {/* Footer */}

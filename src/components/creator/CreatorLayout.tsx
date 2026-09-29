@@ -50,6 +50,7 @@ const Growth                 = React.lazy(lazyRetry(() => import('./Growth')));
 const Support                = React.lazy(lazyRetry(() => import('./Support')));
 const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
 import FeedbackDialog from '../shared/FeedbackDialog';
+import { NotificationItem } from '../shared/NotificationItem';
 const CreatorOnboarding      = React.lazy(lazyRetry(() => import('./CreatorOnboarding')));
 
 // ── Props ─────────────────────────────────────────────────────
@@ -98,23 +99,7 @@ function avatarInitial(name: string): string {
     : name.slice(0, 2).toUpperCase();
 }
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 60) return t('{n}m ago', { n: m });
-  const h = Math.floor(m / 60);
-  if (h < 24) return t('{n}h ago', { n: h });
-  return t('{n}d ago', { n: Math.floor(h / 24) });
-}
 
-function notifAccent(type: string): string {
-  switch (type) {
-    case 'success': return 'var(--success)';
-    case 'warning': return 'var(--warning)';
-    case 'deal':    return 'var(--accent)';
-    default:        return 'var(--text-secondary)';
-  }
-}
 
 // ── Main component ────────────────────────────────────────────
 export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutProps) {
@@ -792,79 +777,9 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                             <Bell size={20} strokeWidth={1.5} />
                             <span style={{ fontSize: 13 }}>{t('All caught up')}</span>
                           </div>
-                        ) : notifications.slice(0, 8).map((n, i) => {
-                          const GRADS: Record<string, string> = {
-                            deal: 'var(--accent)',
-                            payment: 'var(--success)',
-                            content: 'var(--accent)',
-                            training: 'var(--warning)',
-                            growth: 'var(--accent)',
-                            negotiation: 'var(--warning)',
-                            warning: 'var(--danger)',
-                            success: 'var(--success)',
-                            info: 'var(--text-secondary)',
-                          };
-                          return (
-                            <div
-                              key={n.id}
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => openNotification(n)}
-                              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNotification(n); } }}
-                              style={{
-                                display: 'flex', alignItems: 'flex-start', gap: 12,
-                                padding: '13px 18px',
-                                borderBottom: i < notifications.length - 1 ? '1px solid var(--border)' : 'none',
-                                background: n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))',
-                                cursor: 'pointer', transition: 'background 120ms',
-                              }}
-                              onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg-surface)')}
-                              onMouseLeave={e => (e.currentTarget.style.background = n.is_read ? 'transparent' : 'var(--lt-accent-wash, rgba(207,247,35,0.03))')}
-                            >
-                              {/* Round gradient avatar */}
-                              <div style={{
-                                width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
-                                background: `color-mix(in srgb, ${GRADS[n.type] ?? GRADS.info} 24%, var(--bg-elevated))`,
-                                border: `1px solid color-mix(in srgb, ${GRADS[n.type] ?? GRADS.info} 50%, transparent)`,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                color: 'var(--text-primary)', fontSize: 14, fontWeight: 800,
-                              }}>
-                                {n.title.trim().charAt(0).toUpperCase()}
-                              </div>
-
-                              {/* Content */}
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                                  <p style={{
-                                    margin: 0, fontSize: 13, lineHeight: '17px',
-                                    fontWeight: n.is_read ? 500 : 700,
-                                    color: n.is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
-                                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0,
-                                  }}>
-                                    {n.title}
-                                  </p>
-                                  <span style={{ fontSize: 11, color: 'var(--text-faint)', flexShrink: 0, paddingTop: 1 }}>
-                                    {timeAgo(n.created_at)}
-                                  </span>
-                                </div>
-                                <p style={{
-                                  margin: '2px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--text-faint)',
-                                  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                                } as React.CSSProperties}>
-                                  {n.message}
-                                </p>
-                              </div>
-
-                              {/* Unread dot */}
-                              {!n.is_read && (
-                                <div style={{
-                                  width: 8, height: 8, borderRadius: '50%', flexShrink: 0, marginTop: 5,
-                                  background: 'var(--accent)', boxShadow: 'none',
-                                }} />
-                              )}
-                            </div>
-                          );
-                        })}
+                        ) : notifications.slice(0, 8).map((n, i, all) => (
+                          <NotificationItem key={n.id} n={n} onOpen={openNotification} last={i === all.length - 1} />
+                        ))}
                       </div>
 
                       {/* Footer */}

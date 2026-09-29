@@ -28,6 +28,7 @@ import { Card, Button } from '../shared/ui';
 import AiPanel, { AiList } from '../shared/AiPanel';
 import { staffAi } from '../../lib/staffAi';
 import { t } from '../../lib/i18n';
+import { confirmAction } from '../shared/Confirm';
 
 type BriefCheck = { missing: string[]; vague: string[]; questions: string[] };
 
@@ -216,9 +217,12 @@ export default function BriefForm({ user, onCreated, onCancel, existing, onDelet
   async function remove() {
     if (!existing) return;
     const title = String(existing.title ?? '');
-    const typed = window.prompt(t('This deletes “{title}”, its invitations and files for good. Type the campaign title to confirm.', { title }));
-    if (typed === null) return;
-    if (typed.trim().toLowerCase() !== title.trim().toLowerCase()) { setError(t('The title didn’t match, so nothing was deleted.')); return; }
+    const ok = await confirmAction({
+      title: t('Delete this campaign?'),
+      body: t('This deletes “{title}”, its invitations and files for good.', { title }),
+      confirmLabel: t('Delete campaign'), danger: true, phrase: title,
+    });
+    if (!ok) return;
     setSaving(true); setError('');
     const r = await deleteCampaign(existing.id);
     setSaving(false);

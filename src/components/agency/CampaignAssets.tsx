@@ -16,6 +16,7 @@ import {
 import { t } from '../../lib/i18n';
 import { Card } from '../shared/ui';
 import { toast } from '../shared/Toaster';
+import { confirmAction } from '../shared/Confirm';
 
 const chip = (on = false): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '0 12px', borderRadius: 'var(--r-pill)', cursor: 'pointer',
@@ -111,7 +112,7 @@ export default function CampaignAssets({ opportunityId, user, logoUrl, brandName
                   {f.visible_to_creators ? <Eye size={13} /> : <EyeOff size={13} />} {f.visible_to_creators ? t('Creators can see') : t('Show creators')}
                 </button>
                 <button type="button" aria-label={t('Delete {name}', { name: f.name })} style={{ ...chip(), padding: '0 10px' }}
-                  onClick={() => { if (window.confirm(t('Delete {name}?', { name: f.name }))) void deleteCampaignFile(f).then(ok => ok ? load() : toast(t('That didn’t delete.'), 'error')); }}>
+                  onClick={() => void confirmAction({ title: t('Delete {name}?', { name: f.name }), confirmLabel: t('Delete'), danger: true }).then(yes => { if (yes) void deleteCampaignFile(f).then(ok => ok ? load() : toast(t('That didn’t delete.'), 'error')); })}>
                   <Trash2 size={13} />
                 </button>
               </li>

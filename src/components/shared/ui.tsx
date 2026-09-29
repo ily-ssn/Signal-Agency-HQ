@@ -97,27 +97,39 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  eyebrow,
+  spaced = true,
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** A small label above the title (e.g. the section it belongs to). */
+  eyebrow?: string;
+  /** Adds the bottom margin; off when the page lays out with a grid gap. */
+  spaced?: boolean;
 }) {
-  const reduce = useReducedMotion();
+  // The ONE page title for both sides of the product (PageHead in dashKit
+  // renders through this). Still — the title is simply there.
   return (
-    <motion.header
-      initial={reduce ? false : { opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease: EASE_OUT }}
+    <header
       style={{
-        display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
-        gap: 'var(--s-4)', flexWrap: 'wrap', marginBottom: 'var(--s-6)',
+        display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
+        gap: 'var(--s-4)', flexWrap: 'wrap', marginBottom: spaced ? 'var(--s-6)' : 0,
       }}
     >
       <div style={{ minWidth: 0 }}>
+        {eyebrow && (
+          <p style={{
+            fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+            color: 'var(--accent-text)', margin: '0 0 6px',
+          }}>
+            {eyebrow}
+          </p>
+        )}
         <h1
           className="syne"
           style={{
-            fontSize: 25, fontWeight: 900, letterSpacing: '-0.02em',
+            fontSize: 'clamp(24px, 2.6vw, 30px)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1,
             color: 'var(--text-primary)', margin: 0,
           }}
         >
@@ -125,15 +137,15 @@ export function PageHeader({
         </h1>
         {subtitle && (
           <p style={{
-            fontSize: 13.5, color: 'var(--text-secondary)',
-            margin: '6px 0 0', maxWidth: '62ch', lineHeight: 1.6,
+            fontSize: 14, color: 'var(--text-secondary)',
+            margin: '8px 0 0', maxWidth: '60ch', lineHeight: 1.6,
           }}>
             {subtitle}
           </p>
         )}
       </div>
       {actions && <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>{actions}</div>}
-    </motion.header>
+    </header>
   );
 }
 

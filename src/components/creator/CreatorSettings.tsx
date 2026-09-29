@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { toast as signalToast } from '../shared/Toaster';
 import { TwoFactorExplainer } from '../shared/TwoFactorNudge';
 import AppearancePicker from '../shared/AppearancePicker';
 import InstallPrompt from '../shared/InstallPrompt';
@@ -29,31 +30,15 @@ interface ToastProps {
   onDone: () => void;
 }
 
+// Hands the message to the one app-wide toaster; onDone still fires so the
+// page's own state resets as before.
 function Toast({ message, onDone }: ToastProps) {
   React.useEffect(() => {
-    const t = setTimeout(onDone, 2800);
-    return () => clearTimeout(t);
-  }, [onDone]);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 16, scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-      className="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl"
-      style={{
-        background: 'rgba(62,207,142,0.15)',
-        border: '1px solid rgba(62,207,142,0.35)',
-        backdropFilter: 'blur(20px)',
-        color: 'var(--success)',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <Check size={14} strokeWidth={2.5} />
-      <span className="text-sm font-semibold">{message}</span>
-    </motion.div>
-  );
+    signalToast(message, 'ok');
+    const id = setTimeout(onDone, 2800);
+    return () => clearTimeout(id);
+  }, [message, onDone]);
+  return null;
 }
 
 // ── Toggle ─────────────────────────────────────────────────────

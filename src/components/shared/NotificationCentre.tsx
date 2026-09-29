@@ -16,6 +16,7 @@ import {
   getNotifications, subscribeToNotifications,
   markNotificationsRead, deleteNotifications,
 } from '../../lib/db';
+import { NotificationAvatar } from './NotificationItem';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -78,34 +79,7 @@ function isThisWeek(isoString: string): boolean {
 // ── Avatar circle ──────────────────────────────────────────────
 
 function AvatarCircle({ title, type }: { title: string; type: AppNotification['type'] }) {
-  const GRADIENTS: Record<string, string> = {
-    deal:        'var(--accent)',
-    // Flat tokens. Each of these was a bespoke gradient through a hue that
-    // appears nowhere else — purple, teal, orange, indigo — so the
-    // notification list carried eight colours the product does not own.
-    payment:     'var(--success)',
-    content:     'var(--accent)',
-    training:    'var(--warning)',
-    growth:      'var(--accent)',
-    negotiation: 'var(--warning)',
-    warning:     'var(--warning)',
-    success:     'var(--success)',
-    info:        'var(--text-secondary)',
-  };
-  return (
-    <div style={{
-      width: 46, height: 46, borderRadius: '50%', flexShrink: 0,
-      // A tint of the type's colour behind ink/paper text: white on a solid
-      // acid or green fill measured ~1.2:1 and was unreadable.
-      background: `color-mix(in srgb, ${GRADIENTS[type] ?? GRADIENTS.info} 24%, var(--bg-elevated))`,
-      border: `1px solid color-mix(in srgb, ${GRADIENTS[type] ?? GRADIENTS.info} 50%, transparent)`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      color: 'var(--text-primary)',
-      fontSize: 17, fontWeight: 800, letterSpacing: '-0.01em',
-    }}>
-      {title.trim().charAt(0).toUpperCase()}
-    </div>
-  );
+  return <NotificationAvatar n={{ title, type }} size={46} />;
 }
 
 // ── Notification row ──────────────────────────────────────────
@@ -134,10 +108,10 @@ function NotificationRow({
     <motion.div
       key={id}
       layout
-      initial={{ opacity: 0, y: 12 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -16, scale: 0.97 }}
-      transition={{ duration: 0.2, delay: index * 0.04 }}
+      transition={{ duration: 0.2 }}
       onClick={() => onRead(id)}
       style={{
         cursor: 'pointer',

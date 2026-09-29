@@ -22,6 +22,7 @@ import {
 } from '../../lib/db';
 import { Card, Button } from '../shared/ui';
 import { t, tk } from '../../lib/i18n';
+import { confirmAction } from '../shared/Confirm';
 
 interface Props { opportunityId: string }
 
@@ -77,7 +78,7 @@ export default function ShareLinks({ opportunityId }: Props) {
   }
 
   async function revoke(l: ShareLink) {
-    if (!window.confirm(t('Turn off this link? Anyone holding it loses access immediately.'))) return;
+    if (!await confirmAction({ title: t('Turn off this link?'), body: t('Anyone holding it loses access immediately.'), confirmLabel: t('Turn off'), danger: true })) return;
     if (await revokeShareLink(l.id)) await load();
     else setError(t('That did not save.'));
   }

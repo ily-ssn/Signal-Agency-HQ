@@ -36,6 +36,7 @@ import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { F, S, R } from './formKit';
 import AliveIcon from './AliveIcon';
+import { PageHeader } from './ui';
 import { t } from '../../lib/i18n';
 
 export { F, S, R };
@@ -606,38 +607,8 @@ export function PageHead({ eyebrow, title, lede, action }: {
   lede?: string;
   action?: React.ReactNode;
 }) {
-  return (
-    <motion.header variants={rise} style={{
-      display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
-      gap: S[4], flexWrap: 'wrap',
-    }}>
-      <div style={{ minWidth: 0 }}>
-        {eyebrow && (
-          <p style={{
-            fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
-            color: D.accentText, margin: 0,
-          }}>
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="syne" style={{
-          fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, letterSpacing: '-0.03em',
-          color: D.text, margin: `${eyebrow ? S[2] : 0}px 0 0`, lineHeight: 1.1,
-        }}>
-          {title}
-        </h1>
-        {lede && (
-          <p style={{
-            fontSize: 14.5, color: D.dim, margin: `${S[2]}px 0 0`,
-            lineHeight: 1.6, maxWidth: '54ch',
-          }}>
-            {lede}
-          </p>
-        )}
-      </div>
-      {action}
-    </motion.header>
-  );
+  // Same title block as every other page — one component, two call styles.
+  return <PageHeader eyebrow={eyebrow} title={title} subtitle={lede} actions={action} spaced={false} />;
 }
 
 /** The loading state every one of these pages shows. */
