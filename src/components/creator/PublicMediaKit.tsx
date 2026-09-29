@@ -32,8 +32,7 @@ import PlatformLogo from '../shared/PlatformLogo';
 import { track } from '../../lib/observability';
 import {
   getKitMetrics, getKitDetails, formatValue, parseGender, parseCountries, countryName, PLATFORMS,
-  type KitMetric,
-} from '../../lib/metrics';
+  type KitMetric, METHOD_LABEL } from '../../lib/metrics';
 import './kit.css';
 
 interface PublicProfile {
@@ -61,7 +60,10 @@ function Provenance({ m }: { m: KitMetric | undefined }) {
   if (!m) return null;
   if (m.state === 'verified') {
     const when = m.verified_on ? new Date(m.verified_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
-    return <span className="sk-prov sk-prov--v"><ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} /> {when ? t('Verified by Signal · {date}', { date: when }) : t('Verified by Signal')}</span>;
+    // Say HOW it was verified: a public-page check and an analytics check
+    // are not the same claim (061).
+    const how = m.method ? t(METHOD_LABEL[m.method]) : t('Verified by Signal');
+    return <span className="sk-prov sk-prov--v" title={how}><ShieldCheck size={11} aria-hidden style={{ verticalAlign: '-1px' }} /> {when ? t('{how} · {date}', { how, date: when }) : how}</span>;
   }
   return <span className="sk-prov">{m.state === 'public' ? t('Public profile') : t('Creator-provided')}</span>;
 }

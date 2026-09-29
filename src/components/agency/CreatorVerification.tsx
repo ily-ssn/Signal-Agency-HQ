@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { FileText, Loader2, ShieldCheck, ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { F, S, R } from '../shared/formKit';
+import { CheckFigure, VerificationChecklist, type Handles } from './VerificationChecklist';
 import { MetricState } from '../shared/MetricState';
 import { toast, withUndo } from '../shared/Toaster';
 import { relTime, waitingLabel } from '../../lib/relTime';
@@ -35,7 +36,7 @@ const box: React.CSSProperties = {
   color: F.text, fontSize: 13.5, fontFamily: 'inherit', outline: 'none', width: '100%', boxSizing: 'border-box',
 };
 
-export default function CreatorVerification({ creatorId }: { creatorId: string }) {
+export default function CreatorVerification({ creatorId, handles = {} }: { creatorId: string; handles?: Handles }) {
   const [metrics, setMetrics] = useState<CreatorMetric[]>([]);
   const [evidence, setEvidence] = useState<CreatorEvidence[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -86,6 +87,8 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
 
       {state === 'ready' && (
         <div style={{ display: 'grid', gap: S[4] }}>
+          <VerificationChecklist creatorId={creatorId} names={names} />
+          <CheckFigure creatorId={creatorId} handles={handles} evidence={evidence} onDone={load} />
           {open.length > 0 && (
             <div style={{ display: 'grid', gap: S[3] }}>
               <p style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--warning)', margin: 0 }}>
@@ -98,7 +101,7 @@ export default function CreatorVerification({ creatorId }: { creatorId: string }
           )}
 
           {metrics.length === 0 ? (
-            <p style={{ fontSize: 13.5, color: F.faint, margin: 0 }}>{t('No figures yet. The creator adds them under Profile → Your analytics.')}</p>
+            <p style={{ fontSize: 13.5, color: F.faint, margin: 0 }}>{t('No figures yet. Record what you checked above, or the creator can add them under Profile → Your analytics.')}</p>
           ) : (
             PLATFORMS.filter(p => metrics.some(m => m.platform === p.id)).map(p => (
               <div key={p.id}>

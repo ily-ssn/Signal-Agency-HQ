@@ -33,7 +33,7 @@ import { getRoster, setSignalStage, type RosterEntry } from '../../lib/db';
 import { toast } from '../shared/Toaster';
 import { F, S, R, Flag, Picker } from '../shared/formKit';
 import { isoForCountryName } from '../../lib/geo';
-import { getOpenEvidenceCounts } from '../../lib/metrics';
+import { getOpenEvidenceCounts, getChecksProgress, CHECKLIST } from '../../lib/metrics';
 import CreatorVerification from './CreatorVerification';
 import { useStoredState } from '../../lib/useStoredState';
 import { getFigureAges, staleFor } from '../../lib/admin';
@@ -140,6 +140,8 @@ export default function Roster({ user }: Props) {
   // Evidence waiting for review, per creator — the roster is where staff
   // notice it, without a separate queue page.
   const [toReview, setToReview] = useState<Record<string, number>>(snap?.ev ?? {});
+  // Verification checklist progress per creator (061); {} before it's run.
+  const [checks, setChecks] = useState<Record<string, { done: number; flagged: number }>>({});
   // Newest figure per creator: a kit quoting last season's numbers is flagged.
   const [ages, setAges] = useState<Record<string, string>>(snap?.ag ?? {});
   // Plain-English search: the question, the filters the AI turned it into,
@@ -213,6 +215,7 @@ export default function Roster({ user }: Props) {
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
+  useEffect(() => { void getChecksProgress().then(setChecks); }, [open?.id]);
   useColleagueDid('roster', () => { void load(true); });
   useOpenRequest('roster', !loading, id => {
     const c = rows.find(x => x.id === id);
@@ -464,6 +467,21 @@ export default function Roster({ user }: Props) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: S[2], flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 15, fontWeight: 700, color: F.text }}>{c.full_name}</span>
                   <HereFaces page="roster" record={c.id} />
+                  {(() => {
+                    // Who still needs checking: new creators show where the checklist is at.
+                    const p = checks[c.id];
+                    const total = CHECKLIST.length;
+                    if (p && p.done >= total && !p.flagged) return null;
+                    const tone = p?.flagged ? 'var(--warning)' : F.faint;
+                    return (
+                      <span title={t('Verification checklist')} style={{
+                        fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em', color: tone,
+                        border: `1px solid ${p?.flagged ? 'rgba(245,165,36,0.35)' : F.line}`, padding: '2px 7px', borderRadius: R.pill,
+                      }}>
+                        {p?.flagged ? t('{n} flagged', { n: p.flagged }) : p ? t('Checks {done}/{total}', { done: p.done, total }) : t('Not checked yet')}
+                      </span>
+                    );
+                  })()}
                   {toReview[c.id] > 0 && (
                     <span style={{
                       fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em',
@@ -684,7 +702,7 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
         </Row>
 
         <div style={{ margin: `${S[3]}px 0` }}><AlsoHere page="roster" record={c.id} /></div>
-        <CreatorVerification creatorId={c.id} />
+        <CreatorVerification creatorId={c.id} handles={{ instagram: c.instagram_handle, tiktok: c.tiktok_handle, youtube: c.youtube_handle }} />
 
         <div style={{ marginTop: S[5] }}>
           <CreatorTimeline creatorId={c.id} limit={20} />

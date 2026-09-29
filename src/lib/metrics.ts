@@ -322,7 +322,8 @@ export async function getOpenEvidenceCounts(): Promise<Record<string, number>> {
   return out;
 }
 
-export interface KitMetric { platform: Platform; metric: MetricKey; value_num: number | null; value_text: string | null; state: 'verified' | 'creator' | 'public'; verified_on: string | null }
+export type VerifyMethod = 'public_profile' | 'insights_evidence' | 'live_check' | 'connected_account';
+export interface KitMetric { platform: Platform; metric: MetricKey; value_num: number | null; value_text: string | null; state: 'verified' | 'creator' | 'public'; verified_on: string | null; method?: VerifyMethod | null }
 
 /** Brand-facing: values and state only. Never evidence. */
 export async function getKitMetrics(username: string): Promise<KitMetric[]> {
@@ -335,4 +336,86 @@ export async function getKitDetails(username: string): Promise<{ content_formats
   const { data, error } = await supabase.rpc('public_media_kit_details', { p_username: username }).maybeSingle();
   if (error) { console.error('[media kit] details:', error.message); return null; }
   return (data as never) ?? null;
+}
+
+// ── Staff verification without a submission (061) ─────────────────────────
+
+/** How a figure was checked, as brands and staff read it. */
+export const METHOD_LABEL: Record<VerifyMethod, string> = {
+  public_profile: tk('Checked on their public profile'),
+  insights_evidence: tk('Verified from their analytics'),
+  live_check: tk('Verified on a live call'),
+  connected_account: tk('Verified from their connected account'),
+};
+
+/** What a public profile can show: followers, and views on TikTok/YouTube. Mirrors metric_publicly_visible(). */
+export function publiclyVisible(platform: Platform, metric: MetricKey): boolean {
+  return metric === 'followers' || ((metric === 'avg_views' || metric === 'avg_shorts_views') && (platform === 'tiktok' || platform === 'youtube'));
+}
+
+export async function staffRecordMetric(args: {
+  creatorId: string; platform: Platform; metric: MetricKey; value_num?: number | null; value_text?: string | null;
+  method: Exclude<VerifyMethod, 'connected_account'>; note?: string; evidenceId?: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase.rpc('staff_record_metric', {
+    p_creator: args.creatorId, p_platform: args.platform, p_metric: args.metric,
+    p_value_num: args.value_num ?? null, p_value_text: args.value_text ?? null,
+    p_method: args.method, p_note: args.note ?? null, p_evidence: args.evidenceId ?? null,
+  });
+  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  return { ok: true };
+}
+
+// ── The new-creator verification checklist ────────────────────────────────
+export type CheckItem = 'identity' | 'followers_match' | 'active_account' | 'engagement_plausible' | 'comments_genuine'
+  | 'no_growth_spikes' | 'views_ratio' | 'audience_location' | 'location_claim' | 'brand_safety' | 'ad_disclosure' | 'past_brand_work';
+export type CheckResult = 'pass' | 'concern' | 'fail' | 'na';
+export interface CreatorCheck { item: CheckItem; result: CheckResult; note: string | null; checked_by: string | null; checked_at: string }
+
+/** The checklist, in the order you'd work through it, with how to check each. */
+export const CHECKLIST: { item: CheckItem; label: string; how: string }[] = [
+  { item: 'identity', label: tk('The accounts are really theirs'), how: tk('Ask them to DM Signal from the account, or add a word we give them to their bio for a day.') },
+  { item: 'followers_match', label: tk('Follower counts match what they told us'), how: tk('Open each profile and compare. Then record the real count below as “Checked on their public profile”.') },
+  { item: 'active_account', label: tk('The account is active'), how: tk('Posted in the last 30 days, and regularly before that.') },
+  { item: 'engagement_plausible', label: tk('Engagement is believable'), how: tk('Add up likes + comments on their last 9 posts, divide by 9, then by followers. Use the calculator below. Very low (<0.5%) or very high (>15%) needs a closer look.') },
+  { item: 'comments_genuine', label: tk('Comments are from real people'), how: tk('Read comments on a few posts. Emoji-only, generic (“Nice pic!”) or the same accounts every time suggests bots or engagement groups.') },
+  { item: 'no_growth_spikes', label: tk('No unexplained follower jumps'), how: tk('Check their growth history (e.g. Social Blade). A sudden jump with no viral post behind it often means bought followers.') },
+  { item: 'views_ratio', label: tk('Views make sense for their size'), how: tk('On Reels/TikTok/YouTube, typical views vs followers. A big account with very few views is a red flag.') },
+  { item: 'audience_location', label: tk('Audience looks like where they say'), how: tk('Language and location of commenters, local references. Useful when a brand wants a country (e.g. UK).') },
+  { item: 'location_claim', label: tk('They live where they say'), how: tk('Their content, tagged places and what they told us agree.') },
+  { item: 'brand_safety', label: tk('Brand safe'), how: tk('Scroll back a few months: nothing a mainstream brand wouldn’t be associated with.') },
+  { item: 'ad_disclosure', label: tk('Discloses ads properly'), how: tk('Past paid posts are marked #ad / “Paid partnership”.') },
+  { item: 'past_brand_work', label: tk('Past brand work checks out'), how: tk('Brands they listed actually appear in their posts.') },
+];
+
+export async function getCreatorChecks(creatorId: string): Promise<CreatorCheck[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase.from('creator_checks').select('item, result, note, checked_by, checked_at').eq('creator_id', creatorId);
+  if (error) { console.error('[checks] get:', error.message); return []; }
+  return (data ?? []) as CreatorCheck[];
+}
+
+export async function setCreatorCheck(creatorId: string, item: CheckItem, result: CheckResult | null, note?: string): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase.rpc('set_creator_check', { p_creator: creatorId, p_item: item, p_result: result, p_note: note ?? null });
+  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  return { ok: true };
+}
+
+/** Roster: how far each creator's checklist has got. */
+export async function getChecksProgress(): Promise<Record<string, { done: number; flagged: number }>> {
+  if (!isSupabaseConfigured) return {};
+  const { data, error } = await supabase.from('creator_checks').select('creator_id, result');
+  if (error) return {};
+  const out: Record<string, { done: number; flagged: number }> = {};
+  for (const r of (data ?? []) as { creator_id: string; result: CheckResult }[]) {
+    const o = (out[r.creator_id] ??= { done: 0, flagged: 0 });
+    o.done++; if (r.result === 'concern' || r.result === 'fail') o.flagged++;
+  }
+  return out;
+}
+
+/** Engagement rate from the last posts: (likes + comments) / posts / followers, in %. */
+export function engagementRate(totalInteractions: number, posts: number, followers: number): number | null {
+  if (!(totalInteractions >= 0) || !(posts > 0) || !(followers > 0)) return null;
+  return Math.round((totalInteractions / posts / followers) * 1000) / 10;
 }
