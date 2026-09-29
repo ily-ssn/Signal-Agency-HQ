@@ -32,6 +32,7 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
+import { HelpCard, FlagButton } from '../shared/SidebarExtras';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { lazyRetry } from '../../lib/lazyWithRetry';
@@ -583,6 +584,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           ))}
         </nav>
 
+        {!collapsed && (
+          <div style={{ padding: '0 10px 10px' }}><HelpCard staff onOpen={() => navigate('team-chat')} /></div>
+        )}
+
         {/* User footer */}
         <div
           className="px-3 py-4 border-t"
@@ -641,6 +646,12 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
             <LogOut size={14} strokeWidth={1.8} />
             {t('Sign out')}
           </button>
+          {!collapsed && (
+            <div className="flex items-center justify-between" style={{ height: 40, padding: '0 10px' }}>
+              <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Language')}</span>
+              <FlagButton userId={user.id} />
+            </div>
+          )}
         </div>
       </aside>
 

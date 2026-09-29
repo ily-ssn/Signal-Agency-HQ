@@ -21,6 +21,7 @@ import { EASE_OUT, SPRING, INSTANT, HOVER, PRESS_ICON } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
+import { HelpCard, FlagButton } from '../shared/SidebarExtras';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { celebrate, isWinNotification, isRecent, setCelebrationAccent } from '../../lib/celebrate';
 import { colourHex } from '../../lib/kitStyle';
@@ -482,6 +483,8 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           {/* More / Less toggle */}
         </nav>
 
+        <div style={{ padding: '0 10px 10px' }}><HelpCard staff={false} onOpen={() => navigate('support')} /></div>
+
         {/* User footer */}
         <div style={{ borderTop: `1px solid ${footerBorder}`, padding: '8px 10px 10px' }}>
           <button
@@ -533,6 +536,10 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
             <LogOut size={13} strokeWidth={1.8} />
             {t('Sign out')}
           </button>
+          <div className="flex items-center justify-between" style={{ height: 40, padding: '0 10px' }}>
+            <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Language')}</span>
+            <FlagButton userId={user.id} />
+          </div>
         </div>
       </aside>
 

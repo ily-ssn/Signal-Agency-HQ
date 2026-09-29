@@ -86,6 +86,7 @@ const QUICK_ACTIONS = [
 
 export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, askSignal }: Props) {
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<'all' | 'pages' | 'actions' | 'crm'>('all');
   const [asked, setAsked] = useState<{ q: string; busy: boolean; answer?: string; page?: string | null; handoff?: boolean; error?: string } | null>(null);
   const isQuestion = !!askSignal && query.trim().length >= 3 && QUESTION.test(query.trim());
   const ask = useCallback(async () => {
@@ -166,7 +167,12 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
     return () => { live = false; clearTimeout(t); };
   }, [query, searchCrm]);
 
-  const allResults: ResultItem[] = [...filteredPages, ...crmHits, ...filteredActions];
+  // Scope pills narrow the results: everything, pages, actions, or (staff)
+  // creators & brands from the CRM.
+  const inPages = scope === 'all' || scope === 'pages' ? filteredPages : [];
+  const inActions = scope === 'all' || scope === 'actions' ? filteredActions : [];
+  const inCrm = scope === 'all' || scope === 'crm' ? crmHits : [];
+  const allResults: ResultItem[] = [...inPages, ...inCrm, ...inActions];
 
   const addToast = useCallback((message: string) => {
     const id = ++toastCounterRef.current;
@@ -317,6 +323,19 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
             </kbd>
           </div>
 
+          {/* Search in: … */}
+          <div role="radiogroup" aria-label={t('Search in')} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 0.75rem 0.5rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-faint)', marginInlineEnd: 2 }}>{t('In:')}</span>
+            {([['all', t('Everything')], ['pages', t('Pages')], ['actions', t('Actions')], ...(searchCrm ? [['crm', t('Creators & brands')]] : [])] as [typeof scope, string][]).map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={scope === id} onClick={() => { setScope(id); setSelectedIndex(0); inputRef.current?.focus(); }}
+                style={{ height: 26, padding: '0 10px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                         border: `1px solid ${scope === id ? 'var(--text-primary)' : 'var(--border)'}`,
+                         background: scope === id ? 'var(--text-primary)' : 'transparent', color: scope === id ? 'var(--bg-base)' : 'var(--text-secondary)' }}>
+                {label}
+              </button>
+            ))}
+          </div>
+
           {/* Results */}
           <div style={{ maxHeight: '60vh', overflowY: 'auto', padding: '0.5rem' }}>
             {isQuestion && (
@@ -376,29 +395,29 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
               </div>
             )) : (
               <>
-                {filteredPages.length > 0 && (
+                {inPages.length > 0 && (
                   <Section
                     label={t('Pages')}
-                    items={filteredPages}
+                    items={inPages}
                     globalOffset={0}
                     selectedIndex={selectedIndex}
                     onSelect={handleSelect}
                   />
                 )}
-                {crmHits.length > 0 && (
+                {inCrm.length > 0 && (
                   <Section
                     label={t('In the CRM')}
-                    items={crmHits}
-                    globalOffset={filteredPages.length}
+                    items={inCrm}
+                    globalOffset={inPages.length}
                     selectedIndex={selectedIndex}
                     onSelect={handleSelect}
                   />
                 )}
-                {filteredActions.length > 0 && (
+                {inActions.length > 0 && (
                   <Section
                     label={t('Quick Actions')}
-                    items={filteredActions}
-                    globalOffset={filteredPages.length + crmHits.length}
+                    items={inActions}
+                    globalOffset={inPages.length + inCrm.length}
                     selectedIndex={selectedIndex}
                     onSelect={handleSelect}
                   />
