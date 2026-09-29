@@ -69,6 +69,9 @@ END $$;
 -- What a creator reads. `security_invoker` matters: without it a view runs as
 -- its OWNER and quietly bypasses the row policies underneath, which would
 -- turn a column fix into a row leak.
+-- Dropped first: 063 appends columns, and a re-run of this file must be able
+-- to recreate the original shape (the bundle then runs 063 again).
+DROP VIEW IF EXISTS open_opportunities;
 CREATE OR REPLACE VIEW open_opportunities WITH (security_invoker = true) AS
   SELECT
     id, brand_id, brand_name, title, description, platform, pay_min, pay_max,

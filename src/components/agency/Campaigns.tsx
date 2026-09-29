@@ -43,6 +43,7 @@ import { useRoute } from '../../lib/router';
 import BriefForm from './BriefForm';
 import InviteCreators from './InviteCreators';
 import ShareLinks from './ShareLinks';
+import CampaignAssets from './CampaignAssets';
 import DealTerms from './DealTerms';
 import CampaignReport from './CampaignReport';
 import { AiBadge } from '../shared/AiPanel';
@@ -726,6 +727,8 @@ function CampaignDetail({ id, user, onBack }: { id: string; user: Profile; onBac
       />
 
       <CampaignReport opportunityId={id} />
+
+      <CampaignAssets opportunityId={id} user={user} logoUrl={(campaign as (Opportunity & { campaign_logo_url?: string | null }) | null)?.campaign_logo_url} brandName={campaign?.brand_name} />
 
       <ShareLinks opportunityId={id} />
 

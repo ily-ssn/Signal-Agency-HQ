@@ -11,6 +11,7 @@
  * to turn into two rows.
  */
 
+import { SharedCampaignFiles } from '../agency/CampaignAssets';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
@@ -797,6 +798,9 @@ function DetailBody({
           )}
         </div>
       </section>
+
+      {/* Briefs, moodboards, product shots Signal shared on this campaign (063). */}
+      <SharedCampaignFiles opportunityId={o.id} />
 
       {o.description && (
         <Section title={t('About the campaign')} icon={<FileText size={13} strokeWidth={2.2} aria-hidden style={{ color: 'var(--text-faint)' }} />}>

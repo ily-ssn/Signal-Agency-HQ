@@ -344,6 +344,7 @@ GRANT EXECUTE ON FUNCTION review_evidence(UUID, TEXT, TEXT) TO authenticated;
 
 -- ── Brand-facing: figures and their state, never the evidence ──────────────
 
+DROP FUNCTION IF EXISTS public_media_kit_metrics(TEXT); -- 061 widened it; a re-run must be able to recreate this shape
 CREATE OR REPLACE FUNCTION public_media_kit_metrics(p_username TEXT)
 RETURNS TABLE (platform TEXT, metric TEXT, value_num NUMERIC, value_text TEXT, state TEXT, verified_on DATE)
 LANGUAGE SQL SECURITY DEFINER STABLE SET search_path = public, pg_temp AS $$

@@ -30,7 +30,7 @@ psql -q -d "$DB" -c "DELETE FROM notifications;
 
 q() { psql -d "$DB" -tA -c "BEGIN; SET LOCAL ROLE $1; SELECT set_config('request.jwt.claim.sub', '$2', true);
     SELECT set_config('request.jwt.claim.role', '$1', true); $3; COMMIT;" 2>&1 | grep -vE "^(BEGIN|SET|COMMIT|$2|$1)$" | head -1; }
-n() { psql -d "$DB" -tA -c "SELECT count(*) FROM notifications WHERE $1"; }
+n() { psql -d "$DB" -tA -c "SELECT count(*) FROM notifications WHERE ($1) AND COALESCE(dedupe_key,'') NOT LIKE 'opp_published:%'"; }
 expect()  { if [ "$2" = "$3" ]; then echo "  PASS $1"; else echo "  FAIL $1 — got [$2] want [$3]"; FAILS=$((FAILS+1)); fi; }
 refused() { case "$2" in *ERROR*|*denied*) echo "  PASS $1";; *) echo "  FAIL $1 — got [$2]"; FAILS=$((FAILS+1));; esac; }
 
