@@ -914,3 +914,9 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
 /* A row in a divided list: a quiet wash on hover instead of its own box. */
 .row-hover { border-radius: var(--r-inner); transition: background-color 120ms ease; }
 .row-hover:hover { background: var(--surface-hover, rgba(255,255,255,0.04)); }
+
+/* The walkthrough sits in the middle on a desktop and at the bottom of a
+   phone, within thumb reach, clear of the home bar. */
+@media (max-width: 767px) {
+  .tour-scrim { place-items: end center !important; padding-bottom: calc(12px + var(--safe-bottom)) !important; }
+}

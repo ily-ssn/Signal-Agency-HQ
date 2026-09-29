@@ -40,6 +40,7 @@ import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
 import { lazyRetry } from '../../lib/lazyWithRetry';
 import { NotificationItem } from '../shared/NotificationItem';
+import { openTour, tourFor } from '../shared/Tour';
 const SupportInbox           = React.lazy(lazyRetry(() => import('./SupportInbox')));
 const TeamChat               = React.lazy(lazyRetry(() => import('./TeamChat')));
 const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
@@ -388,7 +389,14 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     // An announcement (What's new, Welcome) points at no one thing: read it
     // in full instead of "navigating" to the page you're already on.
     const general = !n.action_id && (!isAppPage(n.action_page) || ['home', 'overview', 'notifications'].includes(String(n.action_page)));
-    if (general) { setNotifOpen(false); setReading(n); return; }
+    if (general) {
+      setNotifOpen(false);
+      // Welcome / What's new open their short walkthrough; other
+      // announcements are read in full in the reader.
+      const tour = tourFor(n);
+      if (tour) openTour(tour, true); else setReading(n);
+      return;
+    }
     if (isAppPage(n.action_page)) {
       const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
       navigate(n.action_page as AgencyPage, id);

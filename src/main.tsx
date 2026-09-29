@@ -7,6 +7,7 @@ import ErrorBoundary from './components/shared/ErrorBoundary.tsx';
 import ConsentBanner from './components/shared/ConsentBanner.tsx';
 import Toaster from './components/shared/Toaster.tsx';
 import { ConfirmHost } from './components/shared/Confirm';
+import { TourHost } from './components/shared/Tour';
 import ConnectionBanner from './components/shared/ConnectionBanner.tsx';
 import './index.css';
 import { initSentry, initAnalytics } from './lib/observability.ts';
@@ -68,6 +69,7 @@ void setLanguage(initialLanguage(), false).finally(() => createRoot(document.get
     <ConsentBanner />
     <Toaster />
     <ConfirmHost />
+    <TourHost />
     <ConnectionBanner />
   </StrictMode>,
 ));

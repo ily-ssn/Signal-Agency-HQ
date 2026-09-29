@@ -51,6 +51,7 @@ const Support                = React.lazy(lazyRetry(() => import('./Support')));
 const NewsPage               = React.lazy(lazyRetry(() => import('../shared/Spotlight')));
 import FeedbackDialog from '../shared/FeedbackDialog';
 import { NotificationItem } from '../shared/NotificationItem';
+import { openTour, tourFor } from '../shared/Tour';
 const CreatorOnboarding      = React.lazy(lazyRetry(() => import('./CreatorOnboarding')));
 
 // ── Props ─────────────────────────────────────────────────────
@@ -284,7 +285,14 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     // An announcement (What's new, Welcome) points at no one thing: read it
     // in full instead of "navigating" to the page you're already on.
     const general = !n.action_id && (!isAppPage(n.action_page) || ['home', 'overview', 'notifications'].includes(String(n.action_page)));
-    if (general) { setNotifOpen(false); setReading(n); return; }
+    if (general) {
+      setNotifOpen(false);
+      // Welcome / What's new open their short walkthrough; other
+      // announcements are read in full in the reader.
+      const tour = tourFor(n);
+      if (tour) openTour(tour, false); else setReading(n);
+      return;
+    }
     if (isAppPage(n.action_page)) {
       const id = typeof n.action_id === 'string' && n.action_id ? n.action_id : null;
       navigate(n.action_page as CreatorPage, id);

@@ -488,6 +488,8 @@ export interface AppNotification {
   action_id?: string | null;
   priority?: 'urgent' | 'high' | 'normal';
   metadata?: Record<string, string | number>; // flexible extra data
+  /** One-per-event key (042); announcements carry e.g. 'whats_new:2026-09-29'. */
+  dedupe_key?: string | null;
 }
 
 // ── Analytics ─────────────────────────────────────────────────

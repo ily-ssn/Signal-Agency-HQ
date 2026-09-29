@@ -7,6 +7,7 @@ import {
   CheckCircle,
   X,
   ChevronDown,
+  ArrowRight,
 } from 'lucide-react';
 import type { Profile, AppNotification } from '../../types';
 import { isAppPage, type AppPage } from '../../lib/router';
@@ -17,6 +18,7 @@ import {
   markNotificationsRead, deleteNotifications,
 } from '../../lib/db';
 import { NotificationAvatar } from './NotificationItem';
+import { openTour, tourFor } from './Tour';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -91,6 +93,8 @@ interface NotificationRowProps {
   onNavigate?: (page: AppPage, id?: string | null) => void;
   index: number;
   isLast?: boolean;
+  /** Which walkthrough "Read more" opens (staff and creators differ). */
+  staff?: boolean;
   key?: React.Key;
 }
 
@@ -101,7 +105,9 @@ function NotificationRow({
   onNavigate,
   index,
   isLast,
+  staff = false,
 }: NotificationRowProps) {
+  const tour = tourFor(notification);
   const { id, title, message, type, is_read, created_at, priority, action_label } = notification;
   // Tapping a row opens it in place: the full title and message, not just
   // the two-line preview. Tapping again folds it back.
@@ -177,6 +183,16 @@ function NotificationRow({
         }}>
           {message}
         </p>
+
+        {/* Announcements have more to say than fits here: a short walkthrough. */}
+        {open && tour && (
+          <button type="button" onClick={e => { e.stopPropagation(); openTour(tour, staff); }}
+            style={{ marginTop: 10, minHeight: 34, padding: '0 14px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer',
+                     background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 13, fontFamily: 'inherit',
+                     display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {t('Read more')} <ArrowRight size={14} className="flip-rtl" aria-hidden />
+          </button>
+        )}
 
         {/* Action button */}
         {/* Announcements (What's new, Welcome) are read right here — a button
@@ -557,6 +573,7 @@ export default function NotificationCentre({ user, onNavigate, onChanged }: Prop
                         onNavigate={onNavigate}
                         index={index}
                         isLast={index === items.length - 1}
+                        staff={user.role !== 'creator'}
                       />
                     ))}
                   </AnimatePresence>
