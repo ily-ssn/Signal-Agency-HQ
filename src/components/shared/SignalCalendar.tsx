@@ -12,6 +12,7 @@
  *
  * No calendar library: six rows of seven cells (lib/calendar monthGrid).
  */
+import { fmtTime } from '../../lib/clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import {
@@ -122,9 +123,15 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
 
       <div style={{ border: '1px solid var(--border)', borderRadius: 18, overflow: 'hidden', background: 'var(--surface-card)' }}>
         <div className="scal-grid">
-          {DAY_NAMES.map(d => (
-            <div key={d} style={{ padding: '8px 6px', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{t(d)}</div>
-          ))}
+          {DAY_NAMES.map((d, i) => {
+            // Today's weekday stands out as a solid pill while this month is on screen.
+            const todayCol = month === now.getMonth() && cursor.getFullYear() === now.getFullYear() && i === (now.getDay() + 6) % 7;
+            return (
+              <div key={d} style={{ padding: '8px 6px', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: todayCol ? 'var(--bg-base)' : 'var(--text-faint)' }}>
+                <span style={todayCol ? { background: 'var(--text-primary)', borderRadius: 999, padding: '3px 9px' } : undefined}>{t(d)}</span>
+              </div>
+            );
+          })}
         </div>
         <div className="scal-grid" aria-busy={events === null}>
           {grid.map(d => {
@@ -148,6 +155,11 @@ export default function SignalCalendar({ staff, onNavigate, creators, crmLayer }
                     fontSize: 12.5, fontWeight: 700, width: 24, height: 24, borderRadius: 999, display: 'grid', placeItems: 'center',
                     background: isToday ? 'var(--accent)' : 'transparent', color: isToday ? 'var(--on-accent)' : 'var(--text-primary)',
                   }}>{d.getDate()}</span>
+                  {isToday && (
+                    <span className="scal-more" aria-label={t('Now')} style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <span aria-hidden style={{ width: 14, borderTop: '1.5px dashed currentColor' }} />{fmtTime(now)}
+                    </span>
+                  )}
                   {staff && !creator && bookedPeople > 0 && (
                     <span className="scal-more" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--text-secondary)' }}>{t('{n} booked', { n: bookedPeople })}</span>
                   )}

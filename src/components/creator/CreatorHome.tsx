@@ -21,6 +21,7 @@
 
 import { Spotlight } from '../shared/Spotlight';
 import TwoFactorNudge from '../shared/TwoFactorNudge';
+import DayStrip from '../shared/DayStrip';
 import TodayList from '../shared/TodayList';
 import InstallPrompt from '../shared/InstallPrompt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -208,6 +209,8 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       variants={stagger} initial="hidden" animate="show"
       style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
     >
+      <motion.div variants={rise}><DayStrip creatorId={user.id} onOpen={(page, id) => go(page as CreatorPage, id ?? undefined)} /></motion.div>
+
       {/* ── The one thing ── */}
       {/* When something needs them, it is THE card: solid lime, the one
           highlighted card on the page (the rest stay quiet). */}

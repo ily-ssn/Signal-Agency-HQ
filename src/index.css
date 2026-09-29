@@ -868,3 +868,17 @@ select option:disabled { color: #8a8a93; }
 /* The ↗ lights up when its card is hovered or focused. */
 button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
 .opp-card:hover .open-arrow { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Date-range pill (Money, reports): calendar icon + period + chevron. */
+.date-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 14px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--bg-surface);
+  color: var(--text-secondary); font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.date-pill:hover { border-color: var(--border-hi, var(--border)); color: var(--text-primary); }
+.date-pill select {
+  appearance: none; -webkit-appearance: none; background: transparent; border: none; outline: none;
+  color: inherit; font: inherit; cursor: pointer; padding-inline-end: 18px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%23999' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>");
+  background-repeat: no-repeat; background-position: right center;
+}

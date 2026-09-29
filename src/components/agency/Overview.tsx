@@ -15,6 +15,7 @@
  * zero dressed as a measurement.
  */
 
+import DayStrip from '../shared/DayStrip';
 import TwoFactorNudge from '../shared/TwoFactorNudge';
 import { Spotlight } from '../shared/Spotlight';
 import { fmtDateTime } from '../../lib/clock';
@@ -198,6 +199,9 @@ export default function Overview({ user, onNavigate }: Props) {
       variants={stagger} initial="hidden" animate="show"
       style={{ maxWidth: 1180, paddingBottom: 96, display: 'grid', gap: S[5] }}
     >
+      {/* ── Today across the roster, as one strip ── */}
+      <motion.div variants={rise}><DayStrip onOpen={(page) => onNavigate?.(page as AgencyPage)} /></motion.div>
+
       {/* ── Who and what ── */}
       <motion.header variants={rise} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[5], flexWrap: 'wrap' }}>
         <div>

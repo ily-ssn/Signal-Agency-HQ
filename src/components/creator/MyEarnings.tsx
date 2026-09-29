@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { whenPaid } from '../../lib/creatorAi';
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList,
 } from 'recharts';
 import type { Profile, Deal, DealStage } from '../../types';
 import { StatStrip, EmptyState, Button } from '../shared/ui';
@@ -202,6 +202,8 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
 // ── Main component ────────────────────────────────────────────
 export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
+  const [hot, setHot] = useState<number | null>(null); // the chart bar being pointed at
+  const [range, setRange] = useState<'3' | '6' | '12' | 'all'>('6');
   // Last visit's copy paints at once; the fetches below refresh it (lib/pageCache).
   const [allDeals, setAllDeals] = useState<Deal[]>(() => peekCache<Deal[]>(user.id, 'earnings-deals') ?? []);
   const [loading, setLoading] = useState(() => peekCache<Deal[]>(user.id, 'earnings-deals') === undefined);
@@ -259,7 +261,10 @@ export default function MyEarnings({ user }: Props) {
     const key = getMonthKey(deal.created_at);
     monthMap.set(key, (monthMap.get(key) ?? 0) + deal.creator_payout);
   }
-  const chartData = Array.from(monthMap.entries()).map(([month, total]) => ({ month, total }));
+  const allMonths = Array.from(monthMap.entries()).map(([month, total]) => ({ month, total }));
+  const chartData = range === 'all' ? allMonths : allMonths.slice(-Number(range));
+  // The month shown in colour by default: the latest one with money in it.
+  const latestIdx = (() => { for (let i = chartData.length - 1; i >= 0; i--) if (chartData[i].total > 0) return i; return chartData.length - 1; })();
 
   // "When do I get paid?" — whenPaid is a plain function over the records.
   const paidLines = whenPaid(payouts.map(p => ({
@@ -388,11 +393,25 @@ export default function MyEarnings({ user }: Props) {
         transition={{ duration: 0.35, delay: 0.22 }}
         className="card-border p-5"
       >
-        <div className="syne text-sm font-black mb-4" style={{ color: 'var(--text-primary)' }}>
-          {t('Monthly Earnings')}
+        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>{t('Monthly Earnings')}</div>
+          {/* Date-range pill: calendar icon, the period, a small chevron. */}
+          <label className="date-pill">
+            <CalendarClock size={14} aria-hidden />
+            <select aria-label={t('Period')} value={range} onChange={e => { setRange(e.target.value as typeof range); setHot(null); }}>
+              <option value="3">{t('Last 3 months')}</option>
+              <option value="6">{t('Last 6 months')}</option>
+              <option value="12">{t('Last 12 months')}</option>
+              <option value="all">{t('All time')}</option>
+            </select>
+          </label>
         </div>
-        <ResponsiveContainer width="100%" height={160}>
-          <BarChart data={chartData} barSize={28}>
+        <ResponsiveContainer width="100%" height={190}>
+          <BarChart data={chartData} barSize={28} margin={{ top: 30, right: 4, left: 0, bottom: 0 }}
+            // One bar in colour at a time: the latest month, or the one you're
+            // pointing at. The rest sit back in grey (calmer than all lime).
+            onMouseMove={(st: { activeTooltipIndex?: number | string | null }) => setHot(st?.activeTooltipIndex != null ? Number(st.activeTooltipIndex) : null)}
+            onMouseLeave={() => setHot(null)}>
             <XAxis
               dataKey="month"
               tick={{ fill: 'var(--text-faint)', fontSize: 11 }}
@@ -409,10 +428,22 @@ export default function MyEarnings({ user }: Props) {
               width={38}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--lt-chart-cursor, rgba(255,255,255,0.03))' }} />
-            <Bar dataKey="total" radius={[6, 6, 0, 0]}>
+            <Bar dataKey="total" radius={[8, 8, 8, 8]}>
               {chartData.map((_, idx) => (
-                <Cell key={idx} fill="var(--accent)" fillOpacity={0.75} />
+                <Cell key={idx} fill={idx === (hot ?? latestIdx) ? 'var(--accent)' : 'var(--lt-track, rgba(255,255,255,0.12))'} />
               ))}
+              <LabelList dataKey="total" position="top" content={(p: { index?: number; x?: number | string; y?: number | string; width?: number | string; value?: number | string }) => {
+                if (hot != null || p.index !== latestIdx || !Number(p.value)) return null;
+                const x = Number(p.x) + Number(p.width) / 2; const y = Number(p.y) - 8;
+                const label = formatCurrency(Number(p.value));
+                const w = Math.max(44, label.length * 7 + 16);
+                return (
+                  <g>
+                    <rect x={x - w / 2} y={y - 22} width={w} height={20} rx={10} fill="var(--text-primary)" />
+                    <text x={x} y={y - 8} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--bg-base)">{label}</text>
+                  </g>
+                );
+              }} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
