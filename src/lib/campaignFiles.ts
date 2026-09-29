@@ -11,6 +11,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { uploadProfileImage } from './uploadImage';
 import { t, tk } from './i18n';
+import { friendlyDbError } from './dbErrors';
 
 export type FileKind = 'brief' | 'moodboard' | 'product' | 'guidelines' | 'other';
 export const FILE_KINDS: { id: FileKind; label: string }[] = [
@@ -30,7 +31,7 @@ export async function setCampaignLogo(userId: string, opportunityId: string, fil
     url = up.url ?? null;
   }
   const { error } = await supabase.rpc('set_campaign_logo', { p_opportunity: opportunityId, p_url: url });
-  if (error) return { ok: false, error: t('That logo couldn’t be saved.') };
+  if (error) return { ok: false, error: friendlyDbError(error.message, t('That logo couldn’t be saved.')) };
   return { ok: true, url };
 }
 
@@ -55,13 +56,13 @@ export async function uploadCampaignFile(userId: string, opportunityId: string, 
   const up = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined });
   if (up.error) {
     console.error('[campaign files] upload:', up.error.message);
-    return { ok: false, error: /bucket/i.test(up.error.message) ? t('File storage isn’t set up yet — run the latest SQL.') : t('That file didn’t upload. Try again.') };
+    return { ok: false, error: /bucket/i.test(up.error.message) ? t('File storage isn’t set up yet — run the latest SQL.') : friendlyDbError(up.error.message, t('That file didn’t upload. Try again.')) };
   }
   const { error } = await supabase.from('campaign_files').insert({
     opportunity_id: opportunityId, path, name: file.name.slice(0, 200), mime_type: file.type || null,
     size_bytes: file.size, kind, uploaded_by: userId,
   });
-  if (error) { await supabase.storage.from(BUCKET).remove([path]); return { ok: false, error: t('That file didn’t save. Try again.') }; }
+  if (error) { await supabase.storage.from(BUCKET).remove([path]); return { ok: false, error: friendlyDbError(error.message, t('That file didn’t save. Try again.')) }; }
   return { ok: true };
 }
 

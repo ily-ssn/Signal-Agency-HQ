@@ -16,6 +16,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { COUNTRIES } from './countries';
 import { kickEmail } from './db';
 import { t, tk } from './i18n';
+import { friendlyDbError } from './dbErrors';
 
 export type Platform = 'instagram' | 'tiktok' | 'youtube' | 'all';
 export type MetricKey =
@@ -362,7 +363,7 @@ export async function staffRecordMetric(args: {
     p_value_num: args.value_num ?? null, p_value_text: args.value_text ?? null,
     p_method: args.method, p_note: args.note ?? null, p_evidence: args.evidenceId ?? null,
   });
-  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  if (error) return { ok: false, error: friendlyDbError(error.message, t('That didn’t save.')) };
   return { ok: true };
 }
 
@@ -397,7 +398,7 @@ export async function getCreatorChecks(creatorId: string): Promise<CreatorCheck[
 
 export async function setCreatorCheck(creatorId: string, item: CheckItem, result: CheckResult | null, note?: string): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabase.rpc('set_creator_check', { p_creator: creatorId, p_item: item, p_result: result, p_note: note ?? null });
-  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  if (error) return { ok: false, error: friendlyDbError(error.message, t('That didn’t save.')) };
   return { ok: true };
 }
 
