@@ -748,8 +748,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                         borderRadius: 'var(--r-card)', overflow: 'hidden',
                         background: 'var(--surface-card)', // solid: the tint let the page read through
                         border: '1px solid var(--border-hi)',
-                        backdropFilter: 'blur(24px)',
-                        WebkitBackdropFilter: 'blur(24px)',
                         boxShadow: 'var(--lt-shadow-pop, 0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2))',
                         zIndex: 'var(--z-popover)',
                       }}

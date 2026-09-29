@@ -812,8 +812,6 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                       // behind read straight through the list.
                       background: 'var(--surface-card)',
                       border: '1px solid var(--border-hi)',
-                      backdropFilter: 'blur(24px)',
-                      WebkitBackdropFilter: 'blur(24px)',
                       boxShadow: 'var(--lt-shadow-pop, 0 16px 48px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2))',
                       zIndex: 'var(--z-popover)',
                     }}

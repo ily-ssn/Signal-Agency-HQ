@@ -329,11 +329,11 @@ button, a, [role="button"] {
 /* ── Glassmorphism card ─────────────────────────────────────── */
 .glass {
   background: rgba(255,255,255,0.05);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255,255,255,0.1);
 }
 
+/* Blur is kept for sticky chrome only (header, tab bar): it lets content
+   scroll under them readably. Cards, sheets and scrims are flat. */
 /* ── Elevated card with ambient depth ───────────────────────── */
 .card-elevated {
   background: var(--bg-surface);
@@ -348,8 +348,6 @@ button, a, [role="button"] {
 
 [data-theme="light"] .glass {
   background: rgba(255,255,255,0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255,255,255,0.9);
 }
 
@@ -412,8 +410,6 @@ button, a, [role="button"] {
   background: rgba(255,255,255,0.03);
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: var(--r-inner);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 /* iOS-style glass card */
@@ -542,8 +538,6 @@ button, a, [role="button"] {
   inset: 0;
   z-index: var(--z-dialog);
   background: rgba(0,0,0,0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 
 .bottom-sheet {

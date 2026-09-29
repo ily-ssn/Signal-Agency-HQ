@@ -578,7 +578,6 @@ function AuthenticatedApp() {
         className="flex min-h-screen items-center justify-center px-6"
         style={{
           background: '#0a0a0f',
-          backgroundImage: 'radial-gradient(ellipse at 50% 30%, rgba(239,68,68,0.08) 0%, transparent 60%)',
         }}
       >
         <motion.div

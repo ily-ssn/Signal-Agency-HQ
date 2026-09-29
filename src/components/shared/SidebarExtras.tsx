@@ -28,7 +28,7 @@ export function HelpCard({ staff, onOpen }: { staff: boolean; onOpen: () => void
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: 12, borderRadius: 'var(--r-card)', cursor: 'pointer', textAlign: 'start',
         border: '1px solid var(--border)', fontFamily: 'inherit', color: 'var(--text-primary)',
-        background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 6%, transparent))',
+        background: 'var(--accent-dim)',
       }}>
       <span aria-hidden style={{ width: 36, height: 36, borderRadius: 'var(--r-pill)', flexShrink: 0, overflow: 'hidden', display: 'grid', placeItems: 'center', background: 'var(--bg-base)', border: '2px solid var(--accent)' }}>
         {manager?.avatar ? <img src={manager.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
