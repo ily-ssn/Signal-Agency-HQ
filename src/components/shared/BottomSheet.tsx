@@ -69,7 +69,7 @@ export default function BottomSheet({ open, onClose, title, children, snapPoints
     controls.start(e);
   }
 
-  const maxH = snapPoints === 'full' ? '96vh' : snapPoints === 'half' ? '55vh' : '92vh';
+  const maxH = snapPoints === 'full' ? '96dvh' : snapPoints === 'half' ? '55dvh' : '92dvh';
 
   return (
     <AnimatePresence>

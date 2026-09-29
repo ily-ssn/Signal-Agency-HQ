@@ -243,7 +243,7 @@ export default function SupportInbox({ user }: Props) {
       ) : (
         <div className="support-inbox">
           {/* ── Threads ─────────────────────────────────────── */}
-          <Card style={{ padding: 'var(--s-2)', alignSelf: 'start', maxHeight: '70vh', overflowY: 'auto' }}>
+          <Card style={{ padding: 'var(--s-2)', alignSelf: 'start', maxHeight: '70dvh', overflowY: 'auto' }}>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
               {threads.map(t => {
                 const active = t.creator_id === openId;
@@ -315,7 +315,7 @@ export default function SupportInbox({ user }: Props) {
           </Card>
 
           {/* ── Conversation ────────────────────────────────── */}
-          <Card style={{ display: 'flex', flexDirection: 'column', minHeight: 'min(70vh, 620px)' }}>
+          <Card style={{ display: 'flex', flexDirection: 'column', minHeight: 'min(70dvh, 620px)' }}>
             <div style={{
               padding: 'var(--s-4) var(--s-5)', borderBottom: '1px solid var(--border)',
             }}>

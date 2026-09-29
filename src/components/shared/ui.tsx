@@ -438,7 +438,7 @@ export function CenteredState({ children }: { children: ReactNode }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      minHeight: 'min(56vh, 460px)',
+      minHeight: 'min(56dvh, 460px)',
     }}>
       <div style={{ width: '100%', maxWidth: 560 }}>{children}</div>
     </div>

@@ -522,6 +522,25 @@ button, a, [role="button"] {
   }
 }
 
+/* ── Desktop top bar ─────────────────────────────────────────
+   One height on both sides, with room above the search field: at 52–56px
+   the field sat almost against the browser's own toolbar. 72px centres it
+   level with the sidebar's logo row. */
+:root { --desk-header-height: 72px; }
+.desk-header { height: var(--desk-header-height); }
+@media (min-width: 768px) {
+  .ios-header { height: var(--desk-header-height); padding: 0 24px; }
+}
+
+/* ── App shell ──────────────────────────────────────────────
+   The dashboard is exactly the VISIBLE screen tall. 100vh on a phone is the
+   height with the browser's address bar hidden — taller than what's on
+   screen while the bar shows — so the page slid under the fixed header (the
+   page title was covered) and its bottom sat behind the tab bar (Support's
+   message box couldn't be reached). dvh follows the bars; vh is the
+   fallback for browsers without it. */
+.app-shell { height: 100vh; height: 100dvh; }
+
 /* ── Page container with safe areas ────────────────────────── */
 .mobile-nav-pad {
   padding-bottom: calc(72px + var(--safe-bottom) + 16px);

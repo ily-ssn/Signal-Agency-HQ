@@ -147,7 +147,7 @@ export default function Support({ user }: Props) {
       </p>
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
-      <Card style={{ display: 'flex', flexDirection: 'column', minHeight: 'min(62vh, 560px)' }}>
+      <Card style={{ display: 'flex', flexDirection: 'column', minHeight: 'min(62dvh, 560px)' }}>
         <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--s-5)' }}>
           {loading ? (
             <div role="status" aria-live="polite" style={{ display: 'grid', gap: 'var(--s-3)' }}>

@@ -54,7 +54,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
 
   return (
     <div
-      className="flex h-screen overflow-hidden"
+      className="flex app-shell overflow-hidden"
       style={{ background: 'var(--bg-base)' }}
       role="status"
       aria-live="polite"
@@ -65,7 +65,7 @@ export default function AppShellSkeleton({ hint }: { hint: SessionHint }) {
         className="hidden md:flex flex-col w-60 shrink-0"
         style={{
           margin: '10px 0 10px 10px',
-          height: 'calc(100vh - 20px)',
+          height: 'calc(100dvh - 20px)',
           borderRadius: 'var(--r-card)',
           background: 'var(--bg-surface)',
           border: '1px solid var(--border)',

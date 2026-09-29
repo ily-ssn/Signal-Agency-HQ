@@ -386,7 +386,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   }
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-base)' }}>
+    <div className="app-shell flex overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
       {/* ── Desktop sidebar ──────────────────────────────────── */}
       {/* Collapsed + hovered, the rail opens OVER the page (this spacer keeps
@@ -400,7 +400,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
           boxShadow: navPeek ? '0 24px 60px rgba(0,0,0,0.35)' : undefined,
           width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
           margin: '10px 0 10px 10px',
-          height: 'calc(100vh - 20px)',
+          height: 'calc(100dvh - 20px)',
           borderRadius: 'var(--r-card)',
           background: sidebarBg,
           border: `1px solid ${sidebarBorder}`,
@@ -564,7 +564,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
         {/* ── iOS-style sticky header ──────────────────────── */}
         <header
-          className="ios-header"
+          className="ios-header md:flex"
           style={{
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',

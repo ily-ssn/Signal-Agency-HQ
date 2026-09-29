@@ -333,7 +333,7 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
           </div>
 
           {/* Results */}
-          <div style={{ maxHeight: '60vh', overflowY: 'auto', padding: '0.5rem' }}>
+          <div style={{ maxHeight: '60dvh', overflowY: 'auto', padding: '0.5rem' }}>
             {isQuestion && (
               <div style={{ padding: '0.5rem', marginBottom: 4 }}>
                 {!asked || asked.q !== query.trim() ? (

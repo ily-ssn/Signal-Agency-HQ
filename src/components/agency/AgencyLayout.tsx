@@ -487,7 +487,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
 
   return (
     <div
-      className="flex h-screen overflow-hidden"
+      className="app-shell flex overflow-hidden"
       style={{ background: 'var(--bg-base)' }}
     >
       {/* ── Desktop sidebar ─────────────────────────────────── */}
@@ -506,7 +506,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           position: 'absolute', top: 0, insetInlineStart: 0, zIndex: 45,
           boxShadow: navPeek ? '0 24px 60px rgba(0,0,0,0.35)' : undefined,
           width: collapsed ? 76 : 240, transition: reduceMotion ? undefined : 'width 260ms cubic-bezier(0.16, 1, 0.3, 1)',
-          margin: '10px 0 10px 10px', height: 'calc(100vh - 20px)', borderRadius: 'var(--r-card)',
+          margin: '10px 0 10px 10px', height: 'calc(100dvh - 20px)', borderRadius: 'var(--r-card)',
           background: darkMode ? 'var(--bg-base)' : 'var(--bg-surface)', border: '1px solid var(--border)',
           overflow: 'hidden',
         }}
@@ -735,7 +735,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
 
         {/* ── Desktop top bar (hidden on mobile) ───────────── */}
         <header
-          className="hidden md:flex sticky top-0 z-30 h-14 items-center justify-between px-6 shrink-0"
+          className="desk-header hidden md:flex sticky top-0 z-30 items-center justify-between px-6 shrink-0"
           style={{
             // Translucent for the backdrop blur, so it cannot be a flat
             // token; ink and paper rather than the old blue-black.
