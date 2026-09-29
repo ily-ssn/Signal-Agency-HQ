@@ -890,3 +890,7 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%23999' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>");
   background-repeat: no-repeat; background-position: right center;
 }
+
+/* A row in a divided list: a quiet wash on hover instead of its own box. */
+.row-hover { border-radius: var(--r-inner); transition: background-color 120ms ease; }
+.row-hover:hover { background: var(--surface-hover, rgba(255,255,255,0.04)); }

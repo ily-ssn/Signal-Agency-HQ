@@ -43,7 +43,7 @@ import {
   ACTIVE_DEAL_STAGES, type PriorityInput,
 } from '../../lib/priority';
 import {
-  D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Row, Empty,
+  D, S, R, SERIES, Card, Stat, StatGroup, Grid, SectionTitle, Pill, Row, Empty,
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
 import { t, tk } from '../../lib/i18n';
@@ -274,7 +274,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       {/* 150, not 212: at 212 a phone gets one tile per row and four screens
           of scrolling before any content. Two-up is what the references do
           and it is right. */}
-      <Grid min={150}>
+      <StatGroup>
         <Stat
           label={t('Campaigns running')}
           value={active.length}
@@ -301,7 +301,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           onOpen={() => go('earnings')}
           hint={purse && purse.pending > 0 ? t('{amount} still owed', { amount: money(purse.pending, currency) }) : t('Paid work shows here')}
         />
-      </Grid>
+      </StatGroup>
 
       {/* ── Two-step sign-in, recommended until it's on ── */}
       <TwoFactorNudge onSetUp={() => go('settings')} />

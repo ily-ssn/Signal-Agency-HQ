@@ -32,7 +32,7 @@ import {
   type RosterEntry, type BugReport,
 } from '../../lib/db';
 import {
-  D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Row, Empty,
+  D, S, R, SERIES, Card, Stat, StatGroup, Grid, SectionTitle, Pill, Row, Empty,
   WeekBars, Ring, stagger, rise,
 } from '../shared/dashKit';
 import { lazyRetry } from '../../lib/lazyWithRetry';
@@ -324,7 +324,7 @@ export default function Overview({ user, onNavigate }: Props) {
       {/* 150, not 212: at 212 a phone gets one tile per row and four screens
           of scrolling before any content. Two-up is what the references do
           and it is right. */}
-      <Grid min={150}>
+      <StatGroup>
         <Stat
           label={t('Creators on the roster')}
           value={roster.length}
@@ -350,7 +350,7 @@ export default function Overview({ user, onNavigate }: Props) {
           onOpen={go('payouts')}
           hint={owed.length === 0 ? t('Everyone has been paid') : t('Waiting to be sent')}
         />
-      </Grid>
+      </StatGroup>
 
       {/* ── Two-step sign-in, recommended until it's on ── */}
       <TwoFactorNudge staff onSetUp={go('security')} />

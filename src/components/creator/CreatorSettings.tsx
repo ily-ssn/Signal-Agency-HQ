@@ -548,16 +548,16 @@ function ProfileStrengthCard({
 
         {/* Incomplete items */}
         {incomplete.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            {incomplete.map(item => (
+          <div className="flex flex-col">
+            {incomplete.map((item, i) => (
               <button
                 key={item.label}
                 type="button"
                 onClick={() => onGoTo?.(item.target)}
-                className="flex items-center justify-between px-3 rounded-xl w-full text-left"
+                className="row-hover flex items-center justify-between px-1 w-full text-left"
                 style={{
                   minHeight: 44,
-                  background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                  background: 'transparent', border: 'none', borderTop: i ? '1px solid var(--border)' : 'none',
                   cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >
@@ -574,8 +574,7 @@ function ProfileStrengthCard({
 
         {incomplete.length === 0 && (
           <div
-            className="flex items-center gap-2 px-3 py-2 rounded-xl"
-            style={{ background: 'rgba(62,207,142,0.1)', border: '1px solid rgba(62,207,142,0.25)' }}
+            className="flex items-center gap-2 px-1 py-2"
           >
             <Check size={14} style={{ color: 'var(--success)' }} />
             <span className="text-xs font-semibold" style={{ color: 'var(--success)' }}>

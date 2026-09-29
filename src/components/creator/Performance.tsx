@@ -26,7 +26,7 @@ import {
   type CreatorCampaignView, type CreatorPerformance,
 } from '../../lib/db';
 import {
-  D, S, R, SERIES, Card, Stat, Grid, SectionTitle, Pill, Empty,
+  D, S, R, SERIES, Card, Stat, StatGroup, Grid, SectionTitle, Pill, Empty,
   Page, PageHead, PageSkeleton, rise,
 } from '../shared/dashKit';
 import { resultLine } from '../../lib/creatorAi';
@@ -168,14 +168,14 @@ export default function Performance({ user, onNavigate }: Props) {
 
       <Provenance p={p} />
 
-      <Grid min={150}>
+      <StatGroup>
         <Stat label={t('Total views')} value={p.views} tone="hero" />
         <Stat label={t('Engagements')} value={p.engagements} />
         <Stat label={t('Campaigns completed')} value={p.campaignsCompleted}
               hint={t('of {n} total', { n: p.campaignsTotal })} onOpen={() => onNavigate?.('deals')} />
         <Stat label={t('Earned')} value={Math.round(p.earnedPence / 100)} format="money"
               onOpen={() => onNavigate?.('earnings')} />
-      </Grid>
+      </StatGroup>
 
       {plainLines.length > 0 && (
         <motion.div variants={rise}>

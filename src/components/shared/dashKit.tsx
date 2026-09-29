@@ -183,12 +183,16 @@ export function Stat({
   format?: 'count' | 'money';
 }) {
   const shown = useCountUp(value);
-  const hero = tone === 'hero';
+  const grouped = React.useContext(InStatGroup);
+  // Inside a StatGroup the figures share one surface; the lead figure is
+  // marked by its colour, not by a lime box of its own.
+  const hero = tone === 'hero' && !grouped;
   const ink = hero ? D.onAccent : D.text;
   const quiet = hero ? 'rgba(20,20,10,0.62)' : D.faint;
 
   return (
-    <Card tone={hero ? 'hero' : 'plain'} onClick={onOpen} label={onOpen ? `${label}: ${value}` : undefined}>
+    <Card tone={hero ? 'hero' : 'plain'} onClick={onOpen} label={onOpen ? `${label}: ${value}` : undefined}
+      style={grouped ? { borderRadius: 0, border: 'none', height: '100%' } : undefined}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[3] }}>
         <span style={{
           fontSize: 12, fontWeight: 600, color: quiet, letterSpacing: '0.01em', lineHeight: 1.4,
@@ -209,7 +213,7 @@ export function Stat({
       <div className="syne" style={{
         // clamp, so the number is enormous on a desktop and still fits a phone
         fontSize: 'clamp(30px, 3.4vw, 40px)', fontWeight: 800, letterSpacing: '-0.03em',
-        lineHeight: 1.05, marginTop: S[4], color: ink,
+        lineHeight: 1.05, marginTop: S[4], color: grouped && tone === 'hero' ? D.accentText : ink,
         fontVariantNumeric: 'tabular-nums',
       }}>
         {format === 'money' ? `£${shown.toLocaleString('en-GB')}` : shown.toLocaleString('en-GB')}
@@ -222,6 +226,24 @@ export function Stat({
         </p>
       )}
     </Card>
+  );
+}
+
+const InStatGroup = React.createContext(false);
+
+/**
+ * Several figures on ONE surface, split by hairlines — not a row of
+ * separate boxes each shouting the same size. Cells wrap on a phone; the
+ * 1px gap over a line-coloured ground draws the dividers wherever they land.
+ */
+export function StatGroup({ children, min = 170 }: { children: React.ReactNode; min?: number }) {
+  return (
+    <motion.div variants={rise} style={{
+      display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap: 1,
+      background: D.line, border: `1px solid ${D.line}`, borderRadius: R.card, overflow: 'hidden',
+    }}>
+      <InStatGroup.Provider value={true}>{children}</InStatGroup.Provider>
+    </motion.div>
   );
 }
 

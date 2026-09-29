@@ -150,12 +150,13 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
             </div>
           )}
 
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
-            {items.map(it => (
-              <li key={it.key}>
-                <button type="button" onClick={() => onNavigate(it.page, it.id)}
-                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '8px 10px',
-                           borderRadius: 'var(--r-inner)', border: '1px solid var(--border)', background: 'var(--bg-surface)', cursor: 'pointer', fontFamily: 'inherit' }}>
+          {/* One surface, divided rows — not a box of boxes. */}
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {items.map((it, i) => (
+              <li key={it.key} style={{ borderTop: i ? '1px solid var(--border)' : undefined }}>
+                <button type="button" onClick={() => onNavigate(it.page, it.id)} className="row-hover"
+                  style={{ width: '100%', textAlign: 'start', display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '8px 4px',
+                           border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
                   <span aria-hidden style={{ width: 8, height: 8, borderRadius: 'var(--r-pill)', flexShrink: 0, background: TONE[it.when].color }} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 13.5, color: 'var(--text-primary)', fontWeight: 600, lineHeight: 1.4 }}>{it.text}</span>
@@ -170,7 +171,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
           </ul>
 
           {/* Your own */}
-          <ul style={{ listStyle: 'none', margin: items.length ? '12px 0 0' : 0, padding: 0, display: 'grid', gap: 4 }}>
+          <ul style={{ listStyle: 'none', margin: items.length ? '8px 0 0' : 0, padding: items.length ? '8px 0 0' : 0, borderTop: items.length && mine.length ? '1px solid var(--border)' : undefined, display: 'grid', gap: 4 }}>
             <AnimatePresence initial={false}>
               {mine.map(td => (
                 <motion.li key={td.id} layout={!reduce}
@@ -182,7 +183,7 @@ export default function TodayList({ userId, staff, onNavigate, onCount }: {
                     style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40 }}>
                   <button type="button" role="checkbox" aria-checked={!!td.done_at} aria-label={td.done_at ? t('Not done: {task}', { task: td.body }) : t('Done: {task}', { task: td.body })}
                     onClick={() => void toggle(td)}
-                    style={{ width: 22, height: 22, borderRadius: 'var(--r-inner)', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
+                    style={{ width: 22, height: 22, borderRadius: 'var(--r-pill)', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0,
                              border: `1.5px solid ${td.done_at ? 'var(--accent)' : 'var(--border-hi)'}`,
                              background: td.done_at ? 'var(--accent)' : 'transparent', color: 'var(--on-accent)' }}>
                     {td.done_at && <Check size={14} strokeWidth={3} />}
