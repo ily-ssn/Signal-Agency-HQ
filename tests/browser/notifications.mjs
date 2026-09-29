@@ -118,6 +118,17 @@ async function open(path, viewport = { width: 1280, height: 860 }) {
 {
   const { ctx, page } = await open('/dashboard/notifications');
   check('the notifications page has Clear all too', (await page.getByRole('button', { name: 'Clear all' }).count()) === 1);
+  // Tapping a row opens it in place — full message, not the 2-line preview.
+  const row = page.locator('main [role="button"][aria-expanded]').first();
+  const before = await row.getAttribute('aria-expanded');
+  await row.click({ position: { x: 200, y: 20 } });
+  await page.waitForTimeout(300);
+  const after = await row.getAttribute('aria-expanded');
+  const clamped = await row.locator('p').nth(1).evaluate(el => getComputedStyle(el).webkitLineClamp);
+  check('tapping a notification expands it', before === 'false' && after === 'true' && (clamped === 'none' || clamped === ''), `${before}->${after} clamp=${clamped}`);
+  await row.click({ position: { x: 200, y: 20 } });
+  await page.waitForTimeout(300);
+  check('tapping it again folds it back', (await row.getAttribute('aria-expanded')) === 'false');
   await ctx.close();
 }
 

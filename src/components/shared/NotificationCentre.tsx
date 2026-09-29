@@ -103,6 +103,10 @@ function NotificationRow({
   isLast,
 }: NotificationRowProps) {
   const { id, title, message, type, is_read, created_at, priority, action_label } = notification;
+  // Tapping a row opens it in place: the full title and message, not just
+  // the two-line preview. Tapping again folds it back.
+  const [open, setOpen] = useState(false);
+  const toggle = () => { if (!is_read) onRead(id); setOpen(o => !o); };
 
   return (
     <motion.div
@@ -112,7 +116,11 @@ function NotificationRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -16, scale: 0.97 }}
       transition={{ duration: 0.2 }}
-      onClick={() => onRead(id)}
+      onClick={toggle}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } }}
       style={{
         cursor: 'pointer',
         background: !is_read ? 'rgba(207,247,35,0.03)' : 'transparent',
@@ -147,7 +155,7 @@ function NotificationRow({
             margin: 0, fontSize: 13, lineHeight: '18px',
             color: is_read ? 'var(--text-secondary)' : 'var(--text-primary)',
             fontWeight: is_read ? 400 : 600,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            ...(open ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
             flex: 1, minWidth: 0,
           }}>
             {title}
@@ -157,8 +165,11 @@ function NotificationRow({
           </span>
         </div>
 
-        {/* Body — capped at 2 lines */}
-        <p style={{
+        {/* Body — a two-line preview; the whole message once opened */}
+        <p style={open ? {
+          margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.6,
+          color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+        } : {
           margin: '3px 0 0', fontSize: 12, lineHeight: '17px',
           color: 'var(--text-faint)',
           display: '-webkit-box', WebkitLineClamp: 2,
