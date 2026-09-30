@@ -411,7 +411,7 @@ if (process.env.NEEDS) {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/needs-roster.png` });
     await page.goto(`${BASE}/dashboard/roster`, { waitUntil: 'networkidle' }); await page.waitForTimeout(800);
     await page.getByText('Bea Busy').first().click(); await page.waitForTimeout(600);
-    check('a creator who joined before we asked degrades gracefully', (await page.getByText(/haven’t said yet/).count()) === 1);
+    check('a creator who joined before we asked degrades gracefully', (await page.getByText(/hasn’t said yet/).count()) === 1);
     await ctx.close(); }
 
   // 3. The creator updates it; the AI takes it as context

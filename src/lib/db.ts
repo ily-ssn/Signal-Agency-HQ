@@ -825,11 +825,29 @@ export async function createPendingRegistration(
   reg: Omit<PendingRegistration, 'id' | 'created_at' | 'status'>,
 ): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
-  const { error } = await supabase
-    .from('pending_registrations')
-    .upsert({ ...reg, status: 'pending' }, { onConflict: 'email' });
-  if (error) { console.error('[db] createPendingRegistration:', error.message); return false; }
-  return true;
+  // A plain INSERT, as a DRAFT. This was an upsert on email, and Postgres
+  // checks UPDATE rights on every column an upsert could write — user_id,
+  // oauth_provider and status are deliberately not the applicant's to
+  // update — so it was refused for everyone, silently: nobody's platform or
+  // handle from sign-up ever reached their application. (Draft, because the
+  // application isn't submitted yet; the review queue shows submitted ones.)
+  const { error } = await supabase.from('pending_registrations').insert({ ...reg, status: 'draft' });
+  if (!error) return true;
+  // Already have a row (signed up before): fill in what sign-up asked,
+  // touching only columns the applicant may change.
+  if (/duplicate key|unique/i.test(error.message) && reg.user_id) {
+    const patch: Record<string, unknown> = {};
+    for (const k of ['full_name', 'instagram_handle', 'tiktok_handle', 'youtube_handle', 'primary_platform'] as const) {
+      const v = (reg as Record<string, unknown>)[k];
+      if (v != null && v !== '') patch[k] = v;
+    }
+    const { error: upErr } = await supabase.from('pending_registrations').update(patch).eq('user_id', reg.user_id);
+    if (!upErr) return true;
+    console.error('[db] createPendingRegistration (update):', upErr.message);
+    return false;
+  }
+  console.error('[db] createPendingRegistration:', error.message);
+  return false;
 }
 
 // Result of a review action. `reason` is safe to show to staff — it
@@ -2877,6 +2895,20 @@ function onlyWritable(draft: Record<string, unknown>): Record<string, unknown> {
  * but cannot hide a column, and `internal_notes` must never reach the person
  * being written about. The view omits it; the column grants are the backstop.
  */
+/**
+ * The handles sign-up saved on the profile, and the platform they imply
+ * (sign-up asks for one platform and writes one handle).
+ */
+export async function getSignupHandles(userId: string): Promise<{ full_name: string | null; instagram_handle: string | null; tiktok_handle: string | null; youtube_handle: string | null; primary_platform: string | null }> {
+  const none = { full_name: null, instagram_handle: null, tiktok_handle: null, youtube_handle: null, primary_platform: null };
+  if (!isSupabaseConfigured) return none;
+  const { data, error } = await supabase.from('profiles').select('full_name, instagram_handle, tiktok_handle, youtube_handle').eq('id', userId).maybeSingle();
+  if (error || !data) return none;
+  const d = data as { full_name: string | null; instagram_handle: string | null; tiktok_handle: string | null; youtube_handle: string | null };
+  const given = ([['Instagram', d.instagram_handle], ['TikTok', d.tiktok_handle], ['YouTube', d.youtube_handle]] as const).filter(([, h]) => h);
+  return { ...d, primary_platform: given.length === 1 ? given[0][0] : null };
+}
+
 export async function getMyApplication(): Promise<PendingRegistration | null> {
   if (!isSupabaseConfigured) return null;
   const { data, error } = await supabase.from('my_application').select('*').maybeSingle();

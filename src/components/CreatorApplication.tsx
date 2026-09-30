@@ -28,7 +28,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, Send, Upload } from 'lucide-react';
 import type { PendingRegistration, CreatorType } from '../types';
 import { CREATOR_TYPE_LABEL } from '../types';
-import { getMyApplication, saveApplication, type ApplicationDraft } from '../lib/db';
+import { getMyApplication, getSignupHandles, saveApplication, type ApplicationDraft } from '../lib/db';
 import { uploadProfileImage } from '../lib/uploadImage';
 import {
   F, S, R, Field as KitField, TextareaField, Picker, ChipGroup, Stepper,
@@ -57,6 +57,10 @@ const NICHES = [
   tk('Lifestyle'), tk('Fashion'), tk('Beauty'), tk('Fitness'), tk('Food'), tk('Finance'), tk('Tech'),
   tk('Gaming'), tk('Travel'), tk('Comedy'), tk('Music'), tk('Education'), tk('Parenting'), tk('Sport'),
 ];
+
+// What YouTube is known for, offered alongside the shared list to YouTube
+// creators. Stored like any other niche (text), so matching reads them.
+const YT_NICHES = [tk('Entertainment'), tk('Vlogs'), tk('Commentary'), tk('Reviews & unboxing'), tk('Podcasts')];
 
 const FORMATS = [
   tk('Short-form video'), tk('Long-form video'), tk('Photo & carousels'),
@@ -267,8 +271,21 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
 
   useEffect(() => {
     let live = true;
-    void getMyApplication().then(existing => {
+    void Promise.all([getMyApplication(), getSignupHandles(userId)]).then(([existing, signup]) => {
       if (!live) return;
+      // What sign-up asked lives on the profile too. Anyone whose sign-up
+      // didn't reach this row (see createPendingRegistration) gets their
+      // platform and handles filled in here instead of starting blank.
+      // Only when the row has NO platform and NO handle — if the creator
+      // already told the application something, that stands.
+      const fromSignup = (row: Partial<PendingRegistration>) => (
+        row.primary_platform || row.instagram_handle || row.tiktok_handle || row.youtube_handle ? {} : {
+          instagram_handle: signup.instagram_handle || null,
+          tiktok_handle: signup.tiktok_handle || null,
+          youtube_handle: signup.youtube_handle || null,
+          primary_platform: signup.primary_platform || null,
+        });
+      if (!existing) setA(prev => ({ ...prev, ...fromSignup({}), full_name: signup.full_name ?? prev.full_name, display_name: signup.full_name ?? prev.display_name }));
       if (existing) {
         const { id, created_at, reviewed_at, reviewed_by, ...rest } = existing as PendingRegistration;
         setA({
@@ -280,6 +297,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
           // are already here. An empty box beside a question they answered a
           // minute ago reads as the product having forgotten.
           display_name: existing.display_name || existing.full_name || '',
+          ...fromSignup(existing),
         });
         const split = splitPhone(existing.phone);
         setPhoneIso(split.iso || dialIsoForCountry(existing.country ?? ''));
@@ -288,7 +306,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
       setLoading(false);
     });
     return () => { live = false; };
-  }, [email]);
+  }, [email, userId]);
 
   const persist = useCallback(async (submit: boolean) => {
     setSaving(true); setError('');
@@ -590,12 +608,12 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 value={a.bio ?? ''} onChange={v => set('bio', v)}
                 placeholder={t('I post strength training for people who train at home…')} />
 
-              <Chips label={t('Main category')} hint={t('The one you would lead with.')} options={NICHES} single
+              <Chips label={t('Main category')} hint={t('The one you would lead with.')} options={yt ? [...NICHES, ...YT_NICHES] : NICHES} single
                 required invalid={invalid === 'primary_niche'}
                 selected={a.primary_niche ? [a.primary_niche] : []}
                 onToggle={v => set('primary_niche', a.primary_niche === v ? null : v)} />
 
-              <Chips label={t('Anything else you cover')} options={NICHES}
+              <Chips label={t('Anything else you cover')} options={yt ? [...NICHES, ...YT_NICHES] : NICHES}
                 selected={a.niches ?? []} onToggle={v => set('niches', toggle(a.niches ?? [], v))} />
 
               <Chips
