@@ -73,6 +73,12 @@ const CAMPAIGN_TYPES = [
 // existing records, the profile and admin views read them unchanged.
 const YT_FORMATS = [tk('YouTube long-form videos'), tk('YouTube Shorts')];
 const GENERIC_VIDEO_FORMATS = ['Short-form video', 'Long-form video'];
+/** Stored as the code, shown as the words. */
+const UPLOAD_FREQUENCY: [string, string][] = [
+  ['several_weekly', tk('Several times a week')], ['weekly', tk('About once a week')],
+  ['fortnightly', tk('Every couple of weeks')], ['monthly', tk('About once a month')],
+  ['less_than_monthly', tk('Less than once a month')],
+];
 const YT_CAMPAIGN_TYPES = [
   tk('Sponsored integration'), tk('Dedicated sponsored video'), tk('Sponsored Shorts'),
   tk('Product review'), tk('Product placement'),
@@ -309,6 +315,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
   const others = Boolean((a.instagram_handle ?? '').trim() || (a.tiktok_handle ?? '').trim())
     || Boolean(a.primary_platform && a.primary_platform !== 'YouTube');
   const ytOnly = yt && !others;
+  const makesShorts = yt && (a.content_formats ?? []).includes('YouTube Shorts');
 
   /** The country's ISO code, which the phone's dialling code must match. */
   const countryIso = useMemo(() => dialIsoForCountry(a.country ?? ''), [a.country]);
@@ -784,11 +791,28 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                   value={withCommas(a.youtube_subscribers)}
                   onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8,900" />
                 <Field id="avgv" label={ytOnly ? t('Typical views on recent YouTube videos') : t('Average views')} inputMode="numeric"
-                  hint={ytOnly ? t('If you make both, use your long-form videos — we’ll look at your Shorts on the channel.')
+                  hint={ytOnly ? (makesShorts ? t('Your long-form videos. Shorts have their own box.') : t('Your recent long-form videos.'))
                     : yt ? t('On YouTube, your recent long-form videos.') : undefined}
                   value={withCommas(a.average_views)}
                   onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32,000" />
               </div>
+
+              {/* Shorts perform so differently from long-form that one number
+                  misleads — asked only of creators who said they make Shorts. */}
+              {makesShorts && (
+                <Field id="shortsv" label={t('Typical views on recent Shorts (optional)')} inputMode="numeric"
+                  value={withCommas(a.shorts_average_views)}
+                  onChange={v => set('shorts_average_views', toCount(v) ?? null)} placeholder="15,000" />
+              )}
+              {yt && (
+                <Chips label={t('How often do you typically upload to YouTube?')} single
+                  options={UPLOAD_FREQUENCY.map(([, label]) => label)}
+                  selected={UPLOAD_FREQUENCY.filter(([code]) => code === a.upload_frequency).map(([, label]) => label)}
+                  onToggle={label => {
+                    const code = UPLOAD_FREQUENCY.find(([, l]) => l === label)?.[0] ?? null;
+                    set('upload_frequency', a.upload_frequency === code ? null : code);
+                  }} />
+              )}
 
               <Chips label={t('Main audience age')} options={AGE_RANGES} single
                 selected={a.audience_age_range ? [a.audience_age_range] : []}

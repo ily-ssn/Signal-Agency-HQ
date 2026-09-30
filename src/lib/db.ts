@@ -2836,6 +2836,7 @@ export const WRITABLE_APPLICATION_FIELDS = [
   'review_consent_at', 'status', 'submitted_at', 'terms_accepted_at',
   'tiktok_followers', 'tiktok_handle', 'tiktok_url', 'timezone',
   'youtube_handle', 'youtube_subscribers', 'youtube_url',
+  'upload_frequency', 'shorts_average_views',
 ] as const;
 
 const WRITABLE = new Set<string>(WRITABLE_APPLICATION_FIELDS);
@@ -2849,6 +2850,17 @@ function needsColumnsReady(): Promise<boolean> {
     return !(error && /signal_need|column/i.test(error.message));
   })();
   return needsReady;
+}
+
+/** Whether migration 068 (YouTube upload frequency, Shorts views) has run. */
+let ytReady: Promise<boolean> | null = null;
+function youtubeColumnsReady(): Promise<boolean> {
+  if (!isSupabaseConfigured) return Promise.resolve(true);
+  ytReady ??= (async () => {
+    const { error } = await supabase.from('my_application').select('upload_frequency').limit(1);
+    return !(error && /upload_frequency|column/i.test(error.message));
+  })();
+  return ytReady;
 }
 
 /** Drop anything the database will not accept, rather than being refused. */
@@ -2893,6 +2905,7 @@ export async function saveApplication(
   // 055's columns, only once the database has them — a deploy that lands
   // before the migration must not stop every applicant saving.
   if (!(await needsColumnsReady())) { delete patch.signal_need; delete patch.support_interests; delete patch.support_other; }
+  if (!(await youtubeColumnsReady())) { delete patch.upload_frequency; delete patch.shorts_average_views; }
   if (submit) {
     patch.status = 'pending';
     patch.submitted_at = new Date().toISOString();

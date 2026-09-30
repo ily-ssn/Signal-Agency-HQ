@@ -360,7 +360,8 @@ if (process.env.NEEDS) {
         await page.locator('#app-gender-women').fill('79'); await page.locator('#app-gender-other').fill('1');
         await page.locator('#app-countries-search').fill('fra'); await page.waitForTimeout(300);
         await page.getByRole('option', { name: /France/ }).click(); await page.waitForTimeout(200);
-        check('the country list closes after a pick, so it can’t cover Continue', (await page.getByRole('option').count()) === 0);
+        // Only the country list's own options — the language picker's <select> has native options too.
+        check('the country list closes after a pick, so it can’t cover Continue', (await page.locator('[role="listbox"] [role="option"]').count()) === 0);
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/audience-step.png`, fullPage: true });
       }
       await page.getByRole('button', { name: /^Continue/ }).click().catch(() => {}); await page.waitForTimeout(600);

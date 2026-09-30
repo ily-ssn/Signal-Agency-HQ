@@ -457,6 +457,12 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
 
       <Section title={t('Their audience (self-reported)')}>
         <Row label={t('Average views')}><Val v={a.average_views != null ? new Intl.NumberFormat('en-GB').format(a.average_views) : null} /></Row>
+        {a.shorts_average_views != null && (
+          <Row label={t('YouTube Shorts views')}><Val v={new Intl.NumberFormat('en-GB').format(a.shorts_average_views)} /></Row>
+        )}
+        {a.upload_frequency && (
+          <Row label={t('YouTube uploads')}><Val v={t(({ several_weekly: 'Several times a week', weekly: 'About once a week', fortnightly: 'Every couple of weeks', monthly: 'About once a month', less_than_monthly: 'Less than once a month' } as Record<string, string>)[a.upload_frequency] ?? a.upload_frequency)} /></Row>
+        )}
         <Row label={t('Age range')}><Val v={a.audience_age_range} /></Row>
         <Row label={t('Gender split')}><Val v={a.audience_gender_split} /></Row>
         <Row label={t('Countries')}><Tags list={a.audience_countries} /></Row>

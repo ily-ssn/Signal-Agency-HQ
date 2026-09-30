@@ -150,6 +150,10 @@ export interface PendingRegistration {
   tiktok_followers?: number | null;
   youtube_subscribers?: number | null;
   average_views?: number | null;
+  /** YouTube: how often they upload (068). several_weekly | weekly | fortnightly | monthly | less_than_monthly */
+  upload_frequency?: string | null;
+  /** YouTube: typical views on recent Shorts (068); average_views is long-form. */
+  shorts_average_views?: number | null;
   audience_countries?: string[] | null;
   audience_age_range?: string | null;
   audience_gender_split?: string | null;

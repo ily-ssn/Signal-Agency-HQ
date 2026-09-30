@@ -23,7 +23,7 @@ const MIGRATIONS = join(__dirname, '..', '..', 'supabase', 'migrations');
 /** Every column any migration grants UPDATE on, for pending_registrations. */
 function grantedColumns(): Set<string> {
   const granted = new Set<string>();
-  for (const file of ['023_creator_application.sql', '030_applicant_can_save.sql', '040_adult_confirmation.sql', '055_creator_needs.sql']) {
+  for (const file of ['023_creator_application.sql', '030_applicant_can_save.sql', '040_adult_confirmation.sql', '055_creator_needs.sql', '068_youtube_application_fields.sql']) {
     const sql = readFileSync(join(MIGRATIONS, file), 'utf8');
     // GRANT UPDATE ( a, b, c ) ON pending_registrations TO authenticated;
     const re = /GRANT\s+UPDATE\s*\(([^)]*)\)\s*ON\s+pending_registrations/gis;
