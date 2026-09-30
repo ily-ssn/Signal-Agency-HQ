@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "وافق {name} على طلبك — أنت الآن في القائمة. لأي شيء تحتاجه، راسلنا في الدعم وسيتولاه {name}.",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "ليس لدى {name} حساب Signal مرتبط بعد، لذا لا يوجد ما تتم الموافقة عليه. يجب أن يكمل التسجيل أولًا.",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "ليس لدى {name} حساب Signal مرتبط بعد، لذا لا يوجد ما يُرفض.",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "لم يذكر {name} ذلك بعد — انضم قبل أن نسأل. يستحق السؤال في الدعم.",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "لم يذكر {name} ذلك بعد — انضم قبل أن نسأل. يستحق السؤال في الدعم.",
   "{name} is back on the roster": "عاد {name} إلى القائمة",
   "{name} is not set": "{name} غير محدد",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name} مشارك في {n} حملة، لذا لا يمكن حذف حسابه — أجوره ودفعاته ومحتواه مرتبطة به. علّمه كغير نشط بدلًا من ذلك: يبقى سجله، ويخرج من القائمة النشطة.",

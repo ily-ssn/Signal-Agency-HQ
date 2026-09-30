@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "{name} ha aprobado tu solicitud: ya estás en el roster. Para lo que necesites, escríbenos en Soporte y {name} se encargará.",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "{name} aún no tiene una cuenta de Signal vinculada, así que no hay nada que aprobar. Primero tiene que terminar de registrarse.",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "{name} aún no tiene una cuenta de Signal vinculada, así que no hay nada que rechazar.",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "{name} aún no lo ha dicho: se unió antes de que lo preguntáramos. Merece la pena preguntar en Soporte.",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "{name} aún no lo ha dicho: se unió antes de que lo preguntáramos. Merece la pena preguntar en Soporte.",
   "{name} is back on the roster": "{name} vuelve a estar en el roster",
   "{name} is not set": "{name} no está definido",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name} está en {n} campaña, así que su cuenta no se puede eliminar: sus tarifas, pagos y contenido dependen de ella. Márcalo como inactivo: su historial se conserva y sale del roster activo.",

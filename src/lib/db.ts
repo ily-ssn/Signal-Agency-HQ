@@ -3313,10 +3313,25 @@ export interface RosterEntry {
   dream_brands?: string | null;
   available_for_paid?: boolean | null;
   applied_at?: string | null;
+  /** From the application: what a YouTube creator told us (068 adds the last two). */
+  primary_platform?: string | null;
+  content_formats?: string[] | null;
+  preferred_campaign_types?: string[] | null;
+  average_views?: number | null;
+  upload_frequency?: string | null;
+  shorts_average_views?: number | null;
   /** Campaign counts, so the roster answers "who is actually working". */
   live_campaigns: number;
   total_campaigns: number;
 }
+
+const ROSTER_APP_COLS = 'user_id, phone, city, rate_card, creator_type, excluded_categories, previous_brands, dream_brands, available_for_paid, submitted_at, primary_platform, content_formats, preferred_campaign_types, average_views';
+
+/** YouTube upload frequency (068), stored as a code, read as words. */
+export const UPLOAD_FREQUENCY_LABEL: Record<string, string> = {
+  several_weekly: 'Several times a week', weekly: 'About once a week', fortnightly: 'Every couple of weeks',
+  monthly: 'About once a month', less_than_monthly: 'Less than once a month',
+};
 
 export async function getRoster(): Promise<RosterEntry[]> {
   if (!isSupabaseConfigured) return [];
@@ -3332,7 +3347,7 @@ export async function getRoster(): Promise<RosterEntry[]> {
     // select('*') fail for everyone, staff included.
     supabase
       .from('staff_applications')
-      .select('user_id, phone, city, rate_card, creator_type, excluded_categories, previous_brands, dream_brands, available_for_paid, submitted_at'),
+      .select(`${ROSTER_APP_COLS}, upload_frequency, shorts_average_views`),
     supabase
       .from('staff_campaign_creators')
       .select('creator_id, state'),
@@ -3347,9 +3362,14 @@ export async function getRoster(): Promise<RosterEntry[]> {
       .eq('role', 'creator').order('full_name') as typeof profRes;
   }
   if (profResOk.error) { console.error('[db] getRoster:', profResOk.error.message); return []; }
+  // Before 068, the two YouTube columns don't exist: ask again without them.
+  let appResOk = appRes;
+  if (appRes.error && /upload_frequency|shorts_average_views/i.test(appRes.error.message)) {
+    appResOk = await supabase.from('staff_applications').select(ROSTER_APP_COLS) as typeof appRes;
+  }
 
   const apps = new Map<string, Record<string, unknown>>();
-  for (const a of (appRes.data ?? []) as Record<string, unknown>[]) {
+  for (const a of (appResOk.data ?? []) as Record<string, unknown>[]) {
     if (a.user_id) apps.set(String(a.user_id), a);
   }
 
@@ -3375,6 +3395,12 @@ export async function getRoster(): Promise<RosterEntry[]> {
       dream_brands: (a.dream_brands as string) ?? null,
       available_for_paid: (a.available_for_paid as boolean) ?? null,
       applied_at: (a.submitted_at as string) ?? null,
+      primary_platform: (a.primary_platform as string) ?? null,
+      content_formats: (a.content_formats as string[]) ?? null,
+      preferred_campaign_types: (a.preferred_campaign_types as string[]) ?? null,
+      average_views: (a.average_views as number) ?? null,
+      upload_frequency: (a.upload_frequency as string) ?? null,
+      shorts_average_views: (a.shorts_average_views as number) ?? null,
       live_campaigns: live.get(String(p.id)) ?? 0,
       total_campaigns: total.get(String(p.id)) ?? 0,
     };

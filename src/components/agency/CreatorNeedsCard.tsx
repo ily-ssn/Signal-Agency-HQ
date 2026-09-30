@@ -82,7 +82,7 @@ export default function CreatorNeedsCard({ creatorId, name, need, interests, oth
         <div style={LABEL}>{t('Creator priority need')}</div>
         {need
           ? <p style={{ margin: '6px 0 0', fontSize: 15, color: 'var(--text-primary)', lineHeight: 1.55 }}>“{need}”</p>
-          : <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-faint)' }}>{t('{name} haven’t said yet — they joined before we asked. Worth asking in Support.', { name: name.split(' ')[0] || t('They') })}</p>}
+          : <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-faint)' }}>{t('{name} hasn’t said yet — they joined before we asked. Worth asking in Support.', { name: name.split(' ')[0] || t('They') })}</p>}
         {need && updatedAt && <div style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 4 }}>{t('Updated {time}', { time: relTime(updatedAt) })}</div>}
       </div>
       {labels.length > 0 && (

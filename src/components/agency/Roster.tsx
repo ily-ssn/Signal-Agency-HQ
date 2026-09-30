@@ -29,7 +29,7 @@ import {
   Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2,
 } from 'lucide-react';
 import type { Profile } from '../../types';
-import { getRoster, setSignalStage, type RosterEntry } from '../../lib/db';
+import { getRoster, setSignalStage, UPLOAD_FREQUENCY_LABEL, type RosterEntry } from '../../lib/db';
 import { toast } from '../shared/Toaster';
 import { F, S, R, Flag, Picker } from '../shared/formKit';
 import { isoForCountryName } from '../../lib/geo';
@@ -664,6 +664,30 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
             ))}
           </div>
         )}
+
+        {/* A YouTube creator's numbers, in YouTube's terms — what they told us
+            on the application (self-reported until checked). Instagram and
+            TikTok creators see nothing new here. */}
+        {c.youtube_handle && (() => {
+          const f = c.content_formats ?? [];
+          const long = f.includes('YouTube long-form videos') || f.includes('Long-form video');
+          const shorts = f.includes('YouTube Shorts');
+          const makes = long && shorts ? t('Long-form and Shorts') : shorts ? t('Shorts') : long ? t('Long-form videos') : null;
+          const n = (v?: number | null) => (v != null ? new Intl.NumberFormat('en-GB').format(v) : null);
+          const ytDeals = (c.preferred_campaign_types ?? []).filter(x => ['Sponsored integration', 'Dedicated sponsored video', 'Sponsored Shorts', 'Product review', 'Product placement'].includes(x));
+          return (
+            <div style={{ marginBottom: S[5] }}>
+              <p style={{ margin: `0 0 ${S[2]}px`, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: F.faint }}>{t('YouTube')}</p>
+              <Row label={t('Subscribers')}><Val v={n(c.youtube_subscribers)} /></Row>
+              <Row label={t('Makes')}><Val v={makes} /></Row>
+              {/* One views figure: long-form for a YouTube-only creator, their main platform otherwise. */}
+              <Row label={!c.instagram_handle && !c.tiktok_handle ? t('Long-form views') : t('Average views')}><Val v={n(c.average_views)} /></Row>
+              {(shorts || c.shorts_average_views != null) && <Row label={t('Shorts views')}><Val v={n(c.shorts_average_views)} /></Row>}
+              <Row label={t('Uploads')}><Val v={c.upload_frequency ? t(UPLOAD_FREQUENCY_LABEL[c.upload_frequency] ?? c.upload_frequency) : null} /></Row>
+              {ytDeals.length > 0 && <Row label={t('YouTube deals')}><Val v={ytDeals.map(x => t(x)).join(', ')} /></Row>}
+            </div>
+          );
+        })()}
 
         <Row label={t('Email')}><a href={`mailto:${c.email}`} style={{ color: F.accentText }}>{c.email}</a></Row>
         <Row label={t('Phone')}>

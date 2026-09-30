@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "{name} 님이 지원서를 승인했어요. 이제 로스터에 합류했어요. 필요한 게 있으면 지원 채팅으로 메시지를 보내세요. {name} 님이 확인할게요.",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "{name} 님은 아직 연결된 Signal 계정이 없어서 승인할 수 있는 게 없어요. 먼저 가입을 마쳐야 해요.",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "{name} 님은 아직 연결된 Signal 계정이 없어서 거절할 수 있는 게 없어요.",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "{name} 님은 아직 알려 주지 않았어요. 저희가 묻기 전에 합류했거든요. 지원 채팅에서 물어볼 만해요.",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "{name} 님은 아직 알려 주지 않았어요. 저희가 묻기 전에 합류했거든요. 지원 채팅에서 물어볼 만해요.",
   "{name} is back on the roster": "{name} 님이 로스터로 돌아왔어요",
   "{name} is not set": "{name}이(가) 설정되지 않았어요",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name} 님은 캠페인 {n}개에 참여 중이라 계정을 삭제할 수 없어요. 수수료, 정산, 콘텐츠가 이 계정에 연결되어 있어요. 대신 비활성으로 표시하세요. 기록은 유지되고 활성 로스터에서는 빠져요.",

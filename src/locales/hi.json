@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "{name} ने आपका आवेदन मंज़ूर कर दिया — आप रोस्टर पर हैं। कुछ भी चाहिए, तो Support में हमें संदेश भेजें और {name} उसे देखेंगे।",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "{name} का अभी तक कोई Signal अकाउंट लिंक नहीं है, इसलिए मंज़ूर करने को कुछ नहीं है। उन्हें पहले साइन-अप पूरा करना होगा।",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "{name} का अभी तक कोई Signal अकाउंट लिंक नहीं है, इसलिए अस्वीकार करने को कुछ नहीं है।",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "{name} ने अभी नहीं बताया — वे हमारे पूछने से पहले जुड़ गए थे। Support में पूछना ठीक रहेगा।",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "{name} ने अभी नहीं बताया — वे हमारे पूछने से पहले जुड़ गए थे। Support में पूछना ठीक रहेगा।",
   "{name} is back on the roster": "{name} रोस्टर पर वापस आ गए हैं",
   "{name} is not set": "{name} सेट नहीं है",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name} {n} कैंपेन पर हैं, इसलिए उनका अकाउंट डिलीट नहीं किया जा सकता — उनकी फ़ीस, पेआउट और कंटेंट उसी से जुड़े हैं। इसके बजाय उन्हें निष्क्रिय मार्क करें: उनका इतिहास बना रहेगा, और वे सक्रिय रोस्टर से हट जाएँगे।",

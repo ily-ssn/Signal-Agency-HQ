@@ -399,7 +399,9 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
                 </Link>
                 {s.followers != null && (
                   <span className="num" style={{ fontSize: 13, color: 'var(--text-faint)', marginLeft: 8 }}>
-                    {t('{n} claimed', { n: new Intl.NumberFormat('en-GB').format(s.followers) })}
+                    {s.kind === 'youtube'
+                      ? t('{n} subscribers (claimed)', { n: new Intl.NumberFormat('en-GB').format(s.followers) })
+                      : t('{n} followers (claimed)', { n: new Intl.NumberFormat('en-GB').format(s.followers) })}
                   </span>
                 )}
               </Row>
@@ -456,7 +458,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
       </Section>
 
       <Section title={t('Their audience (self-reported)')}>
-        <Row label={t('Average views')}><Val v={a.average_views != null ? new Intl.NumberFormat('en-GB').format(a.average_views) : null} /></Row>
+        <Row label={(a.youtube_handle || a.youtube_url) && !a.instagram_handle && !a.tiktok_handle ? t('Long-form views (YouTube)') : t('Average views')}><Val v={a.average_views != null ? new Intl.NumberFormat('en-GB').format(a.average_views) : null} /></Row>
         {a.shorts_average_views != null && (
           <Row label={t('YouTube Shorts views')}><Val v={new Intl.NumberFormat('en-GB').format(a.shorts_average_views)} /></Row>
         )}

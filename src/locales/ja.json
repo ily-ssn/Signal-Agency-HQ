@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "{name}があなたの応募を承認しました。所属クリエイターになりました。必要なことがあればサポートからメッセージを送ってください。{name}が対応します。",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "{name}さんにはまだ連携済みのSignalアカウントがないため、承認できるものがありません。先に登録を完了してもらう必要があります。",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "{name}さんにはまだ連携済みのSignalアカウントがないため、却下できるものがありません。",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "{name}はまだ回答していません（質問を始める前に参加したため）。サポートで聞いてみるとよいでしょう。",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "{name}はまだ回答していません（質問を始める前に参加したため）。サポートで聞いてみるとよいでしょう。",
   "{name} is back on the roster": "{name}さんが所属クリエイターに戻りました",
   "{name} is not set": "{name}が未設定です",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name}は{n}件のキャンペーンに参加しているため、アカウントを削除できません。報酬、支払い、コンテンツがアカウントに紐づいています。代わりに非アクティブにしてください。履歴は残り、アクティブな所属リストからは外れます。",

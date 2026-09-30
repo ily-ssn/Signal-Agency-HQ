@@ -3193,7 +3193,7 @@
   "{name} approved your application — you’re on the roster. Anything you need, message us in Support and {name} will pick it up.": "{name} 批准了你的申请——你已正式签约。有任何需要，在支持页面给我们发消息，{name} 会跟进。",
   "{name} has no linked Signal account yet, so there is nothing to approve. They need to finish signing up first.": "{name} 还没有关联的 Signal 账号，因此无可批准。对方需要先完成注册。",
   "{name} has no linked Signal account yet, so there is nothing to reject.": "{name} 还没有关联的 Signal 账号，因此无可拒绝。",
-  "{name} haven’t said yet — they joined before we asked. Worth asking in Support.": "{name} 还没说过——对方在我们提问之前就已加入。值得在支持页面问一问。",
+  "{name} hasn’t said yet — they joined before we asked. Worth asking in Support.": "{name} 还没说过——对方在我们提问之前就已加入。值得在支持页面问一问。",
   "{name} is back on the roster": "{name} 已回到签约名单",
   "{name} is not set": "未设置{name}",
   "{name} is on {n} campaign, so their account can’t be deleted — their fees, payouts and content belong to it. Mark them inactive instead: their history stays, and they drop out of the active roster.": "{name} 参与了 {n} 个活动，因此其账户无法删除——费用、付款和内容都关联在该账户上。请改为标记为停用：历史记录会保留，对方也会从活跃签约名单中移除。",
