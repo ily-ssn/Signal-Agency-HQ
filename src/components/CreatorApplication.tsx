@@ -38,6 +38,8 @@ import {
 import { splitPhone, joinPhone, isoForCountryName, citiesForCountryName, COUNTRIES } from '../lib/geo';
 import { countryName } from '../lib/metrics';
 import { findCountryByName } from '../lib/countries';
+import { readPdf, extractKit, KIT_PDF_MAX_BYTES, type KitExtract } from '../lib/kitImport';
+import { LANGUAGES } from '../lib/languages';
 import { GenderInput, CountriesInput, LanguagesInput } from './shared/AudienceInputs';
 import { withCommas } from '../lib/numberInput';
 import { Button, EASE_OUT } from './shared/ui';
@@ -222,6 +224,63 @@ function countriesFromInput(json: string): string[] {
   try { return (JSON.parse(json) as { c: string }[]).map(x => countryName(x.c)).filter(Boolean); } catch { return []; }
 }
 
+/**
+ * What a creator's own media kit can fill on this form — BLANK fields only;
+ * anything they've typed stands. Values are mapped onto the form's own
+ * options (a category the chips don't offer, or a country or language that
+ * isn't on the list, is left for them to pick).
+ */
+function applicationFromKit(x: KitExtract, a: ApplicationDraft, categories: string[]): { patch: Partial<ApplicationDraft>; filled: string[] } {
+  const patch: Partial<ApplicationDraft> = {};
+  const filled: string[] = [];
+  const blank = (v: unknown) => v == null || v === '' || (Array.isArray(v) && v.length === 0);
+  const put = <K extends keyof ApplicationDraft>(k: K, v: ApplicationDraft[K] | null | undefined, label: string) => {
+    if (blank(v) || !blank(a[k])) return;
+    patch[k] = v as ApplicationDraft[K]; filled.push(label);
+  };
+  const pick = (list: string[], v: string) => list.find(o => o.toLowerCase() === v.trim().toLowerCase());
+
+  put('bio', x.bio, t('Bio'));
+  // "London, UK" → country (the form stores names) and, if it's on that country's list, the city.
+  const parts = (x.location ?? '').split(',').map(p => p.trim()).filter(Boolean);
+  const country = parts.map(p => findCountryByName(p)?.name).find(Boolean) ?? null;
+  if (country && blank(a.country)) {
+    put('country', country, t('Country'));
+    const city = parts[0] && citiesForCountryName(country).find(c => c.toLowerCase() === parts[0].toLowerCase());
+    if (city) put('city', city, t('City'));
+  }
+  const niches = x.niches.map(n => pick(categories, n)).filter((n): n is string => !!n);
+  put('primary_niche', niches[0] ?? null, t('Main category'));
+  put('niches', niches.slice(1), t('Other categories'));
+  put('languages', x.languages.map(l => LANGUAGES.find(o => o.name.toLowerCase() === l.toLowerCase())?.name).filter((l): l is string => !!l), t('Languages'));
+  put('portfolio_url', x.website, t('Website'));
+  put('instagram_handle', x.instagram.handle, 'Instagram');
+  put('tiktok_handle', x.tiktok.handle, 'TikTok');
+  put('youtube_handle', x.youtube.handle, 'YouTube');
+  put('instagram_followers', x.instagram.followers, t('Instagram followers'));
+  put('tiktok_followers', x.tiktok.followers, t('TikTok followers'));
+  put('youtube_subscribers', x.youtube.followers, t('YouTube subscribers'));
+  put('average_views', x.youtube.avg_views ?? x.tiktok.avg_views ?? x.instagram.avg_views, t('Views'));
+  put('shorts_average_views', x.youtube.avg_shorts_views, t('Shorts views'));
+  const g = [x.audience.women != null && `${x.audience.women}% women`, x.audience.men != null && `${x.audience.men}% men`].filter(Boolean).join(', ');
+  put('audience_gender_split', g || null, t('Audience gender'));
+  const age = x.audience.age_range && AGE_RANGES.find(r => r.replace(/[–-]/g, '-') === x.audience.age_range!.replace(/[–—-]/g, '-').replace(/\s/g, ''));
+  put('audience_age_range', age ?? null, t('Audience age'));
+  put('audience_countries', x.audience.countries.map(c => findCountryByName(c.country)?.name).filter((c): c is string => !!c).slice(0, 5), t('Audience countries'));
+  const sym = x.currency === 'USD' ? '$' : x.currency === 'EUR' ? '€' : x.currency && x.currency !== 'GBP' ? `${x.currency} ` : '£';
+  const money = (n: number | null) => (n != null ? `${sym}${n.toLocaleString('en-GB')}` : null);
+  const rates = [
+    x.rates.instagram_reel != null && `Reel ${money(x.rates.instagram_reel)}`,
+    x.rates.instagram_story != null && `Story set ${money(x.rates.instagram_story)}`,
+    x.rates.tiktok_video != null && `TikTok video ${money(x.rates.tiktok_video)}`,
+    x.rates.youtube_video != null && `YouTube video ${money(x.rates.youtube_video)}`,
+    x.rates.notes,
+  ].filter(Boolean).join(' · ');
+  put('rate_card', rates || null, t('Rates'));
+  put('previous_brands', x.past_brands.join(', ') || null, t('Brands worked with'));
+  return { patch, filled };
+}
+
 function toCount(v: string): number | undefined {
   const d = v.replace(/[^0-9]/g, '');
   return d ? Math.min(Number(d), 2_000_000_000) : undefined;
@@ -334,6 +393,39 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     || Boolean(a.primary_platform && a.primary_platform !== 'YouTube');
   const ytOnly = yt && !others;
   const makesShorts = yt && (a.content_formats ?? []).includes('YouTube Shorts');
+
+  // ── Fill from their own media kit ──────────────────────────────────────────
+  const [kitStage, setKitStage] = useState<'idle' | 'reading' | 'asking'>('idle');
+  const [kitFilled, setKitFilled] = useState<string[] | null>(null);
+  const [kitError, setKitError] = useState('');
+  const kitInput = useRef<HTMLInputElement>(null);
+  async function fillFromKit(file: File | undefined) {
+    if (!file) return;
+    setKitError(''); setKitFilled(null);
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { setKitError(t('Choose a PDF of your media kit.')); return; }
+    if (file.size > KIT_PDF_MAX_BYTES) { setKitError(t('That PDF is over 20 MB — try a smaller export.')); return; }
+    try {
+      setKitStage('reading');
+      const { text, pages } = await readPdf(file);
+      setKitStage('asking');
+      const r = await extractKit(text, pages, 'applicant');
+      setKitStage('idle');
+      if (!r.ok || !r.data) { setKitError(r.error ?? t('Couldn’t read your kit — you can fill the form in yourself.')); return; }
+      const x = r.data;
+      const isYt = yt || !!x.youtube.handle;
+      const { patch, filled } = applicationFromKit(x, a, isYt ? [...NICHES, ...YT_NICHES] : NICHES);
+      if (!a.primary_platform) {
+        const found = ([['Instagram', x.instagram.handle], ['TikTok', x.tiktok.handle], ['YouTube', x.youtube.handle]] as const).filter(([, h]) => h);
+        if (found.length === 1) patch.primary_platform = found[0][0];
+      }
+      setA(prev => ({ ...prev, ...patch }));
+      setKitFilled(filled);
+    } catch (e) {
+      console.error('[application] kit:', (e as Error).message);
+      setKitStage('idle');
+      setKitError(t('That PDF couldn’t be opened. Is it password-protected?'));
+    }
+  }
 
   /** The country's ISO code, which the phone's dialling code must match. */
   const countryIso = useMemo(() => dialIsoForCountry(a.country ?? ''), [a.country]);
@@ -509,6 +601,33 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
         >
           {step === 0 && (
             <>
+              {/* A creator with a media kit shouldn't type it all out again. */}
+              <div style={{ marginBottom: 'var(--s-5)', padding: 16, borderRadius: 'var(--r-inner)', border: '1px dashed var(--border-hi)', display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <p style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Have a media kit? Let it fill this in.')}</p>
+                    <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      {t('Upload your media kit PDF and Signal fills in what it can — only the boxes you haven’t answered. You check everything before you submit.')}
+                    </p>
+                  </div>
+                  <input ref={kitInput} type="file" accept="application/pdf,.pdf" hidden onChange={e => { void fillFromKit(e.target.files?.[0]); e.target.value = ''; }} />
+                  <button type="button" onClick={() => kitInput.current?.click()} disabled={kitStage !== 'idle'}
+                    style={{ minHeight: 42, padding: '0 16px', borderRadius: 'var(--r-pill)', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 14,
+                             display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--primary)', color: 'var(--on-primary)' }}>
+                    {kitStage !== 'idle' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Upload size={15} aria-hidden />}
+                    {kitStage === 'reading' ? t('Opening your kit…') : kitStage === 'asking' ? t('Reading your kit…') : t('Upload media kit')}
+                  </button>
+                </div>
+                {kitError && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--danger)' }}>{kitError}</p>}
+                {kitFilled && (
+                  <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                    {kitFilled.length > 0 && <Check size={15} aria-hidden style={{ color: 'var(--success)', flexShrink: 0, marginTop: 2 }} />}
+                    <span>{kitFilled.length
+                      ? t('Filled in {n} answers from your kit: {list}. Check each step as you go.', { n: kitFilled.length, list: kitFilled.join(', ') })
+                      : t('Your kit didn’t add anything new — the boxes it covers are already answered.')}</span>
+                  </p>
+                )}
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)', marginBottom: 'var(--s-4)' }}>
                 <div aria-hidden style={{
                   width: 64, height: 64, borderRadius: 'var(--r-lg)', overflow: 'hidden', flexShrink: 0,

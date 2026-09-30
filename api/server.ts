@@ -70,7 +70,7 @@ const jsonImage = express.json({ limit: '3mb' });
 // A media kit PDF arrives as its text plus up to three downsized page images
 // (~1–2 MB). Kept under Vercel's 4.5 MB request cap.
 const jsonDocument = express.json({ limit: '4mb' });
-app.use((req, res, next) => (req.path === '/api/ai/kit-import' ? jsonDocument : req.path === '/api/ai/vision' ? jsonImage : jsonSmall)(req, res, next));
+app.use((req, res, next) => (req.path === '/api/ai/kit-import' || req.path === '/api/ai/apply-kit' ? jsonDocument : req.path === '/api/ai/vision' ? jsonImage : jsonSmall)(req, res, next));
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || 'http://localhost:5173,http://localhost:3000')
@@ -565,6 +565,24 @@ app.get('/api/news', verifyAuth, async (req, res) => {
   } catch (err) {
     console.error('[news]', (err as Error).message);
     return res.json({ ok: false, items: [] });
+  }
+});
+
+// An applicant filling their application from their own media kit. Same
+// reader as the team's; needs only a signed-in account (applicants aren't
+// approved yet) and is rate-limited per account. Read and discarded — the
+// PDF isn't stored, and the form fills only fields they left blank.
+app.post('/api/ai/apply-kit', aiLimiter, verifyAuth, aiAccountLimiter, async (req, res) => {
+  const { text, pages } = req.body ?? {};
+  const imgs = Array.isArray(pages) ? pages.slice(0, 3).filter((p: unknown): p is { mime: string; base64: string } =>
+    !!p && typeof p === 'object' && ['image/jpeg', 'image/png'].includes((p as { mime: string }).mime) && typeof (p as { base64: string }).base64 === 'string'
+    && (p as { base64: string }).base64.length < 1_800_000) : [];
+  if (typeof text !== 'string' && !imgs.length) return res.status(400).json({ ok: false, error: 'Send the kit’s text or pages.' });
+  try {
+    return res.json(await extractMediaKit(typeof text === 'string' ? text : '', imgs.map(p => ({ mime: p.mime as 'image/jpeg' | 'image/png', base64: p.base64 }))));
+  } catch (err) {
+    console.error('[ai/apply-kit]', (err as Error).message);
+    return res.json({ ok: false, error: 'Couldn’t read your kit right now — try again in a moment, or fill the form in yourself.' });
   }
 });
 

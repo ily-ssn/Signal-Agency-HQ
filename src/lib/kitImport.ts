@@ -135,8 +135,9 @@ export async function readPdf(file: File): Promise<{ text: string; pages: { mime
   return { text: texts.join('\n\n'), pages: pages.filter(p => p.base64) };
 }
 
-export function extractKit(text: string, pages: { mime: 'image/jpeg'; base64: string }[]) {
-  return post<KitExtract>('/api/ai/kit-import', { text, pages });
+/** Staff read any creator's kit; an applicant reads their own (apply-kit). */
+export function extractKit(text: string, pages: { mime: 'image/jpeg'; base64: string }[], who: 'staff' | 'applicant' = 'staff') {
+  return post<KitExtract>(who === 'staff' ? '/api/ai/kit-import' : '/api/ai/apply-kit', { text, pages });
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────────
