@@ -68,6 +68,16 @@ const CAMPAIGN_TYPES = [
   tk('Gifting'), tk('Brand ambassador'), tk('Event / appearance'),
 ];
 
+// YouTube creators get YouTube's own words. Stored in the same free-text
+// lists as everything else (content_formats, preferred_campaign_types), so
+// existing records, the profile and admin views read them unchanged.
+const YT_FORMATS = [tk('YouTube long-form videos'), tk('YouTube Shorts')];
+const GENERIC_VIDEO_FORMATS = ['Short-form video', 'Long-form video'];
+const YT_CAMPAIGN_TYPES = [
+  tk('Sponsored integration'), tk('Dedicated sponsored video'), tk('Sponsored Shorts'),
+  tk('Product review'), tk('Product placement'),
+];
+
 const AGE_RANGES = ['13–17', '18–24', '25–34', '35–44', '45–54', '55+'];
 
 const STEPS = [tk('You'), tk('Your work'), tk('Where to find you'), tk('How you work'), tk('Your audience'), tk('What you need')] as const;
@@ -211,7 +221,8 @@ function toCount(v: string): number | undefined {
 function bareHandle(v: string): string {
   const t = v.trim();
   if (!t) return '';
-  const m = t.match(/(?:instagram\.com|tiktok\.com|youtube\.com)\/(?:@)?([^/?#]+)/i);
+  // youtube.com/channel/UC…, /c/name and /user/name carry the id one segment on.
+  const m = t.match(/(?:instagram\.com|tiktok\.com|youtube\.com)\/(?:(?:channel|c|user)\/)?(?:@)?([^/?#]+)/i);
   return (m ? m[1] : t).replace(/^@+/, '');
 }
 
@@ -289,6 +300,15 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
     (a.instagram_handle ?? '').trim() || (a.tiktok_handle ?? '').trim() ||
     (a.youtube_handle ?? '').trim() || (a.portfolio_url ?? '').trim(),
   ), [a.instagram_handle, a.tiktok_handle, a.youtube_handle, a.portfolio_url]);
+
+  // YouTube wording: shown when YouTube is the main platform or a channel is
+  // given. "YouTube only" swaps shared wording for YouTube's; alongside
+  // Instagram/TikTok the shared questions stay shared and YouTube's options
+  // are added, never duplicated. Instagram/TikTok-only flows are untouched.
+  const yt = a.primary_platform === 'YouTube' || Boolean((a.youtube_handle ?? '').trim());
+  const others = Boolean((a.instagram_handle ?? '').trim() || (a.tiktok_handle ?? '').trim())
+    || Boolean(a.primary_platform && a.primary_platform !== 'YouTube');
+  const ytOnly = yt && !others;
 
   /** The country's ISO code, which the phone's dialling code must match. */
   const countryIso = useMemo(() => dialIsoForCountry(a.country ?? ''), [a.country]);
@@ -583,7 +603,13 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 }}
               />
 
-              <Chips label={t('Formats you make')} options={FORMATS}
+              <Chips label={t('Formats you make')}
+                hint={yt ? t('On YouTube, pick long-form videos, Shorts, or both — brands plan campaigns very differently for each.') : undefined}
+                options={ytOnly
+                  // YouTube-only: YouTube's own words in place of the generic video
+                  // formats (still shown if an earlier draft picked one).
+                  ? [...YT_FORMATS, ...FORMATS.filter(f => !GENERIC_VIDEO_FORMATS.includes(f) || (a.content_formats ?? []).includes(f))]
+                  : yt ? [...FORMATS, ...YT_FORMATS] : FORMATS}
                 selected={a.content_formats ?? []}
                 onToggle={v => set('content_formats', toggle(a.content_formats ?? [], v))} />
 
@@ -605,9 +631,9 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
               <Field id="tt" label="TikTok" value={a.tiktok_handle ?? ''}
                 onChange={v => { set('tiktok_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('tiktok_url', v.trim()); }}
                 placeholder="@yourname" />
-              <Field id="yt" label="YouTube" value={a.youtube_handle ?? ''}
+              <Field id="yt" label={t('YouTube channel')} value={a.youtube_handle ?? ''}
                 onChange={v => { set('youtube_handle', bareHandle(v)); if (/^https?:/i.test(v)) set('youtube_url', v.trim()); }}
-                placeholder="@yourname" />
+                placeholder="youtube.com/@yourchannel" />
               <Field id="portfolio" label={t('Portfolio or website (optional)')} type="url" inputMode="url"
                 value={a.portfolio_url ?? ''} onChange={v => set('portfolio_url', v)}
                 placeholder="https://yourwebsite.com" />
@@ -622,9 +648,13 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
               <Area id="rate_card" label={t('Your rates (optional)')}
                 hint={t('However you normally quote. A range is fine — this is not binding.')}
                 value={a.rate_card ?? ''} onChange={v => set('rate_card', v)}
-                placeholder={t('Reel £800 · Story set £250 · UGC from £400')} />
+                placeholder={ytOnly ? t('Integration £600 · Dedicated video £1,500 · Shorts £300')
+                  : yt ? t('Reel £800 · YouTube integration £600 · Shorts £300')
+                  : t('Reel £800 · Story set £250 · UGC from £400')} />
 
-              <Chips label={t('Work you want')} options={CAMPAIGN_TYPES}
+              <Chips label={ytOnly ? t('What types of YouTube brand partnerships are you open to?') : t('Work you want')}
+                hint={yt && !ytOnly ? t('Includes YouTube integrations, dedicated videos and Shorts.') : undefined}
+                options={yt ? [...CAMPAIGN_TYPES, ...YT_CAMPAIGN_TYPES] : CAMPAIGN_TYPES}
                 selected={a.preferred_campaign_types ?? []}
                 onToggle={v => set('preferred_campaign_types', toggle(a.preferred_campaign_types ?? [], v))} />
 
@@ -646,7 +676,7 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 onToggle={v => set('excluded_categories', toggle(a.excluded_categories ?? [], v))}
               />
 
-              <Area id="previous" label={t('Brands you have worked with (optional)')}
+              <Area id="previous" label={ytOnly ? t('Have you worked with brands on YouTube before? Which ones? (optional)') : t('Brands you have worked with (optional)')}
                 value={a.previous_brands ?? ''} onChange={v => set('previous_brands', v)}
                 placeholder="Gymshark, MyProtein" />
               <Area id="dream" label={t('Brands you would love us to approach (optional)')}
@@ -753,7 +783,9 @@ export default function CreatorApplication({ userId, email, onSubmitted }: Props
                 <Field id="yts" label={t('YouTube subscribers')} inputMode="numeric"
                   value={withCommas(a.youtube_subscribers)}
                   onChange={v => set('youtube_subscribers', toCount(v) ?? null)} placeholder="8,900" />
-                <Field id="avgv" label={t('Average views')} inputMode="numeric"
+                <Field id="avgv" label={ytOnly ? t('Typical views on recent YouTube videos') : t('Average views')} inputMode="numeric"
+                  hint={ytOnly ? t('If you make both, use your long-form videos — we’ll look at your Shorts on the channel.')
+                    : yt ? t('On YouTube, your recent long-form videos.') : undefined}
                   value={withCommas(a.average_views)}
                   onChange={v => set('average_views', toCount(v) ?? null)} placeholder="32,000" />
               </div>
