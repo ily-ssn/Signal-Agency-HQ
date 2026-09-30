@@ -26,8 +26,10 @@ import BottomSheet from '../shared/BottomSheet';
 import { useIsPhone, SPRING, INSTANT, Dots } from '../shared/ui';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
-  Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2,
+  Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2, FileText,
 } from 'lucide-react';
+import { lazyRetry } from '../../lib/lazyWithRetry';
+const StaffKitEditor = React.lazy(lazyRetry(() => import('./StaffKitEditor')));
 import type { Profile } from '../../types';
 import { getRoster, setSignalStage, UPLOAD_FREQUENCY_LABEL, type RosterEntry } from '../../lib/db';
 import { toast } from '../shared/Toaster';
@@ -558,7 +560,7 @@ export default function Roster({ user }: Props) {
         </div>
       )}
 
-      {open && <Detail entry={open} staffId={user.id} onClose={() => setOpen(null)} onRemoved={() => { setOpen(null); void load(); }} />}
+      {open && <Detail entry={open} staffId={user.id} canEditKit={user.role === 'owner' || user.role === 'admin'} onClose={() => setOpen(null)} onRemoved={() => { setOpen(null); void load(); }} onKitSaved={() => void load()} />}
     </div>
   );
 }
@@ -599,8 +601,9 @@ function Val({ v }: { v?: string | number | null }) {
 }
 
 /** Everything about one creator, without leaving the roster. */
-function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry; staffId: string; onClose: () => void; onRemoved: () => void }) {
+function Detail({ entry: c, staffId, canEditKit, onClose, onRemoved, onKitSaved }: { entry: RosterEntry; staffId: string; canEditKit?: boolean; onClose: () => void; onRemoved: () => void; onKitSaved?: () => void }) {
   const [removing, setRemoving] = useState(false);
+  const [editingKit, setEditingKit] = useState(false);
   const phone = useIsPhone();
   const reduce = useReducedMotion();
   useEffect(() => {
@@ -642,6 +645,21 @@ function Detail({ entry: c, staffId, onClose, onRemoved }: { entry: RosterEntry;
             context={{ category: c.niche, categories: (c.niches ?? []).join(', '), instagram_followers: c.instagram_followers, tiktok_followers: c.tiktok_followers,
                        youtube_subscribers: c.youtube_subscribers, campaigns_total: c.total_campaigns, campaigns_live: c.live_campaigns, rate_card: c.rate_card }} />
         </div>
+
+        {/* For creators who find the kit setup hard: the team fills it in,
+            by hand or from the creator's own media kit PDF. */}
+        {canEditKit && (
+          <button type="button" onClick={() => setEditingKit(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: `0 ${S[4]}px`, marginBottom: S[4], borderRadius: R.pill,
+                     border: `1px solid ${F.lineHi}`, background: 'transparent', color: F.text, fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <FileText size={15} aria-hidden /> {t('Edit media kit')}
+          </button>
+        )}
+        {editingKit && (
+          <React.Suspense fallback={null}>
+            <StaffKitEditor creatorId={c.id} onClose={() => { setEditingKit(false); onKitSaved?.(); }} />
+          </React.Suspense>
+        )}
 
         {socials.length > 0 && (
           <div style={{ display: 'flex', gap: S[2], flexWrap: 'wrap', marginBottom: S[5] }}>

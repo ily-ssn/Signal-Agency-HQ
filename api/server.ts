@@ -9,6 +9,7 @@ import { complete as aiComplete, chainStatus } from './_lib/ai-providers.js';
 import { draftBrief, draftMatchRationale, consolidateFeedback } from './_lib/ai-tasks.js';
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './_lib/creator-ai.js';
 import { runStaffTask } from './_lib/staff-ai.js';
+import { extractMediaKit } from './_lib/kit-import.js';
 import { getNews } from './_lib/news.js';
 import { dispatchPushes } from './_lib/push.js';
 import { applySync, type SyncRow } from './_lib/airtable-sync.js';
@@ -66,7 +67,10 @@ app.set('trust proxy', 1);
 // keeps the tight limit. (The client downsizes images before sending.)
 const jsonSmall = express.json({ limit: '64kb' });
 const jsonImage = express.json({ limit: '3mb' });
-app.use((req, res, next) => (req.path === '/api/ai/vision' ? jsonImage : jsonSmall)(req, res, next));
+// A media kit PDF arrives as its text plus up to three downsized page images
+// (~1–2 MB). Kept under Vercel's 4.5 MB request cap.
+const jsonDocument = express.json({ limit: '4mb' });
+app.use((req, res, next) => (req.path === '/api/ai/kit-import' ? jsonDocument : req.path === '/api/ai/vision' ? jsonImage : jsonSmall)(req, res, next));
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGIN || 'http://localhost:5173,http://localhost:3000')
@@ -587,6 +591,23 @@ app.post('/api/ai/vision', aiLimiter, verifyAuth, approvedMember, aiAccountLimit
   } catch (err) {
     console.error('[ai/vision]', (err as Error).message);
     return res.json({ ok: false, error: 'Couldn’t read that screenshot right now — type the figures in instead.' });
+  }
+});
+
+// ── Reading a creator's own media kit (staff only) ───────────────────────────
+// Text and page images from a PDF the team uploads. Read and discarded: the
+// PDF is never stored, and nothing is saved until staff review and apply it.
+app.post('/api/ai/kit-import', aiLimiter, verifyAuth, staffOnly, aiAccountLimiter, async (req, res) => {
+  const { text, pages } = req.body ?? {};
+  const imgs = Array.isArray(pages) ? pages.slice(0, 3).filter((p: unknown): p is { mime: string; base64: string } =>
+    !!p && typeof p === 'object' && ['image/jpeg', 'image/png'].includes((p as { mime: string }).mime) && typeof (p as { base64: string }).base64 === 'string'
+    && (p as { base64: string }).base64.length < 1_800_000) : [];
+  if (typeof text !== 'string' && !imgs.length) return res.status(400).json({ ok: false, error: 'Send the kit’s text or pages.' });
+  try {
+    return res.json(await extractMediaKit(typeof text === 'string' ? text : '', imgs.map(p => ({ mime: p.mime as 'image/jpeg' | 'image/png', base64: p.base64 }))));
+  } catch (err) {
+    console.error('[ai/kit-import]', (err as Error).message);
+    return res.json({ ok: false, error: 'Couldn’t read that kit right now — try again in a moment, or fill it in by hand.' });
   }
 });
 

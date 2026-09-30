@@ -273,6 +273,8 @@ export async function complete(opts: {
   maxTokens?: number;
   /** Images for the last user message. Only vision-capable providers are tried. */
   images?: AIImage[];
+  /** Per-attempt limit; defaults to 20s. Reading a whole document needs longer. */
+  timeoutMs?: number;
 }): Promise<CompletionResult> {
   const chain = buildChain().filter(p => !opts.images?.length || p.vision);
   if (chain.length === 0) {
@@ -288,7 +290,7 @@ export async function complete(opts: {
   for (const provider of order) {
     attempted.push(provider.name);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? ATTEMPT_TIMEOUT_MS);
     try {
       const text = await provider.complete({
         system: opts.system,
