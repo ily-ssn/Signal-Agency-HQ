@@ -43,7 +43,7 @@ BEGIN
       ('keishachibata2@gmail.com',        'owner',  'Keisha Chibata'),
       -- Google sign-in works for any of these the moment the row exists:
       -- the portal checks the PROFILE's role, not how they signed in.
-      ('eirine@withsignal.agency',        'admin',  'Eirine')
+      ('jamie@withsignal.agency',        'admin',  'Jamie')
     ) AS t(email, role, full_name)
   LOOP
     SELECT id INTO v_id FROM auth.users WHERE lower(email) = lower(r.email);

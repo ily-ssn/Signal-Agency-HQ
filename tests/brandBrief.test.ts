@@ -61,7 +61,7 @@ describe('/api/brand-brief', () => {
     expect(r.status).toBe(200);
     await new Promise(r => setTimeout(r, 20)); // the brand's copy is sent after the reply
     expect(sent).toHaveLength(2);
-    expect(sent[0].to).toEqual(['eirine@withsignal.agency']);
+    expect(sent[0].to).toEqual(['jamie@withsignal.agency']);
     expect(sent[0].replyTo).toBe('sam@brand.example');
     expect(sent[0].subject).toBe('Brand brief — Fixture Co');
     expect(sent[0].html).toContain('Finding creators');

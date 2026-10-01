@@ -24,14 +24,14 @@ export const SHAYNE: SignalContact = {
   role: tk('Founder'),
 };
 
-export const EIRINE: SignalContact = {
-  name: 'Eirine',
-  email: 'eirine@withsignal.agency',
+export const JAMIE: SignalContact = {
+  name: 'Jamie',
+  email: 'jamie@withsignal.agency',
   role: tk('Partnerships'),
 };
 
 /** Everyone a creator or a brand may reasonably write to. */
-export const SIGNAL_CONTACTS: SignalContact[] = [SHAYNE, EIRINE];
+export const SIGNAL_CONTACTS: SignalContact[] = [SHAYNE, JAMIE];
 
 /** The address used as a from/reply-to and printed on documents. */
 export const SIGNAL_EMAIL = SHAYNE.email;

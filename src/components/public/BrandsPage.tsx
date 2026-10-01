@@ -18,7 +18,7 @@ import {
   BRAND_BOOKING,
 } from './PublicChrome';
 import { motionVariants, rise, riseSmall, stagger, inView } from './motion';
-import { EIRINE } from '../../lib/contacts';
+import { JAMIE } from '../../lib/contacts';
 import { t, tk } from '../../lib/i18n';
 
 // ── Why Signal: the usual list vs the work ─────────────────────────────────
@@ -340,7 +340,7 @@ function BriefForm() {
   };
   const toggle = (n: string) => setNeeds(prev => prev.includes(n) ? prev.filter(x => x !== n) : [...prev, n]);
 
-  const mailto = `mailto:${EIRINE.email}?subject=${encodeURIComponent(`Brand brief — ${f.company || 'new enquiry'}`)}&body=${encodeURIComponent(
+  const mailto = `mailto:${JAMIE.email}?subject=${encodeURIComponent(`Brand brief — ${f.company || 'new enquiry'}`)}&body=${encodeURIComponent(
     `${f.message}\n\n${f.name}\n${f.company}${f.website ? `\n${f.website}` : ''}`)}`;
 
   async function submit(e: FormEvent) {
@@ -470,7 +470,7 @@ function BriefForm() {
           {status === 'failed' && (
             <p className="pub-form-alert" role="alert">
               {t('That didn’t send — nothing you typed has been lost. Try again, or')}{' '}
-              <a href={mailto}>{t('email it to {email}', { email: EIRINE.email })}</a>{' '}{t('instead.')}
+              <a href={mailto}>{t('email it to {email}', { email: JAMIE.email })}</a>{' '}{t('instead.')}
             </p>
           )}
           {errors.form && <p className="pub-form-alert" role="alert">{errors.form}</p>}
@@ -518,7 +518,7 @@ function BriefSpread() {
               <a href={BRAND_BOOKING} className="pub-textlink">
                 {t('Prefer to talk it through? Book a call')}{' '}<ArrowRight aria-hidden="true" style={{ width: 14, height: 14 }} />
               </a>
-              <a href={`mailto:${EIRINE.email}`} className="pub-textlink">{t('Or email {email}', { email: EIRINE.email })}</a>
+              <a href={`mailto:${JAMIE.email}`} className="pub-textlink">{t('Or email {email}', { email: JAMIE.email })}</a>
             </motion.div>
           </motion.div>
           <BriefForm />
