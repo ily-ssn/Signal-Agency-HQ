@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SHAYNE, EIRINE, SIGNAL_CONTACTS, SIGNAL_EMAIL, supportMailto } from './contacts';
+import { SHAYNE, JAMIE, SIGNAL_CONTACTS, SIGNAL_EMAIL, supportMailto } from './contacts';
 
 describe('who to contact', () => {
   it('is a real address, not the one that did not exist', () => {
@@ -13,13 +13,13 @@ describe('who to contact', () => {
 
   it('offers a second person, so support is not one inbox', () => {
     expect(SIGNAL_CONTACTS).toHaveLength(2);
-    expect(SIGNAL_CONTACTS.map(c => c.email)).toContain(EIRINE.email);
+    expect(SIGNAL_CONTACTS.map(c => c.email)).toContain(JAMIE.email);
     expect(SIGNAL_EMAIL).toBe(SHAYNE.email);
   });
 });
 
 describe('the support mailto', () => {
-  const link = supportMailto(EIRINE, {
+  const link = supportMailto(JAMIE, {
     message: 'Cannot read properties of undefined',
     stack: 'at Foo (bar.js:1)',
     url: 'https://withsignal.agency/dashboard',
@@ -28,12 +28,12 @@ describe('the support mailto', () => {
   });
 
   it('opens an email to the person who was clicked', () => {
-    expect(link.startsWith(`mailto:${EIRINE.email}?`)).toBe(true);
+    expect(link.startsWith(`mailto:${JAMIE.email}?`)).toBe(true);
   });
 
   it('writes the email, so a stuck person does not have to', () => {
     const body = decodeURIComponent(new URL(link).searchParams.get('body') ?? '');
-    expect(body).toContain('Hi Eirine');
+    expect(body).toContain('Hi Jamie');
     expect(body).toContain('Cannot read properties of undefined');
     expect(body).toContain('at Foo (bar.js:1)');
     expect(body).toContain('/dashboard');

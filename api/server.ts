@@ -994,7 +994,7 @@ app.get(['/api/og/kit/:username', '/kit/:username'], async (req, res) => {
  * A brand telling Signal what it needs. Public — brands have no accounts —
  * so it is built to be safe to leave open:
  *
- *   · the RECIPIENT is fixed server-side (BRAND_BRIEF_TO, default Eirine,
+ *   · the RECIPIENT is fixed server-side (BRAND_BRIEF_TO, default Jamie,
  *     who owns brand conversations). The caller's address only ever goes in
  *     Reply-To, so this cannot be used to send mail to anyone else;
  *   · every field is validated, length-capped and HTML-escaped;
@@ -1111,7 +1111,7 @@ ${row('Project', project)}${row('Help with', needs.join(', '))}${row('Budget', b
 <p style="margin:20px 0 6px;color:#666">Brief</p>
 <blockquote style="margin:0;padding:12px 16px;border-left:3px solid #cff723;background:#f7f7f5;white-space:pre-wrap">${esc(message)}</blockquote>`;
 
-  const to = (process.env.BRAND_BRIEF_TO || 'eirine@withsignal.agency')
+  const to = (process.env.BRAND_BRIEF_TO || 'jamie@withsignal.agency')
     .split(',').map(s => s.trim()).filter(Boolean);
   const result = await sendEmail({
     to,

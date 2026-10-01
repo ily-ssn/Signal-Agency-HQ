@@ -15,7 +15,7 @@ import { openConsentSettings } from '../../lib/consent';
 import { motionVariants, clipVariants, rise, riseSmall, stagger, inView } from './motion';
 import EditorialImage, { type EditorialAsset } from './EditorialImage';
 import { LEGAL_EMAIL } from './legalContent';
-import { EIRINE } from '../../lib/contacts';
+import { JAMIE } from '../../lib/contacts';
 import { APP_ROOT, LOGIN_ROUTE } from '../../lib/routes';
 import { hasStoredSession } from '../../lib/sessionCache';
 import { t, tk } from '../../lib/i18n';
@@ -610,15 +610,15 @@ export function PublicFooter() {
                   {CONTACT_EMAIL}
                 </a>
               </li>
-              {/* Brands write to Eirine. One address for "we want to work
+              {/* Brands write to Jamie. One address for "we want to work
                   with you" and another for everything else beats one inbox
                   that has to be both. */}
               <li>
                 <a
-                  href={`mailto:${EIRINE.email}?subject=${encodeURIComponent('Working with Signal')}`}
+                  href={`mailto:${JAMIE.email}?subject=${encodeURIComponent('Working with Signal')}`}
                   style={footerLink}
                 >
-                  {t('Contact sales — {email}', { email: EIRINE.email })}
+                  {t('Contact sales — {email}', { email: JAMIE.email })}
                 </a>
               </li>
             </ul>
