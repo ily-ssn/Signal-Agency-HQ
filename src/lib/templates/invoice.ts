@@ -274,8 +274,8 @@ export function renderInvoiceHtml(inv: InvoiceModel, opts: { logoUrl?: string } 
         </tr>
         ${adjustmentRow}
         <tr>
-          <td style="padding:12px 0 0;border-top:3px solid #cff723;font-size:15px;font-weight:800;">Total due</td>
-          <td style="padding:12px 0 0;border-top:3px solid #cff723;text-align:right;white-space:nowrap;font-size:17px;font-weight:800;">${formatPence(t.totalPence)}</td>
+          <td style="padding:12px 0 0;border-top:3px solid #2dd4bf;font-size:15px;font-weight:800;">Total due</td>
+          <td style="padding:12px 0 0;border-top:3px solid #2dd4bf;text-align:right;white-space:nowrap;font-size:17px;font-weight:800;">${formatPence(t.totalPence)}</td>
         </tr>
       </table>
     </td></tr>

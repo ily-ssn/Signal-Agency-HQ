@@ -13,64 +13,55 @@
 /* ═══════════════════════════════════════════════════════════════
    Signal — product design tokens
 
-   ONE system, shared with the public site. The app used to run on its own
-   indigo-on-blue-black palette while the site ran on ink/paper/acid, which
-   made them read as two different products bolted together. The values
-   below are the site's, so a token change in either place means the same
-   thing in both.
+   Black backgrounds with neutral slate cards, off-white
+   and restrained turquoise accents.
 
    The names are deliberately unchanged (--accent, --bg-surface, …). There
    are ~460 var(--accent) references across 45 files; renaming would have
    meant touching all of them to achieve what redefining achieves for free.
 
-   DIRECTION MATTERS for the accent. Acid on ink measures ~15.8:1 and ink on
-   acid the same, so it works as a fill with DARK text on it. Light text on
-   acid is ~1.2:1 — unreadable. Anything sitting on an accent fill must use
-   --on-accent, never --text-primary.
+   Turquoise fills use dark --on-accent text. Light mode uses a deeper
+   teal --accent-text for readable labels on paper.
    ═══════════════════════════════════════════════════════════════ */
 :root {
   /* ── Ground ── ink ramp, matching --pub-ink on the site.
      Was #0a0a0f: a blue-black that quietly tinted every neutral above it. */
   --bg-base:     #0a0a0a;
-  --bg-surface:  rgba(255,255,255,0.04);
-  --bg-elevated: rgba(255,255,255,0.07);
-  --border:      rgba(255,255,255,0.08);
-  --border-hi:   rgba(255,255,255,0.14);
+  --bg-surface:  #13181d;
+  --bg-elevated: #1a2128;
+  --border:      #232b35;
+  --border-hi:   #232b35;
 
   /* ── Ink text ── alphas carried over from the site, where they were set
      by measured contrast rather than by eye: secondary ~9.6:1 on the
      ground, faint ~5.9:1. Both clear 4.5:1 at the 10-11px label sizes the
      product actually uses. */
-  --text-primary:   #f7f7f5;
-  --text-secondary: rgba(247,247,245,0.72);
-  --text-faint:     rgba(247,247,245,0.55);
+  --text-primary:   #f3f5f7;
+  --text-secondary: #a6b0bb;
+  --text-faint:     #a6b0bb;
 
   /* ── The one accent ── sampled from the Signal mark.
      Rationed on purpose: primary action, active navigation, focus. When
      everything is the accent, nothing is. */
-  --accent:     #cff723;
-  /* Selected / active surfaces are NEUTRAL: a grey pill with the lime left
-     to the icon or a thin mark. (This used to be a lime tint, and with it on
+  --accent:     #2dd4bf;
+  /* Selected / active surfaces are NEUTRAL: a grey pill with the turquoise left
+     to the icon or a thin mark. (This used to be a turquoise tint, and with it on
      every active tab, chip and pill the accent stopped meaning anything.) */
   --accent-dim: rgba(255,255,255,0.08);
   /* Text/icons sitting ON an accent fill. */
-  --on-accent:  #0a0a0a;
+  --on-accent:  #0d181d;
   /* ── Primary action ── white on ink, ink on paper. The main button on a
-     screen is neutral; lime is kept for signals — unread, progress, the
+     screen is neutral; turquoise is kept for signals — unread, progress, the
      current step, what's new — so that when it appears it means something. */
   --primary:    #f4f4f5;
-  --on-primary: #0a0a0a;
+  --on-primary: #0d181d;
   /* Text on a warning/danger fill (count badges). */
-  --on-status:  #0a0a0a;
-  /* Accent used AS text. On ink the acid itself is 15.8:1, so these are the
-     same value here — but they must stay separate tokens, because on paper
-     acid measures ~1.1:1 and the light theme has to override this one alone. */
+  --on-status:  #0d181d;
+  /* Separate text and fill tokens so light mode can deepen teal labels. */
   --accent-text: var(--accent);
 
-  /* ── Status ── semantic, and deliberately NOT green-yellow: the accent
-     already owns that region, and a success green sitting next to acid
-     reads as a second brand colour rather than a state. Never the only
-     carrier of meaning — every status pairs with a label or an icon. */
+  /* Semantic status colours retain their meaning independently of branding.
+     Every status also pairs with a label or an icon. */
   --success: #3ecf8e;
   --warning: #f5a524;
   /* Lighter than the "correct" brand red (#f04438), because on dark these are
@@ -82,13 +73,13 @@
   /* Surfaces the form and dashboard kits (formKit F, dashKit D) are built
      on. They were hard-coded dark hex in those files, so every page built
      with them ignored light mode. One palette now, defined here only. */
-  --surface-card:  #17171c;
-  --surface-inset: #101014;
-  --surface-hover: #1c1c22;
-  --page:          #0b0b0e;
-  --text-dim:      rgba(244,244,242,0.62);
-  --line:          rgba(255,255,255,0.08);
-  --line-hi:       rgba(255,255,255,0.18);
+  --surface-card:  #13181d;
+  --surface-inset: #161c22;
+  --surface-hover: #1a2128;
+  --page:          #0a0a0a;
+  --text-dim:      #a6b0bb;
+  --line:          #232b35;
+  --line-hi:       #232b35;
 
   /* One stacking scale, lowest to highest. Components used seventeen
      different numbers, and the feedback dialog (70) opened underneath the
@@ -192,8 +183,7 @@ body, #root {
 
 /* Apple-style focus rings */
 :focus-visible {
-  /* --accent-text IS the accent on ink; on paper it is the legible olive,
-     because an acid ring on paper (~1.1:1) is no ring at all. */
+  /* --accent-text deepens to teal on paper to keep focus rings visible. */
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
   border-radius: var(--r-inner);
@@ -244,23 +234,20 @@ button, a, [role="button"] {
    that belonged to the old indigo palette and clashed with the warm paper
    the marketing site and the portal already use. */
 [data-theme="light"] {
-  --bg-base:        #f4f3ef;
+  --bg-base:        #f5f8f7;
   --bg-surface:     #ffffff;
   --bg-elevated:    #ffffff;
   --border:         rgba(10,10,10,0.08);
   --border-hi:      rgba(10,10,10,0.14);
-  --text-primary:   #0a0a0a;
+  --text-primary:   #0d181d;
   --text-secondary: rgba(10,10,10,0.72);
   --text-faint:     rgba(10,10,10,0.6);
 
-  /* The accent stays a FILL here — acid on paper measures ~1.1:1, and the
-     site's own rule is never to set it as a colour on a light spread. Where
-     the accent has to carry emphasis AS TEXT, it drops to the same hue at a
-     legible lightness (~8:1 on paper) rather than reverting to plain ink, so
-     the emphasis survives the theme switch. Status colours darken likewise. */
+  /* Turquoise fills keep dark text. Accent labels use deeper teal to remain
+     readable on paper. Status colours darken for the same reason. */
   --accent-dim: rgba(10,10,10,0.06);
-  --accent-text: #4a5600;
-  --primary:    #0a0a0a;
+  --accent-text: #17616b;
+  --primary:    #0d181d;
   --on-primary: #ffffff;
   --on-status:  #ffffff;
   --success: #12805c;
@@ -270,7 +257,7 @@ button, a, [role="button"] {
   --surface-card:  #ffffff;
   --surface-inset: #f7f6f2;
   --surface-hover: #efeee9;
-  --page:          #f4f3ef;
+  --page:          #f5f8f7;
   --text-dim:      rgba(10,10,10,0.66);
   --line:          rgba(10,10,10,0.09);
   --line-hi:       rgba(10,10,10,0.18);
@@ -295,18 +282,16 @@ button, a, [role="button"] {
   --lt-disabled:     rgba(10,10,10,0.34);
   --lt-danger:       var(--danger);
   --lt-info:         #0369a1;
-  /* Text/washes on an acid fill: ink, never white. */
-  --lt-ink:          #0a0a0a;
+  /* Text/washes on a turquoise fill: ink, never white. */
+  --lt-ink:          #0d181d;
   --lt-scheme:       light;
   --lt-surface:      #ffffff;
   --lt-onaccent-wash: rgba(255,255,255,0.22);
   --lt-focus:        var(--accent-text);
   --lt-accent-line:  rgba(10,10,10,0.14);
   --lt-accent-wash:  rgba(10,10,10,0.03);
-  /* The accent as a small MARK (a dot, a 3px rule) on paper: acid is
-     invisible at that size, so it deepens to a yellow-green that still
-     reads as the accent (~3:1 on white). */
-  --lt-accent-mark:  #7f9c00;
+  /* Small accent marks deepen to teal for contrast on paper. */
+  --lt-accent-mark:  #20828b;
   /* Recharts axis/grid/cursor. */
   --lt-chart-grid:   rgba(10,10,10,0.07);
   --lt-chart-axis:   rgba(10,10,10,0.55);
@@ -316,13 +301,13 @@ button, a, [role="button"] {
 /* Screens designed dark on purpose (the application flow) keep the dark
    palette whatever theme the person last picked in the dashboard. */
 [data-theme="light"] .force-dark {
-  --bg-base: #0a0a0a; --bg-surface: rgba(255,255,255,0.04); --bg-elevated: rgba(255,255,255,0.07);
-  --border: rgba(255,255,255,0.08); --border-hi: rgba(255,255,255,0.14);
-  --text-primary: #f7f7f5; --text-secondary: rgba(247,247,245,0.72); --text-faint: rgba(247,247,245,0.55);
-  --accent-dim: rgba(255,255,255,0.08); --accent-text: #cff723; --primary: #f4f4f5; --on-primary: #0a0a0a; --on-status: #0a0a0a;
+  --bg-base: #0a0a0a; --bg-surface: #13181d; --bg-elevated: #1a2128;
+  --border: #232b35; --border-hi: #232b35;
+  --text-primary: #f3f5f7; --text-secondary: #a6b0bb; --text-faint: #a6b0bb;
+  --accent-dim: rgba(255,255,255,0.08); --accent-text: #2dd4bf; --primary: #f4f4f5; --on-primary: #0d181d; --on-status: #0d181d;
   --success: #3ecf8e; --warning: #f5a524; --danger: #fa7268;
-  --surface-card: #17171c; --surface-inset: #101014; --surface-hover: #1c1c22; --page: #0b0b0e;
-  --text-dim: rgba(244,244,242,0.62); --line: rgba(255,255,255,0.08); --line-hi: rgba(255,255,255,0.18);
+  --surface-card: #13181d; --surface-inset: #161c22; --surface-hover: #1a2128; --page: #0a0a0a;
+  --text-dim: #a6b0bb; --line: #232b35; --line-hi: #232b35;
   /* `initial` makes var(--lt-x, fallback) take the dark fallback again. */
   --lt-scrim: initial; --lt-shadow-pop: initial; --lt-shadow-modal: initial; --lt-shadow-sm: initial;
   --lt-wash: initial; --lt-wash-hi: initial; --lt-track: initial; --lt-line: initial; --lt-line-hi: initial;
@@ -436,7 +421,7 @@ button, a, [role="button"] {
 .accent-bg { background: var(--accent); }
 .accent-text { color: var(--accent-text); }
 .accent-dim { background: var(--accent-dim); }
-.accent-border { border-color: rgba(207,247,35,0.32); }
+.accent-border { border-color: rgba(45,212,191,0.32); }
 
 /* ── XP bar ─────────────────────────────────────────────────── */
 .xp-bar {
@@ -829,7 +814,7 @@ button, a, [role="button"] {
 }
 [data-theme="light"] .bottom-sheet-handle { background: rgba(10,10,10,0.18); }
 [data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(10,10,10,0.22); }
-[data-theme="light"] ::selection { background: rgba(207,247,35,0.55); color: #0a0a0a; }
+[data-theme="light"] ::selection { background: rgba(45,212,191,0.55); color: #0d181d; }
 [data-theme="light"] input[type="date"],
 [data-theme="light"] input[type="time"],
 [data-theme="light"] input[type="datetime-local"],
@@ -882,7 +867,7 @@ html:not([data-theme="light"]) { color-scheme: dark; }
 html[data-theme="light"] { color-scheme: light; }
 /* Solid colours: the theme's surface tokens are translucent, and a
    translucent option background still shows the white list underneath. */
-select option, select optgroup { background-color: #17171c; color: #f4f4f5; }
+select option, select optgroup { background-color: #13181d; color: #f4f4f5; }
 select option:disabled { color: #8a8a93; }
 [data-theme="light"] select option, [data-theme="light"] select optgroup { background-color: #ffffff; color: #111114; }
 [data-theme="light"] select option:disabled { color: #8a8a93; }

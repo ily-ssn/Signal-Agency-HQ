@@ -110,8 +110,8 @@ export function Wordmark({ onDark = true, size = 20 }: { onDark?: boolean; size?
         alt=""
         aria-hidden="true"
         width={512}
-        height={217}
-        style={{ width: size * 1.75, height: 'auto', display: 'block' }}
+        height={512}
+        style={{ width: size * 1.4, height: 'auto', display: 'block' }}
       />
       <span
         className="pub-display"

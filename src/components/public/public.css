@@ -6,41 +6,38 @@
    (see src/index.css). The public site is deliberately monochrome:
    editorial, fashion-influenced, brand-first.
 
-   The one accent is --pub-signal, the lime taken from the Signal mark.
+   The one accent is --pub-signal, the turquoise taken from the Signal mark.
    It is rationed on purpose: the primary CTA on ink spreads, and the
    Login / Portal underline. Everything else is monochrome, which is the
-   only reason the lime lands as hard as it does.
+   only reason the turquoise lands as hard as it does.
    ═══════════════════════════════════════════════════════════════════════ */
 
 .signal-public {
   /* Ink (dark spreads) */
   --pub-ink: #0a0a0a;
-  --pub-ink-soft: #141414;
-  --pub-ink-line: rgba(255, 255, 255, 0.14);
-  --pub-ink-line-soft: rgba(255, 255, 255, 0.08);
-  --pub-on-ink: #f7f7f5;
+  --pub-ink-soft: #13181d;
+  --pub-ink-line: #232b35;
+  --pub-ink-line-soft: #232b35;
+  --pub-on-ink: #f3f5f7;
   /* Alpha values are set by measured contrast against the spread behind them,
      not by eye: mute lands ~9.6:1 and faint ~5.9:1 on --pub-ink. Kickers and
      preview captions are 10-11px, so every step here has to clear 4.5:1. */
-  --pub-on-ink-mute: rgba(247, 247, 245, 0.72);
-  --pub-on-ink-faint: rgba(247, 247, 245, 0.55);
+  --pub-on-ink-mute: #a6b0bb;
+  --pub-on-ink-faint: #7b8794;
 
   /* Paper (light spreads) */
-  --pub-paper: #f4f3ef;
+  --pub-paper: #f5f8f7;
   --pub-paper-soft: #eae8e2;
   --pub-paper-line: rgba(10, 10, 10, 0.14);
   --pub-paper-line-soft: rgba(10, 10, 10, 0.08);
-  --pub-on-paper: #0a0a0a;
+  --pub-on-paper: #0d181d;
   /* Same measurement against --pub-paper: mute ~7.9:1, faint ~5.1:1. */
   --pub-on-paper-mute: rgba(10, 10, 10, 0.72);
   --pub-on-paper-faint: rgba(10, 10, 10, 0.6);
 
-  /* The single accent — sampled from the Signal mark.
-     DIRECTION MATTERS: lime on ink measures ~15.8:1 and ink on lime the
-     same, so it works as a fill with dark text on it. As TEXT on paper it
-     is ~1.1:1 — unreadable. Never set this as a colour on a light spread. */
-  --pub-signal: #cff723;
-  --pub-signal-dim: #b6dd1e;
+  /* Turquoise accent fills require dark text; use deep teal for text on paper. */
+  --pub-signal: #2dd4bf;
+  --pub-signal-dim: #00c5d1;
 
   /* Editorial rhythm: spacious scale (density dial 3/10) */
   --pub-gutter: 24px;
@@ -178,8 +175,8 @@
 }
 
 /* Solid — the primary action on a dark spread. The loudest moment on the
-   page, and the only place lime fills a large area. Dark text on lime is
-   the same ~15.8:1 as white on ink, so nothing is traded for the colour. */
+   page, and the only place turquoise fills a large area. Dark ink on turquoise
+   keeps the label readable. */
 .signal-public .pub-btn-solid {
   background: var(--pub-signal);
   color: var(--pub-ink);
@@ -190,8 +187,8 @@
 }
 
 /* Plain solid — white fill, no accent. Used for the nav CTA, which is
-   persistent: a lime button pinned to every scroll position competes with
-   the one in the hero and spends the accent continuously. One lime fill
+   persistent: a turquoise button pinned to every scroll position competes with
+   the one in the hero and spends the accent continuously. One turquoise fill
    per screen is the whole discipline. */
 .signal-public .pub-btn-solid-plain {
   background: var(--pub-on-ink);
@@ -865,7 +862,7 @@
   letter-spacing: -0.03em;
   /* Just above the background. Any more and it competes with the copy it
      is supposed to sit behind. */
-  color: rgba(247, 247, 245, 0.045);
+  color: rgba(245,248,247, 0.045);
   /* Pulled left so the word is cut by BOTH edges, not parked centred. */
   margin-left: -4vw;
 }
@@ -1074,7 +1071,7 @@
 
    Same tokens, same hairlines, same square-ish corners as the spreads
    above. New pieces only where the story needs them; everything else is
-   the existing system. One lime fill per screen still holds.
+   the existing system. One turquoise fill per screen still holds.
    ═══════════════════════════════════════════════════════════════════════ */
 
 .signal-public {

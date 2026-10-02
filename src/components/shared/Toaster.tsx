@@ -25,7 +25,7 @@ export function toast(text: string, tone: Tone = 'ok', action?: ToastMsg['action
 }
 
 const ICON = { ok: Check, error: AlertCircle, info: Bell } as const;
-const COLOUR = { ok: '#3ecf8e', error: '#f0685e', info: '#cff723' } as const;
+const COLOUR = { ok: '#3ecf8e', error: '#f0685e', info: '#2dd4bf' } as const;
 
 /**
  * The success tick draws itself: a stroke traced in ~300ms, the way a hand
@@ -81,7 +81,7 @@ export default function Toaster() {
             <span style={{ minWidth: 0 }}>{msg.text}</span>
             {msg.action && (
               <button onClick={() => { msg.action!.run(); setMsg(null); }}
-                style={{ marginLeft: 4, background: 'none', border: 'none', padding: '4px 2px', color: '#cff723', fontWeight: 700,
+                style={{ marginLeft: 4, background: 'none', border: 'none', padding: '4px 2px', color: '#2dd4bf', fontWeight: 700,
                          fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                 {msg.action.label}
               </button>

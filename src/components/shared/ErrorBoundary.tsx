@@ -43,7 +43,7 @@ const C = {
   page: '#0b0b0e', surface: '#17171c', raised: '#101014',
   line: 'rgba(255,255,255,0.08)', text: '#f4f4f2',
   dim: 'rgba(244,244,242,0.62)', faint: 'rgba(244,244,242,0.38)',
-  accent: '#cff723', onAccent: '#14140a',
+  accent: '#2dd4bf', onAccent: '#14140a',
 };
 
 export default class ErrorBoundary extends React.Component<Props, State> {

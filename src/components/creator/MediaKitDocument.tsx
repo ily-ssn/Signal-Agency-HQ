@@ -57,7 +57,7 @@ const PAGE = { w: 210, h: 297 };
 // an italic serif for headings. The sheet is paper; the stats sit on ink.
 const PAPER = '#f3f0ea';
 const INK = '#121212';
-const DEFAULT_LIME = '#cff723';
+const DEFAULT_LIME = '#2dd4bf';
 const MUTED = 'rgba(18,18,18,0.66)';
 const FAINT = 'rgba(18,18,18,0.46)';
 const RULE = 'rgba(18,18,18,0.14)';

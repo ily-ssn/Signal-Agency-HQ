@@ -185,7 +185,7 @@ function Reconnecting({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: 
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
           <button type="button" onClick={onRetry}
-            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent, #cff723)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
+            style={{ minHeight: 44, padding: '0 20px', borderRadius: 'var(--r-pill)', border: 'none', background: 'var(--accent, #2dd4bf)', color: 'var(--on-accent, #0b0b0d)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>
             {t('Try now')}
           </button>
           <button type="button" onClick={onSignOut}
@@ -726,14 +726,14 @@ function LoadingSpinner() {
       role="status" aria-label={t('Loading')}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img src="/brand/generated/signal-mark.webp" alt="" aria-hidden width={512} height={217} style={{ width: 44, height: 'auto', display: 'block' }} />
+          <img src="/brand/generated/signal-mark.webp" alt="" aria-hidden width={512} height={512} style={{ width: 44, height: 'auto', display: 'block' }} />
           <span className="syne font-black" style={{ fontSize: 20, color: 'var(--text-primary, #f7f7f5)', letterSpacing: '-0.02em' }}>Signal</span>
         </div>
         <div style={{ width: 96, height: 3, borderRadius: 'var(--r-pill)', background: 'var(--border, rgba(255,255,255,0.08))', overflow: 'hidden', position: 'relative' }}>
           <motion.div
             animate={{ x: ['-100%', '200%'] }}
             transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
-            style={{ position: 'absolute', top: 0, left: 0, width: '50%', height: '100%', background: 'var(--accent, #cff723)', borderRadius: 'var(--r-pill)' }}
+            style={{ position: 'absolute', top: 0, left: 0, width: '50%', height: '100%', background: 'var(--accent, #2dd4bf)', borderRadius: 'var(--r-pill)' }}
           />
         </div>
       </div>

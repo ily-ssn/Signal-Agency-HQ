@@ -28,12 +28,12 @@ const OUT = join(SRC, 'generated');
 // Generate only widths supported by each original photograph.
 const PHOTO_WIDTHS = [480, 640, 960, 1280, 1536];
 
-// Measured from the original with an alpha scan: the lime mark occupies
-// y114-538, the "SIGNAL" wordmark y580-700, "AGENCY" y753-799.
-const MARK_BOX = { left: 418, top: 114, width: 1006, height: 425 };
+// The supplied transparent ribbon is already a square mark. Keep its full
+// canvas and original proportions; no extraction from the retired lockup.
+const MARK_BOX = { left: 0, top: 0, width: 1254, height: 1254 };
 
-const INK = { r: 10, g: 10, b: 10, alpha: 1 }; // --pub-ink
-const SIGNAL = { r: 207, g: 247, b: 35, alpha: 1 }; // --pub-signal
+const INK = { r: 13, g: 24, b: 29, alpha: 1 }; // --pub-ink
+const SIGNAL = { r: 45, g: 212, b: 191, alpha: 1 }; // --pub-signal
 // The outer ground of the invitation email — see lib/emailTemplate.ts.
 const EMAIL_PAPER = { r: 233, g: 232, b: 227, alpha: 1 }; // #e9e8e3
 
@@ -111,8 +111,7 @@ async function buildLogo() {
   await sharp(src).trim({ threshold: 10 }).resize({ width: 900 }).png().toFile(join(OUT, 'signal-lockup.png'));
   await sharp(src).trim({ threshold: 10 }).resize({ width: 900 }).webp({ quality: 92 }).toFile(join(OUT, 'signal-lockup.webp'));
 
-  // Square icons. The mark is 2.4:1, so it is centred on ink with generous
-  // padding rather than stretched — a squashed logo is worse than a small one.
+  // Square icons: preserve the ribbon's proportions and safe padding.
   const icon = async (size, inset) => {
     const markW = Math.round(size * inset);
     const mark = await sharp(src)
@@ -153,7 +152,7 @@ async function buildLogo() {
  * THE MARK ALONE, not the full lockup. The lockup's "SIGNAL" wordmark is
  * white, and the email's ground is #e9e8e3 — white on near-white is an
  * invisible logo. Putting it on a dark chip fixes the contrast but leaves a
- * black rectangle floating on cream. The mark is lime, reads on paper by
+ * black rectangle floating on cream. The mark is turquoise, reads on paper by
  * itself, and the email already says SIGNAL in live text in the band
  * directly below it — which is the part that still renders when a client
  * blocks images, as most do by default.
@@ -227,6 +226,15 @@ async function buildSocialCard() {
 }
 
 async function main() {
+  // Branding-only builds preserve all existing photographs and their manifest.
+  if (process.argv.includes('--logo-only')) {
+    await mkdir(OUT, { recursive: true });
+    await buildLogo();
+    await buildEmailLogo();
+    await buildSocialCard();
+    console.log('Updated logo, app icons, email logo and social card.');
+    return;
+  }
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
 

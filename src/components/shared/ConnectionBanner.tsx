@@ -90,7 +90,7 @@ export default function ConnectionBanner() {
             </span>
             {state === 'degraded' && (
               <button onClick={() => void check()}
-                style={{ background: 'none', border: 'none', color: '#cff723', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap' }}>
+                style={{ background: 'none', border: 'none', color: '#2dd4bf', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, whiteSpace: 'nowrap' }}>
                 {t('Retry')}
               </button>
             )}

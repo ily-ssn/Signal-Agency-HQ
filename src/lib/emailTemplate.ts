@@ -20,14 +20,14 @@
  *     would be invisible on that ground, and the band directly below already
  *     says SIGNAL in live text — which is the part that still renders when a
  *     client blocks images, as most do by default.
- *   - The accent was #d8ff00; Signal's is #cff723 everywhere else.
+ *   - The accent was #d8ff00; Signal's is #2dd4bf everywhere else.
  *   - The copyright year was hardcoded to 2026.
  *
  * The postal address was removed at the owner's instruction. The phone number
  * stays.
  */
 
-export const SIGNAL_ACID = '#cff723';
+export const SIGNAL_ACID = '#2dd4bf';
 export const SIGNAL_INK = '#0a0a0a';
 export const SIGNAL_PAPER = '#f4f3ef';
 export const SIGNAL_OUTER = '#e9e8e3';

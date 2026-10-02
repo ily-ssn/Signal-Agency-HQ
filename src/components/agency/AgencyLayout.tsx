@@ -527,7 +527,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               alt=""
               aria-hidden
               width={512}
-              height={217}
+              height={512}
               style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
             />
             {!collapsed && (

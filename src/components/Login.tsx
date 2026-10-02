@@ -251,7 +251,7 @@ function LoginForm({
 
         {notice && (
           <div className="portal-error" role="status" aria-live="polite"
-            style={{ background: 'rgba(207,247,35,0.10)', borderColor: 'var(--accent)', color: 'var(--pub-on-ink)' }}>
+            style={{ background: 'rgba(45,212,191,0.10)', borderColor: 'var(--accent)', color: 'var(--pub-on-ink)' }}>
             {notice}
           </div>
         )}
@@ -611,7 +611,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
                 alt=""
                 aria-hidden="true"
                 width={512}
-                height={217}
+                height={512}
                 style={{ width: 34, height: 'auto', display: 'block' }}
               />
               <span

@@ -9,14 +9,14 @@ const SB = 'https://abc.supabase.co';
 const IMG = `${SB}/storage/v1/object/public/avatars/u1/post-1.jpg`;
 
 describe('kitAccent', () => {
-  it('accepts only palette ids, defaulting to Signal lime', () => {
+  it('accepts only palette ids, defaulting to Signal turquoise', () => {
     expect(kitAccent('blush').hex).toBe('#f6b9c9');
     expect(kitAccent('#ff0000').id).toBe('lime');
     expect(kitAccent(undefined).id).toBe('lime');
   });
   it('the original seven swatches keep their ids and colours', () => {
     expect(KIT_ACCENTS.slice(0, 7).map(a => `${a.id}:${a.hex}`)).toEqual([
-      'lime:#cff723', 'blush:#f6b9c9', 'peach:#ffb88c', 'butter:#ffe27a', 'mint:#9eefc5', 'sky:#a3d5ff', 'lilac:#cdbbff',
+      'lime:#2dd4bf', 'blush:#f6b9c9', 'peach:#ffb88c', 'butter:#ffe27a', 'mint:#9eefc5', 'sky:#a3d5ff', 'lilac:#cdbbff',
     ]);
   });
   it('every swatch gets text on it that reads (≥ 4.5:1)', () => {
@@ -80,7 +80,7 @@ describe('readKitLook (sanitising stored JSON)', () => {
     };
     expect(readKitLook(hostile, SB)).toEqual(DEFAULT_LOOK);
     // Not just the wrong value: the wrong type, or a colour-ish string with extra.
-    expect(readKitLook({ accent: '#cff723 !important' }, SB).accent).toBe('lime');
+    expect(readKitLook({ accent: '#2dd4bf !important' }, SB).accent).toBe('lime');
     expect(readKitLook({ accent: 'rgb(0,0,0)' }, SB).accent).toBe('lime');
     expect(readKitLook({ accent: 123456 }, SB).accent).toBe('lime');
     expect(readKitLook({ accent: '#'.padEnd(10_000, 'f') }, SB).accent).toBe('lime');
@@ -110,9 +110,9 @@ describe('kitVars (the colours the page gets)', () => {
     expect(v).toMatchObject({
       '--sk-paper': '#f3f0ea', '--sk-card': '#fbfaf7', '--sk-ink': '#121212', '--sk-ink-2': '#2a2a28',
       '--sk-mute': 'rgba(18, 18, 18, 0.62)', '--sk-faint': 'rgba(18, 18, 18, 0.44)', '--sk-line': 'rgba(18, 18, 18, 0.12)',
-      '--sk-lime': '#cff723', '--sk-on-lime': '#121212', '--sk-lime-ink': '#3f4a00', '--sk-on-ink': '#f3f0ea',
+      '--sk-lime': '#2dd4bf', '--sk-on-lime': '#121212', '--sk-lime-ink': '#17616b', '--sk-on-ink': '#f3f0ea',
       '--sk-band': '#121212', '--sk-on-band': '#f3f0ea', '--sk-on-band-mute': 'rgba(243, 240, 234, 0.6)',
-      '--sk-band-line': 'rgba(243, 240, 234, 0.14)', '--sk-lime-on-band': '#cff723', '--sk-cta-ring': 'none',
+      '--sk-band-line': 'rgba(243, 240, 234, 0.14)', '--sk-lime-on-band': '#2dd4bf', '--sk-cta-ring': 'none',
     });
     expect(kitTypeVars(DEFAULT_LOOK)).toMatchObject({
       '--sk-body': "'Montserrat', system-ui, sans-serif", '--sk-dw': '900', '--sk-dw2': '800', '--sk-hw': '800',
@@ -153,7 +153,7 @@ describe('kitVars (the colours the page gets)', () => {
   it('every value is a plain colour, never a stored string', () => {
     const v = kitVars({ ...DEFAULT_LOOK, accent: 'red; x:url(y)', band: '</style>' } as never);
     for (const val of Object.values(v)) expect(val).toMatch(/^(#[0-9a-f]{6}|rgba\(\d+, \d+, \d+, [\d.]+\)|none|inset 0 0 0 2px #[0-9a-f]{6})$/);
-    expect(v['--sk-lime']).toBe('#cff723');
+    expect(v['--sk-lime']).toBe('#2dd4bf');
   });
 });
 
@@ -172,7 +172,7 @@ describe('fonts', () => {
 describe('kitPrintLook', () => {
   it('is Signal’s sheet by default and always printed on paper', () => {
     const p = kitPrintLook(DEFAULT_LOOK);
-    expect(p).toMatchObject({ accent: '#cff723', onAccent: '#121212', band: '#121212', onBand: '#f3f0ea', dw: 900, round: 1, fontHref: null });
+    expect(p).toMatchObject({ accent: '#2dd4bf', onAccent: '#121212', band: '#121212', onBand: '#f3f0ea', dw: 900, round: 1, fontHref: null });
     expect(kitPrintLook({ ...DEFAULT_LOOK, theme: 'ink' }).band).toBe('#121212');
   });
 });

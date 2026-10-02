@@ -32,7 +32,7 @@ export interface KitAccent { id: string; label: string; hex: string }
  * colours, safe because text on them is chosen by contrast.
  */
 export const KIT_ACCENTS: readonly KitAccent[] = [
-  { id: 'lime',       label: 'Signal lime', hex: '#cff723' },
+  { id: 'lime',       label: 'Signal turquoise', hex: '#2dd4bf' },
   { id: 'blush',      label: 'Blush',       hex: '#f6b9c9' },
   { id: 'peach',      label: 'Peach',       hex: '#ffb88c' },
   { id: 'butter',     label: 'Butter',      hex: '#ffe27a' },
@@ -56,7 +56,7 @@ export const KIT_ACCENTS: readonly KitAccent[] = [
 
 export const DEFAULT_ACCENT = KIT_ACCENTS[0];
 
-/** The palette entry for a stored id; anything else falls back to Signal lime. */
+/** The palette entry for a stored id; anything else falls back to Signal turquoise. */
 export function kitAccent(id: unknown): KitAccent {
   return KIT_ACCENTS.find(a => a.id === id) ?? DEFAULT_ACCENT;
 }
@@ -319,8 +319,8 @@ const lumOf = (hex: string) => { const c = rgb(hex).map(v => { const s = v / 255
 
 const INK = '#121212';
 const PAPER = '#f3f0ea';
-const SIGNAL_LIME = '#cff723';
-const SIGNAL_OLIVE = '#3f4a00';
+const SIGNAL_LIME = '#2dd4bf';
+const SIGNAL_OLIVE = '#17616b';
 
 /**
  * Ink or paper, whichever reads better on `bg`; on the few mid-tones where

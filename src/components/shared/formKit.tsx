@@ -106,8 +106,8 @@ export function SignalWordmark({ size = 22 }: { size?: number }) {
         alt=""
         aria-hidden
         width={512}
-        height={217}
-        style={{ width: size * 1.75, height: 'auto', display: 'block' }}
+        height={512}
+        style={{ width: size * 1.4, height: 'auto', display: 'block' }}
       />
       <span className="syne" style={{
         fontSize: size, fontWeight: 800, letterSpacing: '-0.035em', color: F.text,

@@ -137,7 +137,7 @@ const PLATFORMS = [
 type PlatformKey = typeof PLATFORMS[number]['key'];
 
 /** Signal's own accent, for anything that belongs to no platform. */
-const focusRing = ring('rgba(207,247,35,0.85)');
+const focusRing = ring('rgba(45,212,191,0.85)');
 
 /** True when the viewport is wide enough for the two-column arrangement. */
 function useWide(): boolean {

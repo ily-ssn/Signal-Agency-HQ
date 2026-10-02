@@ -17,14 +17,12 @@
  *
  * WHAT IS DELIBERATELY NOT TAKEN: the white canvas. Those are five light SaaS
  * dashboards, and a sixth would be a good imitation of a crowded genre.
- * Signal is ink and lime — it is what the forms a creator just filled in look
+ * Signal is ink and turquoise — it is what the forms a creator just filled in look
  * like, and dark done with this much restraint is rarer than another white
  * dashboard. The craft is the point, not the background colour.
  *
- * CHART COLOUR IS COMPUTED, NOT CHOSEN. One series wears Signal's lime.
- * Anything categorical uses SERIES below, which is the palette that passed
- * the validator on this surface — lightness band, chroma floor, colour-vision
- * separation, contrast — rather than four hexes that looked nice together.
+ * CHART COLOUR IS COMPUTED, NOT CHOSEN. One series wears Signal's turquoise.
+ * Anything categorical uses the separate SERIES palette below.
  *
  * MOTION IS PHYSICS. 120–250ms, ease-out for arrivals, transform and opacity
  * only, and a real reduced-motion path rather than a broken one.
@@ -65,19 +63,8 @@ export const D = {
   bad: F.danger,
 } as const;
 
-/**
- * The categorical palette, validated on this surface.
- *
- *   node scripts/validate_palette.js "#7d9a10,#3987e5,#c98500,#d55181" \
- *        --mode dark --surface "#101014"
- *   → ALL CHECKS PASS
- *
- * Slot 1 is a deep lime rather than the interface accent: #cff723 sits at
- * L 0.92, far outside the band a data mark needs on ink, and a fill that
- * bright flattens everything beside it. The bright lime stays where it
- * belongs — buttons, focus rings, the one hero surface.
- */
-export const SERIES = ['#7d9a10', '#3987e5', '#c98500', '#d55181'] as const;
+/** A restrained teal first series, with blue, amber and rose categories. */
+export const SERIES = ['#169ba7', '#3987e5', '#c98500', '#d55181'] as const;
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
@@ -146,8 +133,8 @@ export function Card({
 }) {
   const reduce = useReducedMotion();
   const clickable = Boolean(onClick) || interactive;
-  // `hero` is marked, not painted: a lime rule down its edge on a normal
-  // card. A solid lime slab made everything around it read as secondary.
+  // `hero` is marked, not painted: a turquoise rule down its edge on a normal
+  // card. A solid turquoise slab made everything around it read as secondary.
   const bg = tone === 'inset' ? D.inset : D.card;
   return (
     <motion.div
@@ -194,7 +181,7 @@ export function Stat({
   const shown = useCountUp(value);
   const grouped = React.useContext(InStatGroup);
   // Inside a StatGroup the figures share one surface; the lead figure is
-  // marked by its colour, not by a lime box of its own.
+  // marked by its colour, not by a turquoise box of its own.
   const hero = tone === 'hero' && !grouped;
   const ink = hero ? D.accentText : D.text;
   const quiet = D.faint;

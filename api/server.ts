@@ -1109,7 +1109,7 @@ ${row('Name', name)}${row('Company', company)}${row('Email', email)}${row('Websi
 ${row('Project', project)}${row('Help with', needs.join(', '))}${row('Budget', budget)}${row('Timeline', timeline)}
 </table>
 <p style="margin:20px 0 6px;color:#666">Brief</p>
-<blockquote style="margin:0;padding:12px 16px;border-left:3px solid #cff723;background:#f7f7f5;white-space:pre-wrap">${esc(message)}</blockquote>`;
+<blockquote style="margin:0;padding:12px 16px;border-left:3px solid #2dd4bf;background:#f7f7f5;white-space:pre-wrap">${esc(message)}</blockquote>`;
 
   const to = (process.env.BRAND_BRIEF_TO || 'jamie@withsignal.agency')
     .split(',').map(s => s.trim()).filter(Boolean);

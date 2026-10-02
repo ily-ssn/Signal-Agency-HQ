@@ -24,7 +24,7 @@ import { t, tk } from '../../lib/i18n';
 
 // Labels that reach t() from lib/kitStyle's lists, marked so the key extractor sees them.
 void [
-  tk('Signal lime'), tk('Blush'), tk('Peach'), tk('Butter'), tk('Mint'), tk('Sky'), tk('Lilac'), tk('Sand'), tk('Coral'), tk('Tomato'),
+  tk('Signal turquoise'), tk('Blush'), tk('Peach'), tk('Butter'), tk('Mint'), tk('Sky'), tk('Lilac'), tk('Sand'), tk('Coral'), tk('Tomato'),
   tk('Rose'), tk('Berry'), tk('Violet'), tk('Cobalt'), tk('Teal'), tk('Forest'), tk('Terracotta'), tk('Chocolate'), tk('Navy'), tk('Noir'),
   tk('Signal ink'), tk('Paper'), tk('Ink'), tk('Tinted'), tk('Rounded'), tk('Soft'), tk('Square'), tk('Side by side'), tk('Centred'),
   tk('Big photo'), tk('Band'), tk('Colour band'), tk('Cards'), tk('Signal'), tk('Poster'), tk('Classic serif'), tk('Editorial'),
@@ -114,7 +114,7 @@ function Swatches({ id, value, onChange, extra }: {
           background: custom ?? 'var(--bg-elevated)', border: custom ? '2px solid var(--text-primary)' : '1px dashed var(--border-hi)',
         }}>
           {custom ? <Check size={15} strokeWidth={3} color={textOn(custom)} aria-hidden /> : <Plus size={15} aria-hidden style={{ color: 'var(--text-faint)' }} />}
-          <input type="color" value={custom ?? '#cff723'} onChange={e => onChange(e.target.value.toLowerCase())}
+          <input type="color" value={custom ?? '#2dd4bf'} onChange={e => onChange(e.target.value.toLowerCase())}
             aria-label={t('Pick your own colour')} style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
         </label>
         <input style={{ ...input, maxWidth: 130, fontFamily: 'ui-monospace, monospace' }} value={draft} placeholder="#1c2b4b" maxLength={7}
@@ -161,7 +161,7 @@ export default function KitLookEditor({ userId, look, onLook, posts, onPosts, pr
 
   const num = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.round(Number(v.replace(/[^0-9.]/g, '')) || 0)));
   const vars = kitVars(look);
-  const accentHex = colourHex(look.accent) ?? '#cff723';
+  const accentHex = colourHex(look.accent) ?? '#2dd4bf';
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>

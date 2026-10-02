@@ -90,7 +90,7 @@ export default function FeedbackDialog({ open, onClose }: { open: boolean; onClo
               {CATEGORIES.map(c => (
                 <button key={c} role="radio" aria-checked={category === c} onClick={() => setCategory(c)}
                   style={{ minHeight: 36, padding: '0 14px', borderRadius: 'var(--r-pill)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-                           border: `1px solid ${category === c ? 'var(--lt-focus, #cff723)' : 'var(--lt-line-hi, rgba(255,255,255,0.12))'}`,
+                           border: `1px solid ${category === c ? 'var(--lt-focus, #2dd4bf)' : 'var(--lt-line-hi, rgba(255,255,255,0.12))'}`,
                            background: category === c ? 'var(--accent-dim)' : 'transparent', color: category === c ? 'var(--lt-text, #f4f4f5)' : 'var(--lt-text-dim, rgba(244,244,245,0.6))' }}>
                   {t(c)}
                 </button>

@@ -18,15 +18,15 @@
   --sk-mute: rgba(18, 18, 18, 0.62);
   --sk-faint: rgba(18, 18, 18, 0.44);
   --sk-line: rgba(18, 18, 18, 0.12);
-  --sk-lime: #cff723;
-  --sk-lime-ink: #3f4a00;
+  --sk-lime: #2dd4bf;
+  --sk-lime-ink: #17616b;
   --sk-on-ink: #f3f0ea;
   --sk-other: rgba(18, 18, 18, 0.3);
   --sk-on-lime: #121212;
   --sk-acc-mute: rgba(18, 18, 18, 0.66);
   --sk-acc-line: rgba(18, 18, 18, 0.18);
-  --sk-lime-on-band: #cff723;
-  --sk-accent-text: #3f4a00;
+  --sk-lime-on-band: #2dd4bf;
+  --sk-accent-text: #17616b;
   /* The band behind the numbers and the closing section. */
   --sk-band: #121212;
   --sk-on-band: #f3f0ea;

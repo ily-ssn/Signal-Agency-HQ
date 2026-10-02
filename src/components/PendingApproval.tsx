@@ -245,8 +245,8 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
           >
             <div style={{
               width: 80, height: 80, borderRadius: '50%',
-              background: 'rgba(207,247,35,0.12)',
-              border: '1px solid rgba(207,247,35,0.25)',
+              background: 'rgba(45,212,191,0.12)',
+              border: '1px solid rgba(45,212,191,0.25)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               <motion.div
@@ -300,7 +300,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
               style={{
                 padding: '14px 16px', borderRadius: 'var(--r-inner)',
                 background: 'var(--surface-card)',
-                border: `1px solid ${expectation?.overdue ? 'var(--border)' : 'rgba(207,247,35,0.2)'}`,
+                border: `1px solid ${expectation?.overdue ? 'var(--border)' : 'rgba(45,212,191,0.2)'}`,
               }}
             >
               {expectation?.overdue ? (
@@ -375,8 +375,8 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12,
                   padding: '12px 16px', borderRadius: 'var(--r-inner)',
-                  background: step.active ? 'rgba(207,247,35,0.08)' : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${step.active ? 'rgba(207,247,35,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                  background: step.active ? 'rgba(45,212,191,0.08)' : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${step.active ? 'rgba(45,212,191,0.2)' : 'rgba(255,255,255,0.06)'}`,
                 }}
               >
                 <span style={{ color: step.done ? 'var(--success)' : step.active ? 'var(--accent-text)' : 'rgba(255,255,255,0.2)', flexShrink: 0 }}>
@@ -460,7 +460,7 @@ export default function PendingApproval({ user, onLogout, onRefresh }: Props) {
               onClick={onRefresh}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                background: 'rgba(207,247,35,0.1)', border: '1px solid rgba(207,247,35,0.25)',
+                background: 'rgba(45,212,191,0.1)', border: '1px solid rgba(45,212,191,0.25)',
                 borderRadius: 'var(--r-inner)', cursor: 'pointer',
                 color: 'var(--accent-text)', fontSize: 13, fontWeight: 600,
                 padding: '8px 18px',

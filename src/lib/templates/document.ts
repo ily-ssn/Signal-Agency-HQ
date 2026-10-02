@@ -240,7 +240,7 @@ export function renderDocumentHtml(
       </td>
     </tr>
   </table>
-  <div style="height:3px;background:#cff723;margin-bottom:28px;"></div>
+  <div style="height:3px;background:#2dd4bf;margin-bottom:28px;"></div>
   ${t.body(v)}
 </div></body></html>`;
 }

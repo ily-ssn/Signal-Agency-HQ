@@ -7,7 +7,7 @@
 .dc {
   --dc-paper: #fbfaf7; --dc-ground: #f3f0ea; --dc-ink: #121212; --dc-ink-2: #2a2a28;
   --dc-mute: rgba(18,18,18,0.6); --dc-faint: rgba(18,18,18,0.42); --dc-line: rgba(18,18,18,0.12);
-  --dc-lime: #cff723; --dc-good: #12805c; --dc-bad: #b42318;
+  --dc-lime: #2dd4bf; --dc-good: #12805c; --dc-bad: #b42318;
   --dc-display: 'Big Shoulders Display', 'Arial Narrow', 'Syne', sans-serif;
   --dc-serif: 'Instrument Serif', Georgia, serif;
   --dc-body: 'Montserrat', system-ui, sans-serif;
@@ -18,7 +18,7 @@
      otherwise kept near-white and lime text on this light ground. */
   --text-primary: #121212; --text-secondary: rgba(18,18,18,0.72); --text-faint: rgba(18,18,18,0.6);
   --text-dim: rgba(18,18,18,0.66);
-  --accent-text: #4a5600; --accent-dim: rgba(207,247,35,0.22);
+  --accent-text: #17616b; --accent-dim: rgba(45,212,191,0.22);
   --border: rgba(18,18,18,0.12); --border-hi: rgba(18,18,18,0.18);
   --bg-base: #fbfaf7; --bg-surface: #ffffff; --bg-elevated: #ffffff;
   --surface-card: #ffffff; --surface-inset: #f3f0ea; --surface-hover: #efeee9;

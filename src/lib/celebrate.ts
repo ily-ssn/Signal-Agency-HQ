@@ -79,7 +79,7 @@ export function setCelebrationAccent(hex: string | null | undefined): void {
   accent = hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
 }
 
-const LIME = '#cff723';
+const LIME = '#2dd4bf';
 const WHITE = '#ffffff';
 
 function prefersReduced(): boolean {
@@ -91,10 +91,10 @@ function pulse(): void {
   el.setAttribute('aria-hidden', 'true');
   el.style.cssText = 'position:fixed;left:50%;top:42%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;'
     + `background:${LIME};color:#0a0a0a;display:grid;place-items:center;z-index:2147483000;pointer-events:none;`
-    + 'box-shadow:0 0 0 0 rgba(207,247,35,0.45);opacity:0;transition:opacity 220ms ease, box-shadow 700ms ease;';
+    + 'box-shadow:0 0 0 0 rgba(45,212,191,0.45);opacity:0;transition:opacity 220ms ease, box-shadow 700ms ease;';
   el.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   document.body.appendChild(el);
-  requestAnimationFrame(() => { el.style.opacity = '1'; el.style.boxShadow = '0 0 0 18px rgba(207,247,35,0)'; });
+  requestAnimationFrame(() => { el.style.opacity = '1'; el.style.boxShadow = '0 0 0 18px rgba(45,212,191,0)'; });
   setTimeout(() => { el.style.opacity = '0'; }, 750);
   setTimeout(() => el.remove(), 1000);
 }

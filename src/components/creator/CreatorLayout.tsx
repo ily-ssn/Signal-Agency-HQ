@@ -424,7 +424,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
               alt=""
               aria-hidden
               width={512}
-              height={217}
+              height={512}
               style={{ width: 34, height: 'auto', display: 'block', flexShrink: 0 }}
             />
             {!collapsed && <span className="syne font-black" style={{ fontSize: 17, color: logoColor, letterSpacing: '-0.02em' }}>Signal</span>}

@@ -21,7 +21,7 @@ import { t } from '../../lib/i18n';
 const C = {
   // var(--lt-x, dark literal): exact on ink, paper values on the light theme.
   inset: 'var(--surface-inset)', line: 'var(--lt-line, rgba(255,255,255,0.07))', lineHi: 'var(--lt-line-hi, rgba(255,255,255,0.14))',
-  text: 'var(--text-primary, #f4f4f5)', dim: 'var(--lt-text-dim, rgba(244,244,245,0.72))', faint: 'var(--lt-text-faint, rgba(244,244,245,0.5))',
+  text: 'var(--text-primary, #f4f4f5)', dim: 'var(--lt-text-dim, rgba(244,244,245,0.72))', faint: 'var(--text-faint)',
   accent: 'var(--accent)', bad: 'var(--lt-danger, #f0685e)',
 };
 
@@ -66,8 +66,8 @@ export function GenderInput({ value, onChange, idPrefix }: { value: string; onCh
       {total > 0 && (
         <div aria-hidden style={{ display: 'flex', height: 6, borderRadius: 'var(--r-pill)', overflow: 'hidden', background: C.line }}>
           <motion.span animate={{ width: `${Math.min(g.women ?? 0, 100)}%` }} style={{ background: C.accent }} />
-          <motion.span animate={{ width: `${Math.min(g.men ?? 0, 100)}%` }} style={{ background: 'rgba(207,247,35,0.45)' }} />
-          <motion.span animate={{ width: `${Math.min(g.other ?? 0, 100)}%` }} style={{ background: 'rgba(207,247,35,0.2)' }} />
+          <motion.span animate={{ width: `${Math.min(g.men ?? 0, 100)}%` }} style={{ background: 'rgba(45,212,191,0.45)' }} />
+          <motion.span animate={{ width: `${Math.min(g.other ?? 0, 100)}%` }} style={{ background: 'rgba(45,212,191,0.2)' }} />
         </div>
       )}
       {error

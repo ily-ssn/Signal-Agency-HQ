@@ -8,11 +8,11 @@
    ═══════════════════════════════════════════════════════════════════════ */
 
 .sg-consent {
-  --c-ink: #0a0a0a;
+  --c-ink: #0d181d;
   --c-line: rgba(255, 255, 255, 0.14);
-  --c-on-ink: #f7f7f5;
-  --c-mute: rgba(247, 247, 245, 0.72);
-  --c-signal: #cff723;
+  --c-on-ink: #f5f8f7;
+  --c-mute: rgba(245,248,247, 0.72);
+  --c-signal: #2dd4bf;
 
   position: fixed;
   z-index: var(--z-banner);
@@ -95,7 +95,7 @@
   color: var(--c-on-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: rgba(247, 247, 245, 0.4);
+  text-decoration-color: rgba(245,248,247, 0.4);
 }
 
 .sg-consent__body a:hover { text-decoration-color: var(--c-on-ink); }
