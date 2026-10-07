@@ -22,6 +22,7 @@ import { ShieldAlert } from 'lucide-react';
 import { identifyUser, resetAnalytics, captureError } from './lib/observability';
 import { lazyRetry } from './lib/lazyWithRetry';
 import { readSessionHint } from './lib/sessionCache';
+import { syncCanonical } from './lib/seo';
 
 // The two dashboards are separate downloads: a creator never fetches the
 // staff side and vice versa, so the first screen arrives much sooner. The
@@ -777,6 +778,8 @@ function isAuthCallback(): boolean {
 export default function App() {
   useLanguage(); // public pages re-render in the new language too
   const path = window.location.pathname;
+  // Each public page names itself as canonical (see lib/seo.ts).
+  useEffect(() => { syncCanonical(path); }, [path]);
 
   // /apply is the front door for a new creator. It is not its own page: a
   // person needs an account before they have an application to fill in, so

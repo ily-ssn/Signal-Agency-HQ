@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The public pages. Keep in step with INDEXABLE in src/lib/seo.ts. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://withsignal.agency/</loc></url>
+  <url><loc>https://withsignal.agency/brands</loc></url>
+  <url><loc>https://withsignal.agency/creators</loc></url>
+  <url><loc>https://withsignal.agency/privacy</loc></url>
+  <url><loc>https://withsignal.agency/terms</loc></url>
+  <url><loc>https://withsignal.agency/cookies</loc></url>
+</urlset>

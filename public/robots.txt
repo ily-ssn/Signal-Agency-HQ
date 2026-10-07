@@ -1,0 +1,7 @@
+# The signed-in app and the API are not for search results.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /api/
+
+Sitemap: https://withsignal.agency/sitemap.xml
