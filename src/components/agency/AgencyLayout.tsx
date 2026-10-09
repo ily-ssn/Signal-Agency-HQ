@@ -549,7 +549,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto" style={{ padding: '0 8px 8px' }} aria-label={t('Management')}>
+        <nav className="flex-1 overflow-y-auto nav-scroll" style={{ padding: '0 8px 8px' }} aria-label={t('Management')}>
           {navGroups.map(({ section, items }, i) => (
             <div key={section || i}>
               {section && !collapsed && (
@@ -747,7 +747,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           style={{
             // Translucent for the backdrop blur, so it cannot be a flat
             // token; ink and paper rather than the old blue-black.
-            background: darkMode ? 'rgba(10,10,10,0.85)' : 'rgba(244,243,239,0.9)',
+            background: darkMode ? 'rgba(10,10,10,0.85)' : 'rgba(245,248,247,0.9)',
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
             borderBottom: '1px solid var(--border)',

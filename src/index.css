@@ -778,11 +778,11 @@ button, a, [role="button"] {
 /* The tab bar and mobile header were ink in both themes, so on paper they
    read as a dark slab with the page showing through. */
 [data-theme="light"] .tab-bar {
-  background: rgba(244,243,239,0.92) !important;
+  background: rgba(245,248,247,0.92) !important;
   border-top-color: rgba(10,10,10,0.08);
 }
 [data-theme="light"] .ios-header {
-  background: rgba(244,243,239,0.86);
+  background: rgba(245,248,247,0.86);
   border-bottom-color: rgba(10,10,10,0.08);
 }
 
@@ -922,4 +922,14 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
    phone, within thumb reach, clear of the home bar. */
 @media (max-width: 767px) {
   .tour-scrim { place-items: end center !important; padding-bottom: calc(12px + var(--safe-bottom)) !important; }
+}
+
+/* Sidebar nav lists scroll when the window is short. A hard edge slices the
+   last visible item in half and hides that more items sit below; a short
+   fade says "keep scrolling", and the bottom padding lets the last item
+   clear the fade once you reach it. */
+.nav-scroll {
+  padding-bottom: 28px !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
 }
