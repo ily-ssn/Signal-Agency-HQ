@@ -22,7 +22,7 @@ import React from 'react';
 import { reportBug } from '../../lib/db';
 import { SIGNAL_CONTACTS, supportMailto } from '../../lib/contacts';
 import { captureError } from '../../lib/observability';
-import { isStaleChunkError, reloadOnceForNewBuild } from '../../lib/lazyWithRetry';
+import { isStaleChunkError, reloadOnceForNewBuild, reloadFresh } from '../../lib/lazyWithRetry';
 import { t } from '../../lib/i18n';
 
 interface Props { children: React.ReactNode; fallback?: React.ReactNode }
@@ -116,7 +116,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           <div>
             <p style={{ fontSize: 18, fontWeight: 800, margin: '0 0 8px', color: 'var(--text-primary)' }}>{t('Signal was just updated')}</p>
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 18px' }}>{t('Reload to get the new version. Nothing you saved is lost.')}</p>
-            <button type="button" onClick={() => window.location.reload()}
+            <button type="button" onClick={() => { void reloadFresh(); }}
               style={{ minHeight: 44, padding: '0 22px', borderRadius: 999, border: 'none', background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 800, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
               {t('Reload')}
             </button>

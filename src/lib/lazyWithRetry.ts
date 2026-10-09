@@ -62,7 +62,7 @@ export function reloadOnceForNewBuild(): boolean {
     // enough that a second deploy an hour later still heals itself.
     if (Date.now() - last < 10_000) return false;
     sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-    window.location.reload();
+    void reloadFresh();
     return true;
   } catch {
     // Private mode can refuse sessionStorage. Without somewhere to record
@@ -98,4 +98,21 @@ export function lazyRetry<T>(load: () => Promise<T>): () => Promise<T> {
       }
     }
   };
+}
+
+/**
+ * Reload with the service worker's caches emptied first.
+ *
+ * A plain reload can be answered from those caches, so a stale or broken
+ * copy of a file survives it. Clearing them makes the reload fetch what the
+ * server has now. The worker itself stays registered (push needs it).
+ */
+export async function reloadFresh(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  } catch { /* nothing to clear, or not allowed — reload anyway */ }
+  window.location.reload();
 }

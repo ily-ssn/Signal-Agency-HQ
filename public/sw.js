@@ -1,4 +1,6 @@
-const CACHE_NAME = 'signal-v7';
+// Bumped to v8 to throw away v7 caches, which could hold a cached 404 for a
+// chunk (see below) and keep a browser stuck on "Signal was just updated".
+const CACHE_NAME = 'signal-v8';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -34,8 +36,13 @@ self.addEventListener('fetch', e => {
       caches.match(e.request).then(cached => {
         if (cached) return cached;
         return fetch(e.request).then(res => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+          // Only keep real files. A chunk can 404 for a moment while a new
+          // deploy rolls out; caching that answer made it permanent, and no
+          // reload could recover because this branch is cache-first.
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+          }
           return res;
         });
       })
@@ -47,7 +54,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(res => {
-        if (url.pathname === '/' || url.pathname.endsWith('.html')) {
+        if (res.ok && (url.pathname === '/' || url.pathname.endsWith('.html'))) {
           const toCache = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(e.request, toCache));
         }

@@ -127,3 +127,20 @@ describe('loading a chunk through a deployment', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 });
+
+describe('reloadFresh', () => {
+  it('empties every service-worker cache before reloading', async () => {
+    const { reloadFresh } = await import('./lazyWithRetry');
+    const order: string[] = [];
+    const g = globalThis as Record<string, unknown>;
+    const prevCaches = g.caches, prevWindow = g.window;
+    g.caches = { keys: async () => ['signal-v7', 'old'], delete: async (k: string) => { order.push(`delete ${k}`); return true; } };
+    g.window = { location: { reload: () => order.push('reload') } };
+    try {
+      await reloadFresh();
+      expect(order).toEqual(['delete signal-v7', 'delete old', 'reload']);
+    } finally {
+      g.caches = prevCaches; g.window = prevWindow;
+    }
+  });
+});
