@@ -153,7 +153,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const signOutColor   = 'var(--text-faint)';
   // Translucent for the backdrop blur, so it cannot be a flat token. Ink and
   // paper, matching --bg-base in each theme; was a blue-black and a cool grey.
-  const headerBg       = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(245,248,247,0.92)';
+  const headerBg       = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(238,242,241,0.92)';
   const notifRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   // Bumped by pull-to-refresh: re-mounts the page so it loads afresh.

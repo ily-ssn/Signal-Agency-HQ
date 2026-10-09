@@ -157,7 +157,7 @@ export function Card({
       transition={{ duration: 0.2, ease: EASE_OUT }}
       style={{
         background: bg,
-        border: `1px solid ${tone === 'hero' ? D.lineHi : D.line}`,
+        border: `1px solid ${tone === 'hero' ? D.lineHi : 'var(--card-edge)'}`,
         boxShadow: tone === 'hero' ? `inset 3px 0 0 ${D.accent}` : undefined,
         borderRadius: R.card,
         padding: 'clamp(18px, 2.2vw, 26px)',
@@ -201,7 +201,7 @@ export function Stat({
       style={grouped ? { borderRadius: 0, border: 'none', height: '100%' } : undefined}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S[3] }}>
         <span style={{
-          fontSize: 12, fontWeight: 600, color: quiet, letterSpacing: '0.01em', lineHeight: 1.4,
+          fontSize: 12.5, fontWeight: 600, color: quiet, lineHeight: 1.4,
         }}>
           {label}
         </span>
@@ -216,14 +216,13 @@ export function Stat({
         )}
       </div>
 
-      <div className="syne" style={{
-        // clamp, so the number is enormous on a desktop and still fits a phone
-        fontSize: 'clamp(30px, 3.4vw, 40px)', fontWeight: 800, letterSpacing: '-0.03em',
-        lineHeight: 1.05, marginTop: S[4], color: grouped && tone === 'hero' ? D.accentText : ink,
-        fontVariantNumeric: 'tabular-nums',
+      <div className="figure" style={{
+        // clamp, so the number is large on a desktop and still fits a phone
+        fontSize: 'clamp(30px, 3.2vw, 38px)', marginTop: S[4], color: ink,
       }}>
-        {format === 'money' ? `£${shown.toLocaleString('en-GB')}` : shown.toLocaleString('en-GB')}
-        {unit && <span style={{ fontSize: '0.45em', fontWeight: 700, marginLeft: 4, color: quiet }}>{unit}</span>}
+        {format === 'money' && <span className="figure-unit">£</span>}
+        {shown.toLocaleString('en-GB')}
+        {unit && <span className="figure-unit" style={{ marginLeft: 4 }}>{unit}</span>}
       </div>
 
       {(delta || hint) && (
@@ -246,7 +245,7 @@ export function StatGroup({ children, min = 170 }: { children: React.ReactNode; 
   return (
     <motion.div variants={rise} style={{
       display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap: 1,
-      background: D.line, border: `1px solid ${D.line}`, borderRadius: R.card, overflow: 'hidden',
+      background: D.line, border: '1px solid var(--card-edge)', borderRadius: R.card, overflow: 'hidden',
     }}>
       <InStatGroup.Provider value={true}>{children}</InStatGroup.Provider>
     </motion.div>

@@ -84,6 +84,9 @@
   --text-dim:      #a6b0bb;
   --line:          #232b35;
   --line-hi:       #3a4552;
+  /* The outline of a card (not of a field — fields keep --line). On ink a
+     hairline is what separates a card; on paper the tone does, see below. */
+  --card-edge:     #1d242c;
 
   /* One stacking scale, lowest to highest. Components used seventeen
      different numbers, and the feedback dialog (70) opened underneath the
@@ -238,7 +241,10 @@ button, a, [role="button"] {
    that belonged to the old indigo palette and clashed with the warm paper
    the marketing site and the portal already use. */
 [data-theme="light"] {
-  --bg-base:        #f5f8f7;
+  /* A shade deeper than the cards, so white cards separate by tone alone
+     and their outlines can all but disappear. */
+  --bg-base:        #eef2f1;
+  --card-edge:      rgba(10,10,10,0.045);
   --bg-surface:     #ffffff;
   --bg-elevated:    #ffffff;
   --border:         rgba(10,10,10,0.08);
@@ -262,7 +268,7 @@ button, a, [role="button"] {
   /* Cool neutrals, matching the page — not the old warm cream. */
   --surface-inset: #f0f4f3;
   --surface-hover: #e9eeed;
-  --page:          #f5f8f7;
+  --page:          #eef2f1;
   --text-dim:      rgba(10,10,10,0.66);
   --line:          rgba(10,10,10,0.09);
   --line-hi:       rgba(10,10,10,0.18);
@@ -312,7 +318,7 @@ button, a, [role="button"] {
   --accent-dim: rgba(255,255,255,0.08); --accent-text: #2dd4bf; --primary: #f4f4f5; --on-primary: #0d181d; --on-status: #0d181d;
   --success: #5fd068; --warning: #f5a524; --danger: #fa7268;
   --surface-card: #13181d; --surface-inset: #161c22; --surface-hover: #1a2128; --page: #0a0a0a;
-  --text-dim: #a6b0bb; --line: #232b35; --line-hi: #3a4552;
+  --text-dim: #a6b0bb; --line: #232b35; --line-hi: #3a4552; --card-edge: #1d242c;
   /* `initial` makes var(--lt-x, fallback) take the dark fallback again. */
   --lt-scrim: initial; --lt-shadow-pop: initial; --lt-shadow-modal: initial; --lt-shadow-sm: initial;
   --lt-wash: initial; --lt-wash-hi: initial; --lt-track: initial; --lt-line: initial; --lt-line-hi: initial;
@@ -410,15 +416,15 @@ button, a, [role="button"] {
 /* Gradient border card */
 .card-border {
   position: relative;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--surface-card);
+  border: 1px solid var(--card-edge);
   border-radius: var(--r-inner);
 }
 
 /* iOS-style glass card */
 .glass-card {
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--surface-card);
+  border: 1px solid var(--card-edge);
   border-radius: var(--r-card);
 }
 
@@ -778,11 +784,11 @@ button, a, [role="button"] {
 /* The tab bar and mobile header were ink in both themes, so on paper they
    read as a dark slab with the page showing through. */
 [data-theme="light"] .tab-bar {
-  background: rgba(245,248,247,0.92) !important;
+  background: rgba(238,242,241,0.92) !important;
   border-top-color: rgba(10,10,10,0.08);
 }
 [data-theme="light"] .ios-header {
-  background: rgba(245,248,247,0.86);
+  background: rgba(238,242,241,0.86);
   border-bottom-color: rgba(10,10,10,0.08);
 }
 
@@ -794,11 +800,11 @@ button, a, [role="button"] {
 }
 [data-theme="light"] .card-border {
   background: var(--bg-surface);
-  border-color: var(--border);
+  border-color: var(--card-edge);
 }
 [data-theme="light"] .glass-card {
   background: var(--bg-surface);
-  border-color: var(--border);
+  border-color: var(--card-edge);
 }
 [data-theme="light"] .accent-border { border-color: rgba(74,86,0,0.32); }
 [data-theme="light"] .xp-bar { background: rgba(10,10,10,0.07); }
@@ -932,4 +938,41 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
   padding-bottom: 28px !important;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
           mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+/* Chart columns: the faint full-height track behind every period, and the
+   grey of a period that isn't the highlighted one. */
+:root { --chart-track: rgba(255,255,255,0.045); --chart-bar: rgba(255,255,255,0.30); }
+[data-theme="light"] { --chart-track: rgba(10,10,10,0.045); --chart-bar: rgba(10,10,10,0.22); }
+[data-theme="light"] .force-dark { --chart-track: rgba(255,255,255,0.045); --chart-bar: rgba(255,255,255,0.30); }
+
+/* ── Figures ── one treatment for every headline number in the product.
+   Medium weight at size reads more precise than black weight, tabular
+   digits stop totals jittering while they count up, and the tight
+   tracking keeps large numerals from looking loose. Units (£, %, k) sit
+   smaller and quieter so the digits carry the weight. */
+.figure {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  margin: 0;
+}
+.figure-unit {
+  font-size: 0.58em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-faint);
+  vertical-align: 0.42em;
+  margin-right: 1px;
+}
+
+/* "Not final yet" — owed, expected, forecast. The same diagonal stripe is
+   used in charts, so a striped swatch beside a figure and a striped bar
+   mean the same thing everywhere. Colour comes from currentColor. */
+.hatch-swatch {
+  width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  background: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 4px);
 }

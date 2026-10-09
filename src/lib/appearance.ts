@@ -51,7 +51,7 @@ export function accentVars(hex: string, theme: 'light' | 'dark'): Record<string,
   const c = parseHex(hex);
   if (!c) return {};
   const onAccent = contrast(c, [10, 10, 10]) >= contrast(c, [255, 255, 255]) ? '#0a0a0a' : '#ffffff';
-  const page = theme === 'light' ? '#f5f8f7' : '#0a0a0a';
+  const page = theme === 'light' ? '#eef2f1' : '#0a0a0a';
   return {
     '--accent': toHex(c),
     '--on-accent': onAccent,

@@ -96,9 +96,14 @@ function CustomTooltip({ active, payload, label }: any) {
       }}
     >
       <div style={{ color: 'var(--text-faint)', fontSize: 11, marginBottom: 2 }}>{label}</div>
-      <div style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 14 }}>
-        {formatCurrency(payload[0].value)}
+      <div className="figure" style={{ color: 'var(--text-primary)', fontSize: 16 }}>
+        {formatCurrency(payload[0]?.payload?.total ?? 0)}
       </div>
+      {(payload[0]?.payload?.open ?? 0) > 0 && (
+        <div style={{ color: 'var(--text-faint)', fontSize: 11, marginTop: 4 }}>
+          {formatCurrency(payload[0].payload.paid)} {t('paid')} · {formatCurrency(payload[0].payload.open)} {t('not paid yet')}
+        </div>
+      )}
     </div>
   );
 }
@@ -251,18 +256,39 @@ export default function MyEarnings({ user }: Props) {
     ? Math.round(allDeals.reduce((s, d) => s + d.creator_payout, 0) / allDeals.length)
     : 0;
 
-  // Monthly chart data
-  const monthMap = new Map<string, number>();
-  // Maintain insertion order by iterating sorted chronologically
-  const chronological = [...allDeals].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-  );
-  for (const deal of chronological) {
+  // Monthly chart data. EVERY month in the period gets a column, empty ones
+  // included — a six-month view that shows one lone bar hides the shape of
+  // the year. Each month splits into what has been paid (solid) and what is
+  // agreed but not paid yet (striped), the same distinction the figures make.
+  const monthMap = new Map<string, { paid: number; open: number }>();
+  for (const deal of allDeals) {
     const key = getMonthKey(deal.created_at);
-    monthMap.set(key, (monthMap.get(key) ?? 0) + deal.creator_payout);
+    const m = monthMap.get(key) ?? { paid: 0, open: 0 };
+    if (deal.stage === 'closed') m.paid += deal.creator_payout; else m.open += deal.creator_payout;
+    monthMap.set(key, m);
   }
-  const allMonths = Array.from(monthMap.entries()).map(([month, total]) => ({ month, total }));
-  const chartData = range === 'all' ? allMonths : allMonths.slice(-Number(range));
+  const chartData = (() => {
+    const now = new Date();
+    const earliest = allDeals.reduce((min, d) => Math.min(min, new Date(d.created_at).getTime()), now.getTime());
+    const span = range === 'all'
+      ? Math.max(1, (now.getFullYear() - new Date(earliest).getFullYear()) * 12 + now.getMonth() - new Date(earliest).getMonth() + 1)
+      : Number(range);
+    return Array.from({ length: span }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (span - 1 - i), 1);
+      const month = getMonthKey(d.toISOString());
+      const m = monthMap.get(month) ?? { paid: 0, open: 0 };
+      return { month, paid: m.paid, open: m.open, total: m.paid + m.open, track: 0 };
+    });
+  })();
+  // The track runs to the top of the scale, so every column is the same height.
+  // Four even steps on round numbers (…250, 500, 750, 1k), never "£806".
+  const chartStep = (() => {
+    const raw = Math.max(100, ...chartData.map(d => d.total)) * 1.08 / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    return ([1, 2, 2.5, 5, 10].find(f => f * mag >= raw) ?? 10) * mag;
+  })();
+  const chartTop = chartStep * 4;
+  for (const d of chartData) d.track = chartTop;
   // The month shown in colour by default: the latest one with money in it.
   const latestIdx = (() => { for (let i = chartData.length - 1; i >= 0; i--) if (chartData[i].total > 0) return i; return chartData.length - 1; })();
 
@@ -380,8 +406,8 @@ export default function MyEarnings({ user }: Props) {
         primary={{ label: t('Total earned'), value: <CountUp value={totalEarned} format={formatCurrency} />, tone: 'success' }}
         stats={[
           { label: t('Pending'), value: <CountUp value={totalPending} format={formatCurrency} />,
-            tone: totalPending > 0 ? 'warning' : 'default' },
-          { label: t('Pipeline'), value: <CountUp value={totalPipeline} format={formatCurrency} /> },
+            tone: totalPending > 0 ? 'warning' : 'default', pending: true },
+          { label: t('Pipeline'), value: <CountUp value={totalPipeline} format={formatCurrency} />, pending: true },
           { label: t('Average deal'), value: <CountUp value={avgDealValue} format={formatCurrency} /> },
         ]}
       />
@@ -394,7 +420,13 @@ export default function MyEarnings({ user }: Props) {
         className="card-border p-5"
       >
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-          <div className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>{t('Monthly Earnings')}</div>
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="syne text-sm font-black" style={{ color: 'var(--text-primary)' }}>{t('Monthly Earnings')}</div>
+            <div className="flex items-center gap-3" style={{ fontSize: 12, color: 'var(--text-faint)', fontWeight: 600 }}>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--accent)' }} />{t('Paid')}</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="hatch-swatch" style={{ color: 'var(--accent)' }} />{t('Not paid yet')}</span>
+            </div>
+          </div>
           {/* Date-range pill: calendar icon, the period, a small chevron. */}
           <label className="date-pill">
             <CalendarClock size={14} aria-hidden />
@@ -425,17 +457,49 @@ export default function MyEarnings({ user }: Props) {
               // Whole pounds under £1k, one decimal above: "£0k, £0k, £1k" repeated ticks.
               tickFormatter={v => v >= 1000 ? `£${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k` : `£${Math.round(v)}`}
               allowDecimals={false}
+              domain={[0, chartTop]}
+              ticks={[0, 1, 2, 3, 4].map(i => i * chartStep)}
               width={38}
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--lt-chart-cursor, rgba(255,255,255,0.03))' }} />
-            <Bar dataKey="total" radius={[8, 8, 8, 8]}>
-              {chartData.map((_, idx) => (
-                <Cell key={idx} fill={idx === (hot ?? latestIdx) ? 'var(--accent)' : 'var(--lt-track, rgba(255,255,255,0.12))'} />
+            <defs>
+              {/* The "not final yet" stripe — matches .hatch-swatch. */}
+              {(['on', 'off'] as const).map(k => (
+                <pattern key={k} id={`earn-hatch-${k}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="6" height="6" style={{ fill: k === 'on' ? 'color-mix(in srgb, var(--accent) 22%, transparent)' : 'var(--chart-track)' }} />
+                  <rect width="2.2" height="6" style={{ fill: k === 'on' ? 'var(--accent)' : 'var(--text-faint)' }} />
+                </pattern>
               ))}
-              <LabelList dataKey="total" position="top" content={(p: { index?: number; x?: number | string; y?: number | string; width?: number | string; value?: number | string }) => {
-                if (hot != null || p.index !== latestIdx || !Number(p.value)) return null;
-                const x = Number(p.x) + Number(p.width) / 2; const y = Number(p.y) - 8;
-                const label = formatCurrency(Number(p.value));
+            </defs>
+            {/* A full-height track behind every month, so empty months still
+                read as months rather than gaps in the axis. */}
+            <XAxis xAxisId="track" dataKey="month" hide />
+            <XAxis xAxisId="tag" dataKey="month" hide />
+            <Bar xAxisId="track" dataKey="track" fill="var(--chart-track)" radius={7} isAnimationActive={false} />
+            <Bar dataKey="paid" stackId="m" radius={[0, 0, 7, 7]}>
+              {chartData.map((d, idx) => (
+                <Cell key={idx} radius={(d.open ? [0, 0, 7, 7] : [7, 7, 7, 7]) as never}
+                  fill={idx === (hot ?? latestIdx) ? 'var(--accent)' : 'var(--chart-bar)'} />
+              ))}
+            </Bar>
+            <Bar dataKey="open" stackId="m" radius={[7, 7, 0, 0]}>
+              {chartData.map((d, idx) => (
+                <Cell key={idx} radius={(d.paid ? [7, 7, 0, 0] : [7, 7, 7, 7]) as never}
+                  fill={`url(#earn-hatch-${idx === (hot ?? latestIdx) ? 'on' : 'off'})`} />
+              ))}
+            </Bar>
+            {/* Drawn last so the tag sits above the bars; the bars themselves
+                are transparent — the visible track is the layer drawn first. */}
+            <Bar xAxisId="tag" dataKey="track" fill="transparent" isAnimationActive={false} legendType="none">
+              {/* The value tag. On the track layer, which has one bar per
+                  month: the stacked bars skip empty segments, so their label
+                  indices don't line up with months. */}
+              <LabelList dataKey="total" content={(p: { index?: number; x?: number | string; y?: number | string; width?: number | string; height?: number | string }) => {
+                const total = p.index != null ? chartData[p.index]?.total ?? 0 : 0;
+                if (hot != null || p.index !== latestIdx || !total) return null;
+                const x = Number(p.x) + Number(p.width) / 2;
+                const y = Number(p.y) + Number(p.height) * (1 - total / chartTop) - 8;
+                const label = formatCurrency(total);
                 const w = Math.max(44, label.length * 7 + 16);
                 return (
                   <g>

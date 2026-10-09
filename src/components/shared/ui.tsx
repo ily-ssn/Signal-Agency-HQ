@@ -153,7 +153,7 @@ export function PageHeader({
 
 export const cardSurface: React.CSSProperties = {
   background: 'var(--bg-surface)',
-  border: '1px solid var(--border)',
+  border: '1px solid var(--card-edge)',
   borderRadius: 'var(--r-card)',
 };
 
@@ -349,16 +349,37 @@ export interface Stat {
   label: string;
   /** A number, formatted text, or an animated <CountUp>. */
   value: React.ReactNode;
-  /** Colours the value when the number itself carries urgency. */
+  /**
+   * What the figure means. Shown as a small dot beside the label — the
+   * number itself stays neutral, so a row of figures doesn't turn into a
+   * row of colours. Only danger also colours the number: it needs acting on.
+   */
   tone?: 'default' | 'warning' | 'danger' | 'success';
+  /** Not final yet (owed, expected, forecast): a striped swatch, as in charts. */
+  pending?: boolean;
 }
 
-const TONE_COLOUR = {
-  default: 'var(--text-primary)',
+const TONE_DOT = {
+  default: null,
   warning: 'var(--warning)',
   danger:  'var(--danger)',
   success: 'var(--success)',
 } as const;
+
+function FigureLabel({ s }: { s: Stat }) {
+  const dot = TONE_DOT[s.tone ?? 'default'];
+  return (
+    <p style={{
+      display: 'flex', alignItems: 'center', gap: 7,
+      fontSize: 12.5, fontWeight: 600, color: 'var(--text-faint)', margin: '0 0 8px', lineHeight: 1.3,
+    }}>
+      {s.pending
+        ? <span aria-hidden className="hatch-swatch" style={{ color: dot ?? 'var(--text-secondary)' }} />
+        : dot && <span aria-hidden style={{ width: 7, height: 7, borderRadius: 99, background: dot, flexShrink: 0 }} />}
+      {s.label}
+    </p>
+  );
+}
 
 /**
  * A summary row with a point of view.
@@ -384,16 +405,11 @@ export function StatStrip({
         padding: 0, overflow: 'hidden', marginBottom: 'var(--s-5)',
       }}
     >
-      <div style={{ padding: 'var(--s-4) var(--s-5)', minWidth: 170 }}>
-        <p style={{
-          fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
-          color: 'var(--text-faint)', margin: '0 0 6px',
-        }}>
-          {primary.label}
-        </p>
-        <p className="num" style={{
-          fontSize: 30, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1,
-          color: TONE_COLOUR[primary.tone ?? 'default'], margin: 0,
+      <div style={{ padding: 'var(--s-4) var(--s-5)', minWidth: 190 }}>
+        <FigureLabel s={primary} />
+        <p className="figure" style={{
+          fontSize: 'clamp(30px, 3vw, 38px)',
+          color: primary.tone === 'danger' ? 'var(--danger)' : 'var(--text-primary)',
         }}>
           {show(primary.value)}
         </p>
@@ -405,19 +421,14 @@ export function StatStrip({
           style={{
             padding: 'var(--s-4) var(--s-5)',
             borderLeft: '1px solid var(--border)',
-            display: 'flex', flexDirection: 'column', justifyContent: 'center',
-            minWidth: 116,
+            display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
+            minWidth: 130,
           }}
         >
-          <p style={{
-            fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase',
-            color: 'var(--text-faint)', margin: '0 0 5px',
-          }}>
-            {s.label}
-          </p>
-          <p className="num" style={{
-            fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1,
-            color: TONE_COLOUR[s.tone ?? 'default'], margin: 0,
+          <FigureLabel s={s} />
+          <p className="figure" style={{
+            fontSize: 22,
+            color: s.tone === 'danger' ? 'var(--danger)' : 'var(--text-primary)',
           }}>
             {show(s.value)}
           </p>

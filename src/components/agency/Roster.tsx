@@ -23,7 +23,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
 import { motion, useReducedMotion } from 'motion/react';
 import BottomSheet from '../shared/BottomSheet';
-import { useIsPhone, SPRING, INSTANT, Dots } from '../shared/ui';
+import { useIsPhone, SPRING, INSTANT, Dots, StatStrip } from '../shared/ui';
 import {
   Users, Search, RefreshCw, Instagram, Music2, Youtube, MapPin, Phone,
   Mail, X, Ban, Sparkles, UserMinus, Undo2, Loader2, FileText,
@@ -288,25 +288,15 @@ export default function Roster({ user }: Props) {
         </button>
       </motion.div>
 
-      {/* What the roster is, in three numbers. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: S[3], marginBottom: S[5] }}>
-        {[
-          { label: tk('Creators'), value: String(totals.people) },
-          { label: tk('On a campaign'), value: String(totals.live) },
-          { label: tk('Combined reach'), value: compact(totals.reach) },
-        ].map(s => (
-          <div key={s.label} style={{
-            background: F.surface, border: `1px solid ${F.line}`, borderRadius: R.panel, padding: S[4],
-          }}>
-            <div className="syne" style={{ fontSize: 24, fontWeight: 800, color: F.text, fontVariantNumeric: 'tabular-nums' }}>
-              {s.value}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: F.faint, marginTop: 2 }}>
-              {t(s.label)}
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* What the roster is, in three numbers — the shared figures row, so
+          it reads like every other summary in the product. */}
+      <StatStrip
+        primary={{ label: t('Creators'), value: String(totals.people) }}
+        stats={[
+          { label: t('On a campaign'), value: String(totals.live), tone: totals.live > 0 ? 'success' : 'default' },
+          { label: t('Combined reach'), value: compact(totals.reach) },
+        ]}
+      />
 
       {/* Find somebody */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S[3], marginBottom: S[5] }}>
