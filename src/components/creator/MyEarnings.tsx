@@ -3,7 +3,7 @@ import { peekCache, putCache } from '../../lib/pageCache';
 import CountUp from '../shared/CountUp';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  DollarSign, TrendingUp, Clock, BarChart2, Filter, CalendarClock,
+  DollarSign, TrendingUp, Clock, BarChart2, Filter, CalendarClock, X,
 } from 'lucide-react';
 import { whenPaid } from '../../lib/creatorAi';
 import {
@@ -186,6 +186,9 @@ export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
   const [hot, setHot] = useState<number | null>(null);
   const tagPos = useRef<Record<number, { x: number; y: number; h: number }>>({});
+  // A month opened for a closer look (click, or Enter from the keyboard).
+  const [picked, setPicked] = useState<number | null>(null);
+  const hotRef = useRef<number | null>(null);
   const reduceMotion = useReducedMotion(); // the chart bar being pointed at
   const [range, setRange] = useState<'3' | '6' | '12' | 'all'>('6');
   // Last visit's copy paints at once; the fetches below refresh it (lib/pageCache).
@@ -417,12 +420,45 @@ export default function MyEarnings({ user }: Props) {
             </select>
           </label>
         </div>
+        {/* The chart is a control: arrows move between months, Enter opens
+            the month below, Escape closes it. Clicking a month does the same. */}
+        <div tabIndex={0} role="group" className="chart-focus"
+          aria-label={t('Monthly earnings. Use the arrow keys to move between months and Enter to see a month’s deals.')}
+          onKeyDown={e => {
+            const cur = hot ?? picked ?? latestIdx;
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              setHot(Math.max(0, Math.min(chartData.length - 1, cur + (e.key === 'ArrowLeft' ? -1 : 1))));
+            } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(p => (p === cur ? null : cur)); }
+            else if (e.key === 'Escape') { setPicked(null); setHot(null); }
+          }}
+          onBlur={() => setHot(null)}
+          // A click lands in the same instant as the hover that precedes it,
+          // so read the month from a ref rather than from (stale) state.
+          onClick={e => {
+            // The month under the click, from its position: hover state can
+            // lag a frame behind a quick click. Nearest bar centre wins.
+            const svg = e.currentTarget.querySelector('svg');
+            if (!svg) return;
+            const x = e.clientX - svg.getBoundingClientRect().left;
+            let best: number | null = hotRef.current, dist = Infinity;
+            for (const [k, pos] of Object.entries(tagPos.current) as [string, { x: number }][]) {
+              const d = Math.abs(pos.x - x);
+              if (d < dist) { dist = d; best = Number(k); }
+            }
+            if (best != null) { const i = best; setPicked(p => (p === i ? null : i)); }
+          }}
+          style={{ borderRadius: 12, outlineOffset: 4, cursor: 'pointer' }}>
         <ResponsiveContainer width="100%" height={190}>
           <BarChart data={chartData} barSize={28} margin={{ top: 30, right: 4, left: 0, bottom: 0 }}
             // One bar in colour at a time: the latest month, or the one you're
             // pointing at. The rest sit back in grey (calmer than all lime).
-            onMouseMove={(st: { activeTooltipIndex?: number | string | null }) => setHot(st?.activeTooltipIndex != null ? Number(st.activeTooltipIndex) : null)}
-            onMouseLeave={() => setHot(null)}>
+            onMouseMove={(st: { activeTooltipIndex?: number | string | null }) => { const i = st?.activeTooltipIndex != null ? Number(st.activeTooltipIndex) : null; hotRef.current = i; setHot(i); }}
+            onMouseLeave={() => { hotRef.current = null; setHot(null); }}
+            // Our wrapper is the keyboard control; the library's own layer
+            // would add a second tab stop and draw a box over the chart.
+            accessibilityLayer={false}
+>
             <XAxis
               dataKey="month"
               tick={{ fill: 'var(--text-faint)', fontSize: 11 }}
@@ -460,13 +496,13 @@ export default function MyEarnings({ user }: Props) {
             <Bar dataKey="paid" stackId="m" radius={[0, 0, 7, 7]}>
               {chartData.map((d, idx) => (
                 <Cell key={idx} radius={(d.open ? [0, 0, 7, 7] : [7, 7, 7, 7]) as never}
-                  fill={idx === (hot ?? latestIdx) ? 'var(--accent)' : 'var(--chart-bar)'} />
+                  fill={idx === (hot ?? picked ?? latestIdx) ? 'var(--accent)' : 'var(--chart-bar)'} />
               ))}
             </Bar>
             <Bar dataKey="open" stackId="m" radius={[7, 7, 0, 0]}>
               {chartData.map((d, idx) => (
                 <Cell key={idx} radius={(d.paid ? [7, 7, 0, 0] : [7, 7, 7, 7]) as never}
-                  fill={`url(#earn-hatch-${idx === (hot ?? latestIdx) ? 'on' : 'off'})`} />
+                  fill={`url(#earn-hatch-${idx === (hot ?? picked ?? latestIdx) ? 'on' : 'off'})`} />
               ))}
             </Bar>
             {/* Drawn last so the tag sits above the bars; the bars themselves
@@ -482,19 +518,18 @@ export default function MyEarnings({ user }: Props) {
                 if (p.index == null) return null;
                 tagPos.current[p.index] = { x: Number(p.x) + Number(p.width) / 2, y: Number(p.y), h: Number(p.height) };
                 if (p.index !== chartData.length - 1) return null;
-                const sel = hot ?? latestIdx;
+                const sel = hot ?? picked ?? latestIdx;
                 const d = chartData[sel], pos = tagPos.current[sel];
                 // At rest the tag needs money to point at; while hovering it
                 // follows the pointer even to an empty month, reading £0.
-                if (!d || !pos || (!d.total && hot == null)) return null;
+                if (!d || !pos || (!d.total && hot == null && picked == null)) return null;
                 const y = pos.y + pos.h * (1 - d.total / chartTop) - 8;
                 const label = formatCurrency(d.total);
                 const w = Math.max(44, label.length * 7 + 16);
                 return (
                   <motion.g initial={false} animate={{ x: pos.x, y }}
                     transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30, mass: 0.7 }}>
-                    <motion.rect initial={false} x={-w / 2} width={w} animate={{ x: -w / 2, width: w }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
-                      y={-22} height={20} rx={10} fill="var(--text-primary)" />
+                    <rect x={-w / 2} width={w} y={-22} height={20} rx={10} fill="var(--text-primary)" />
                     <text x={0} y={-8} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--bg-base)">{label}</text>
                   </motion.g>
                 );
@@ -502,7 +537,15 @@ export default function MyEarnings({ user }: Props) {
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-        <DayTicks months={chartData.map(d => d.month)} deals={allDeals} payouts={payouts} hot={hot ?? latestIdx} />
+        </div>
+        <DayTicks months={chartData.map(d => d.month)} deals={allDeals} payouts={payouts} hot={hot ?? picked ?? latestIdx} />
+        <AnimatePresence initial={false}>
+          {picked != null && chartData[picked] && (
+            <MonthDetail key="detail" month={chartData[picked].month} total={chartData[picked].total}
+              deals={allDeals.filter(d => getMonthKey(d.created_at) === chartData[picked].month)}
+              onClose={() => setPicked(null)} />
+          )}
+        </AnimatePresence>
       </motion.div>
 
       {/* Filter tabs — horizontal pill row, no wrap, 40px min-height */}
@@ -707,5 +750,56 @@ function DayTicks({ months, deals, payouts, hot }: {
         }} />
       ))}
     </div>
+  );
+}
+
+/**
+ * The month opened from the chart: its real deals, paid or not. Expands in
+ * place under the chart (height and opacity on a spring) so it reads as the
+ * chart opening up, not a new screen.
+ */
+function MonthDetail({ month, total, deals, onClose }: {
+  key?: string; month: string; total: number;
+  deals: { id: string; brand_name: string; title?: string | null; creator_payout: number; stage: string }[];
+  onClose: () => void;
+}) {
+  return (
+    <motion.div
+      initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 34 }}
+      style={{ overflow: 'hidden' }}
+    >
+      <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
+        <div className="flex items-center justify-between gap-3" style={{ marginBottom: 10 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+            {month} <span style={{ color: 'var(--text-faint)', fontWeight: 600 }}>· {formatCurrency(total)}</span>
+          </div>
+          <button type="button" onClick={onClose} className="icon-btn icon-btn--sm" aria-label={t('Close')}>
+            <X size={14} aria-hidden />
+          </button>
+        </div>
+        {deals.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0 }}>{t('No deals were agreed this month.')}</p>
+        ) : (
+          <div style={{ display: 'grid', gap: 2 }}>
+            {deals.map((d, i) => (
+              <motion.div key={d.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 + i * 0.04 }}
+                className="row-hover" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 8px', borderRadius: 10 }}>
+                <span aria-hidden className={d.stage === 'closed' ? undefined : 'hatch-swatch'}
+                  style={d.stage === 'closed' ? { width: 10, height: 10, borderRadius: 3, background: 'var(--accent)', flexShrink: 0 } : { color: 'var(--accent)' }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>{d.brand_name}</div>
+                  {d.title && <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>{d.title}</div>}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="figure" style={{ fontSize: 14 }}>{formatCurrency(d.creator_payout)}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 3 }}>{d.stage === 'closed' ? t('Paid') : t('Not paid yet')}</div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }

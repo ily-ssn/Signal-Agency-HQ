@@ -23,6 +23,7 @@ import PullToRefresh from '../shared/PullToRefresh';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
+import { PopIcon, RingBell } from '../shared/NavMotion';
 import NotificationReader from '../shared/NotificationReader';
 import MoreSheet, { MoreTab } from '../shared/MoreSheet';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
@@ -484,11 +485,13 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                           }}
                         />
                       )}
-                      <Icon
-                        size={15}
-                        strokeWidth={isActive ? 2.2 : 1.8}
-                        style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }}
-                      />
+                      <PopIcon active={isActive}>
+                        <Icon
+                          size={15}
+                          strokeWidth={isActive ? 2.2 : 1.8}
+                          style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }}
+                        />
+                      </PopIcon>
                       {!collapsed && <span style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>}
                     </button>
                   </motion.div>
@@ -618,7 +621,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                     : { rotate: 0 }}
                   transition={{ duration: 0.7, ease: 'easeInOut' }}
                 >
-                  <Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)' }} />
+                  <RingBell count={unreadCount}><Bell size={20} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)' }} /></RingBell>
                 </motion.div>
                 <AnimatePresence>
                   {unreadCount > 0 && (
@@ -707,7 +710,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
                       : { rotate: 0 }}
                     transition={{ duration: 0.65, ease: 'easeInOut' }}
                   >
-                    <Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)', transition: 'color 320ms' }} />
+                    <RingBell count={unreadCount}><Bell size={17} strokeWidth={1.8} style={{ color: unreadCount > 0 ? 'var(--accent-text)' : 'var(--text-secondary)', transition: 'color 320ms' }} /></RingBell>
                   </motion.div>
                   <AnimatePresence>
                     {unreadCount > 0 && (

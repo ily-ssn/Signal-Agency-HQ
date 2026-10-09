@@ -290,22 +290,40 @@ const TONES: Record<ButtonTone, React.CSSProperties> = {
   ghost:     { background: 'transparent', color: 'var(--text-secondary)', border: '1px solid transparent' },
 };
 
+type Phase = 'idle' | 'busy' | 'done' | 'failed';
+const BTN_SPRING = { type: 'spring', stiffness: 600, damping: 32, mass: 0.6 } as const;
+
 /**
- * Press feedback is the cheapest thing that makes software feel responsive:
- * the surface moves under the finger before the network has answered.
- * Transform only — animating layout properties is what makes it feel slow.
+ * The button. One component behind ~100 actions, so its quality is the
+ * product's quality.
+ *
+ * MATERIAL — `.sig-btn` gives every tone a physical edge: a soft highlight
+ * along the top, a hairline shade along the bottom, and (primary) a layered
+ * shadow that grows when it lifts. Restrained on purpose: it should read as
+ * an object, not as chrome for its own sake.
+ *
+ * MOTION — springs, not durations: it rises a pixel under the pointer,
+ * compresses under the finger and settles back; a trailing icon nudges
+ * forward. Transform only, so it never triggers layout.
+ *
+ * STATES — opt in with `feedback` when onClick returns a promise: the label
+ * holds its width while a pulse runs, a check draws itself when it
+ * resolves, and a short shake says it failed. Opt-in because some actions
+ * open a confirm dialog first, and a spinner under a question is wrong.
  */
 export function Button({
-  children, tone = 'primary', onClick, type = 'button', disabled, style, title, 'aria-label': ariaLabel,
+  children, tone = 'primary', onClick, type = 'button', disabled, style, title, 'aria-label': ariaLabel, feedback,
 }: {
   children: ReactNode;
   tone?: ButtonTone;
-  onClick?: () => void;
+  onClick?: () => void | Promise<unknown>;
   type?: 'button' | 'submit';
   disabled?: boolean;
   style?: React.CSSProperties;
   title?: string;
   'aria-label'?: string;
+  /** Show loading / done / failed for an async onClick. */
+  feedback?: boolean;
   /**
    * Declared because this project's tsconfig has no `strict`, so React's
    * implicit `key` is not in the inferred props type and `<Button key=…/>`
@@ -314,17 +332,38 @@ export function Button({
   key?: React.Key;
 }) {
   const reduce = useReducedMotion();
+  const [phase, setPhase] = React.useState<Phase>('idle');
+  const busy = phase === 'busy';
+  const run = async () => {
+    if (!onClick || busy) return;
+    if (tone === 'primary') haptic('light');
+    const out = onClick();
+    if (!feedback || !out || typeof (out as Promise<unknown>).then !== 'function') return;
+    setPhase('busy');
+    try {
+      const r = await out;
+      // Many actions report failure as { ok: false } rather than throwing.
+      setPhase(r && typeof r === 'object' && 'ok' in (r as object) && (r as { ok: unknown }).ok === false ? 'failed' : 'done');
+    } catch { setPhase('failed'); }
+    setTimeout(() => setPhase('idle'), 1400);
+  };
+  const still = reduce || disabled || busy;
   return (
     <motion.button
       type={type}
-      onClick={onClick && (() => { if (tone === 'primary') haptic('light'); onClick(); })}
-      disabled={disabled}
+      className={`sig-btn sig-btn--${tone}`}
+      data-phase={phase}
+      onClick={onClick ? () => { void run(); } : undefined}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       title={title}
       aria-label={ariaLabel}
-      whileHover={reduce || disabled ? undefined : { y: -1 }}
-      whileTap={reduce || disabled ? undefined : { scale: 0.975 }}
-      transition={{ duration: 0.12, ease: EASE_OUT }}
+      whileHover={still ? undefined : { y: -1 }}
+      whileTap={still ? undefined : { scale: 0.965, y: 0 }}
+      animate={phase === 'failed' && !reduce ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }}
+      transition={phase === 'failed' ? { duration: 0.36 } : BTN_SPRING}
       style={{
+        position: 'relative',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
         // 44, not 40. This is the shared button behind nearly every action in
         // the app, so it set the floor for all of them — and 40 is under the
@@ -332,13 +371,30 @@ export function Button({
         // unchanged, so only the hit area grows.
         minHeight: 44, padding: '0 16px', borderRadius: 'var(--r-md)',
         fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit',
-        cursor: disabled ? 'not-allowed' : 'pointer',
+        cursor: disabled ? 'not-allowed' : busy ? 'progress' : 'pointer',
         opacity: disabled ? 0.55 : 1,
         ...TONES[tone],
         ...style,
       }}
     >
-      {children}
+      {/* The label keeps the button's width while a state shows over it. */}
+      <span className="sig-btn__label" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: phase === 'idle' || phase === 'failed' ? 1 : 0, transition: 'opacity 140ms ease' }}>
+        {children}
+      </span>
+      {busy && (
+        <span aria-hidden className="sig-btn__state">
+          {[0, 1, 2].map(i => <span key={i} className="sig-btn__dot" style={{ animationDelay: `${i * 0.12}s` }} />)}
+        </span>
+      )}
+      {phase === 'done' && (
+        <span aria-hidden className="sig-btn__state">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <motion.path d="M4 9.5l3.2 3.2L14 5.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+              initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.32, ease: EASE_OUT }} />
+          </svg>
+        </span>
+      )}
+      <span className="sr-only" aria-live="polite">{phase === 'done' ? t('Done') : phase === 'failed' ? t('That did not work') : ''}</span>
     </motion.button>
   );
 }

@@ -218,7 +218,11 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           stays calm and the button is the page's one white action. */}
       <Tilt disabled={!next}>
       <motion.header variants={rise} style={next ? {
-        background: D.card, color: D.text, border: `1px solid ${D.lineHi}`, borderRadius: 'var(--r-card)',
+        // Feature surface: a faint turquoise light pooling in the far corner,
+        // a softer one near the near corner. Ambient, not a sticker — the
+        // text sits on plain card colour either way.
+        background: D.card, backgroundImage: 'var(--feature-bloom)',
+        color: D.text, border: `1px solid ${D.lineHi}`, borderRadius: 'var(--r-card)',
         padding: `${S[6]}px ${S[6]}px ${S[5]}px`, position: 'relative', overflow: 'hidden',
         boxShadow: `inset 3px 0 0 ${D.accent}`,
       } : undefined}>

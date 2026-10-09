@@ -35,6 +35,7 @@ import { EASE_OUT, SPRING, INSTANT } from '../shared/ui';
 import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
+import { PopIcon, RingBell } from '../shared/NavMotion';
 import NotificationReader from '../shared/NotificationReader';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
@@ -586,8 +587,10 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                         style={{ position: 'absolute', inset: 0, borderRadius: 'var(--r-lg)', background: 'var(--accent-dim)', zIndex: 0 }}
                       />
                     )}
-                    <Icon size={15} strokeWidth={isActive ? 2.2 : 1.8}
-                      style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
+                    <PopIcon active={isActive}>
+                      <Icon size={15} strokeWidth={isActive ? 2.2 : 1.8}
+                        style={{ color: isActive ? 'var(--accent-text)' : 'inherit', flexShrink: 0, position: 'relative', zIndex: 1 }} />
+                    </PopIcon>
                     {!collapsed && <span className="flex-1 truncate" style={{ position: 'relative', zIndex: 1 }}>{t(item.label)}</span>}
                     {!collapsed && <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}><NavBadge badge={badges[item.id]} /></span>}
                     {collapsed && badges[item.id] && <span aria-hidden style={{ position: 'absolute', top: 8, right: 14, width: 7, height: 7, borderRadius: 'var(--r-pill)', background: 'var(--accent)', zIndex: 1 }} />}
@@ -716,7 +719,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
               className="icon-btn"
               aria-label={t('Notifications')}
             >
-              <Bell size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+              <RingBell count={unreadCount}><Bell size={18} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} /></RingBell>
               {unreadCount > 0 && (
                 <span
                   className="absolute top-1 right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black"
@@ -784,7 +787,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
                   aria-expanded={notifOpen}
                 className="icon-btn"
               >
-                <Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} />
+                <RingBell count={unreadCount}><Bell size={17} strokeWidth={1.8} style={{ color: 'var(--text-secondary)' }} /></RingBell>
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5">
                     <span className="badge-ping" style={{ position: 'absolute', inset: 0, borderRadius: '9999px' }} />

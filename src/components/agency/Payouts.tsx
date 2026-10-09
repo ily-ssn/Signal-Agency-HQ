@@ -191,9 +191,10 @@ export default function Payouts({ user }: Props) {
     setBusy(row.id); setError('');
     const res = await setPayoutStatus(row.id, status, refs[row.id]?.trim() || undefined);
     setBusy(null);
-    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return res; }
     queuesChanged();
     await load();
+    return res;
   }
 
   async function setDue(row: PayoutWithCreator, due: string | null) {
@@ -331,9 +332,10 @@ export default function Payouts({ user }: Props) {
                         fontFamily: 'inherit', outline: 'none',
                       }}
                     />
-                    <Button onClick={() => void move(r, 'sent')} disabled={busy === r.id}>
+                    {/* The button shows its own pulse, check or shake. */}
+                    <Button feedback onClick={() => move(r, 'sent')}>
                       <Check size={14} strokeWidth={2.4} aria-hidden />
-                      {busy === r.id ? t('Saving…') : t('Mark sent')}
+                      {t('Mark sent')}
                     </Button>
                     {r.status !== 'scheduled' && (
                       <Button tone="secondary" onClick={() => void move(r, 'scheduled')} disabled={busy === r.id}>
