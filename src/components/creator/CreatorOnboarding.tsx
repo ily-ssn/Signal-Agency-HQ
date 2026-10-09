@@ -168,7 +168,7 @@ function NextBtn({
       style={{
         width: '100%', minHeight: 48, marginTop: 'var(--s-6)',
         borderRadius: 'var(--r-md)',
-        // Under the light theme --bg-elevated is #fff on #f4f3ef paper, so a
+        // Under the light theme --bg-elevated is #fff on #f5f8f7 paper, so a
         // borderless disabled button vanished into the page. It needs an edge
         // to still read as a button that is merely not ready yet.
         border: disabled ? '1px solid var(--border-hi)' : '1px solid transparent',

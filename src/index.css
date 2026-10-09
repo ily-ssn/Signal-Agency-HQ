@@ -30,15 +30,17 @@
   --bg-surface:  #13181d;
   --bg-elevated: #1a2128;
   --border:      #232b35;
-  --border-hi:   #232b35;
+  /* Hover, focus and selected borders. Must differ from --border: form
+     fields show focus by moving from one to the other. */
+  --border-hi:   #3a4552;
 
-  /* ── Ink text ── alphas carried over from the site, where they were set
-     by measured contrast rather than by eye: secondary ~9.6:1 on the
-     ground, faint ~5.9:1. Both clear 4.5:1 at the 10-11px label sizes the
-     product actually uses. */
+  /* ── Ink text ── three steps, measured: secondary 9.0:1 on the ground and
+     7.4:1 on the lightest surface; faint 5.8:1 and 4.7:1. Both clear 4.5:1
+     everywhere at the 10-11px label sizes the product actually uses. Keep
+     them apart — when faint equals secondary, small labels stop receding. */
   --text-primary:   #f3f5f7;
   --text-secondary: #a6b0bb;
-  --text-faint:     #a6b0bb;
+  --text-faint:     #808c99;
 
   /* ── The one accent ── sampled from the Signal mark.
      Rationed on purpose: primary action, active navigation, focus. When
@@ -60,9 +62,11 @@
   /* Separate text and fill tokens so light mode can deepen teal labels. */
   --accent-text: var(--accent);
 
-  /* Semantic status colours retain their meaning independently of branding.
-     Every status also pairs with a label or an icon. */
-  --success: #3ecf8e;
+  /* ── Status ── kept OUT of the accent's hue. Turquoise sits at ~172°; a
+     success green near it (the previous #3ecf8e was 153°) reads as a second
+     brand colour rather than a state. This one is ~125°. Never the only
+     carrier of meaning — every status pairs with a label or an icon. */
+  --success: #5fd068;
   --warning: #f5a524;
   /* Lighter than the "correct" brand red (#f04438), because on dark these are
      read against their OWN low-alpha tint, not against the page: destructive
@@ -79,7 +83,7 @@
   --page:          #0a0a0a;
   --text-dim:      #a6b0bb;
   --line:          #232b35;
-  --line-hi:       #232b35;
+  --line-hi:       #3a4552;
 
   /* One stacking scale, lowest to highest. Components used seventeen
      different numbers, and the feedback dialog (70) opened underneath the
@@ -250,13 +254,14 @@ button, a, [role="button"] {
   --primary:    #0d181d;
   --on-primary: #ffffff;
   --on-status:  #ffffff;
-  --success: #12805c;
+  --success: #1f7a2e;
   --warning: #935200;
   --danger:  #b42318;
 
   --surface-card:  #ffffff;
-  --surface-inset: #f7f6f2;
-  --surface-hover: #efeee9;
+  /* Cool neutrals, matching the page — not the old warm cream. */
+  --surface-inset: #f0f4f3;
+  --surface-hover: #e9eeed;
   --page:          #f5f8f7;
   --text-dim:      rgba(10,10,10,0.66);
   --line:          rgba(10,10,10,0.09);
@@ -302,12 +307,12 @@ button, a, [role="button"] {
    palette whatever theme the person last picked in the dashboard. */
 [data-theme="light"] .force-dark {
   --bg-base: #0a0a0a; --bg-surface: #13181d; --bg-elevated: #1a2128;
-  --border: #232b35; --border-hi: #232b35;
-  --text-primary: #f3f5f7; --text-secondary: #a6b0bb; --text-faint: #a6b0bb;
+  --border: #232b35; --border-hi: #3a4552;
+  --text-primary: #f3f5f7; --text-secondary: #a6b0bb; --text-faint: #808c99;
   --accent-dim: rgba(255,255,255,0.08); --accent-text: #2dd4bf; --primary: #f4f4f5; --on-primary: #0d181d; --on-status: #0d181d;
-  --success: #3ecf8e; --warning: #f5a524; --danger: #fa7268;
+  --success: #5fd068; --warning: #f5a524; --danger: #fa7268;
   --surface-card: #13181d; --surface-inset: #161c22; --surface-hover: #1a2128; --page: #0a0a0a;
-  --text-dim: #a6b0bb; --line: #232b35; --line-hi: #232b35;
+  --text-dim: #a6b0bb; --line: #232b35; --line-hi: #3a4552;
   /* `initial` makes var(--lt-x, fallback) take the dark fallback again. */
   --lt-scrim: initial; --lt-shadow-pop: initial; --lt-shadow-modal: initial; --lt-shadow-sm: initial;
   --lt-wash: initial; --lt-wash-hi: initial; --lt-track: initial; --lt-line: initial; --lt-line-hi: initial;

@@ -220,7 +220,7 @@ export function renderDocumentHtml(
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 30px;
-    background: #f4f3ef; color: #0a0a0a;
+    background: #f5f8f7; color: #0a0a0a;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-size: 13px; line-height: 1.6;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;

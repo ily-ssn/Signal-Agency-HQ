@@ -7,7 +7,7 @@ const ACCENTS = ['#2dd4bf', '#ff7a59', '#9b7bff', '#38bdf8', '#34d399', '#fbbf24
 
 describe('any accent stays readable', () => {
   for (const theme of ['light', 'dark'] as const) {
-    const page = theme === 'light' ? '#f4f3ef' : '#0b0b0e';
+    const page = theme === 'light' ? '#f5f8f7' : '#0a0a0a';
     it(`every preset in ${theme} mode: accent text ≥ 4.5:1, button text ≥ 4.5:1`, () => {
       for (const a of ACCENTS) {
         const v = accentVars(a.hex, theme);

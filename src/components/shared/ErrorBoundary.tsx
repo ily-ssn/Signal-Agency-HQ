@@ -40,7 +40,7 @@ interface State {
 }
 
 const C = {
-  page: '#0b0b0e', surface: '#17171c', raised: '#101014',
+  page: '#0a0a0a', surface: '#13181d', raised: '#161c22',
   line: 'rgba(255,255,255,0.08)', text: '#f4f4f2',
   dim: 'rgba(244,244,242,0.62)', faint: 'rgba(244,244,242,0.38)',
   accent: '#2dd4bf', onAccent: '#14140a',

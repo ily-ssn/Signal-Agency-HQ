@@ -63,8 +63,18 @@ export const D = {
   bad: F.danger,
 } as const;
 
-/** A restrained teal first series, with blue, amber and rose categories. */
-export const SERIES = ['#169ba7', '#3987e5', '#c98500', '#d55181'] as const;
+/**
+ * The categorical palette, validated on this surface (and on white):
+ *
+ *   validate_palette.js "#169ba7,#7c6ce0,#c98500,#d55181" --mode dark --surface "#13181d"
+ *   → ALL CHECKS PASS
+ *
+ * Slot 1 is a deep teal, not the interface accent: #2dd4bf is too light for
+ * a data mark on ink. Slot 2 is violet, not blue — the previous blue
+ * (#3987e5) sat next to the teal at ΔE 12.4, below the 15 needed to tell
+ * two series apart even with full colour vision.
+ */
+export const SERIES = ['#169ba7', '#7c6ce0', '#c98500', '#d55181'] as const;
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 

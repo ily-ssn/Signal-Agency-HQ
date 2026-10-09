@@ -201,12 +201,12 @@ export function renderInvoiceHtml(inv: InvoiceModel, opts: { logoUrl?: string } 
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 30px;
-    background: #f4f3ef; color: #0a0a0a;
+    background: #f5f8f7; color: #0a0a0a;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     font-size: 13px; line-height: 1.55;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .sheet { max-width: 720px; margin: 0 auto; background: #f4f3ef; }
+  .sheet { max-width: 720px; margin: 0 auto; background: #f5f8f7; }
   h1 { font-size: 34px; letter-spacing: -0.02em; margin: 0; font-weight: 800; }
   .label { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6d6d6d; margin: 0 0 5px; font-weight: 700; }
   table { width: 100%; border-collapse: collapse; }

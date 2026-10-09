@@ -199,7 +199,7 @@ export default function DocumentStudio({ user }: Props) {
             title={t('Document preview')}
             style={{
               width: '100%', height: 900, border: '1px solid var(--border)',
-              borderRadius: 'var(--r-md)', background: '#f4f3ef', display: 'block',
+              borderRadius: 'var(--r-md)', background: '#f5f8f7', display: 'block',
             }}
           />
         </section>

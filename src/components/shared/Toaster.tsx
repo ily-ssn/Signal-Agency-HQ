@@ -25,7 +25,7 @@ export function toast(text: string, tone: Tone = 'ok', action?: ToastMsg['action
 }
 
 const ICON = { ok: Check, error: AlertCircle, info: Bell } as const;
-const COLOUR = { ok: '#3ecf8e', error: '#f0685e', info: '#2dd4bf' } as const;
+const COLOUR = { ok: '#5fd068', error: '#f0685e', info: '#2dd4bf' } as const;
 
 /**
  * The success tick draws itself: a stroke traced in ~300ms, the way a hand

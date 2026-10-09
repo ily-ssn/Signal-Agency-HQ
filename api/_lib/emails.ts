@@ -35,21 +35,21 @@ interface Parts {
 
 export function layout(p: Parts): Built {
   const para = (h: string) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#2a2a2a">${h}</p>`;
-  const quote = p.quote ? `<div style="margin:4px 0 20px;padding:14px 18px;border-left:3px solid #2dd4bf;background:#f4f3ef;border-radius:0 8px 8px 0;font-size:15px;line-height:1.6;color:#2a2a2a;white-space:pre-wrap">${esc(p.quote)}</div>` : '';
-  const code = p.code ? `<div style="margin:4px 0 22px;padding:16px 18px;background:#f4f3ef;border:1px solid #e4e2da;border-radius:12px;text-align:center;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:0.3em;color:#0a0a0a">${esc(p.code)}</div>` : '';
+  const quote = p.quote ? `<div style="margin:4px 0 20px;padding:14px 18px;border-left:3px solid #2dd4bf;background:#f5f8f7;border-radius:0 8px 8px 0;font-size:15px;line-height:1.6;color:#2a2a2a;white-space:pre-wrap">${esc(p.quote)}</div>` : '';
+  const code = p.code ? `<div style="margin:4px 0 22px;padding:16px 18px;background:#f5f8f7;border:1px solid #dfe6e4;border-radius:12px;text-align:center;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:0.3em;color:#0a0a0a">${esc(p.code)}</div>` : '';
   const cta = p.cta ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 24px"><tr><td style="border-radius:999px;background:#2dd4bf">
       <a href="${esc(p.cta.href)}" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#0a0a0a;text-decoration:none;border-radius:999px">${esc(p.cta.label)} &rarr;</a>
     </td></tr></table>` : '';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(p.subject)}</title></head>
-<body style="margin:0;padding:0;background:#f4f3ef;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<body style="margin:0;padding:0;background:#f5f8f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(p.preheader)}</span>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f3ef"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f8f7"><tr><td align="center" style="padding:32px 16px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
     <tr><td style="padding:0 4px 18px">
       <img src="${APP}/brand/generated/signal-mark.png" width="32" height="32" alt="" style="vertical-align:middle;border:0">
       <span style="font-size:19px;font-weight:800;letter-spacing:-0.02em;color:#0a0a0a;vertical-align:middle;margin-left:6px">Signal</span>
     </td></tr>
-    <tr><td style="background:#ffffff;border:1px solid #e4e2da;border-radius:18px;padding:34px 32px 18px">
+    <tr><td style="background:#ffffff;border:1px solid #dfe6e4;border-radius:18px;padding:34px 32px 18px">
       <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#6b6b66">${esc(p.kicker)}</p>
       <h1 style="margin:0 0 20px;font-size:26px;line-height:1.2;letter-spacing:-0.02em;color:#0a0a0a">${esc(p.heading)}</h1>
       ${p.paragraphs.map(para).join('')}

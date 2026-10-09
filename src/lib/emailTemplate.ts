@@ -29,7 +29,7 @@
 
 export const SIGNAL_ACID = '#2dd4bf';
 export const SIGNAL_INK = '#0a0a0a';
-export const SIGNAL_PAPER = '#f4f3ef';
+export const SIGNAL_PAPER = '#f5f8f7';
 export const SIGNAL_OUTER = '#e9e8e3';
 
 export const SIGNAL_LOGO_URL = 'https://withsignal.agency/signal-logo.png';
