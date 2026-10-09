@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
 import CountUp from '../shared/CountUp';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   DollarSign, TrendingUp, Clock, BarChart2, Filter, CalendarClock,
 } from 'lucide-react';
@@ -84,29 +84,6 @@ function filterDeals(deals: Deal[], filter: EarningsFilter): Deal[] {
 }
 
 // ── Custom Tooltip ────────────────────────────────────────────
-function CustomTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div
-      style={{
-        background: 'var(--bg-elevated)',
-        border: '1px solid var(--border-hi)',
-        borderRadius: 'var(--r-inner)',
-        padding: '8px 14px',
-      }}
-    >
-      <div style={{ color: 'var(--text-faint)', fontSize: 11, marginBottom: 2 }}>{label}</div>
-      <div className="figure" style={{ color: 'var(--text-primary)', fontSize: 16 }}>
-        {formatCurrency(payload[0]?.payload?.total ?? 0)}
-      </div>
-      {(payload[0]?.payload?.open ?? 0) > 0 && (
-        <div style={{ color: 'var(--text-faint)', fontSize: 11, marginTop: 4 }}>
-          {formatCurrency(payload[0].payload.paid)} {t('paid')} · {formatCurrency(payload[0].payload.open)} {t('not paid yet')}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Brand logo circle ─────────────────────────────────────────
 function BrandCircle({ name }: { name: string }) {
@@ -207,7 +184,9 @@ function StatCard({ icon, label, value, accent, delay = 0 }: StatCardProps) {
 // ── Main component ────────────────────────────────────────────
 export default function MyEarnings({ user }: Props) {
   const [filter, setFilter] = useState<EarningsFilter>('all');
-  const [hot, setHot] = useState<number | null>(null); // the chart bar being pointed at
+  const [hot, setHot] = useState<number | null>(null);
+  const tagPos = useRef<Record<number, { x: number; y: number; h: number }>>({});
+  const reduceMotion = useReducedMotion(); // the chart bar being pointed at
   const [range, setRange] = useState<'3' | '6' | '12' | 'all'>('6');
   // Last visit's copy paints at once; the fetches below refresh it (lib/pageCache).
   const [allDeals, setAllDeals] = useState<Deal[]>(() => peekCache<Deal[]>(user.id, 'earnings-deals') ?? []);
@@ -461,7 +440,9 @@ export default function MyEarnings({ user }: Props) {
               ticks={[0, 1, 2, 3, 4].map(i => i * chartStep)}
               width={38}
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--lt-chart-cursor, rgba(255,255,255,0.03))' }} />
+            {/* No floating box: the value tag glides to the month instead.
+                The Tooltip stays only to report which month is hovered. */}
+            <Tooltip content={() => null} cursor={false} />
             <defs>
               {/* The "not final yet" stripe — matches .hatch-swatch. */}
               {(['on', 'off'] as const).map(k => (
@@ -491,26 +472,37 @@ export default function MyEarnings({ user }: Props) {
             {/* Drawn last so the tag sits above the bars; the bars themselves
                 are transparent — the visible track is the layer drawn first. */}
             <Bar xAxisId="tag" dataKey="track" fill="transparent" isAnimationActive={false} legendType="none">
-              {/* The value tag. On the track layer, which has one bar per
-                  month: the stacked bars skip empty segments, so their label
-                  indices don't line up with months. */}
+              {/* The value tag — ONE element that glides on a spring to the
+                  month under the pointer (or the latest month at rest).
+                  It is drawn by the last month's label so it stays mounted
+                  across renders; every month records where its bar is. This
+                  layer has one bar per month, unlike the stacked bars, which
+                  skip empty segments. */}
               <LabelList dataKey="total" content={(p: { index?: number; x?: number | string; y?: number | string; width?: number | string; height?: number | string }) => {
-                const total = p.index != null ? chartData[p.index]?.total ?? 0 : 0;
-                if (hot != null || p.index !== latestIdx || !total) return null;
-                const x = Number(p.x) + Number(p.width) / 2;
-                const y = Number(p.y) + Number(p.height) * (1 - total / chartTop) - 8;
-                const label = formatCurrency(total);
+                if (p.index == null) return null;
+                tagPos.current[p.index] = { x: Number(p.x) + Number(p.width) / 2, y: Number(p.y), h: Number(p.height) };
+                if (p.index !== chartData.length - 1) return null;
+                const sel = hot ?? latestIdx;
+                const d = chartData[sel], pos = tagPos.current[sel];
+                // At rest the tag needs money to point at; while hovering it
+                // follows the pointer even to an empty month, reading £0.
+                if (!d || !pos || (!d.total && hot == null)) return null;
+                const y = pos.y + pos.h * (1 - d.total / chartTop) - 8;
+                const label = formatCurrency(d.total);
                 const w = Math.max(44, label.length * 7 + 16);
                 return (
-                  <g>
-                    <rect x={x - w / 2} y={y - 22} width={w} height={20} rx={10} fill="var(--text-primary)" />
-                    <text x={x} y={y - 8} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--bg-base)">{label}</text>
-                  </g>
+                  <motion.g initial={false} animate={{ x: pos.x, y }}
+                    transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30, mass: 0.7 }}>
+                    <motion.rect initial={false} x={-w / 2} width={w} animate={{ x: -w / 2, width: w }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                      y={-22} height={20} rx={10} fill="var(--text-primary)" />
+                    <text x={0} y={-8} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--bg-base)">{label}</text>
+                  </motion.g>
                 );
               }} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
+        <DayTicks months={chartData.map(d => d.month)} deals={allDeals} payouts={payouts} hot={hot ?? latestIdx} />
       </motion.div>
 
       {/* Filter tabs — horizontal pill row, no wrap, 40px min-height */}
@@ -667,6 +659,53 @@ export default function MyEarnings({ user }: Props) {
       </div>
 
       <div className="mobile-nav-pad" />
+    </div>
+  );
+}
+
+/**
+ * A fine strip of day ticks under the monthly chart — the precision layer.
+ * One hairline per day across the period; taller where a deal was agreed,
+ * turquoise where Signal sent a payment. The hovered month's days lift to
+ * full strength. Positions are fractions of the month columns, so the ticks
+ * line up under the bars above them.
+ */
+function DayTicks({ months, deals, payouts, hot }: {
+  months: string[];
+  deals: { created_at: string; brand_name?: string | null }[];
+  payouts: { sent_at: string | null }[];
+  hot: number;
+}) {
+  if (months.length === 0) return null;
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() - (months.length - 1), 1);
+  const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const agreed = new Map<string, string[]>();
+  for (const d of deals) { const k = key(new Date(d.created_at)); agreed.set(k, [...(agreed.get(k) ?? []), d.brand_name ?? '']); }
+  const paid = new Set(payouts.filter(p => p.sent_at).map(p => key(new Date(p.sent_at!))));
+  const ticks: { left: number; mi: number; kind: 'day' | 'deal' | 'paid'; title: string }[] = [];
+  for (let d = new Date(first); d <= now; d.setDate(d.getDate() + 1)) {
+    const mi = (d.getFullYear() - first.getFullYear()) * 12 + d.getMonth() - first.getMonth();
+    const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const k = key(d);
+    const kind = paid.has(k) ? 'paid' : agreed.has(k) ? 'deal' : 'day';
+    const label = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    ticks.push({
+      left: ((mi + (d.getDate() - 0.5) / dim) / months.length) * 100, mi, kind,
+      title: kind === 'paid' ? `${label} · ${t('payment sent')}` : kind === 'deal' ? `${label} · ${t('deal agreed')}${agreed.get(k)!.filter(Boolean).length ? ` — ${agreed.get(k)!.filter(Boolean).join(', ')}` : ''}` : label,
+    });
+  }
+  return (
+    <div aria-hidden style={{ position: 'relative', height: 16, margin: '6px 4px 0 38px' }}>
+      {ticks.map((tk, i) => (
+        <span key={i} title={tk.title} style={{
+          position: 'absolute', bottom: 0, left: `${tk.left}%`, width: tk.kind === 'day' ? 1 : 2, marginLeft: tk.kind === 'day' ? -0.5 : -1,
+          height: tk.kind === 'day' ? 5 : 14, borderRadius: 2,
+          background: tk.kind === 'paid' ? 'var(--accent)' : tk.kind === 'deal' ? 'var(--text-secondary)' : 'var(--text-faint)',
+          opacity: tk.mi === hot ? 1 : tk.kind === 'day' ? 0.35 : 0.7,
+          transition: 'opacity 200ms ease',
+        }} />
+      ))}
     </div>
   );
 }

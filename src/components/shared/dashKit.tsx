@@ -28,6 +28,7 @@
  * only, and a real reduced-motion path rather than a broken one.
  */
 
+import CountUp from './CountUp';
 import React, { useEffect, useRef, useState } from 'react';
 import { COUNT_UP_MS, countUpFrame } from '../../lib/countUp';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
@@ -188,7 +189,6 @@ export function Stat({
   hint?: string;
   format?: 'count' | 'money';
 }) {
-  const shown = useCountUp(value);
   const grouped = React.useContext(InStatGroup);
   // Inside a StatGroup the figures share one surface; the lead figure is
   // marked by its colour, not by a turquoise box of its own.
@@ -221,7 +221,7 @@ export function Stat({
         fontSize: 'clamp(30px, 3.2vw, 38px)', marginTop: S[4], color: ink,
       }}>
         {format === 'money' && <span className="figure-unit">£</span>}
-        {shown.toLocaleString('en-GB')}
+        <CountUp value={value} format={n => n.toLocaleString('en-GB')} />
         {unit && <span className="figure-unit" style={{ marginLeft: 4 }}>{unit}</span>}
       </div>
 

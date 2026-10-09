@@ -26,6 +26,7 @@ import TodayList from '../shared/TodayList';
 import InstallPrompt from '../shared/InstallPrompt';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { peekCache, putCache } from '../../lib/pageCache';
+import Tilt from '../shared/Tilt';
 import { motion } from 'motion/react';
 import {
   ArrowRight, Sparkles, Check, Wallet, Inbox, CheckCircle2, Clock, Compass, FileVideo,
@@ -215,6 +216,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
       {/* When something needs them, it is THE card — marked by a lime rule
           and label, not painted lime: the colour is the signal, the card
           stays calm and the button is the page's one white action. */}
+      <Tilt disabled={!next}>
       <motion.header variants={rise} style={next ? {
         background: D.card, color: D.text, border: `1px solid ${D.lineHi}`, borderRadius: 'var(--r-card)',
         padding: `${S[6]}px ${S[6]}px ${S[5]}px`, position: 'relative', overflow: 'hidden',
@@ -263,6 +265,7 @@ export default function CreatorHome({ user, onNavigate }: CreatorHomeProps) {
           </p>
         )}
       </motion.header>
+      </Tilt>
 
       <WeekStrip streak={streak} done={doneToday} total={todayCount + doneToday} kitPct={kitPct} onKit={() => go('media-kit')} />
 
