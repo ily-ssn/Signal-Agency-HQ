@@ -18,6 +18,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import ContentRhythm from '../shared/ContentRhythm';
+import { buildRhythm, type RhythmRow } from '../../lib/rhythm';
+import { listMySlots } from '../../lib/slots';
 import { BarChart3, Info, ExternalLink } from 'lucide-react';
 import type { Profile } from '../../types';
 import type { CreatorPage } from '../../lib/permissions';
@@ -113,6 +116,7 @@ function Provenance({ p }: { p: CreatorPerformance }) {
 export default function Performance({ user, onNavigate }: Props) {
   const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rhythm, setRhythm] = useState<RhythmRow[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -120,6 +124,7 @@ export default function Performance({ user, onNavigate }: Props) {
       .then(c => { if (live) setCampaigns(c); })
       .catch(() => null)
       .finally(() => { if (live) setLoading(false); });
+    listMySlots(user.id).then(sl => { if (live) setRhythm(buildRhythm(sl)); }).catch(() => null);
     return () => { live = false; };
   }, [user.id]);
 
@@ -134,6 +139,18 @@ export default function Performance({ user, onNavigate }: Props) {
       views: c.metric_views ?? null, engagements: c.metric_engagements ?? null,
     }) })), [campaigns]);
   const hasAnything = p.campaignsTotal > 0;
+
+
+  // How steadily they post — from their own content plan, so it means
+  // something even before Signal has run a campaign with them.
+  const rhythmCard = rhythm.length > 0 && (
+    <motion.div variants={rise}>
+      <Card>
+        <SectionTitle action={t('Slots')} onAction={() => onNavigate?.('slots')}>{t('Content rhythm')}</SectionTitle>
+        <ContentRhythm rows={rhythm} />
+      </Card>
+    </motion.div>
+  );
 
   if (loading) return <PageSkeleton />;
 
@@ -154,6 +171,7 @@ export default function Performance({ user, onNavigate }: Props) {
             />
           </Card>
         </motion.div>
+        {rhythmCard}
       </Page>
     );
   }
@@ -176,6 +194,8 @@ export default function Performance({ user, onNavigate }: Props) {
         <Stat label={t('Earned')} value={Math.round(p.earnedPence / 100)} format="money"
               onOpen={() => onNavigate?.('earnings')} />
       </StatGroup>
+
+      {rhythmCard}
 
       {plainLines.length > 0 && (
         <motion.div variants={rise}>
