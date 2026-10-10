@@ -481,7 +481,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
       case 'crm-applications': return <S fallback={F}><CrmGeneric table="applications" /></S>;
       case 'comms':         return <S fallback={F}><SupportInbox user={user} /></S>;
       case 'team-chat':     return <S fallback={F}><TeamChat user={user} /></S>;
-      case 'news':          return <S fallback={F}><NewsPage /></S>;
+      case 'news':          return <S fallback={F}><NewsPage staff /></S>;
       case 'team':          return <S fallback={F}><Team user={user} /></S>;
       case 'security':      return <S fallback={F}><Security user={user} /></S>;
       case 'campaigns':     return <S fallback={F}><Campaigns user={user} /></S>;

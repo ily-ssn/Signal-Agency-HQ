@@ -48,17 +48,23 @@ export function nicheTopic(niche: string | null | undefined): string | null {
 
 const memo = new Map<string, { at: number; items: NewsItem[] }>();
 
-export async function getNews(topics: string[]): Promise<NewsItem[] | null> {
+/** Where the last staff load's stories came from, per topic (staff only). */
+export let lastNewsSources: Record<string, { bing: string; google: string; images: number; at: string } | null> | null = null;
+
+export async function getNews(topics: string[], opts?: { diag?: boolean }): Promise<NewsItem[] | null> {
   const key = [...topics].sort().join(',');
   const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.items;
+  if (hit && !opts?.diag && Date.now() - hit.at < 10 * 60_000) return hit.items;
   if (!isSupabaseConfigured) return [];
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return null;
-    const r = await fetch(`/api/news?topics=${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+    // v=2: a new address, so a browser can't reuse a list it saved before
+    // pictures existed. diag=1 is honoured only for staff (server-side).
+    const r = await fetch(`/api/news?topics=${encodeURIComponent(key)}&v=2${opts?.diag ? '&diag=1' : ''}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
     if (!r.ok) return null;
-    const j = await r.json() as { ok: boolean; items: NewsItem[] };
+    const j = await r.json() as { ok: boolean; items: NewsItem[]; sources?: typeof lastNewsSources };
+    if (j.sources) lastNewsSources = j.sources;
     const items = Array.isArray(j.items) ? j.items.filter(i => /^https?:\/\//.test(i.link)) : [];
     memo.set(key, { at: Date.now(), items });
     return items;

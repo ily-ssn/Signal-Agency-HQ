@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Newspaper, RefreshCw } from 'lucide-react';
-import { NEWS_TABS, TOPIC_LABEL, getNews, nicheTopic, newsImageSrc, isFresh, type NewsItem } from '../../lib/news';
+import { NEWS_TABS, TOPIC_LABEL, getNews, nicheTopic, newsImageSrc, isFresh, lastNewsSources, type NewsItem } from '../../lib/news';
 import { relTime } from '../../lib/relTime';
 import { t } from '../../lib/i18n';
 
@@ -21,10 +21,10 @@ function topicLabel(topic: string): string {
   return t(TOPIC_LABEL[topic] ?? topic);
 }
 
-function useNews(topics: string[]) {
+function useNews(topics: string[], diag = false) {
   const [items, setItems] = useState<NewsItem[] | null | undefined>(undefined);
   const key = topics.join(',');
-  const load = () => { setItems(undefined); void getNews(topics).then(setItems); };
+  const load = () => { setItems(undefined); void getNews(topics, { diag }).then(setItems); };
   useEffect(load, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return { items, reload: load };
 }
@@ -151,11 +151,11 @@ export function Spotlight({ niche, onOpenNews }: { niche?: string | null; onOpen
 }
 
 /** The News page: tabs by topic, more headlines. */
-export default function NewsPage({ niche }: { niche?: string | null }) {
+export default function NewsPage({ niche, staff = false }: { niche?: string | null; staff?: boolean }) {
   const n = nicheTopic(niche);
   const [tab, setTab] = useState(NEWS_TABS[0].id);
   const current = NEWS_TABS.find(x => x.id === tab) ?? NEWS_TABS[0];
-  const { items, reload } = useNews(current.topics(n));
+  const { items, reload } = useNews(current.topics(n), staff);
   return (
     <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 56, display: 'grid', gap: 18 }}>
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -208,6 +208,18 @@ export default function NewsPage({ niche }: { niche?: string | null }) {
             )}
           </>
         )
+      )}
+      {/* Staff only: where this load's stories came from, so "no pictures"
+          has an answer (Bing carries pictures; Google is the fallback). */}
+      {staff && items && lastNewsSources && (
+        <details style={{ fontSize: 12, color: 'var(--text-faint)' }}>
+          <summary style={{ cursor: 'pointer' }}>{t('Sources (staff only)')}</summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
+            {Object.entries(lastNewsSources).map(([topic, d]) => (
+              <li key={topic}>{topicLabel(topic)}: {d ? `Bing ${d.bing} · Google ${d.google} · ${d.images} with pictures` : t('served from cache')}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

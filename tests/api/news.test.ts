@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { parseRss, parseBingRss, newsImageUrl, mergeNews, queryFor, getNews, plain, __clearNewsCache } from '../../api/_lib/news.js';
+import { parseRss, parseBingRss, newsImageUrl, newsDiag, mergeNews, queryFor, getNews, plain, __clearNewsCache } from '../../api/_lib/news.js';
 
 const RSS = `<?xml version="1.0"?><rss><channel>
 <item><title>TikTok tests longer videos - Social Media Today</title><link>https://news.example/a</link><pubDate>Sat, 26 Sep 2026 10:00:00 GMT</pubDate><source url="https://sm.example">Social Media Today</source></item>
@@ -50,6 +50,15 @@ describe('fetching', () => {
     await getNews(['tiktok'], f);
     expect(first).toBeGreaterThan(0);
     expect(calls).toBe(first); // the second read is served from the cache
+  });
+  it('records why Bing failed, and fills in from Google', async () => {
+    const f = (async (u: string) => {
+      if (new URL(u).hostname === 'www.bing.com') return new Response('blocked', { status: 403 });
+      return new Response(RSS, { status: 200 });
+    }) as unknown as typeof fetch;
+    const items = await getNews(['youtube'], f);
+    expect(items.length).toBeGreaterThan(0);
+    expect(newsDiag(['youtube']).youtube).toMatchObject({ bing: 'failed: status 403', google: '2 stories', images: 0 });
   });
   it('uses Bing first, and only asks Google when Bing is thin', async () => {
     const hosts: string[] = [];

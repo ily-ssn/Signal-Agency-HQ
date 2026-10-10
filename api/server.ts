@@ -10,7 +10,7 @@ import { draftBrief, draftMatchRationale, consolidateFeedback } from './_lib/ai-
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './_lib/creator-ai.js';
 import { runStaffTask } from './_lib/staff-ai.js';
 import { extractMediaKit } from './_lib/kit-import.js';
-import { getNews, newsImageUrl } from './_lib/news.js';
+import { getNews, newsImageUrl, newsDiag } from './_lib/news.js';
 import { dispatchPushes } from './_lib/push.js';
 import { applySync, type SyncRow } from './_lib/airtable-sync.js';
 import {
@@ -563,8 +563,15 @@ app.get('/api/news', verifyAuth, async (req, res) => {
   const topics = String(req.query.topics ?? 'tiktok,instagram,youtube,creator-economy').split(',').map(s => s.trim()).filter(Boolean);
   try {
     const items = await getNews(topics);
-    res.set('Cache-Control', 'private, max-age=900');
-    return res.json({ ok: true, items });
+    res.set('Cache-Control', 'private, max-age=300');
+    // Staff can ask where the stories came from (see newsDiag).
+    let sources: ReturnType<typeof newsDiag> | undefined;
+    const user = (req as AuthRequest).verifiedUser;
+    if (req.query.diag === '1' && user) {
+      const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      if (data && ['owner', 'admin', 'ops'].includes(data.role)) sources = newsDiag(topics);
+    }
+    return res.json({ ok: true, items, ...(sources ? { sources } : {}) });
   } catch (err) {
     console.error('[news]', (err as Error).message);
     return res.json({ ok: false, items: [] });

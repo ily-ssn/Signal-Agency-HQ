@@ -151,6 +151,18 @@ export function mergeNews(lists: NewsItem[][], max = 30): NewsItem[] {
 }
 
 const cache = new Map<string, { at: number; items: NewsItem[] }>();
+
+/**
+ * What each source did on the last real fetch of a topic, in this server
+ * instance: a count, or the reason it failed. Staff can ask for it (the News
+ * page shows it to them) so "why are there no pictures" has an answer
+ * without reading server logs.
+ */
+export interface SourceDiag { bing: string; google: string; images: number; at: string }
+const diag = new Map<string, SourceDiag>();
+export function newsDiag(topics: string[]): Record<string, SourceDiag | null> {
+  return Object.fromEntries([...new Set(topics)].map(t => [t, diag.get(t) ?? null]));
+}
 const TTL = 30 * 60_000;
 
 async function fetchFeed(url: string, parse: (xml: string) => NewsItem[], fetcher: typeof fetch): Promise<NewsItem[]> {
@@ -167,22 +179,29 @@ export async function fetchTopic(topic: string, fetcher: typeof fetch = fetch): 
   const hit = cache.get(topic);
   if (hit && Date.now() - hit.at < TTL) return hit.items;
   let items: NewsItem[] = [];
+  const d: SourceDiag = { bing: 'not tried', google: 'not needed', images: 0, at: new Date().toISOString() };
   try {
     // Bing has no "when:7d" operator: drop it and keep the last week ourselves.
     const bq = q.replace(/\s*when:\d+d\s*/i, ' ').trim();
     const bing = await fetchFeed(`https://www.bing.com/news/search?q=${encodeURIComponent(bq)}&format=rss&mkt=en-GB&setlang=en-GB`, x => parseBingRss(x, topic), fetcher);
     items = bing.filter(i => !i.published || Date.now() - Date.parse(i.published) < WEEK);
+    d.bing = `${bing.length} stories (${items.length} this week)`;
   } catch (e) {
+    d.bing = `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160);
     console.warn('[news] bing', topic, e instanceof Error ? e.message : e);
   }
   if (items.length < 5) {
     try {
       const google = await fetchFeed(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-GB&gl=GB&ceid=GB:en`, x => parseRss(x, topic), fetcher);
       items = mergeNews([items, google], 20);
+      d.google = `${google.length} stories`;
     } catch (e) {
+      d.google = `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160);
       console.warn('[news] google', topic, e instanceof Error ? e.message : e);
     }
   }
+  d.images = items.filter(i => i.imageId).length;
+  diag.set(topic, d);
   if (items.length === 0) return hit?.items ?? []; // stale beats empty
   cache.set(topic, { at: Date.now(), items });
   return items;
