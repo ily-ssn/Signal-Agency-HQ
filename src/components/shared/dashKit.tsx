@@ -311,16 +311,22 @@ export function Pill({ children, tone = 'quiet' }: {
 // ── The week, as bars ─────────────────────────────────────────
 
 /**
- * Seven bars, and the empty days are hatched rather than absent.
+ * The last seven days, ending today.
  *
- * Straight from the reference, and it is the best idea in it: a missing day
- * drawn as a ghost keeps the SHAPE of the week — you can see that Thursday
- * was quiet — without a zero pretending to be a value. Rounded only at the
- * top, anchored to the baseline, because a bar rounded at both ends stops
- * being a measurement of anything.
+ * Callers count the last seven days into Mon…Sun buckets; drawn in that
+ * order, the days after today's weekday are really LAST week's, sitting to
+ * the right of today. Rotated here so the week runs in time order and today
+ * is the right-most column — where the eye expects "now".
+ *
+ * The look, after the references the product is held to: the week's total
+ * as a headline figure; each day a soft full-height track with its value
+ * rising inside it (bars grow in on a spring, in order); today in the
+ * accent, the rest a quiet grey; a dotted line at the daily average; and one
+ * value tag that sits on today and glides to the day under the pointer or
+ * the keyboard. Empty days keep their track, so the week keeps its shape.
  */
 export function WeekBars({
-  data, label = t('Activity'), height = 132, format = (n: number) => String(n),
+  data, label = t('Activity'), height = 150, format = (n: number) => String(n),
 }: {
   data: { day: string; value: number }[];
   label?: string;
@@ -328,81 +334,100 @@ export function WeekBars({
   format?: (n: number) => string;
 }) {
   const reduce = useReducedMotion();
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const days = data.length === 7 ? [...data.slice(todayIdx + 1), ...data.slice(0, todayIdx + 1)] : data;
+  const last = days.length - 1;
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.map(d => d.value));
+  const sel = hover ?? last;
+  const total = days.reduce((n, d) => n + d.value, 0);
+  const max = Math.max(1, ...days.map(d => d.value));
+  const avg = total / days.length;
+  const busiest = days.reduce((b, d, i) => (d.value > days[b].value ? i : b), 0);
+  // Headroom: a week of ones should not be seven full columns.
+  const frac = (v: number) => (v === 0 ? 0 : 0.12 + (v / max) * 0.74);
+  const SPRING_TAG = { type: 'spring', stiffness: 420, damping: 32 } as const;
 
   return (
     <div role="group" aria-label={label}>
-      <div style={{ position: 'relative', height, display: 'flex', alignItems: 'flex-end', gap: 'clamp(6px, 1.4vw, 14px)' }}>
-        {data.map((d, i) => {
-          const empty = d.value === 0;
-          // Headroom. Without it a week of ones is seven full-height bars —
-          // a wall, which reads as "maxed out" rather than "one a day".
-          const h = empty ? 0.22 : 0.16 + (d.value / max) * 0.72;
+      {/* The week in one figure, and its busiest day. */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: S[3], marginBottom: S[4], flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: D.faint, marginBottom: 6 }}>{t('Last 7 days')}</div>
+          <div className="figure" style={{ fontSize: 'clamp(28px, 3vw, 36px)', color: D.text }}>
+            <CountUp value={total} />
+          </div>
+        </div>
+        {total > 0 && (
+          <div style={{ fontSize: 12.5, color: D.faint, textAlign: 'right' }}>
+            {t('Busiest')} <span style={{ color: D.text, fontWeight: 700 }}>{busiest === last ? t('Today') : days[busiest].day}</span>
+            <span style={{ margin: '0 6px' }}>·</span>
+            {t('Average')} <span style={{ color: D.text, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{avg.toFixed(avg < 10 ? 1 : 0)}</span>
+          </div>
+        )}
+      </div>
+
+      <div
+        tabIndex={0}
+        className="chart-focus"
+        aria-label={t('{label}. Use the arrow keys to move between days.', { label })}
+        onKeyDown={e => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          setHover(Math.max(0, Math.min(last, sel + (e.key === 'ArrowLeft' ? -1 : 1))));
+        }}
+        onMouseLeave={() => setHover(null)}
+        onBlur={() => setHover(null)}
+        style={{ position: 'relative', height, display: 'flex', alignItems: 'stretch', gap: 'clamp(6px, 1.4vw, 14px)', borderRadius: 12, outlineOffset: 4 }}
+      >
+        {/* The daily average, as a dotted rule across the tracks. */}
+        {total > 0 && (
+          <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: `${frac(avg) * 100}%`,
+            borderTop: `1.5px dashed ${D.faint}`, opacity: 0.45, zIndex: 1, pointerEvents: 'none' }} />
+        )}
+        {days.map((d, i) => {
+          const on = i === sel;
           return (
-            <div
-              key={d.day + i}
-              onMouseEnter={() => setHover(i)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
-              tabIndex={0}
-              aria-label={`${d.day}: ${format(d.value)}`}
-              style={{
-                flex: 1, minWidth: 0, height: '100%', display: 'flex',
-                alignItems: 'flex-end', justifyContent: 'center',
-                position: 'relative', outline: 'none', cursor: 'default',
-              }}
-            >
-              <motion.div
-                initial={reduce ? false : { scaleY: 0 }}
-                animate={{ scaleY: 1 }}
-                transition={{ duration: 0.32, ease: EASE_OUT, delay: 0.05 + i * 0.035 }}
-                style={{
-                  // Thin marks. A bar as wide as its gap reads as a block of
-                  // colour rather than a measurement, and the week stops
-                  // having a shape.
-                  width: '100%', maxWidth: 46, height: `${h * 100}%`, transformOrigin: 'bottom',
-                  // Rounded at the top only: the foot of a bar is a
-                  // measurement, and rounding both ends stops it being one.
-                  borderRadius: '6px 6px 2px 2px',
-                  // LONGHANDS ONLY, never `background` beside them. React
-                  // writes the keys in order and sets `undefined` as empty
-                  // string, so `backgroundColor: undefined` after a
-                  // `background` shorthand WIPES the shorthand — which is
-                  // exactly what happened: every bar with a value rendered
-                  // the right height and completely transparent.
-                  backgroundColor: empty ? 'transparent' : D.accent,
-                  backgroundImage: empty
-                    ? 'repeating-linear-gradient(45deg, var(--lt-line-hi, rgba(244,244,242,0.16)) 0 2px, transparent 2px 6px)'
-                    : 'none',
-                  border: empty ? `1px solid ${D.line}` : 'none',
-                  opacity: hover === null || hover === i ? 1 : 0.42,
-                  transition: 'opacity 120ms ease',
-                }}
-              />
-              {hover === i && (
-                <div role="status" style={{
-                  position: 'absolute', bottom: 'calc(100% + 8px)', left: '50%', transform: 'translateX(-50%)',
-                  background: D.text, color: D.canvas, fontSize: 12, fontWeight: 700,
-                  padding: '4px 9px', borderRadius: 'var(--r-inner)', whiteSpace: 'nowrap', zIndex: 2,
-                  fontVariantNumeric: 'tabular-nums', pointerEvents: 'none',
-                }}>
-                  {format(d.value)}
-                </div>
-              )}
+            <div key={d.day + i} onMouseEnter={() => setHover(i)} aria-label={`${d.day}: ${format(d.value)}`}
+              style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', justifyContent: 'center' }}>
+              {/* The day's track: the full height a value could reach. */}
+              <div style={{ position: 'relative', width: '100%', maxWidth: 52, height: '100%', borderRadius: 14, background: 'var(--chart-track)', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                <motion.div
+                  initial={reduce ? false : { height: '0%' }}
+                  animate={{ height: `${frac(d.value) * 100}%` }}
+                  transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 22, delay: 0.06 + i * 0.05 }}
+                  style={{
+                    position: 'relative', width: '100%', borderRadius: 14,
+                    backgroundColor: on ? D.accent : i === last ? D.accent : 'var(--chart-bar)',
+                    opacity: on || hover === null ? 1 : 0.55,
+                    transition: 'background-color 220ms ease, opacity 220ms ease',
+                  }}
+                >
+                  {on && (
+                    <motion.span layoutId={`week-tag-${label}`} transition={reduce ? { duration: 0 } : SPRING_TAG}
+                      role="status"
+                      // Centred on its column; at either end it anchors inward
+                      // so a long label never runs past the chart.
+                      style={{ position: 'absolute', bottom: 'calc(100% + 8px)', zIndex: 2,
+                        left: i === 0 ? 0 : i === last ? '100%' : '50%', x: i === 0 ? '0%' : i === last ? '-100%' : '-50%',
+                        background: D.text, color: D.canvas, fontSize: 11.5, fontWeight: 700, padding: '4px 10px',
+                        borderRadius: 99, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', pointerEvents: 'none' }}>
+                      {format(d.value)}
+                    </motion.span>
+                  )}
+                </motion.div>
+              </div>
             </div>
           );
         })}
       </div>
 
       <div style={{ display: 'flex', gap: 'clamp(6px, 1.4vw, 14px)', marginTop: S[3] }}>
-        {data.map((d, i) => (
+        {days.map((d, i) => (
           <span key={d.day + i} style={{
-            flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: 600,
-            color: hover === i ? D.text : D.faint, transition: 'color 120ms ease',
+            flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: i === sel ? 700 : 600,
+            color: i === sel ? D.text : D.faint, transition: 'color 160ms ease',
           }}>
-            {d.day}
+            {i === last ? t('Today') : d.day}
           </span>
         ))}
       </div>
