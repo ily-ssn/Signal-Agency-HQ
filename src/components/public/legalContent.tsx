@@ -595,8 +595,8 @@ export const COOKIES: LegalDocument = {
                   <td>Functional</td>
                 </tr>
                 <tr>
-                  <td><code>signal_theme</code></td>
-                  <td>Remembers whether you chose the light or dark interface.</td>
+                  <td><code>signal_theme</code>, <code>signal_theme_chosen</code></td>
+                  <td>Remembers whether you chose the light or dark interface, and that you made the choice (otherwise the light interface is used).</td>
                   <td>Functional</td>
                 </tr>
                 <tr>

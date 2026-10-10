@@ -24,6 +24,7 @@ import { prefetchWhenIdle } from '../../lib/prefetch';
 import { t, tk } from '../../lib/i18n';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
 import { PopIcon, RingBell } from '../shared/NavMotion';
+import { storedTheme, chooseTheme } from '../../lib/themePref';
 import NotificationReader from '../shared/NotificationReader';
 import MoreSheet, { MoreTab } from '../shared/MoreSheet';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
@@ -124,9 +125,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
   const [paletteOpen, setPaletteOpen]   = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
-    (localStorage.getItem('signal_theme') as 'dark' | 'light') ?? 'dark'
-  );
+  const [theme, setTheme] = useState<'dark' | 'light'>(storedTheme);
 
   useEffect(() => {
     if (theme === 'light') {
@@ -134,7 +133,6 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
-    localStorage.setItem('signal_theme', theme);
   }, [theme]);
 
   const isDark = theme === 'dark';
@@ -682,7 +680,7 @@ export default function CreatorLayout({ user, onLogout, runAI }: CreatorLayoutPr
 
               {/* Theme toggle */}
               <motion.button
-                onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+                onClick={() => setTheme(t => { const next = t === 'dark' ? 'light' : 'dark'; chooseTheme(next); return next; })}
                 className="icon-btn"
                 whileHover={reduceMotion ? undefined : HOVER}
                 whileTap={reduceMotion ? undefined : PRESS_ICON}

@@ -1,4 +1,5 @@
 import {StrictMode} from 'react';
+import { storedTheme } from './lib/themePref';
 import { applyCachedAppearance } from './lib/appearance';
 import { initialLanguage, setLanguage } from './lib/i18n';
 import {createRoot} from 'react-dom/client';
@@ -39,11 +40,8 @@ window.addEventListener('vite:preloadError', event => {
 // Apply the stored theme before the first paint. The layouts set this on
 // mount, which is too late for the pre-hydration shell — a light-theme user
 // would otherwise get a dark flash on every refresh.
-try {
-  if (localStorage.getItem('signal_theme') === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }
-} catch { /* storage blocked — fall back to the default theme */ }
+// Light unless the person chose dark (lib/themePref).
+if (storedTheme() === 'light') document.documentElement.setAttribute('data-theme', 'light');
 
 // Light/dark cross-fades rather than snapping: mark the switch for a moment
 // (index.css → html.theme-switching). Only on a real change, never on load.

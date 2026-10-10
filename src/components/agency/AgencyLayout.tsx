@@ -36,6 +36,7 @@ import PullToRefresh from '../shared/PullToRefresh';
 import SwipeRow from '../shared/SwipeRow';
 import { HelpCard, FlagButton } from '../shared/SidebarExtras';
 import { PopIcon, RingBell } from '../shared/NavMotion';
+import { storedTheme, chooseTheme } from '../../lib/themePref';
 import NotificationReader from '../shared/NotificationReader';
 import { prefetchWhenIdle } from '../../lib/prefetch';
 import { showLocal, ensurePushSubscribed } from '../../lib/push';
@@ -230,14 +231,11 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
     id: user.id, full_name: user.full_name, avatar_url: user.avatar_url ?? null,
     title: user.staff_title ?? getRoleLabel(user.role),
   });
-  const [darkMode, setDarkMode]           = useState(() => {
-    return localStorage.getItem('signal_theme') !== 'light';
-  });
+  const [darkMode, setDarkMode]           = useState(() => storedTheme() === 'dark');
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
-    localStorage.setItem('signal_theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
   useEffect(() => {
@@ -889,7 +887,7 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
 
             {/* Theme toggle */}
             <button
-              onClick={() => setDarkMode(d => !d)}
+              onClick={() => setDarkMode(d => { chooseTheme(d ? 'light' : 'dark'); return !d; })}
               className="icon-btn"
               title={darkMode ? t('Switch to light mode') : t('Switch to dark mode')}
             >
