@@ -1037,3 +1037,7 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
 .palette-panel > * { animation: palette-in 200ms ease 110ms both; }
 @keyframes palette-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .palette-panel > * { animation: none; } }
+
+/* A detail view whose hero grew from a list card: the rest arrives just behind. */
+.detail-after > *:not(:first-child) { animation: palette-in 260ms ease 120ms both; }
+@media (prefers-reduced-motion: reduce) { .detail-after > * { animation: none !important; } }

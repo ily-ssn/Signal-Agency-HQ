@@ -37,7 +37,7 @@ import {
 } from '../../lib/db';
 import { formatPence, splitCommission } from '../../lib/commission';
 import {
-  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT, OpenArrow } from '../shared/ui';
+  Page, PageHeader, Card, PageSkeleton, EmptyState, Button, StatStrip, EASE_OUT, OpenArrow, cardSurface } from '../shared/ui';
 import AiPanel, { AiBadge, AiList } from '../shared/AiPanel';
 import { creatorAi, type BriefExplained, type SubmissionCheck } from '../../lib/creatorAi';
 import { t, tk } from '../../lib/i18n';
@@ -66,6 +66,11 @@ const LABEL: React.CSSProperties = {
 const STATUS_WORD: Record<string, string> = {
   pending: tk('pending'), approved: tk('approved'), revision_requested: tk('revision requested'),
 };
+
+/** The card ↔ detail morph: quick to leave, soft to land. */
+// Text rides along with layout="position": it glides to its new place
+// without being scaled, so letters never stretch between two box shapes.
+const CARD_MORPH = { type: 'spring', stiffness: 360, damping: 34, mass: 0.85 } as const;
 
 function daysUntil(iso: string | null): number | null {
   if (!iso) return null;
@@ -477,6 +482,7 @@ function CampaignDetail({
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
+  const reduce = useReducedMotion();
   const approved = c.submissions.some(s => s.status === 'approved');
   const days = daysUntil(c.content_deadline ?? c.campaign_deadline);
 
@@ -517,7 +523,22 @@ function CampaignDetail({
         {t('← All campaigns')}
       </button>
 
-      <PageHeader title={c.campaign_title} subtitle={c.campaign_brand} />
+      {/* The card from the list, grown into this header (shared layout ids
+          cc-*, see the list below). Everything after it arrives just behind. */}
+      <motion.div layoutId={reduce ? undefined : `cc-${c.id}`} transition={CARD_MORPH}
+        style={{ ...cardSurface, padding: 'var(--s-5) var(--s-6)', marginBottom: 'var(--s-4)', backgroundImage: 'var(--feature-bloom)' }}>
+        <motion.h1 layoutId={reduce ? undefined : `cc-title-${c.id}`} layout="position" transition={CARD_MORPH}
+          className="syne" style={{ fontSize: 'clamp(22px, 2.6vw, 30px)', fontWeight: 800, letterSpacing: '-0.025em', color: 'var(--text-primary)', margin: 0, width: 'fit-content' }}>
+          {c.campaign_title}
+        </motion.h1>
+        <motion.p layoutId={reduce ? undefined : `cc-brand-${c.id}`} layout="position" transition={CARD_MORPH}
+          style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '6px 0 0', width: 'fit-content' }}>
+          {c.campaign_brand}
+        </motion.p>
+      </motion.div>
+
+      <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: EASE_OUT, delay: 0.12 }}>
 
       {error && (
         <div role="alert" style={{
@@ -644,6 +665,7 @@ function CampaignDetail({
           </div>
         </Card>
       )}
+      </motion.div>
     </>
   );
 }
@@ -666,6 +688,9 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
   useEffect(() => { void load(); }, [load]);
 
   const open = openId ? items.find(i => i.opportunity_id === openId || i.id === openId) : null;
+  // Which campaign was open last, so its card can fly back into the list.
+  const lastOpen = React.useRef<string | null>(null);
+  useEffect(() => { if (open) lastOpen.current = open.id; }, [open]);
 
   if (loading) return <Page><PageSkeleton rows={3} /></Page>;
 
@@ -724,11 +749,14 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
               return (
                 <motion.div
                   key={c.id}
-                  initial={reduce ? false : { opacity: 0, y: 6 }}
+                  // The card that was just open flies back from the detail
+                  // header; the rest settle in as before.
+                  initial={reduce || c.id === lastOpen.current ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2, ease: EASE_OUT, delay: Math.min(i, 6) * 0.03 }}
                 >
-                  <Card style={{ padding: 0 }}>
+                  <motion.div layoutId={reduce ? undefined : `cc-${c.id}`} transition={CARD_MORPH}
+                    style={{ ...cardSurface, padding: 0, position: 'relative', zIndex: c.id === lastOpen.current ? 2 : undefined }}>
                     <button
                       onClick={() => onNavigate?.('deals', c.opportunity_id)}
                       style={{
@@ -740,9 +768,10 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                     >
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <motion.span layoutId={reduce ? undefined : `cc-title-${c.id}`} layout="position" transition={CARD_MORPH}
+                            style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', display: 'inline-block' }}>
                             {c.campaign_title}
-                          </span>
+                          </motion.span>
                           <Pill>{t(CAMPAIGN_STAGE_LABEL[c.campaign_stage])}</Pill>
                           {needsWork && (
                             <Pill tone="var(--warning)">
@@ -752,7 +781,9 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                           )}
                         </div>
                         <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '3px 0 0' }}>
-                          {c.campaign_brand}
+                          <motion.span layoutId={reduce ? undefined : `cc-brand-${c.id}`} layout="position" transition={CARD_MORPH} style={{ display: 'inline-block' }}>
+                            {c.campaign_brand}
+                          </motion.span>
                           {c.fee_pence != null && ` · ${t('{amount} to you', { amount: formatPence(
                             c.commission_pct != null
                               ? splitCommission(c.fee_pence, c.commission_pct).creatorNetPence
@@ -766,7 +797,7 @@ export default function MyDeals({ user, onNavigate, openId }: MyDealsProps) {
                         ? <ExternalLink size={15} strokeWidth={2} aria-hidden style={{ color: 'var(--text-faint)', flexShrink: 0 }} />
                         : <OpenArrow />}
                     </button>
-                  </Card>
+                  </motion.div>
                 </motion.div>
               );
             })}

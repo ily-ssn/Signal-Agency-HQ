@@ -114,6 +114,9 @@ function CardSkeleton() {
 
 // ── Opportunity card ──────────────────────────────────────────
 
+/** The card ↔ detail morph: quick to leave, soft to land. */
+const CARD_MORPH = { type: 'spring', stiffness: 360, damping: 34, mass: 0.85 } as const;
+
 function OpportunityCard({ o, onOpen, index, reduceMotion }: {
   o: CreatorOpportunity; onOpen: () => void; index: number; reduceMotion: boolean | null;
 }) {
@@ -130,19 +133,23 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
         transition: { duration: 0.32, delay: Math.min(index, 6) * 0.035, ease: [0.16, 1, 0.3, 1] as const },
       })}
     >
-      <button
+      <motion.button
         type="button"
         onClick={onOpen}
+        layoutId={reduceMotion ? undefined : `opp-${o.id}`}
+        transition={CARD_MORPH}
         className="opp-card w-full text-left"
         style={{ ...cardStyle, padding: 18, cursor: 'pointer', display: 'block' }}
         aria-label={t('{brand} — {title}. View opportunity', { brand: o.brand_name, title: o.title })}
       >
         <div className="flex items-start gap-3" style={{ marginBottom: 12 }}>
-          <BrandMark name={o.brand_name} logo={o.brand_logo_url} />
+          <motion.span layoutId={reduceMotion ? undefined : `opp-mark-${o.id}`} transition={CARD_MORPH} style={{ display: 'inline-flex', flexShrink: 0 }}>
+            <BrandMark name={o.brand_name} logo={o.brand_logo_url} />
+          </motion.span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p className="truncate" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+            <motion.p layoutId={reduceMotion ? undefined : `opp-brand-${o.id}`} layout="position" transition={CARD_MORPH} className="truncate" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
               {o.brand_name}
-            </p>
+            </motion.p>
             {(o.category || o.campaign_type) && (
               <p className="truncate" style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 1 }}>
                 {[o.category, o.campaign_type].filter(Boolean).join(' · ')}
@@ -157,13 +164,13 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
           <OpenArrow size={32} />
         </div>
 
-        <p style={{
+        <motion.p layoutId={reduceMotion ? undefined : `opp-title-${o.id}`} layout="position" transition={CARD_MORPH} style={{
           fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: 'var(--text-primary)',
           letterSpacing: '-0.01em', marginBottom: 10,
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
         } as React.CSSProperties}>
           {o.title}
-        </p>
+        </motion.p>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" style={{ marginBottom: 14 }}>
           <span className="flex items-center gap-1.5" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -196,7 +203,7 @@ function OpportunityCard({ o, onOpen, index, reduceMotion }: {
             <ChevronRight size={13} strokeWidth={2.4} aria-hidden />
           </span>
         </div>
-      </button>
+      </motion.button>
     </motion.div>
   );
 }
@@ -246,6 +253,10 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
   const [detail, setDetail] = useState<CreatorOpportunity | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailMissing, setDetailMissing] = useState(false);
+  // The list already holds this opportunity: open on it at once (so the card
+  // can grow straight into the detail), then swap in the full record.
+  const preview = openId ? all.find(o => o.id === openId) ?? null : null;
+  const shown = detail && detail.id === openId ? detail : (detailMissing ? null : preview);
 
   // Interest action state
   const [submitting, setSubmitting] = useState(false);
@@ -295,8 +306,10 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
   }, [toast]);
 
   function openOpportunity(id: string) {
+    // Instant, not smooth: the card morphs into the detail hero, and a
+    // scroll running underneath would drag the morph's target.
+    window.scrollTo({ top: 0, behavior: 'auto' });
     onNavigate?.('opportunities', id);
-    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   function closeOpportunity() {
     // Back to the listing, as a real navigation — so the browser's own Back
@@ -376,7 +389,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           {t('All opportunities')}
         </button>
 
-        {detailLoading ? (
+        {detailLoading && !shown ? (
           <div className="flex flex-col gap-4">
             <div style={{ ...cardStyle, padding: 24 }}>
               <Skeleton h={40} w={40} r={12} /><div style={{ height: 14 }} />
@@ -386,7 +399,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
             </div>
             <div style={{ ...cardStyle, padding: 24 }}><Skeleton h={90} /></div>
           </div>
-        ) : detailMissing || !detail ? (
+        ) : !shown ? (
           <EmptyState
             title={t('This opportunity isn\'t available')}
             body={t('It may have closed, been withdrawn, or it isn\'t open to your account.')}
@@ -401,7 +414,7 @@ export default function Opportunities({ user, onNavigate, openId = null }: Props
           />
         ) : (
           <DetailBody
-            o={detail}
+            o={shown}
             user={user}
             submitting={submitting}
             actionError={actionError}
@@ -624,6 +637,7 @@ function DetailBody({
   onInterest: () => void;
   onDecline: (reason?: string) => void;
 }) {
+  const reduce = useReducedMotion();
   const cta = interestCta(o);
   const prov = provenanceLabel(o);
   const badges = opportunityBadges(o);
@@ -654,16 +668,19 @@ function DetailBody({
   ].filter(Boolean) as { label: string; value: string }[];
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Hero */}
-      <section style={{ ...cardStyle, padding: '24px 24px 22px' }}>
+    <div className="flex flex-col gap-4 detail-after">
+      {/* Hero — the list card, grown into place (shared layout ids opp-*).
+          Everything after it fades up just behind (.detail-after). */}
+      <motion.section layoutId={reduce ? undefined : `opp-${o.id}`} transition={CARD_MORPH} style={{ ...cardStyle, padding: '24px 24px 22px' }}>
         <div className="flex items-start gap-4" style={{ marginBottom: 16 }}>
-          <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={52} />
+          <motion.span layoutId={reduce ? undefined : `opp-mark-${o.id}`} transition={CARD_MORPH} style={{ display: 'inline-flex', flexShrink: 0 }}>
+            <BrandMark name={o.brand_name} logo={o.brand_logo_url} size={52} />
+          </motion.span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-secondary)' }}>{o.brand_name}</p>
-            <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', lineHeight: 1.25, marginTop: 3 }}>
+            <motion.p layoutId={reduce ? undefined : `opp-brand-${o.id}`} layout="position" transition={CARD_MORPH} style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-secondary)', width: 'fit-content' }}>{o.brand_name}</motion.p>
+            <motion.h1 layoutId={reduce ? undefined : `opp-title-${o.id}`} layout="position" transition={CARD_MORPH} style={{ fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', lineHeight: 1.25, marginTop: 3 }}>
               {o.title}
-            </h1>
+            </motion.h1>
             {(o.category || o.campaign_type) && (
               <p style={{ fontSize: 12.5, color: 'var(--text-faint)', marginTop: 5 }}>
                 {[o.category, o.campaign_type].filter(Boolean).join(' · ')}
@@ -784,7 +801,7 @@ function DetailBody({
             {t(cta.hint)}
           </p>
         )}
-      </section>
+      </motion.section>
 
       {/* Snapshot */}
       <section style={{ ...cardStyle, padding: '20px 22px' }}>
