@@ -8,7 +8,7 @@
 
 import { BackCircle } from '../../shared/ui';
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Save, Loader2, Check, ExternalLink, Copy, Mail, Lock } from 'lucide-react';
 import { F, S, R } from '../../shared/formKit';
 import {
@@ -26,7 +26,11 @@ void [
   tk('Negotiation'), tk('Won'), tk('Lost'), tk('Repeat'), tk('Active'), tk('Prospect'),
 ];
 
-interface Props { id: string; onBack: () => void; onChanged?: () => void }
+interface Props {
+  id: string; onBack: () => void; onChanged?: () => void;
+  /** The row the list already has: open on it at once, then refresh. */
+  preview?: CrmRecord | null;
+}
 
 const EDITABLE = [
   B.status, B.priority, B.contactName, B.contactEmail,
@@ -85,11 +89,16 @@ function Card({ title, children, cols = 2 }: { title: string; children: React.Re
   );
 }
 
-export default function BrandDetail({ id, onBack, onChanged }: Props) {
-  const [rec, setRec] = React.useState<CrmRecord | null>(null);
-  const [loading, setLoading] = React.useState(true);
+export default function BrandDetail({ id, onBack, onChanged, preview = null }: Props) {
+  const reduce = useReducedMotion();
+  const [rec, setRec] = React.useState<CrmRecord | null>(preview);
+  // Fields the manager has typed into since opening: the full record
+  // arriving must not overwrite them.
+  const touched = React.useRef(new Set<string>());
+  const [loading, setLoading] = React.useState(!preview);
   const [error, setError] = React.useState('');
-  const [draft, setDraft] = React.useState<Record<string, string>>({});
+  const [draft, setDraft] = React.useState<Record<string, string>>(() =>
+    preview ? Object.fromEntries(EDITABLE.map(f => [f, str(preview, f)])) : {});
   const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -101,14 +110,14 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
       if (!live) return;
       if ('error' in r) { setError(r.error); setLoading(false); return; }
       setRec(r);
-      setDraft(Object.fromEntries(EDITABLE.map(f => [f, str(r, f)])));
+      setDraft(d => Object.fromEntries(EDITABLE.map(f => [f, touched.current.has(f) ? d[f] : str(r, f)])));
       setError('');
       setLoading(false);
     });
     return () => { live = false; };
   }, [id]);
 
-  const set = (f: string, v: string) => { setDraft(d => ({ ...d, [f]: v })); setSaved(false); };
+  const set = (f: string, v: string) => { touched.current.add(f); setDraft(d => ({ ...d, [f]: v })); setSaved(false); };
   const dirty = rec != null && EDITABLE.some(f => (draft[f] ?? '') !== str(rec, f));
 
   async function save() {
@@ -136,7 +145,7 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
   const email = str(rec, B.contactEmail);
   const site = str(rec, B.website);
 
-  if (loading) {
+  if (loading && !rec) {
     return (
       <div className="page-pad mx-auto" style={{ maxWidth: 1100, paddingBottom: 96 }}>
         <div className="skeleton" style={{ height: 120, borderRadius: R.card, marginBottom: S[4] }} />
@@ -162,9 +171,9 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
 
   return (
     <motion.div
-      className="page-pad mobile-nav-pad mx-auto"
-      initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
+      className="page-pad mobile-nav-pad mx-auto detail-after"
+      // No fade on the page itself: the name glides in from the table row
+      // (crm-name-*), and everything else arrives just behind (.detail-after).
       style={{ maxWidth: 1100, paddingBottom: 96, display: 'grid', gap: S[4] }}
     >
       <button onClick={onBack} style={{
@@ -175,17 +184,19 @@ export default function BrandDetail({ id, onBack, onChanged }: Props) {
         <BackCircle /> {t('Brands')}
       </button>
 
-      <header style={{
+      <header data-morph style={{
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
         gap: S[4], flexWrap: 'wrap',
       }}>
         <div style={{ minWidth: 0 }}>
-          <h1 className="syne" style={{
+          <motion.h1 layoutId={reduce ? undefined : `crm-name-${id}`} layout="position"
+            transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.85 }}
+            className="syne" style={{
             fontSize: 'clamp(22px, 2.6vw, 30px)', fontWeight: 800,
-            letterSpacing: '-0.03em', color: F.text, margin: 0,
+            letterSpacing: '-0.03em', color: F.text, margin: 0, width: 'fit-content',
           }}>
             {str(rec, B.company) || t('Unnamed brand')}
-          </h1>
+          </motion.h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: S[2],
                         flexWrap: 'wrap', marginTop: S[2] }}>
             {str(rec, B.status) && (

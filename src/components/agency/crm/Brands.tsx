@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 /**
  * Signal Management — Brands.
  *
@@ -50,6 +51,7 @@ const PRIORITIES = ['High', 'Medium', 'Low'] as const;
 
 export default function Brands({ onNavigate, openId }: Props) {
   const [records, setRecords] = React.useState<CrmRecord[]>([]);
+  const reduce = useReducedMotion();
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
   const [search, setSearch] = React.useState('');
@@ -106,7 +108,9 @@ export default function Brands({ onNavigate, openId }: Props) {
       key: 'company', label: t('Brand'), width: '22%', sortField: B.company,
       render: r => (
         <span>
-          <span style={{ fontWeight: 600 }}>{str(r, B.company) || t('Unnamed')}</span>
+          <motion.span layoutId={reduce ? undefined : `crm-name-${r.id}`} layout="position"
+            transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.85 }}
+            style={{ fontWeight: 600, display: 'inline-block' }}>{str(r, B.company) || t('Unnamed')}</motion.span>
           {str(r, B.industry) && (
             <span style={{ display: 'block', fontSize: 12, opacity: 0.6 }}>
               {str(r, B.industry)}
@@ -144,6 +148,7 @@ export default function Brands({ onNavigate, openId }: Props) {
     return (
       <BrandDetail
         id={openId}
+        preview={records.find(r => r.id === openId) ?? null}
         onBack={() => onNavigate('crm-brands')}
         onChanged={() => setNonce(n => n + 1)}
       />

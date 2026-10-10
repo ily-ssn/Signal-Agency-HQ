@@ -37,7 +37,8 @@ import {
   approveApplication, reviewApplication, addApplicationNote, ensureApplicationId,
   staffResetApplication, staffDeleteApplication, removeCreatorAccount, sendSupportMessage,
 } from '../../lib/db';
-import { Card, Button, BackCircle } from '../shared/ui';
+import { Card, Button, BackCircle, cardSurface } from '../shared/ui';
+import { motion, useReducedMotion } from 'motion/react';
 import { SavedReplyPicker, TypeToConfirm, confirmMatches, LastChanged, CreatorTimeline } from './adminKit';
 import { AlsoHere, usePresenceRecord, announce } from './presence';
 import { withUndo, toast } from '../shared/Toaster';
@@ -147,7 +148,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** The row ↔ detail morph: quick to leave, soft to land. */
+const CARD_MORPH = { type: 'spring', stiffness: 360, damping: 34, mass: 0.85 } as const;
+
 export default function ApplicationDetail({ application: a, user, onBack, onChanged }: Props) {
+  const reduce = useReducedMotion();
   const [pending, setPending] = useState<Pending>(null);
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
@@ -290,10 +295,12 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
         <AlsoHere page="registrations" record={a.id} />
       </div>
 
-      {/* ── Who ── */}
-      <Card style={{ padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
+      {/* ── Who ── the application's row from the list, grown into this card
+          (shared layout ids app-*, see RegistrationApprovals). */}
+      <motion.div data-morph layoutId={reduce ? undefined : `app-${a.id}`} transition={CARD_MORPH}
+        style={{ ...cardSurface, padding: 'var(--s-5)', marginBottom: 'var(--s-4)' }}>
         <div style={{ display: 'flex', gap: 'var(--s-4)', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <div aria-hidden style={{
+          <motion.div aria-hidden layoutId={reduce ? undefined : `app-avatar-${a.id}`} transition={CARD_MORPH} style={{
             width: 72, height: 72, flexShrink: 0, borderRadius: 'var(--r-lg)', overflow: 'hidden',
             background: 'var(--bg-elevated)', border: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -302,12 +309,13 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
             {a.avatar_url
               ? <img src={a.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : (a.display_name ?? a.full_name ?? '?').slice(0, 2).toUpperCase()}
-          </div>
+          </motion.div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
+            <motion.h2 layoutId={reduce ? undefined : `app-name-${a.id}`} layout="position" transition={CARD_MORPH}
+              style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.01em', width: 'fit-content' }}>
               {a.display_name || a.full_name}
-            </h2>
+            </motion.h2>
             {a.legal_name && a.legal_name !== a.display_name && (
               <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: '2px 0 0' }}>
                 {t('Legally {name}', { name: a.legal_name })}
@@ -346,7 +354,7 @@ export default function ApplicationDetail({ application: a, user, onBack, onChan
             {a.bio}
           </p>
         )}
-      </Card>
+      </motion.div>
 
       {/* ── What they need from Signal: their words first, before any figures ── */}
       <div style={{ marginBottom: 'var(--s-4)' }}>

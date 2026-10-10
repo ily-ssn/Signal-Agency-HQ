@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { t, tk } from '../../lib/i18n';
 import { peekCache, putCache } from '../../lib/pageCache';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Check, X, Clock, Users, Instagram, Globe, ChevronDown, RefreshCw, Trash2 } from 'lucide-react';
 import type { Profile, PendingRegistration } from '../../types';
 import { getPendingRegistrations, approveRegistration, rejectRegistration } from '../../lib/db';
@@ -124,13 +124,17 @@ export default function RegistrationApprovals({ user }: Props) {
   ];
 
   const open = openId ? registrations.find(r => r.id === openId) ?? null : null;
+  const reduce = useReducedMotion();
+  // The application that was open, so its row can fly back into the list.
+  const lastOpen = React.useRef<string | null>(null);
+  useEffect(() => { if (open) lastOpen.current = open.id; }, [open]);
 
   // The full application, in place of the list. A separate route would let a
   // manager land on a detail page with no list loaded behind it; this keeps
   // one loaded set and one back button.
   if (open) {
     return (
-      <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 820, paddingBottom: 80 }}>
+      <div className="page-pad mobile-nav-pad mx-auto detail-after" style={{ maxWidth: 820, paddingBottom: 80 }}>
         <ApplicationDetail
           application={open}
           user={user}
@@ -298,10 +302,14 @@ export default function RegistrationApprovals({ user }: Props) {
             return (
               <motion.div
                 key={reg.id}
-                initial={{ opacity: 0, y: 12 }}
+                // Grows into the detail's "Who" card and back (app-* ids).
+                layoutId={reduce ? undefined : `app-${reg.id}`}
+                initial={reduce || reg.id === lastOpen.current ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 28, delay: i * 0.05 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 28, delay: reg.id === lastOpen.current ? 0 : i * 0.05,
+                  layout: { type: 'spring', stiffness: 360, damping: 34, mass: 0.85 } }}
                 style={{
+                  position: 'relative', zIndex: reg.id === lastOpen.current ? 2 : undefined,
                   borderRadius: 'var(--r-inner)',
                   background: 'var(--bg-surface)',
                   border: '1px solid var(--border)',
@@ -310,17 +318,18 @@ export default function RegistrationApprovals({ user }: Props) {
               >
                 <div className="flex items-center gap-3 p-4">
                   {/* Avatar */}
-                  <div
+                  <motion.div
+                    layoutId={reduce ? undefined : `app-avatar-${reg.id}`}
                     className="w-11 h-11 rounded-full flex items-center justify-center syne font-black text-sm shrink-0"
                     style={{ color: 'var(--on-primary)',  background: 'var(--primary)', boxShadow: 'none' }}
                   >
                     {initials}
-                  </div>
+                  </motion.div>
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{reg.full_name}</span>
+                      <motion.span layoutId={reduce ? undefined : `app-name-${reg.id}`} layout="position" className="text-sm font-bold" style={{ color: 'var(--text-primary)', display: 'inline-block' }}>{reg.full_name}</motion.span>
                       <HereFaces page="registrations" record={reg.id} />
                       <span
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"

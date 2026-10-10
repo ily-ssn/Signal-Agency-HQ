@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 /**
  * Signal Management — Creators.
  *
@@ -59,6 +60,7 @@ function compact(n: number | null): string {
 
 export default function Creators({ onNavigate, openId }: Props) {
   const [records, setRecords] = React.useState<CrmRecord[]>([]);
+  const reduce = useReducedMotion();
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
   const [search, setSearch] = React.useState('');
@@ -130,7 +132,9 @@ export default function Creators({ onNavigate, openId }: Props) {
       key: 'name', label: t('Creator'), width: '22%', sortField: C.name,
       render: r => (
         <span>
-          <span style={{ fontWeight: 600 }}>{str(r, C.name) || t('Unnamed')}</span>
+          <motion.span layoutId={reduce ? undefined : `crm-name-${r.id}`} layout="position"
+            transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.85 }}
+            style={{ fontWeight: 600, display: 'inline-block' }}>{str(r, C.name) || t('Unnamed')}</motion.span>
           {str(r, C.handle) && (
             <span style={{ display: 'block', fontSize: 12, opacity: 0.6 }}>
               @{str(r, C.handle).replace(/^@/, '')}
@@ -164,6 +168,7 @@ export default function Creators({ onNavigate, openId }: Props) {
     return (
       <CreatorDetail
         id={openId}
+        preview={records.find(r => r.id === openId) ?? null}
         onBack={() => onNavigate('crm-creators')}
         onChanged={() => setNonce(n => n + 1)}
       />
