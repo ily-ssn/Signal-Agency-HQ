@@ -6,7 +6,24 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { tk } from './i18n';
 
-export interface NewsItem { title: string; link: string; source: string; published: string | null; topic: string }
+export interface NewsItem {
+  title: string; link: string; source: string; published: string | null; topic: string;
+  /** Thumbnail id, served by our own relay (api/news/img) — never a third-party URL. */
+  imageId?: string | null;
+  summary?: string | null;
+}
+
+/** Same-origin URL for a story's picture at a given width (480, 960 or 1440). */
+export function newsImageSrc(id: string | null | undefined, width: 480 | 960 | 1440): string | null {
+  return id && /^[A-Za-z0-9._-]{6,200}$/.test(id) ? `/api/news/img?id=${encodeURIComponent(id)}&w=${width}` : null;
+}
+
+/** "Just in": published within the last six hours. */
+export function isFresh(item: Pick<NewsItem, 'published'>, now = Date.now()): boolean {
+  if (!item.published) return false;
+  const t = Date.parse(item.published);
+  return Number.isFinite(t) && now - t >= 0 && now - t < 6 * 3_600_000;
+}
 
 export const NEWS_TABS: { id: string; label: string; topics: (niche: string | null) => string[] }[] = [
   { id: 'for-you', label: tk('For you'), topics: n => [...(n ? [`niche:${n}`] : []), 'tiktok', 'instagram', 'creator-economy'] },

@@ -8,7 +8,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Newspaper, RefreshCw } from 'lucide-react';
-import { NEWS_TABS, TOPIC_LABEL, getNews, nicheTopic, type NewsItem } from '../../lib/news';
+import { NEWS_TABS, TOPIC_LABEL, getNews, nicheTopic, newsImageSrc, isFresh, type NewsItem } from '../../lib/news';
 import { relTime } from '../../lib/relTime';
 import { t } from '../../lib/i18n';
 
@@ -29,21 +29,92 @@ function useNews(topics: string[]) {
   return { items, reload: load };
 }
 
-function Headline({ item, big = false }: { item: NewsItem; big?: boolean; key?: React.Key }) {
-  const tint = TOPIC_TINT[item.topic] ?? 'var(--lt-accent-mark, var(--accent))';
+/**
+ * A story's picture: our relayed thumbnail, fading in once loaded; if there
+ * is none or it fails, a designed tile — the topic's colour and the
+ * publisher's initial — so no card is ever an empty box.
+ */
+function NewsArt({ item, width, rounded = 0, style }: { item: NewsItem; width: 480 | 960 | 1440; rounded?: number | string; style?: React.CSSProperties }) {
+  const src = newsImageSrc(item.imageId, width);
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>(src ? 'loading' : 'failed');
+  const tint = TOPIC_TINT[item.topic] ?? 'var(--accent)';
   return (
-    <a href={item.link} target="_blank" rel="noopener noreferrer nofollow"
-      style={{ display: 'grid', gap: 8, alignContent: 'start', padding: big ? 18 : 16, borderRadius: 'var(--r-inner)', textDecoration: 'none',
-               border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', minHeight: big ? 0 : 150,
-               position: 'relative', overflow: 'hidden' }}>
-      <span aria-hidden style={{ position: 'absolute', insetInlineStart: 0, top: 0, bottom: 0, width: 3, background: tint }} />
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-        <span>{topicLabel(item.topic)}</span>
-        {item.published && <span style={{ fontWeight: 600, letterSpacing: 0, textTransform: 'none' }}>· {relTime(item.published)}</span>}
+    <span aria-hidden className="news-art" style={{ position: 'relative', display: 'block', overflow: 'hidden', borderRadius: rounded, background: 'var(--surface-inset)', ...style }}>
+      {state !== 'ok' && (
+        <span style={{ position: 'absolute', inset: 0,
+          background: `radial-gradient(120% 90% at 85% 110%, color-mix(in srgb, ${tint} 38%, transparent), transparent 60%), radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, ${tint} 14%, transparent), transparent 70%), var(--surface-inset)` }}>
+          {state === 'failed' && (
+            <span className="syne" style={{ position: 'absolute', right: '6%', bottom: '-12%', fontSize: 'clamp(64px, 12vw, 180px)', fontWeight: 800, lineHeight: 1, color: tint, opacity: 0.22, letterSpacing: '-0.04em' }}>
+              {(item.source || '?').trim().charAt(0).toUpperCase()}
+            </span>
+          )}
+        </span>
+      )}
+      {src && state !== 'failed' && (
+        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+          onLoad={() => setState('ok')} onError={() => setState('failed')}
+          className="news-img" style={{ opacity: state === 'ok' ? 1 : 0 }} />
+      )}
+    </span>
+  );
+}
+
+function Meta({ item, light = false }: { item: NewsItem; light?: boolean }) {
+  const fresh = isFresh(item);
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: light ? 'rgba(255,255,255,0.86)' : 'var(--text-secondary)' }}>
+      {fresh && (
+        <span className="news-live" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 9px', borderRadius: 99, background: light ? 'rgba(255,255,255,0.16)' : 'var(--accent-dim)', color: light ? '#fff' : 'var(--accent-text)', backdropFilter: light ? 'blur(8px)' : undefined }}>
+          <span aria-hidden className="news-live__dot" />{t('Just in')}
+        </span>
+      )}
+      <span>{topicLabel(item.topic)}</span>
+      {item.published && <span style={{ fontWeight: 600, letterSpacing: 0, textTransform: 'none' }}>· {relTime(item.published)}</span>}
+    </span>
+  );
+}
+
+const linkProps = { target: '_blank', rel: 'noopener noreferrer nofollow' } as const;
+
+/** The lead story: the picture is the card, the headline sits on it. */
+function LeadStory({ item }: { item: NewsItem }) {
+  return (
+    <a href={item.link} {...linkProps} className="news-card news-card--lead" lang="en">
+      <NewsArt item={item} width={1440} style={{ position: 'absolute', inset: 0 }} />
+      <span aria-hidden className="news-card__scrim" />
+      <span style={{ position: 'relative', display: 'grid', gap: 12, alignContent: 'end', height: '100%', padding: 'clamp(18px, 3vw, 30px)' }}>
+        <Meta item={item} light />
+        <span className="news-card__title" style={{ fontSize: 'clamp(22px, 2.8vw, 34px)', lineHeight: 1.12, letterSpacing: '-0.02em', color: '#fff', WebkitLineClamp: 3 }}>{item.title}</span>
+        {item.summary && <span style={{ fontSize: 14, lineHeight: 1.5, color: 'rgba(255,255,255,0.78)', maxWidth: '60ch', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.summary}</span>}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,0.9)' }}>{item.source} <ExternalLink size={12} aria-hidden /></span>
       </span>
-      <span lang="en" style={{ fontSize: big ? 17 : 15, fontWeight: 750, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: big ? 3 : 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.title}</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 'auto' }}>
-        {item.source} <ExternalLink size={12} aria-hidden />
+    </a>
+  );
+}
+
+/** A feature story: picture on top, headline below. */
+function FeatureStory({ item }: { item: NewsItem; key?: React.Key }) {
+  return (
+    <a href={item.link} {...linkProps} className="news-card" lang="en" style={{ display: 'grid', gridTemplateRows: 'auto 1fr' }}>
+      <NewsArt item={item} width={960} style={{ aspectRatio: '16 / 9' }} />
+      <span style={{ display: 'grid', gap: 8, alignContent: 'start', padding: 16 }}>
+        <Meta item={item} />
+        <span className="news-card__title" style={{ fontSize: 16.5, lineHeight: 1.3, WebkitLineClamp: 3 }}>{item.title}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 'auto' }}>{item.source} <ExternalLink size={12} aria-hidden /></span>
+      </span>
+    </a>
+  );
+}
+
+/** A regular story: a wide, low card — picture to the left, headline beside it. */
+function RowStory({ item }: { item: NewsItem; key?: React.Key }) {
+  return (
+    <a href={item.link} {...linkProps} className="news-card" lang="en" style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 136px) 1fr', gap: 14, padding: 12, alignItems: 'center' }}>
+      <NewsArt item={item} width={480} rounded={12} style={{ aspectRatio: '4 / 3' }} />
+      <span style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <Meta item={item} />
+        <span className="news-card__title" style={{ fontSize: 14.5, lineHeight: 1.35, WebkitLineClamp: 2 }}>{item.title}</span>
+        <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>{item.source}</span>
       </span>
     </a>
   );
@@ -70,10 +141,10 @@ export function Spotlight({ niche, onOpenNews }: { niche?: string | null; onOpen
           </button>
         )}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12 }}>
         {items === undefined
-          ? [0, 1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 150, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
-          : items.slice(0, 4).map(i => <Headline key={i.link} item={i} />)}
+          ? [0, 1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 260, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
+          : items.slice(0, 4).map(i => <FeatureStory key={i.link} item={i} />)}
       </div>
     </section>
   );
@@ -86,7 +157,7 @@ export default function NewsPage({ niche }: { niche?: string | null }) {
   const current = NEWS_TABS.find(x => x.id === tab) ?? NEWS_TABS[0];
   const { items, reload } = useNews(current.topics(n));
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '8px 0 40px', display: 'grid', gap: 18 }}>
+    <div className="page-pad mobile-nav-pad mx-auto" style={{ maxWidth: 1180, paddingBottom: 56, display: 'grid', gap: 18 }}>
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>{t('News')}</h1>
@@ -113,11 +184,30 @@ export default function NewsPage({ niche }: { niche?: string | null }) {
           <span style={{ fontSize: 14 }}>{items === null ? t('News couldn’t load just now. Try Refresh in a minute.') : t('Nothing new here this week.')}</span>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-          {items === undefined
-            ? [0, 1, 2, 3, 4, 5].map(i => <div key={i} style={{ height: 140, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
-            : items.map(i => <Headline key={i.link} item={i} big />)}
-        </div>
+        items === undefined ? (
+          <div className="news-top">
+            <div className="skeleton news-card--lead" style={{ borderRadius: 'var(--r-card)' }} />
+            <div style={{ display: 'grid', gap: 12 }}>{[0, 1].map(i => <div key={i} className="skeleton" style={{ height: 230, borderRadius: 'var(--r-card)' }} />)}</div>
+          </div>
+        ) : (
+          <>
+            {/* Size follows importance: the newest story leads (marked "Just
+                in" when under six hours old), the next two sit beside it, and
+                the rest run as compact rows. */}
+            <div className="news-top">
+              <LeadStory item={items[0]} />
+              {items.length > 1 && <div style={{ display: 'grid', gap: 12 }}>{items.slice(1, 3).map(i => <FeatureStory key={i.link} item={i} />)}</div>}
+            </div>
+            {items.length > 3 && (
+              <>
+                <h2 style={{ margin: '6px 0 0', fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{t('More this week')}</h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))', gap: 10 }}>
+                  {items.slice(3).map(i => <RowStory key={i.link} item={i} />)}
+                </div>
+              </>
+            )}
+          </>
+        )
       )}
     </div>
   );

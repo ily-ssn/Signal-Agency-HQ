@@ -10,7 +10,7 @@ import { draftBrief, draftMatchRationale, consolidateFeedback } from './_lib/ai-
 import { runCreatorTask, readAnalyticsScreenshot, applicationCoach } from './_lib/creator-ai.js';
 import { runStaffTask } from './_lib/staff-ai.js';
 import { extractMediaKit } from './_lib/kit-import.js';
-import { getNews } from './_lib/news.js';
+import { getNews, newsImageUrl } from './_lib/news.js';
 import { dispatchPushes } from './_lib/push.js';
 import { applySync, type SyncRow } from './_lib/airtable-sync.js';
 import {
@@ -138,7 +138,10 @@ const generalLimiter = rateLimit({
   max: 120,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  // News thumbnails have their own, roomier limit (one News page is ~25 images).
+  skip: req => req.path === '/api/news/img',
 });
+const newsImageLimiter = rateLimit({ windowMs: 60 * 1000, max: 400, standardHeaders: 'draft-8', legacyHeaders: false });
 
 // Applied once, here, to every route. It used to be repeated on individual
 // routes as well, and express-rate-limit counted each request twice there —
@@ -565,6 +568,29 @@ app.get('/api/news', verifyAuth, async (req, res) => {
   } catch (err) {
     console.error('[news]', (err as Error).message);
     return res.json({ ok: false, items: [] });
+  }
+});
+
+// News thumbnails, relayed so a reader's browser never contacts Bing (no IP,
+// no cookies) — the same reason the headlines are fetched server-side. Not an
+// open proxy: newsImageUrl only ever builds a bing.com/th URL from a validated
+// id, and only an image answer is passed on. No sign-in, because <img> can't
+// send one; there is nothing private here.
+app.get('/api/news/img', newsImageLimiter, async (req, res) => {
+  const url = newsImageUrl(String(req.query.id ?? ''), Number(req.query.w ?? 960));
+  if (!url) return res.status(400).end();
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'SignalNews/1.0 (+https://withsignal.agency)' } });
+    const type = r.headers.get('content-type') ?? '';
+    if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)/i.test(type)) return res.status(404).end();
+    const body = Buffer.from(await r.arrayBuffer());
+    if (body.length > 3_000_000) return res.status(413).end();
+    res.set('Content-Type', type);
+    res.set('Cache-Control', 'public, max-age=86400, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.send(body);
+  } catch {
+    return res.status(502).end();
   }
 });
 

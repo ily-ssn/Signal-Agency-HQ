@@ -40,7 +40,16 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/api/news/img",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, immutable" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" }
+      ]
+    },
+    {
+      "source": "/((?!api/news/img).*)",
       "headers": [
         {
           "key": "Cache-Control",

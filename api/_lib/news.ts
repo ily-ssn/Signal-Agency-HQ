@@ -2,9 +2,12 @@
  * Spotlight & News: the latest on TikTok, Instagram, YouTube and the creator
  * economy, and on each creator's own niche.
  *
- * WHERE IT COMES FROM. Google News RSS searches — public, keyless, and they
- * cover every niche with one query shape — fetched by the server, never the
- * browser, so no reader's IP or cookies go to Google. Results are cached in
+ * WHERE IT COMES FROM. Bing News RSS searches first — public and keyless,
+ * and unlike Google's they carry a thumbnail and a summary, and link to the
+ * publisher directly. Google News RSS fills in when Bing is thin or down.
+ * Both are fetched by the server, never the browser, so no reader's IP or
+ * cookies go to either; thumbnails are relayed by /api/news/img for the same
+ * reason (see newsImageUrl). Results are cached in
  * memory for 30 minutes per topic, so a busy morning makes a handful of
  * fetches, not one per page view.
  *
@@ -16,7 +19,65 @@
  * searches.
  */
 
-export interface NewsItem { title: string; link: string; source: string; published: string | null; topic: string }
+export interface NewsItem {
+  title: string; link: string; source: string; published: string | null; topic: string;
+  /** Bing thumbnail id (OVFT.…), relayed by /api/news/img. Never a URL. */
+  imageId?: string | null;
+  /** One or two sentences from the feed, plain text. */
+  summary?: string | null;
+}
+
+/** A Bing thumbnail id: letters, digits, dot, dash, underscore. Nothing else is fetched. */
+export const IMAGE_ID_RE = /^[A-Za-z0-9._-]{6,200}$/;
+export const IMAGE_WIDTHS = [480, 960, 1440] as const;
+
+/** The only URL the image relay will ever fetch: Bing's thumbnail service. */
+export function newsImageUrl(id: string, width: number): string | null {
+  if (!IMAGE_ID_RE.test(id)) return null;
+  const w = (IMAGE_WIDTHS as readonly number[]).includes(width) ? width : 960;
+  const h = Math.round(w * 9 / 16);
+  return `https://www.bing.com/th?id=${encodeURIComponent(id)}&w=${w}&h=${h}&c=7&rs=1&qlt=90&pid=News`;
+}
+
+/**
+ * Bing News RSS items → NewsItems. Bing wraps the publisher link in an
+ * apiclick.aspx redirect carrying the real URL as `url=`; that real URL is
+ * what we keep (http(s) only). Thumbnails come as <News:Image> URLs on
+ * bing.com/th — only their `id` is kept.
+ */
+export function parseBingRss(xml: string, topic: string, max = 20): NewsItem[] {
+  const out: NewsItem[] = [];
+  for (const m of xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)) {
+    const it = m[0];
+    const title = plain(tag(it, 'title'));
+    let link = plain(tag(it, 'link'));
+    try {
+      const u = new URL(link);
+      if (/(^|\.)bing\.com$/i.test(u.hostname) && u.searchParams.get('url')) link = u.searchParams.get('url')!;
+    } catch { continue; }
+    if (!title || !/^https?:\/\//i.test(link)) continue;
+    const source = plain(tag(it, 'News:Source'));
+    const date = plain(tag(it, 'pubDate'));
+    const img = plain(tag(it, 'News:Image'));
+    let imageId: string | null = null;
+    try {
+      const iu = new URL(img.replace(/^http:/i, 'https:'));
+      const id = iu.searchParams.get('id');
+      if (/(^|\.)bing\.com$/i.test(iu.hostname) && id && IMAGE_ID_RE.test(id)) imageId = id;
+    } catch { /* no image */ }
+    const t = Date.parse(date);
+    let host = '';
+    try { host = new URL(link).hostname.replace(/^www\./, ''); } catch { continue; }
+    out.push({
+      title: title.slice(0, 240), link, source: source.slice(0, 80) || host,
+      published: Number.isFinite(t) ? new Date(t).toISOString() : null, topic,
+      // Bing escapes markup inside the summary, so strip again after decoding.
+      imageId, summary: plain(plain(tag(it, 'description'))).slice(0, 280) || null,
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
 
 export const PLATFORM_TOPICS: Record<string, string> = {
   tiktok: 'TikTok (trend OR update OR creators OR feature) when:7d',
@@ -92,22 +153,39 @@ export function mergeNews(lists: NewsItem[][], max = 30): NewsItem[] {
 const cache = new Map<string, { at: number; items: NewsItem[] }>();
 const TTL = 30 * 60_000;
 
+async function fetchFeed(url: string, parse: (xml: string) => NewsItem[], fetcher: typeof fetch): Promise<NewsItem[]> {
+  const r = await fetcher(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'SignalNews/1.0 (+https://withsignal.agency)' } });
+  if (!r.ok) throw new Error(`status ${r.status}`);
+  return parse(await r.text());
+}
+
+const WEEK = 7 * 86_400_000;
+
 export async function fetchTopic(topic: string, fetcher: typeof fetch = fetch): Promise<NewsItem[]> {
   const q = queryFor(topic);
   if (!q) return [];
   const hit = cache.get(topic);
   if (hit && Date.now() - hit.at < TTL) return hit.items;
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-GB&gl=GB&ceid=GB:en`;
+  let items: NewsItem[] = [];
   try {
-    const r = await fetcher(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'SignalNews/1.0 (+https://withsignal.agency)' } });
-    if (!r.ok) throw new Error(`status ${r.status}`);
-    const items = parseRss(await r.text(), topic);
-    cache.set(topic, { at: Date.now(), items });
-    return items;
+    // Bing has no "when:7d" operator: drop it and keep the last week ourselves.
+    const bq = q.replace(/\s*when:\d+d\s*/i, ' ').trim();
+    const bing = await fetchFeed(`https://www.bing.com/news/search?q=${encodeURIComponent(bq)}&format=rss&mkt=en-GB&setlang=en-GB`, x => parseBingRss(x, topic), fetcher);
+    items = bing.filter(i => !i.published || Date.now() - Date.parse(i.published) < WEEK);
   } catch (e) {
-    console.warn('[news]', topic, e instanceof Error ? e.message : e);
-    return hit?.items ?? []; // stale beats empty
+    console.warn('[news] bing', topic, e instanceof Error ? e.message : e);
   }
+  if (items.length < 5) {
+    try {
+      const google = await fetchFeed(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-GB&gl=GB&ceid=GB:en`, x => parseRss(x, topic), fetcher);
+      items = mergeNews([items, google], 20);
+    } catch (e) {
+      console.warn('[news] google', topic, e instanceof Error ? e.message : e);
+    }
+  }
+  if (items.length === 0) return hit?.items ?? []; // stale beats empty
+  cache.set(topic, { at: Date.now(), items });
+  return items;
 }
 
 /** The spotlight / news list for a set of topics. */
