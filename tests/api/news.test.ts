@@ -62,10 +62,12 @@ describe('fetching', () => {
   });
   it('uses Bing first, and only asks Google when Bing is thin', async () => {
     const hosts: string[] = [];
-    const rich = BING.replace(/<\/channel>/, Array.from({ length: 5 }, (_, i) => `<item><title>Extra ${i}</title><link>https://pub.example/${i}</link><pubDate>${new Date().toUTCString()}</pubDate></item>`).join('') + '</channel>');
+    const rich = BING.replace(/<\/channel>/, Array.from({ length: 10 }, (_, i) => `<item><title>Extra ${i}</title><link>https://pub.example/${i}</link><pubDate>${new Date().toUTCString()}</pubDate></item>`).join('') + '</channel>');
     const f = (async (u: string) => { hosts.push(new URL(u).hostname); return new Response(rich, { status: 200 }); }) as unknown as typeof fetch;
     await getNews(['instagram'], f);
-    expect(hosts).toEqual(['www.bing.com']);
+    // Several plain Bing searches, newest first; enough stories, so Google isn't asked.
+    expect(hosts.length).toBeGreaterThan(1);
+    expect(new Set(hosts)).toEqual(new Set(['www.bing.com']));
   });
   it('a failing feed gives an empty list, not an error', async () => {
     const f = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;

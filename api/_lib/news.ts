@@ -92,6 +92,27 @@ export const NICHE_TOPICS = [
   'music', 'education', 'parenting', 'sport', 'health', 'wellness', 'home', 'pets', 'automotive', 'art',
 ];
 
+/**
+ * Bing's searches, per topic: a few short plain phrases rather than one
+ * Google-style query. Bing handles OR-groups and quoted alternatives poorly
+ * ("creator economy" OR … returned nothing at all), and each search returns
+ * only about ten stories, so several narrow ones, combined, fill a week.
+ */
+export function bingQueriesFor(topic: string): string[] {
+  const fixed: Record<string, string[]> = {
+    tiktok: ['TikTok creators', 'TikTok update', 'TikTok Shop'],
+    instagram: ['Instagram creators', 'Instagram Reels', 'Instagram update'],
+    youtube: ['YouTube creators', 'YouTube Shorts', 'YouTube update'],
+    'creator-economy': ['creator economy', 'influencer marketing', 'brand partnerships creators'],
+  };
+  if (fixed[topic]) return fixed[topic];
+  if (topic.startsWith('niche:')) {
+    const n = topic.slice(6);
+    if (NICHE_TOPICS.includes(n)) return [`${n} influencers`, `${n} creators`];
+  }
+  return [];
+}
+
 export function queryFor(topic: string): string | null {
   if (PLATFORM_TOPICS[topic]) return PLATFORM_TOPICS[topic];
   if (topic.startsWith('niche:')) {
@@ -180,20 +201,23 @@ export async function fetchTopic(topic: string, fetcher: typeof fetch = fetch): 
   if (hit && Date.now() - hit.at < TTL) return hit.items;
   let items: NewsItem[] = [];
   const d: SourceDiag = { bing: 'not tried', google: 'not needed', images: 0, at: new Date().toISOString() };
-  try {
-    // Bing has no "when:7d" operator: drop it and keep the last week ourselves.
-    const bq = q.replace(/\s*when:\d+d\s*/i, ' ').trim();
-    const bing = await fetchFeed(`https://www.bing.com/news/search?q=${encodeURIComponent(bq)}&format=rss&mkt=en-GB&setlang=en-GB`, x => parseBingRss(x, topic), fetcher);
-    items = bing.filter(i => !i.published || Date.now() - Date.parse(i.published) < WEEK);
-    d.bing = `${bing.length} stories (${items.length} this week)`;
-  } catch (e) {
-    d.bing = `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160);
-    console.warn('[news] bing', topic, e instanceof Error ? e.message : e);
-  }
-  if (items.length < 5) {
+  // Bing: several plain searches, newest first (sortbydate), combined. One
+  // failing search doesn't sink the others.
+  const searches = bingQueriesFor(topic);
+  const results = await Promise.allSettled(searches.map(bq => fetchFeed(
+    `https://www.bing.com/news/search?q=${encodeURIComponent(bq)}&format=rss&mkt=en-GB&setlang=en-GB&qft=${encodeURIComponent('sortbydate="1"')}`,
+    x => parseBingRss(x, topic), fetcher)));
+  const bing = results.flatMap(r => (r.status === 'fulfilled' ? r.value : []));
+  const failed = results.filter(r => r.status === 'rejected') as PromiseRejectedResult[];
+  items = mergeNews([bing.filter(i => !i.published || Date.now() - Date.parse(i.published) < WEEK)], 30);
+  d.bing = failed.length === results.length && results.length
+    ? `failed: ${String(failed[0].reason instanceof Error ? failed[0].reason.message : failed[0].reason)}`.slice(0, 160)
+    : `${bing.length} stories from ${results.length - failed.length} searches (${items.length} this week)`;
+  if (failed.length) console.warn('[news] bing', topic, failed.map(f => String(f.reason)).join('; '));
+  if (items.length < 8) {
     try {
       const google = await fetchFeed(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-GB&gl=GB&ceid=GB:en`, x => parseRss(x, topic), fetcher);
-      items = mergeNews([items, google], 20);
+      items = mergeNews([items, google], 30);
       d.google = `${google.length} stories`;
     } catch (e) {
       d.google = `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160);

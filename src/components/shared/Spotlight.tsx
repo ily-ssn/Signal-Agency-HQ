@@ -76,6 +76,25 @@ function Meta({ item, light = false }: { item: NewsItem; light?: boolean }) {
 
 const linkProps = { target: '_blank', rel: 'noopener noreferrer nofollow' } as const;
 
+/**
+ * The first `n` stories, preferring ones with a picture from among the
+ * newest `window` — so the big cards are pictures, not placeholder tiles —
+ * then topped up in date order.
+ */
+function pickPictured(items: NewsItem[], n: number, window: number): NewsItem[] {
+  const pictured = items.slice(0, window).filter(i => i.imageId).slice(0, n);
+  const picked = new Set(pictured);
+  for (const i of items) { if (pictured.length >= n) break; if (!picked.has(i)) { pictured.push(i); picked.add(i); } }
+  return pictured.sort((a, b) => items.indexOf(a) - items.indexOf(b));
+}
+
+/** Lead and two features (pictured where possible), the rest in date order. */
+function arrange(items: NewsItem[]) {
+  const top = pickPictured(items, 3, 12);
+  const used = new Set(top);
+  return { lead: top[0], features: top.slice(1), rest: items.filter(i => !used.has(i)) };
+}
+
 /** The lead story: the picture is the card, the headline sits on it. */
 function LeadStory({ item }: { item: NewsItem }) {
   return (
@@ -144,7 +163,7 @@ export function Spotlight({ niche, onOpenNews }: { niche?: string | null; onOpen
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12 }}>
         {items === undefined
           ? [0, 1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 260, borderRadius: 'var(--r-inner)', background: 'var(--bg-surface)', border: '1px solid var(--border)' }} />)
-          : items.slice(0, 4).map(i => <FeatureStory key={i.link} item={i} />)}
+          : pickPictured(items, 4, 10).map(i => <FeatureStory key={i.link} item={i} />)}
       </div>
     </section>
   );
@@ -194,18 +213,25 @@ export default function NewsPage({ niche, staff = false }: { niche?: string | nu
             {/* Size follows importance: the newest story leads (marked "Just
                 in" when under six hours old), the next two sit beside it, and
                 the rest run as compact rows. */}
-            <div className="news-top">
-              <LeadStory item={items[0]} />
-              {items.length > 1 && <div style={{ display: 'grid', gap: 12 }}>{items.slice(1, 3).map(i => <FeatureStory key={i.link} item={i} />)}</div>}
-            </div>
-            {items.length > 3 && (
+            {(() => {
+              const { lead, features, rest } = arrange(items);
+              return (
+                <>
+                  <div className="news-top">
+                    <LeadStory item={lead} />
+                    {features.length > 0 && <div style={{ display: 'grid', gap: 12 }}>{features.map(i => <FeatureStory key={i.link} item={i} />)}</div>}
+                  </div>
+                  {rest.length > 0 && (
               <>
-                <h2 style={{ margin: '6px 0 0', fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{t('More this week')}</h2>
+                    <h2 style={{ margin: '6px 0 0', fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{t('More this week')}</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))', gap: 10 }}>
-                  {items.slice(3).map(i => <RowStory key={i.link} item={i} />)}
+                  {rest.map(i => <RowStory key={i.link} item={i} />)}
                 </div>
               </>
             )}
+                </>
+              );
+            })()}
           </>
         )
       )}
