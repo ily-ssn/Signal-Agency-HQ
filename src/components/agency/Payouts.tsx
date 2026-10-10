@@ -338,7 +338,7 @@ export default function Payouts({ user }: Props) {
                       {t('Mark sent')}
                     </Button>
                     {r.status !== 'scheduled' && (
-                      <Button tone="secondary" onClick={() => void move(r, 'scheduled')} disabled={busy === r.id}>
+                      <Button feedback tone="secondary" onClick={() => move(r, 'scheduled')}>
                         {t('Schedule')}
                       </Button>
                     )}
@@ -359,7 +359,7 @@ export default function Payouts({ user }: Props) {
                       back to failed clears sent_at, so the timestamp can never
                       describe a payment that was undone.
                     */}
-                    <Button tone="ghost" onClick={() => void move(r, 'failed')} disabled={busy === r.id}>
+                    <Button feedback tone="ghost" onClick={() => move(r, 'failed')}>
                       <RotateCcw size={13} strokeWidth={2} aria-hidden />
                       {t('It bounced')}
                     </Button>

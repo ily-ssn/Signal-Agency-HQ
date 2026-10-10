@@ -66,14 +66,15 @@ export default function DealTerms({
   async function save() {
     if (pence <= 0 && !direct) {
       setError(t('Enter the agreed fee.'));
-      return;
+      return { ok: false };
     }
     setBusy(true); setError('');
     const res = await setDealTerms(campaignCreatorId, pence, effectivePct, direct);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return { ok: false }; }
     setOpen(false);
     onSaved();
+    return { ok: true };
   }
 
   if (!open) {
@@ -181,8 +182,8 @@ export default function DealTerms({
       )}
 
       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' }}>
-        <Button onClick={() => void save()} disabled={busy}>
-          {busy ? t('Saving…') : t('Save terms')}
+        <Button feedback onClick={() => save()}>
+          {t('Save terms')}
         </Button>
         <Button tone="ghost" onClick={() => setOpen(false)} disabled={busy}>{t('Cancel')}</Button>
       </div>

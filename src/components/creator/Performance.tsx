@@ -17,8 +17,10 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import ContentRhythm from '../shared/ContentRhythm';
+import JourneyTimeline from '../shared/JourneyTimeline';
+import { buildJourney } from '../../lib/journey';
 import { buildRhythm, type RhythmRow } from '../../lib/rhythm';
 import { listMySlots } from '../../lib/slots';
 import { BarChart3, Info, ExternalLink } from 'lucide-react';
@@ -27,6 +29,7 @@ import type { CreatorPage } from '../../lib/permissions';
 import {
   getCreatorCampaigns, rollUpPerformance,
   type CreatorCampaignView, type CreatorPerformance,
+  getMyPayouts,
 } from '../../lib/db';
 import {
   D, S, R, SERIES, Card, Stat, StatGroup, Grid, SectionTitle, Pill, Empty,
@@ -57,34 +60,55 @@ function money(pence: number, currency = 'GBP'): string {
  * into a shape it was not built for.
  */
 function MonthBars({ data, currency }: { data: { month: string; pence: number }[]; currency: string }) {
+  const reduce = useReducedMotion();
+  const [hot, setHot] = useState<number | null>(null);
   const max = Math.max(...data.map(d => d.pence), 1);
+  const latest = data.length - 1;
+  const sel = hot ?? latest;
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: S[2], height: 150 }}>
-      {data.map(d => {
+    // Arrow keys walk the months; the tag follows. One tag, travelling via a
+    // shared layout id, so it glides between columns instead of blinking.
+    <div tabIndex={0} role="group" className="chart-focus"
+      aria-label={t('Paid by month. Use the arrow keys to move between months.')}
+      onKeyDown={e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        setHot(Math.max(0, Math.min(latest, sel + (e.key === 'ArrowLeft' ? -1 : 1))));
+      }}
+      onMouseLeave={() => setHot(null)} onBlur={() => setHot(null)}
+      style={{ display: 'flex', alignItems: 'flex-end', gap: S[2], height: 170, borderRadius: 12, outlineOffset: 4 }}>
+      {data.map((d, i) => {
         // Headroom, so the tallest bar is not flush with the ceiling and the
         // shortest is still visibly a bar rather than a line.
-        const h = 0.16 + (d.pence / max) * 0.72;
-        const label = new Date(`${d.month}-01T00:00:00Z`)
-          .toLocaleDateString('en-GB', { month: 'short' });
+        const h = 0.12 + (d.pence / max) * 0.7;
+        const label = new Date(`${d.month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short' });
+        const on = i === sel;
         return (
-          <div key={d.month} style={{
-            flex: 1, maxWidth: 56, display: 'flex', flexDirection: 'column',
-            alignItems: 'center', gap: S[2], height: '100%', justifyContent: 'flex-end',
-          }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: D.dim,
-                           fontVariantNumeric: 'tabular-nums' }}>
-              {money(d.pence, currency)}
-            </span>
-            <div
-              title={`${label}: ${money(d.pence, currency)}`}
-              style={{
-                width: '100%', height: `${h * 100}%`,
-                background: SERIES[0],
-                borderRadius: `${R.pill}px ${R.pill}px 3px 3px`,
-                minHeight: 6,
-              }}
-            />
-            <span style={{ fontSize: 11, color: D.faint }}>{label}</span>
+          <div key={d.month} onMouseEnter={() => setHot(i)}
+            aria-label={`${label}: ${money(d.pence, currency)}`}
+            style={{ flex: 1, maxWidth: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: S[2], height: '100%', justifyContent: 'flex-end' }}>
+            <div style={{ position: 'relative', width: '100%', flex: 1, display: 'flex', alignItems: 'flex-end' }}>
+              {/* The month's track: the full height the bar could reach. */}
+              <div aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 10, background: 'var(--chart-track)' }} />
+              <motion.div
+                initial={reduce ? false : { height: '0%' }}
+                animate={{ height: `${h * 100}%` }}
+                transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 170, damping: 22, delay: i * 0.05 }}
+                style={{ position: 'relative', width: '100%', borderRadius: 10, minHeight: 6,
+                  background: on ? 'var(--accent)' : 'var(--chart-bar)', transition: 'background-color 220ms ease' }}>
+                {on && (
+                  <motion.span layoutId="perf-month-tag"
+                    transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}
+                    style={{ position: 'absolute', bottom: 'calc(100% + 8px)', left: '50%', x: '-50%',
+                      background: 'var(--text-primary)', color: 'var(--bg-base)', borderRadius: 99,
+                      padding: '3px 9px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
+                      fontVariantNumeric: 'tabular-nums' }}>
+                    {money(d.pence, currency)}
+                  </motion.span>
+                )}
+              </motion.div>
+            </div>
+            <span style={{ fontSize: 11, color: on ? 'var(--text-primary)' : D.faint, fontWeight: on ? 700 : 500 }}>{label}</span>
           </div>
         );
       })}
@@ -117,6 +141,7 @@ export default function Performance({ user, onNavigate }: Props) {
   const [campaigns, setCampaigns] = useState<CreatorCampaignView[]>([]);
   const [loading, setLoading] = useState(true);
   const [rhythm, setRhythm] = useState<RhythmRow[]>([]);
+  const [payouts, setPayouts] = useState<{ sent_at: string | null; net_pence: number | null; currency?: string | null }[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -125,6 +150,7 @@ export default function Performance({ user, onNavigate }: Props) {
       .catch(() => null)
       .finally(() => { if (live) setLoading(false); });
     listMySlots(user.id).then(sl => { if (live) setRhythm(buildRhythm(sl)); }).catch(() => null);
+    getMyPayouts(user.id).then(ps => { if (live) setPayouts(ps); }).catch(() => null);
     return () => { live = false; };
   }, [user.id]);
 
@@ -143,6 +169,25 @@ export default function Performance({ user, onNavigate }: Props) {
 
   // How steadily they post — from their own content plan, so it means
   // something even before Signal has run a campaign with them.
+  // The moments that mattered, from the records — see lib/journey.ts.
+  const journey = useMemo(() => buildJourney({ welcomedAt: user.welcomed_at, campaigns, payouts }, {
+    welcome: () => t('Welcomed to Signal'),
+    selected: b => t('Selected · {brand}', { brand: b }),
+    signed: b => t('Agreement signed · {brand}', { brand: b }),
+    submitted: b => t('Content sent · {brand}', { brand: b }),
+    approved: b => t('Approved · {brand}', { brand: b }),
+    live: b => t('Live · {brand}', { brand: b }),
+    paid: amt => t('Paid {amount}', { amount: amt }),
+  }), [user.welcomed_at, campaigns, payouts]);
+  const journeyCard = journey.length > 0 && (
+    <motion.div variants={rise}>
+      <Card>
+        <SectionTitle>{t('Your Signal journey')}</SectionTitle>
+        <JourneyTimeline events={journey} />
+      </Card>
+    </motion.div>
+  );
+
   const rhythmCard = rhythm.length > 0 && (
     <motion.div variants={rise}>
       <Card>
@@ -172,6 +217,7 @@ export default function Performance({ user, onNavigate }: Props) {
           </Card>
         </motion.div>
         {rhythmCard}
+        {journeyCard}
       </Page>
     );
   }
@@ -194,6 +240,8 @@ export default function Performance({ user, onNavigate }: Props) {
         <Stat label={t('Earned')} value={Math.round(p.earnedPence / 100)} format="money"
               onOpen={() => onNavigate?.('earnings')} />
       </StatGroup>
+
+      {journeyCard}
 
       {rhythmCard}
 

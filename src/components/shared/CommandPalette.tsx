@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Search,
   LayoutDashboard,
@@ -85,6 +85,7 @@ const QUICK_ACTIONS = [
 ];
 
 export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, askSignal }: Props) {
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'pages' | 'actions' | 'crm'>('all');
   const [asked, setAsked] = useState<{ q: string; busy: boolean; answer?: string; page?: string | null; handoff?: boolean; error?: string } | null>(null);
@@ -254,12 +255,19 @@ export default function CommandPalette({ onClose, onNavigate, pages, searchCrm, 
         }}
       >
         {/* Panel */}
+        {/* The panel GROWS OUT OF the header's search pill (shared layout
+            id "search-surface") and shrinks back into it, so opening search
+            reads as the pill expanding rather than a box appearing. Its
+            contents fade in after the shape has settled, so text is never
+            seen mid-stretch. Reduced motion: a plain fade. */}
         <motion.div
           key="panel"
-          initial={{ opacity: 0, scale: 0.97, y: -8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.97, y: -8 }}
-          transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+          layoutId={reduceMotion ? undefined : 'search-surface'}
+          className="palette-panel"
+          initial={{ opacity: reduceMotion ? 0 : 1 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, layout: { type: 'spring', stiffness: 420, damping: 36, mass: 0.8 } }}
           onClick={(e) => e.stopPropagation()}
           style={{
             width: '100%',

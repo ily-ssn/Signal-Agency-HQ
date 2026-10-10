@@ -86,11 +86,12 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
       approved,
     });
     setBusy(false);
-    if (!res.ok) { setError(res.reason ?? t('That creator was not added.')); return; }
+    if (!res.ok) { setError(res.reason ?? t('That creator was not added.')); return { ok: false }; }
     setDone(t('{name} was added and sent an invite at {email}.', { name: name.trim(), email: email.trim().toLowerCase() }));
     reset();
     setOpen(false);
     onAdded();
+    return { ok: true };
   }
 
   if (!open) {
@@ -180,8 +181,8 @@ export default function AddCreator({ onAdded }: { onAdded: () => void }) {
       )}
 
       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-4)', flexWrap: 'wrap' }}>
-        <Button onClick={() => void submit()} disabled={busy || !ready}>
-          {busy ? t('Adding…') : t('Add and send the invite')}
+        <Button feedback onClick={() => submit()} disabled={!ready}>
+          {t('Add and send the invite')}
         </Button>
         <Button tone="ghost" onClick={() => { reset(); setOpen(false); }} disabled={busy}>{t('Cancel')}</Button>
       </div>

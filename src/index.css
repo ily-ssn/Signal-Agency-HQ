@@ -1032,3 +1032,8 @@ button:hover .open-arrow, a:hover .open-arrow, button:focus-visible .open-arrow,
     radial-gradient(70% 120% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
     radial-gradient(45% 70% at 0% 0%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%);
 }
+
+/* The search palette's contents arrive once the panel has grown from the pill. */
+.palette-panel > * { animation: palette-in 200ms ease 110ms both; }
+@keyframes palette-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .palette-panel > * { animation: none; } }

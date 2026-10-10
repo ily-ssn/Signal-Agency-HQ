@@ -767,17 +767,19 @@ export default function AgencyLayout({ user: signedIn, onLogout, runAI }: Agency
           {/* Right side */}
           <div className="flex items-center gap-3">
             {/* Search / command palette trigger — wide */}
-            <button
+            <motion.button
+              layoutId={reduceMotion ? undefined : 'search-surface'}
               onClick={() => setPaletteOpen(true)}
               className="flex items-center gap-3 px-4 h-10 rounded-full text-sm transition-colors"
+              onFocus={() => { void import('../shared/CommandPalette'); }}
               style={{ background: 'var(--bg-elevated)', color: 'var(--text-faint)', border: '1px solid var(--border)', minWidth: 260 }}
-              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
+              onMouseEnter={e => { void import('../shared/CommandPalette'); (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-hi)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-faint)'; }}
             >
               <Search size={14} />
               <span className="flex-1 text-left">{t('Search or jump to...')}</span>
               <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ background: 'var(--bg-surface)', color: 'var(--text-faint)', border: '1px solid var(--border)' }}>⌘K</span>
-            </button>
+            </motion.button>
 
             {/* Notification bell */}
             <div className="relative" ref={notifRef}>

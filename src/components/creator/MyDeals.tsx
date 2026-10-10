@@ -484,9 +484,10 @@ function CampaignDetail({
     setBusy(true); setError(''); setDone('');
     const res = await submitContent(user.id, null, url, caption, c.id);
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? t('That did not submit.')); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not submit.')); return { ok: false }; }
     setUrl(''); setCaption(''); setDone(t('Sent to Signal for review.'));
     onChanged();
+    return { ok: true };
   }
 
   async function saveResult() {
@@ -497,9 +498,10 @@ function CampaignDetail({
       source: source.trim() || null,
     });
     setBusy(false);
-    if (!res.ok) { setError(res.error ?? t('That did not save.')); return; }
+    if (!res.ok) { setError(res.error ?? t('That did not save.')); return { ok: false }; }
     setDone(t('Saved.'));
     onChanged();
+    return { ok: true };
   }
 
   return (
@@ -595,9 +597,9 @@ function CampaignDetail({
               />
             </div>
             <SubmissionCheckPanel c={c} caption={caption} url={url} />
-            <Button onClick={() => void submit()} disabled={busy || !url.trim()}>
+            <Button feedback onClick={() => submit()} disabled={!url.trim()}>
               <Upload size={15} strokeWidth={2} aria-hidden />
-              {busy ? t('Sending…') : t('Send for review')}
+              {t('Send for review')}
             </Button>
           </div>
         </Card>
@@ -635,9 +637,9 @@ function CampaignDetail({
                 placeholder={t('Instagram insights, 2 Oct')} style={FIELD}
               />
             </div>
-            <Button onClick={() => void saveResult()} disabled={busy}>
+            <Button feedback onClick={() => saveResult()}>
               <Check size={15} strokeWidth={2.2} aria-hidden />
-              {busy ? t('Saving…') : t('Save')}
+              {t('Save')}
             </Button>
           </div>
         </Card>
